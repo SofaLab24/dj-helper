@@ -12,8 +12,9 @@ The setup here follows the owner's `homeserver` repo.
 - **Work on `main`, commit and push without asking.** This repo is private. Ask first in
   any public repo.
 - **`main` is the trunk.** No feature or release branches. Every commit on `main` can become
-  the next version, so keep a half-finished feature invisible in the app, and fix a red
-  build before anything else.
+  the next version, so keep a half-finished feature invisible in the app, and fix
+  failing tests before anything else. GitHub runs the tests on every push and builds the
+  .exe only for a release. For trying things out, build it here with `build.bat`.
 - **The owner decides when to release.** Never start a release without being asked. When
   they say so, look at what changed since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles

@@ -35,18 +35,18 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 - `app.py`, `ui.html` - the window
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)
 - `test_realquality.py` - tests: `.venv\Scripts\python test_realquality.py`
-- `.github/workflows/release.yml` - tests and builds every push, and makes the releases
+- `.github/workflows/` - runs the tests on every push, and builds the releases
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
 ## Releasing
 
-All work goes straight to `main`, and every push is tested and built. When it feels like a new version, open
-[Build and release](https://github.com/SofaLab24/dj-helper/actions/workflows/release.yml), press **Run workflow** and choose what kind of version it is:
+All work goes straight to `main`, and every push is tested. When it feels like a new version, open
+[Release](https://github.com/SofaLab24/dj-helper/actions/workflows/release.yml), press **Run workflow** and choose what kind of version it is:
 
 - **patch** - only fixes (1.2.3 becomes 1.2.4)
 - **minor** - new features (1.2.3 becomes 1.3.0)
 - **major** - a big change (1.2.3 becomes 2.0.0)
 
-The release shows up a few minutes later with the .exe and a list of the commits since the last one.
+That builds the .exe. The release shows up a few minutes later with it and a list of the commits since the last one.
 
 What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).

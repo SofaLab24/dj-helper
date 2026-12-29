@@ -1,12 +1,9 @@
-# Every push to main is tested and built, so main can become the next version at any time.
-# To release: Actions > Build and release > Run workflow. It does the same and then publishes.
-name: Build and release
-run-name: ${{ inputs.size && format('Release, {0}', inputs.size) || '' }}
+# Builds the .exe and publishes it as the next version, only when somebody asks for it:
+# Actions > Release > Run workflow. The version number counts up by itself.
+name: Release
+run-name: Release, ${{ inputs.size }}
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', '.claude/**']
   workflow_dispatch:
     inputs:
       size:
@@ -17,12 +14,11 @@ on:
           - patch - only fixes
           - major - big change
 
-concurrency:
-  group: ${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+concurrency: release
 
 jobs:
-  build:
+  release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -56,7 +52,6 @@ jobs:
           throw 'The window did not open'
 
       - name: Publish the release
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
