@@ -11,6 +11,8 @@ Nothing else needs installing on Windows 11. If the .exe isn't there yet, run `b
 - **Fine** - nothing suspicious found.
 
 Click a track to see where its sound stops, play it, or show it in its folder.
+Click a column title to sort by name, date added or real quality; click again to reverse. Search looks in file and folder names.
+**Save list** saves what is on screen, in the same order.
 
 Command line: `.venv\Scripts\python realquality.py "D:\Music" --csv report.csv`
 

@@ -25,6 +25,15 @@ def png(img):
             + chunk(b'IDAT', zlib.compress(rows, 3)) + chunk(b'IEND', b''))
 
 
+def added(path):
+    """When the file was saved here. Not the modified date: that changes when DJ software edits tags."""
+    try:
+        s = os.stat(path)
+        return getattr(s, 'st_birthtime', s.st_ctime)
+    except OSError:
+        return 0
+
+
 class Api:
     """Everything the page can call. Only touches files that were part of the scan."""
 
@@ -57,6 +66,7 @@ class Api:
                 for r in q.scan(found, stop):
                     r['folder'] = os.path.dirname(os.path.relpath(r['path'], folder))
                     r['name'] = os.path.basename(r['path'])
+                    r['date'] = added(r['path'])
                     results.append(r)
             except Exception as e:
                 error = str(e)
@@ -89,14 +99,15 @@ class Api:
         if path in self._paths:
             subprocess.Popen(f'explorer /select,"{path}"')
 
-    def export(self, verdict):
+    def export(self, verdict, paths):
         picked = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=f'{verdict.lower()} tracks.csv',
                                                  file_types=('CSV file (*.csv)',))
         if not picked:
             return None
         path = picked if isinstance(picked, str) else picked[0]
         try:
-            q.write_csv(path, [r for r in self._results if r['verdict'] == verdict])
+            rows = {r['path']: r for r in self._results}
+            q.write_csv(path, [rows[p] for p in paths if p in rows])
         except OSError as e:
             return f'Could not save: {e.strerror}'
         return f'Saved to {path}'

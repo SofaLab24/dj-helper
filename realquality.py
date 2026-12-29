@@ -200,7 +200,7 @@ def write_csv(path, rows):
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
         w.writeheader()
-        w.writerows(sorted(rows, key=sort_key))
+        w.writerows(rows)
 
 
 def sort_key(r):
