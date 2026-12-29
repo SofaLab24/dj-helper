@@ -1,9 +1,11 @@
 """The window: check the rekordbox library or a folder and show what is fake. The page itself is ui.html."""
 import base64
+import contextlib
 import itertools
 import json
 import multiprocessing
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -17,6 +19,7 @@ import rekordbox
 
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'DJ Helper', 'settings.json')
+REMEMBERED = ('below',)     # the choices on the page that are still there next time
 
 
 def png(img):
@@ -44,6 +47,11 @@ def save_settings(**changes):
         json.dump(changed, f)
 
 
+def file_name(name):
+    """A name Windows accepts. The end stays when it is too long: the playlist and the quality are there."""
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name)[-100:].strip(' .') + '.txt'
+
+
 def added(path):
     """When the file was saved here. Not the modified date: that changes when DJ software edits tags."""
     try:
@@ -64,6 +72,13 @@ class Api:
     def _reset(self, folder):
         self._folder, self._results, self._paths, self._playlists = folder, [], set(), []
         self._total, self._state, self._error = 0, 'scanning' if folder else 'idle', ''
+
+    def settings(self):
+        return {k: v for k, v in load_settings().items() if k in REMEMBERED}
+
+    def remember(self, name, value):
+        if name in REMEMBERED:
+            save_settings(**{name: value})
 
     def choose(self):
         picked = self._window.create_file_dialog(webview.FileDialog.FOLDER)
@@ -115,7 +130,7 @@ class Api:
             try:
                 found, playlists = find()
                 paths.update(found)
-                if not stop.is_set():
+                if self._stop is stop:
                     self._total, self._playlists = len(found), playlists
                 here = [p for p in found if os.path.isfile(p)]
                 gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p in found.keys() - here]
@@ -154,18 +169,28 @@ class Api:
         if path in self._paths:
             subprocess.Popen(f'explorer /select,"{path}"')
 
-    def export(self, verdict, paths):
-        picked = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=f'{verdict.lower()} tracks.csv',
-                                                 file_types=('CSV file (*.csv)',))
+    def export(self, name, paths):
+        """A text file to copy from: one track per line, each of them once."""
+        picked = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=file_name(name),
+                                                 file_types=('Text file (*.txt)',))
         if not picked:
             return None
         path = picked if isinstance(picked, str) else picked[0]
+        if not path.lower().endswith('.txt'):   # it gets opened, so it has to be a text file
+            path += '.txt'
+        names = {r['path']: r['search'] for r in self._results}
+        lines = {}
+        for p in paths:
+            if p in names:
+                lines.setdefault(names[p].casefold(), names[p])
         try:
-            rows = {r['path']: r for r in self._results}
-            q.write_csv(path, [rows[p] for p in paths if p in rows])
+            with open(path, 'w', encoding='utf-8', errors='replace', newline='\r\n') as f:
+                f.writelines(line + '\n' for line in lines.values())
         except OSError as e:
             return f'Could not save: {e.strerror}'
-        return f'Saved to {path}'
+        with contextlib.suppress(OSError):      # it is saved, also when nothing can open it
+            os.startfile(path)
+        return f"{len(lines)} track{'' if len(lines) == 1 else 's'} saved to {path}"
 
 
 def create():

@@ -8,6 +8,7 @@ Audio files are only ever read, never modified.
 import argparse
 import csv
 import os
+import re
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
@@ -15,12 +16,17 @@ from concurrent.futures.process import BrokenProcessPool
 import av
 import numpy as np
 
+from names import search_name
+
 AUDIO = ('.mp3', '.wav', '.flac', '.aiff', '.aif', '.m4a', '.aac', '.ogg', '.opus', '.wma')
 WORKERS = max(1, min(12, (os.cpu_count() or 4) // 2))   # leave room for DJ software
 N = 4096                    # FFT size
 BAND = 250                  # Hz per analysis band
 SPOTS, SPOT_SEC = 16, 3.0   # parts of the track that get sampled
 NO_WALL = 22.05
+# sound that stops at or below this kHz: what it looks like, and the MP3 bitrate it is worth
+LOOKS = ((16.4, '~128k', 128), (17.6, '~160k', 160), (19.3, '~192k', 192), (19.6, '~256k', 256),
+         (20.6, '~320k / Opus', 320), (99, 'full range', 320))
 
 FAKE, CHECK, OK, ERROR, MISSING = 'FAKE', 'CHECK', 'OK', 'ERROR', 'MISSING'
 ORDER = {FAKE: 0, CHECK: 1, ERROR: 2, OK: 3}
@@ -104,10 +110,18 @@ def measure(bands):
 
 
 def looks_like(khz):
-    for limit, name in ((16.4, '~128k'), (17.6, '~160k'), (19.3, '~192k'), (19.6, '~256k'), (20.6, '~320k / Opus')):
-        if khz <= limit:
-            return name
-    return 'full range'
+    return next(name for limit, name, _ in LOOKS if khz <= limit)
+
+
+def level(lossless, kbps, codec, verdict, khz):
+    """What the track is really worth, as an MP3 bitrate."""
+    heard = next(worth for limit, _, worth in LOOKS if khz <= limit)
+    claimed = next((worth for b, worth in ((300, 320), (240, 256), (180, 192), (150, 160)) if kbps >= b), 128)
+    if lossless:
+        return heard
+    if codec == 'mp3':
+        return claimed if verdict == OK else min(heard, claimed)
+    return max(heard, claimed) if verdict == OK else heard      # the others do more with the same bitrate
 
 
 def judge(lossless, kbps, m, codec=''):
@@ -141,7 +155,15 @@ def should_reach(lossless, kbps):
 
 
 def result(path, verdict, reason=''):
-    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', reason=reason)
+    """level 0: nobody knows what it is worth. search: what to search for to download it again"""
+    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
+                search=search_name(path))
+
+
+def _tag(name, *places):
+    """OGG and Opus keep their tags in the stream. One with unreadable letters is as good as none."""
+    return next((v for tags in places for k, v in tags.items()
+                 if k.lower() == name and v.strip() and not re.search('[\ud800-\udfff\ufffd]', v)), '')
 
 
 def analyze(path):
@@ -150,6 +172,7 @@ def analyze(path):
         av.logging.set_level(av.logging.PANIC)
         with av.open(path) as c:
             s = c.streams.audio[0]
+            r['search'] = search_name(path, *(_tag(t, c.metadata, s.metadata) for t in ('artist', 'title')))
             cc = s.codec_context
             sr, codec = cc.sample_rate, cc.name.replace('float', '')
             lossless = codec.startswith('pcm') or codec in ('flac', 'alac')
@@ -177,6 +200,7 @@ def analyze(path):
             r.update(verdict=CHECK, reason='Too short or too quiet to judge')
             return r
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
+        r['level'] = level(lossless, kbps, codec, r['verdict'], r['cutoff'])
     except Exception as e:
         r['reason'] = f"This file could not be read ({getattr(e, 'strerror', None) or e})"
     return r
@@ -213,11 +237,8 @@ def scan(paths, stop=None):
 
 
 def write_csv(path, rows):
-    fields = ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason']
-    if any('playlists' in r for r in rows):
-        fields.append('playlists')
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, fields, extrasaction='ignore')
+        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
         w.writeheader()
         w.writerows(rows)
 
