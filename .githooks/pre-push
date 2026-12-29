@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stops a push straight to main, so that everything gets there through a tested pull request.
+# GitHub can only enforce that for private repos on a paid plan. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+while read -r _ _ target _; do
+  if [ "$target" = refs/heads/main ]; then
+    echo "main only takes pull requests. Push a feature/ branch and open one." >&2
+    exit 1
+  fi
+done
