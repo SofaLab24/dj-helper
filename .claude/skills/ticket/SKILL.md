@@ -58,11 +58,12 @@ gh issue create --title "..." --label "todo" --body-file body.md
 ## Following one
 
 1. **Starting:** check that "What you do" is there and still what the user asked for, then
-   switch the label to `in progress` and make a branch from a fresh `main`, named after
-   the issue:
+   switch the label to `in progress` and make a branch named after the issue. This command
+   starts it from the newest `main` and links it to the ticket, which GitHub can't do for a
+   branch it already has:
    ```bash
    gh issue edit 9 --remove-label todo --add-label "in progress"
-   git switch main && git pull && git switch -c feature/wont-play-on-cdj
+   gh issue develop 9 --name feature/wont-play-on-cdj --base main --checkout
    ```
 2. **Something is done:** tick its box only after checking that it works. Below it, add
    an indented line in italics with the result or what was decided:
@@ -77,14 +78,16 @@ gh issue create --title "..." --label "todo" --body-file body.md
 5. **Built:** rebuild the .exe from the branch and follow "What you do" once in it, from a
    fresh start. Say which steps couldn't be tried. An extra step is a bug. Then open the
    pull request. Its title is what a user of the app would notice, because it ends up in the
-   release notes. Its text is short: what changed, what to try, and `Closes #9`.
+   release notes. Its text is short: what changed, what to try, and `Closes #9`, which
+   links it to the ticket.
    ```bash
    gh pr create --title "Mark tracks that won't play on your CDJ" --body-file pr.md
    ```
    If hand tests are left, switch to `needs testing` and tell the user that the .exe in the
    project folder is the one to try. Something that can only be tried after merging doesn't
    hold up the merge. Write `Part of #9` then, so the ticket stays open. The same goes for
-   all but the last pull request of a large ticket.
+   all but the last pull request of a large ticket. Look at the ticket after such a merge:
+   if the link closed it, open it again with `gh issue reopen 9`.
 6. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
    same branch.
