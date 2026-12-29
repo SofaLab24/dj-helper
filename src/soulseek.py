@@ -32,6 +32,7 @@ PATIENCE = 120              # for a download that doesn't start or stands still
 PAUSE = 35 * 60             # a ban takes 30 minutes
 SOON = 10 * 60              # a connection that is lost within this time was lost right away
 TRIES = 5                   # downloads per track
+DOWNLOADS, CHECKS = 5, 2    # at once. More checks would get in the way of DJ software
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
 UNFINISHED = 'DJ Helper unfinished'
@@ -234,7 +235,10 @@ class Network:
                     await self._client.stop()
 
     async def search(self, text):
-        return await self._client.searches.search(text)
+        try:
+            return await self._client.searches.search(text)
+        except Exception:                           # it could not be sent
+            raise Lost from None
 
     def answers(self, request):
         from aioslsk.protocol.primitives import AttributeKey
@@ -325,7 +329,7 @@ class Clock:
 class Finder:
     def __init__(self, state_file, login=load_login, network=Network, clock=Clock):
         self._file, self._login, self._network, self._clock = state_file, login, network, clock
-        self._tracks, self._current = {}, ''
+        self._tracks, self._searched, self._finished = {}, set(), set()
         self._answers, self._checked = {}, {}       # kept while the app is open, so that you can stop and go on
         self._task, self._stopping, self._ended = None, False, threading.Event()
         self._ended.set()
@@ -342,7 +346,10 @@ class Finder:
         self._limit, self._types, self._share, self._refuse = limit, types, share, refuse
         self._folder = os.path.abspath(folder)
         self._unfinished = os.path.join(self._folder, UNFINISHED)
-        self._done, self._net, self._losses, self._online_since = 0, None, 0, 0
+        self._searched, self._finished = set(), set()       # paths
+        self._tries = {path: dict(count=0, failed=set()) for path in self._tracks}
+        self._net, self._losses, self._online_since = None, 0, 0
+        self._busy, self._needed = set(), {}        # who is sending something, and how many bytes are still to come
         self._task, self._stopping = None, False
         self._show('working')
         threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True).start()
@@ -357,10 +364,13 @@ class Finder:
         self._ended.wait(15)
 
     def status(self):
-        """state: idle, connecting, working, pausing, done, stopped, problem, or login for a problem with the login"""
+        """state: idle, connecting, working, pausing, done, stopped, problem, or login for a problem with the login.
+        done: how many tracks are finished, one way or the other"""
         state, text, until = self._shown
-        return dict(state=state, text=text, until=until, done=self._done if self._tracks else 0, total=len(self._tracks),
-                    current=self._current, tracks=[dict(t) for t in self._tracks.values()])
+        tracks = [dict(t) for t in self._tracks.values()]
+        return dict(state=state, text=text, until=until, total=len(tracks), searched=len(self._searched), done=len(self._finished),
+                    found=sum(t['state'] == 'found' for t in tracks),
+                    downloading=sum(t['state'] == 'downloading' for t in tracks), tracks=tracks)
 
     def _show(self, state, text='', until=0):
         self._shown = state, text, until
@@ -382,29 +392,41 @@ class Finder:
             end = 'problem', f'Could not save: {e.strerror}'
         except Exception as e:                      # its text could contain the login
             end = 'problem', f'Something went wrong ({type(e).__name__})'
-        for t in self._tracks.values():
-            if t['state'] in ('looking', 'downloading', 'checking'):
-                t.update(state='waiting', text='')
-        self._current = ''
         self._show(*end)
         self._ended.set()
 
     async def _all(self):
         self._memory = Memory(self._file, self._clock.now())
+        self._connecting, self._checking, self._left_place = asyncio.Lock(), asyncio.Semaphore(CHECKS), asyncio.Event()
         self._sweep()
         try:
-            for path, track in self._tracks.items():
-                self._current = path
-                tries = dict(count=0, failed=set())
-                while True:
-                    try:
-                        await self._one(track, tries)
-                        break
-                    except Lost:
-                        track.update(state='waiting', text='')
-                        await self._lost()
-                self._done += 1
+            while True:
+                try:
+                    return await self._round()
+                except Lost:
+                    self._lost()
+        finally:                                    # stopped while it was closing the connection
+            self._sweep()
+
+    async def _round(self):
+        """Everything until it is done or the connection is lost. Only the searches wait for each other: the downloads
+        run next to them. When one of them loses the connection all of them stop, so that counts as one loss."""
+        try:
+            async with asyncio.TaskGroup() as group:
+                for path, track in self._tracks.items():
+                    if path not in self._finished:
+                        files = await self._search(track)
+                        self._searched.add(path)
+                        if files:
+                            group.create_task(self._first_good(track, files))
+        except ExceptionGroup as e:
+            if self._stopping:
+                raise asyncio.CancelledError from None
+            raise min(e.exceptions, key=lambda e: (isinstance(e, Lost), not isinstance(e, Problem))) from None
         finally:
+            for path, track in self._tracks.items():
+                if path not in self._finished:
+                    track.update(state='waiting', text='')
             await self._close()
             self._sweep()
 
@@ -446,8 +468,13 @@ class Finder:
             raise Lost
 
     async def _online(self):
-        if self._net:
-            return self._listen()
+        async with self._connecting:
+            if self._net:
+                self._listen()
+            else:
+                await self._connect()
+
+    async def _connect(self):
         since, gap = self._memory['pause']
         if left := self._left(since, gap):
             until = self._clock.now() + left
@@ -470,9 +497,8 @@ class Finder:
         if net:
             await net.close()
 
-    async def _lost(self):
+    def _lost(self):
         """Trying again quickly is what gets people banned for longer."""
-        await self._close()
         now = self._clock.now()
         self._losses = self._losses + 1 if now - self._online_since < SOON else 1
         self._memory.save(pause=(now, PAUSE * min(self._losses, 2)))
@@ -481,30 +507,28 @@ class Finder:
 
     # ------------------------------------------------ one track
 
-    async def _one(self, track, tries):
+    async def _search(self, track):
+        """-> the files that fit, the best one first. Without any there is nothing left to do for this track."""
         old = self._memory['tracks'].get(track['path'], {})
         if old.get('state') == 'found':
             if os.path.isfile(old['new']):
-                return track.update(old)
+                return self._finish(track, **old)
             old = {}
         whole, seconds = track['search'], self._seconds[track['path']]
-        good, texts, again = [], set(), 0
+        texts = set()
         for line in (whole, shorter(whole)):
             text = _spaced(line).lower()
-            if good or not text or text in texts:
+            if not text or text in texts:
                 continue
             texts.add(text)
             files, again = await self._look(track, text, _words(line))
-            good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
             if again:                               # nobody knows what it found, so don't guess
-                break
-        if again:
-            clock = time.strftime('%H:%M', time.localtime(again))
-            track.update(state=old.get('state', 'waiting'), text=f'Already searched for today. It can search again after {clock}.')
-        elif good:
-            await self._first_good(track, sorted(good, key=lambda f: order(f, seconds)), tries)
-        else:
-            self._result(track, 'not found', 'Nobody has a file that fits')
+                clock = time.strftime('%H:%M', time.localtime(again))
+                return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
+            good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
+            if good:
+                return sorted(good, key=lambda f: order(f, seconds))
+        self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words):
         """-> files, and 0 or when this may be searched again, if the answers from before are gone"""
@@ -534,36 +558,47 @@ class Finder:
             self._memory.save()
         return files, 0
 
-    async def _first_good(self, track, todo, tries):
-        sizes, bad, unfit = set(), 0, 0
-        while todo and tries['count'] < TRIES:
+    async def _first_good(self, track, files):
+        tries = self._tries[track['path']]
+        while True:
+            checked = [(f, self._checked.get((f.user, f.path))) for f in files]     # also from before
+            bad = [(f, r) for f, r in checked if r and not self._is_good(r)]
+            skip, sizes = tries['failed'] | {(f.user, f.path) for f, _ in bad}, {f.size for f, _ in bad}
+            left = [f for f in files if (f.user, f.path) not in skip]
+            if not left or tries['count'] >= TRIES:
+                break
             # The same size may be the same fake, so those come last. All 320k MP3s of the same length have the same size.
-            file = todo.pop(next((i for i, f in enumerate(todo) if f.size not in sizes), 0))
-            key = file.user, file.path
-            if key in tries['failed']:
-                continue
-            r = self._checked.get(key)
-            if not r or self._is_good(r):           # not known from before
-                path = os.path.join(self._unfinished, f'djhelper-{uuid.uuid4().hex}{_parts(file.path)[1]}')
+            file = await self._place(track, sorted(left, key=lambda f: f.size in sizes))
+            path = os.path.join(self._unfinished, f'djhelper-{uuid.uuid4().hex}{_parts(file.path)[1]}')
+            try:
                 try:
-                    if not await self._download(track, file, path, tries):
-                        tries['failed'].add(key)
-                        continue
-                    track.update(state='checking', text='Checking the quality')
-                    r = self._checked[key] = await self._check(path)
-                    if self._is_good(r):
-                        new = self._keep(path, file)
-                        return self._result(track, 'found', r['claims'], new)
+                    here = await self._download(track, file, path, tries)
                 finally:
-                    self._delete(path)
-            sizes.add(file.size)
-            if self._refuse and self._honest(r):
-                unfit += 1
-            else:
-                bad += 1
-        text = [f'{n} {what}' for n, what in ((bad, 'not good enough'), (unfit, "won't play on your player"),
+                    self._busy.remove(file.user)
+                    self._left_place.set()
+                if not here:
+                    tries['failed'].add((file.user, file.path))
+                    continue
+                track.update(state='checking', text='Checking the quality')
+                r = self._checked[file.user, file.path] = await self._check(path)
+                if self._is_good(r):
+                    new = self._keep(path, file)
+                    return self._result(track, 'found', r['claims'], new)
+            finally:
+                self._delete(path)
+        unfit = sum(bool(self._refuse and self._honest(r)) for _, r in bad)
+        text = [f'{n} {what}' for n, what in ((len(bad) - unfit, 'not good enough'), (unfit, "won't play on your player"),
                                               (len(tries['failed']), 'did not arrive')) if n]
-        self._result(track, 'only fakes' if bad else 'not found', ', '.join(text))
+        self._result(track, 'only fakes' if len(bad) > unfit else 'not found', ', '.join(text))
+
+    async def _place(self, track, files):
+        """-> the first file from somebody who isn't sending us another one, as soon as there is a place for it"""
+        while len(self._busy) >= DOWNLOADS or not (free := [f for f in files if f.user not in self._busy]):
+            track.update(state='waiting', text='Waiting for a free download place')
+            self._left_place.clear()
+            await self._left_place.wait()
+        self._busy.add(free[0].user)
+        return free[0]
 
     def _honest(self, r):
         return r['verdict'] == q.OK and r['level'] >= self._limit
@@ -575,12 +610,13 @@ class Finder:
         """-> whether it is here"""
         await self._online()
         os.makedirs(self._unfinished, exist_ok=True)
-        if shutil.disk_usage(self._unfinished).free < file.size + 5e8:
+        if shutil.disk_usage(self._unfinished).free < sum(self._needed.values()) + file.size + 5e8:
             raise Problem('The disk is almost full.')
         tries['count'] += 1
         track.update(state='downloading', text='Waiting for the download to start')
-        transfer = await self._net.download(file, path)
+        self._needed[path], transfer = file.size, None
         try:
+            transfer = await self._net.download(file, path)
             moved, had = self._clock.now(), 0
             while True:
                 await self._sleep(.5)
@@ -589,20 +625,24 @@ class Finder:
                     return state == 'done'
                 if got > had:
                     moved, had = self._clock.now(), got
+                    self._needed[path] = max(0, file.size - got)
                     track.update(text=f'Downloading {min(99, got * 100 // file.size)}%')
                 elif self._clock.now() - moved >= PATIENCE:
                     return False
         finally:
-            await self._net.drop(transfer)
+            del self._needed[path]
+            if transfer:
+                await self._net.drop(transfer)
 
     async def _check(self, path):
         """In another process, which may crash on a damaged file. When stopped it finishes first: until then
         the file is in use and can't be deleted."""
-        work = asyncio.ensure_future(asyncio.to_thread(lambda: list(q.scan([path]))[0]))
-        try:
-            return await asyncio.shield(work)
-        finally:
-            await asyncio.wait([work], timeout=10)
+        async with self._checking:
+            work = asyncio.ensure_future(asyncio.to_thread(lambda: list(q.scan([path]))[0]))
+            try:
+                return await asyncio.shield(work)
+            finally:
+                await asyncio.wait([work], timeout=10)
 
     def _keep(self, path, file):
         stem, ext = os.path.splitext(safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))
@@ -617,7 +657,11 @@ class Finder:
                 pass
             n += 1
 
-    def _result(self, track, state, text, new=''):
+    def _finish(self, track, state, text, new=''):
         track.update(state=state, text=text, new=new)
+        self._finished.add(track['path'])
+
+    def _result(self, track, state, text, new=''):
         self._memory['tracks'][track['path']] = dict(state=state, text=text, new=new)
-        self._memory.save()
+        self._memory.save()                         # nothing waits in here, so only one is saved at a time
+        self._finish(track, state, text, new)
