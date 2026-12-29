@@ -11,6 +11,13 @@ The setup here follows the owner's `homeserver` repo.
 
 - **Work on `main`, commit and push without asking.** This repo is private. Ask first in
   any public repo.
+- **`main` is the trunk.** No feature or release branches. Every commit on `main` can become
+  the next version, so keep a half-finished feature invisible in the app, and fix a red
+  build before anything else.
+- **The owner decides when to release.** Never start a release without being asked. When
+  they say so, look at what changed since the last version, choose patch, minor or major,
+  and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
+  become the list of changes, so write them for somebody who uses the app.
 - **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
   up to date while the work goes on. Use the `ticket` skill. For a new feature, use
   `plan-feature` first.

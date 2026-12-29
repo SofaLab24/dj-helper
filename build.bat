@@ -2,7 +2,7 @@
 rem Makes "DJ Helper.exe" in this folder. Only needed after changing the code.
 cd /d "%~dp0"
 if not exist .venv python -m venv .venv || exit /b 1
-.venv\Scripts\python -m pip install -q -r requirements.txt pyinstaller || exit /b 1
+.venv\Scripts\python -m pip install -q -r requirements.txt pyinstaller==6.22.3 || exit /b 1
 .venv\Scripts\pyinstaller --noconfirm --clean --onefile --windowed --log-level WARN ^
   --name "DJ Helper" --icon "%~dp0icon.ico" --add-data "%~dp0ui.html;." --distpath . --specpath build ^
   --exclude-module matplotlib --exclude-module PIL --exclude-module tkinter app.py

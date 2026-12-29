@@ -1,0 +1,77 @@
+# Every push to main is tested and built, so main can become the next version at any time.
+# To release: Actions > Build and release > Run workflow. It does the same and then publishes.
+name: Build and release
+run-name: ${{ inputs.size && format('Release, {0}', inputs.size) || '' }}
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '.claude/**']
+  workflow_dispatch:
+    inputs:
+      size:
+        description: What kind of version is it?
+        type: choice
+        options:
+          - minor - new features
+          - patch - only fixes
+          - major - big change
+
+concurrency:
+  group: ${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0                # all versions, to count up from the last one
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Build the .exe
+        shell: cmd
+        run: call build.bat
+
+      - name: Run the tests
+        run: .venv\Scripts\python test_realquality.py
+
+      - name: Open the .exe once
+        run: |
+          Start-Process '.\DJ Helper.exe'
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            $app = Get-Process 'DJ Helper' -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'DJ Helper'
+            if ($app) { "The window opened after $i s"; [void]$app.CloseMainWindow(); exit 0 }
+          }
+          Get-Process 'DJ Helper' -ErrorAction SilentlyContinue | Format-Table Id, MainWindowTitle
+          throw 'The window did not open'
+
+      - name: Publish the release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          changes=$(git log --format='- %s' ${last:+$last..}HEAD)
+          if [ -z "$changes" ]; then echo "::error::Nothing has changed since $last"; exit 1; fi
+
+          IFS=. read -r major minor patch <<< "${last#v}"
+          case $SIZE in
+            major*) version=$((major + 1)).0.0 ;;
+            minor*) version=$((major)).$((minor + 1)).0 ;;
+            patch*) version=$((major)).$((minor)).$((patch + 1)) ;;
+          esac
+
+          mv 'DJ Helper.exe' "DJ-Helper-$version.exe"
+          gh release create "v$version" "DJ-Helper-$version.exe" --target "$GITHUB_SHA" --title "DJ Helper $version" --notes "$changes"
