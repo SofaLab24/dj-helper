@@ -11,16 +11,17 @@ import realquality as q
 SR = 44100
 
 
-def write(path, codec, audio, kbps=0):
+def write(path, codec, audio, kbps=0, sr=SR, **tags):
     with av.open(path, 'w') as out:
-        s = out.add_stream(codec, rate=SR, layout='stereo')
+        out.metadata.update(tags)
+        s = out.add_stream(codec, rate=sr, layout='stereo')
         if kbps:
             s.codec_context.bit_rate = kbps * 1000
         if codec == 'flac':
             s.codec_context.format = 's16'
-        rs = av.AudioResampler(s.codec_context.format, 'stereo', SR, frame_size=s.codec_context.frame_size or 1152)
+        rs = av.AudioResampler(s.codec_context.format, 'stereo', sr, frame_size=s.codec_context.frame_size or 1152)
         f = av.AudioFrame.from_ndarray(audio, format='fltp', layout='stereo')
-        f.sample_rate = SR
+        f.sample_rate = sr
         for g in rs.resample(f) + rs.resample(None):
             out.mux(s.encode(g))
         out.mux(s.encode(None))
@@ -75,6 +76,26 @@ class Verdicts(unittest.TestCase):
         write(p, 'flac', self.noise * 0)
         self.assertEqual(q.analyze(p)['verdict'], q.CHECK)
         self.assertEqual(q.analyze(p)['level'], 0)
+
+    def test_name_to_search_for(self):
+        for ext, codec, sr in (('mp3', 'libmp3lame', SR), ('flac', 'flac', SR), ('opus', 'libopus', 48000)):
+            p = os.path.join(self.tmp.name, 'file name.' + ext)
+            write(p, codec, self.noise, sr=sr, artist='Žąsis', title='Vienas')
+            self.assertEqual(q.analyze(p)['search'], 'Žąsis - Vienas', ext)
+        write(p, codec, self.noise, sr=sr)
+        self.assertEqual(q.analyze(p)['search'], 'file name')
+        self.assertEqual(q.result('C:/01 - gone.mp3', q.MISSING)['search'], 'gone')
+
+    def test_unreadable_tags_are_ignored(self):
+        p = os.path.join(self.tmp.name, 'Beyoncé - Halo.wav')
+        write(p, 'pcm_s16le', self.noise, artist='Beyonc_', title='Halo')
+        with open(p, 'rb') as f:
+            data = f.read()
+        self.assertIn(b'Beyonc_', data)
+        with open(p, 'wb') as f:
+            f.write(data.replace(b'Beyonc_', b'Beyonc\xe9'))     # not UTF-8, as old programs wrote it
+        r = q.analyze(p)
+        self.assertEqual((r['verdict'], r['search']), (q.OK, 'Beyoncé - Halo'))
 
     def test_damaged_bits_are_skipped(self):
         p = os.path.join(self.tmp.name, 'damaged.mp3')

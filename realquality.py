@@ -8,12 +8,15 @@ Audio files are only ever read, never modified.
 import argparse
 import csv
 import os
+import re
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
 import av
 import numpy as np
+
+from names import search_name
 
 AUDIO = ('.mp3', '.wav', '.flac', '.aiff', '.aif', '.m4a', '.aac', '.ogg', '.opus', '.wma')
 WORKERS = max(1, min(12, (os.cpu_count() or 4) // 2))   # leave room for DJ software
@@ -152,8 +155,15 @@ def should_reach(lossless, kbps):
 
 
 def result(path, verdict, reason=''):
-    """level 0: nobody knows what it is worth"""
-    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason)
+    """level 0: nobody knows what it is worth. search: what to search for to download it again"""
+    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
+                search=search_name(path))
+
+
+def _tag(name, *places):
+    """OGG and Opus keep their tags in the stream. One with unreadable letters is as good as none."""
+    return next((v for tags in places for k, v in tags.items()
+                 if k.lower() == name and v.strip() and not re.search('[\ud800-\udfff\ufffd]', v)), '')
 
 
 def analyze(path):
@@ -162,6 +172,7 @@ def analyze(path):
         av.logging.set_level(av.logging.PANIC)
         with av.open(path) as c:
             s = c.streams.audio[0]
+            r['search'] = search_name(path, *(_tag(t, c.metadata, s.metadata) for t in ('artist', 'title')))
             cc = s.codec_context
             sr, codec = cc.sample_rate, cc.name.replace('float', '')
             lossless = codec.startswith('pcm') or codec in ('flac', 'alac')
@@ -226,11 +237,8 @@ def scan(paths, stop=None):
 
 
 def write_csv(path, rows):
-    fields = ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason']
-    if any('playlists' in r for r in rows):
-        fields.append('playlists')
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, fields, extrasaction='ignore')
+        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
         w.writeheader()
         w.writerows(rows)
 

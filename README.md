@@ -14,7 +14,8 @@ For downloads that aren't in rekordbox yet, press **Choose a folder** or drop a 
 
 Click a track to see where its sound stops, play it, or show it in its folder.
 Click a column title to sort by name, date added or real quality; click again to reverse. Search looks in the names.
-**Save list** saves what is on screen, in the same order.
+**Save list** saves the tracks on screen to a text file and opens it. There is one track per line, like `Artist - Title`, ready to copy into a search.
+The names come from the tags in the file. Without tags they come from the file name, so check those lines before you search.
 
 To get a list of the tracks worth replacing, click a playlist (or stay on **Whole library**), choose for example **Below 320k** next to the search box and press **Save list**.
 It goes by how good a track really is: a fake WAV that is as good as a 320k MP3 isn't in the list, and an honest 128k MP3 is.
@@ -46,6 +47,7 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 ## Code
 
 - `realquality.py` - the analysis and command line
+- `names.py` - turns tags and file names into the lines of a saved list
 - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
 - `app.py`, `ui.html` - the window
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)
