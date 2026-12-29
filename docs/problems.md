@@ -27,6 +27,20 @@ rekordbox knows these, but the file isn't where it was. If they are on an extern
 
 The file is damaged or isn't really audio. Click it to see why, and try to play it. If it doesn't play, download it again.
 
+## Soulseek closed the connection, and it waits
+
+This can happen when Soulseek blocks you for a while, or when your internet is gone. DJ Helper waits for 35 minutes and goes on by itself. The bar says at what time. If it's lost again right away, it waits 70 minutes, and after that it gives up. Closing the app doesn't make the wait shorter. Don't log in with another program in the meantime, because that can make a block longer.
+
+## The account was logged in somewhere else
+
+An account can only be logged in once at a time. Close the other program, like SoulseekQt, or use a second account: click your name below the tracks, press **Log out**, then **Find better versions**.
+
+## Already searched for today
+
+DJ Helper sends the same search only once in 24 hours, and forgets the answers when you close it. If it was closed in the middle of a track, that one has to wait. The text says until when.
+
 ## Start over with the settings
 
-Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, and the library if you chose one by hand.
+Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, the folder you share, and the library if you chose one by hand.
+
+`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait.

@@ -7,7 +7,7 @@
     color-scheme: dark;
     --bg: #17151c; --panel: #211e28; --line: #34303d;
     --text: #f1ece6; --dim: #a49dae;
-    --sound: #8f86a6; --missing: #ff7d66; --unsure: #f0bd5e;
+    --sound: #8f86a6; --missing: #ff7d66; --unsure: #f0bd5e; --good: #8ccb9b;
     --gap: 28px;
   }
   * { box-sizing: border-box; }
@@ -113,6 +113,34 @@
   .spec em.high b { bottom: auto; top: 6px; }
   .spec .wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
   .actions { display: flex; gap: 8px; margin: 14px 0 0 52px; }
+
+  footer { display: flex; align-items: center; gap: 8px; padding: 10px var(--gap); border-top: 1px solid var(--line); }
+  footer .btn { padding: 6px 14px; }
+  #news { flex: 1; min-width: 0; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .link { color: var(--dim); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--text); }
+  #account { flex: none; max-width: 110px; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @container (max-width: 760px) { footer { padding-inline: 12px; } footer .btn { padding-inline: 8px; font-size: 14px; } #account { max-width: 60px; } #news { font-size: 13px; } }
+  #found { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .saved { display: flex; align-items: center; gap: 16px; padding: 14px var(--gap); border-bottom: 1px solid var(--line); }
+  .saved p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #answers { flex: 1; overflow-y: auto; padding: 8px var(--gap) 24px; scrollbar-gutter: stable; }
+  .answer { display: grid; grid-template-columns: minmax(0, 1fr) 100px 190px; gap: 16px; align-items: center; min-height: 58px; padding: 6px 12px;
+            content-visibility: auto; contain-intrinsic-size: auto 58px; }
+  .answer .actions { margin: 0; justify-content: flex-end; } .answer .btn { padding: 4px 12px; font-size: 14px; }
+  .answer .state { color: var(--dim); } .answer.found .state { color: var(--good); }
+  .answer.fakes .state { color: var(--missing); } .answer.none .state { color: var(--unsure); }
+
+  dialog { width: 460px; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
+  dialog::backdrop { background: #000a; }
+  dialog h2 { font: 600 22px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 10px; }
+  dialog p { font-size: 14px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  dialog #wrong { color: var(--missing); }
+  .both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 14px; }
+  dialog input { display: block; width: 100%; margin-top: 4px; font-size: 15px; }
+  dialog h3 { font: inherit; font-size: 14px; margin: 16px 0 4px; }
+  dialog .actions { margin: 0; align-items: center; flex-wrap: wrap; gap: 8px 16px; } dialog .actions + .actions { margin-top: 20px; justify-content: flex-end; }
+  #share { flex: 1 1 100%; color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
   .empty { padding: 60px 0; text-align: center; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 80vw; padding: 10px 18px;
            border-radius: 6px; background: var(--text); color: #1b1820; overflow-wrap: anywhere; }
@@ -138,7 +166,6 @@
 <section id="results" hidden>
   <header>
     <div><h1 id="headline"></h1><p id="where"></p></div>
-    <button class="btn" data-do="export">Save list</button>
     <button class="btn" data-do="choose">Choose a folder</button>
     <button class="btn main" data-do="library">Check my library</button>
   </header>
@@ -148,7 +175,7 @@
     <div id="lists"></div>
   </aside>
   <div class="tracks">
-  <nav>
+  <nav id="choices">
     <div role="tablist" id="tabs"></div>
     <div class="pick">
       <input id="search" type="search" placeholder="Search by name" aria-label="Search by name" spellcheck="false" autocomplete="off">
@@ -172,9 +199,40 @@
     </div>
     <div id="rows"></div>
   </div>
+  <div id="found" hidden>
+    <div class="saved"><p id="folder"></p><button class="btn" data-do="folder">Open folder</button></div>
+    <div id="answers"></div>
+  </div>
+  <footer>
+    <button id="account" class="link" data-do="account" hidden></button>
+    <span id="news"></span>
+    <button id="see" class="btn" data-do="see" hidden></button>
+    <button id="save" class="btn" data-do="export">Save list</button>
+    <button id="better" class="btn" data-do="better">Find better versions</button>
+    <button id="halt" class="btn" data-do="halt" hidden>Stop</button>
+  </footer>
   </div>
   </div>
 </section>
+<dialog id="login" aria-labelledby="loginTitle">
+  <form id="loginForm" autocomplete="off">
+    <h2 id="loginTitle"></h2>
+    <p id="wrong" role="alert"></p>
+    <div class="new">
+      <p>Use a second account, because an account can only be logged in once at a time. A new name works too: Soulseek makes the account the first time you log in.</p>
+      <div class="both">
+        <label>Name <input id="user" required spellcheck="false" autocomplete="off"></label>
+        <label>Password <input id="password" type="password" required autocomplete="off"></label>
+      </div>
+    </div>
+    <h3>Folder to share</h3>
+    <p>Others can download what is in this folder, and nothing else. Many people refuse those who share nothing.<span id="later"> A change counts from the next start.</span></p>
+    <div class="actions"><span id="share"></span>
+      <button type="button" class="btn" id="pickShare">Choose folder</button><button type="button" class="link" id="unshare">Share nothing</button></div>
+    <div class="actions"><button type="button" class="btn" id="logout">Log out</button><button type="button" class="btn" id="cancel"></button>
+      <button class="btn main new" id="enter">Log in and start</button></div>
+  </form>
+</dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -190,6 +248,10 @@ let all = [], tab = 'FAKE', timer = 0, folder = '', sort = 'cutoff', dir = 1;
 let whole = {}, playlists = [], at = whole;       // at: the playlist, folder or whole scan that is shown
 let below = 0;                                   // the chosen quality, 0 for any
 let players = [], player = '';                   // the chosen one, '' for any
+let finding = { state: 'idle' }, asked = [];     // the search on Soulseek, and what it was asked to look for
+let old = false;                                 // whether another list was chosen after it ended
+let lines = [];                                  // its rows on the screen
+const busy = () => ['connecting', 'working', 'pausing'].includes(finding.state);
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -228,7 +290,7 @@ function toast(text) {
 }
 
 function begin() {
-  all = []; at = whole; clearTimeout(timer);
+  all = []; at = whole; clearTimeout(timer); results(false);
   $('count').textContent = 'Looking for tracks'; $('soFar').textContent = '\u00a0'; $('fill').style.width = 0;
   show('scanning'); poll();
 }
@@ -266,13 +328,15 @@ function sidebar() {
     const b = el('button', 'list' + (p.folder ? ' folder' : ''));
     b.append(el('span', '', p.name || 'Whole library'), el('b'), el('b', 'CHECK'));
     b.style.paddingLeft = 12 + 14 * (p.depth || 0) + 'px';
-    b.onclick = () => { at = p; render(); };
+    b.onclick = () => choose(p);
     p.button = b;
     return b;
   }));
   $('lists').scrollTop = 0;
   numbers();
 }
+
+function choose(p) { at = p; old = true; results(false); render(); }
 
 function numbers() {                             // needed after every change of tab, below or player
   const everything = [whole, ...playlists], plays = tab === 'PLAY', split = plays || ['FAKE', 'CHECK', 'OK'].includes(tab);
@@ -339,6 +403,7 @@ function render() {
   $('rows').replaceChildren(...(rows.length ? rows.map(r => r.box ??= item(r))
     : [el('p', 'empty', !searching ? 'Nothing here.' : TABS.some(([v]) => count(hits, v)) ? 'No matches here. Try the other tabs.' : `No track${limit()} matches "${searching}".`)]));
   $('list').scrollTop = 0;
+  bar();
 }
 
 function item(r) {
@@ -383,6 +448,10 @@ function explain(r) {
   return r.reason;
 }
 
+const playButtons = path => [['Play', 'play'], ['Show in folder', 'reveal']].map(([name, call]) => {
+  const b = el('button', 'btn', name); b.onclick = () => pywebview.api[call](path); return b;
+});
+
 async function toggle(box, row, r) {
   const open = box.classList.toggle('open');
   row.setAttribute('aria-expanded', open);
@@ -392,9 +461,7 @@ async function toggle(box, row, r) {
   refuse(r);
   if (r.playlists) d.append(el('p', '', `In ${r.playlists}`));
   if (r.verdict === 'MISSING') return box.append(d);
-  for (const [name, call] of [['Play', 'play'], ['Show in folder', 'reveal']]) {
-    const b = el('button', 'btn', name); b.onclick = () => pywebview.api[call](r.path); actions.append(b);
-  }
+  actions.append(...playButtons(r.path));
   if (r.verdict === 'ERROR') { actions.style.marginLeft = 0; d.append(actions); return box.append(d); }
   const spec = el('div', 'spec'), wait = el('div', 'wait', 'Drawing the track');
   const top = khz => (1 - khz / 22) * 100 + '%';
@@ -411,7 +478,118 @@ async function toggle(box, row, r) {
   }
 }
 
+const STATES = { waiting: 'Waiting', looking: 'Searching', downloading: 'Downloading', checking: 'Checking', found: 'Found', 'not found': 'Not found', 'only fakes': 'Only fakes' };
+
+function bar() {
+  const s = finding, open = !$('found').hidden, n = `${s.searched} of ${s.total} searched, ${s.found} found`;
+  const last = `Finishing ${plural(s.total - s.done, 'download')}, ${s.found} found`;
+  $('news').textContent = $('news').title = s.state === 'idle' || old && !open && !busy() ? `${plural($('head').hidden ? 0 : $('rows').children.length, 'track')} in this list`
+    : s.text || { connecting: 'Connecting to Soulseek', working: s.searched < s.total ? n + (s.downloading ? `, ${s.downloading} downloading` : '') : last, stopped: `Stopped, ${s.found} found`, done: `${s.found} of ${s.total} found` }[s.state];
+  $('better').hidden = busy() || open; $('halt').hidden = !busy(); $('save').hidden = open;
+  $('see').hidden = !s.total; $('see').textContent = open ? 'Back to the list' : 'See results';
+}
+
+function results(open) {                         // or the list
+  $('found').hidden = !open; $('choices').hidden = $('list').hidden = open;
+  bar();
+}
+
+async function follow() {
+  const before = busy();
+  finding = await pywebview.api.finding(!$('found').hidden);
+  if (finding.tracks.length) draw(finding.tracks);
+  $('folder').textContent = `The new files are in ${finding.folder}`;
+  bar();
+  if (before && finding.state === 'login') login(finding.text);
+  clearTimeout(follow.t);
+  if (busy()) follow.t = setTimeout(follow, 1000);
+}
+
+function draw(tracks) {                          // only changes what is different, so nothing jumps
+  if (tracks.length !== lines.length || tracks.some((t, i) => t.path !== lines[i].path)) {
+    lines = tracks.map(t => {
+      const box = el('div', 'answer'), what = el('div'), name = el('div', 'name', t.search), text = el('div', 'sub');
+      const state = el('div', 'state'), actions = el('div', 'actions');
+      name.title = t.path;
+      what.append(name, text); box.append(what, state, actions);
+      return { path: t.path, box, text, state, actions };
+    });
+    $('answers').replaceChildren(...lines.map(a => a.box));
+  }
+  tracks.forEach((t, i) => {
+    const a = lines[i], now = `${t.state} ${t.text} ${t.new}`;
+    if (a.now === now) return;
+    a.now = now;
+    a.box.className = 'answer ' + ({ found: 'found', 'not found': 'none', 'only fakes': 'fakes' }[t.state] || '');
+    const state = STATES[t.state], text = t.text === state ? '' : t.text;
+    a.state.textContent = state; a.text.textContent = a.text.title = text;
+    a.actions.replaceChildren(...t.new ? playButtons(t.new) : []);
+  });
+}
+
+async function look() {
+  const problem = await pywebview.api.find(...asked);
+  if (problem === 'nothing') return toast('These tracks are fine already.');
+  if (problem === 'login') return login('');
+  finding = { state: 'connecting' }; old = false;
+  await follow();
+}
+
+async function login(wrong) {                    // the same window for logging in, and for what is there after that
+  const { name, share } = await account(), inside = name && !wrong;
+  $('loginTitle').textContent = inside ? `Logged in as ${name}` : 'Log in to Soulseek';
+  $('wrong').textContent = wrong; $('wrong').hidden = !wrong;
+  document.querySelectorAll('#login .new').forEach(e => e.hidden = inside);
+  $('user').value = name; $('password').value = '';
+  $('share').textContent = share || 'Nothing is shared'; $('unshare').hidden = !share;
+  $('later').hidden = !busy(); $('logout').hidden = !inside; $('cancel').textContent = inside ? 'Close' : 'Cancel';
+  if (!$('login').open) $('login').showModal();
+  if (!inside) $(name ? 'password' : 'user').focus();
+}
+
+async function account() {
+  const a = await pywebview.api.account();
+  $('account').textContent = a.name; $('account').title = `Soulseek: ${a.name}`; $('account').hidden = !a.name;
+  return a;
+}
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const typed = $('password').value; $('password').value = '';
+  const wrong = await pywebview.api.log_in($('user').value, typed);
+  if (wrong) { $('wrong').textContent = wrong; $('wrong').hidden = false; return; }
+  $('login').close(); account(); look();
+};
+$('login').onclose = () => $('password').value = '';
+$('cancel').onclick = () => $('login').close();
+$('logout').onclick = async () => {
+  $('logout').disabled = true;
+  await pywebview.api.log_out();
+  $('logout').disabled = false; $('login').close(); account();
+  if (finding.total) follow();
+};
+async function sharing(change) {                 // what is typed stays
+  await change();
+  const { share } = await account();
+  $('share').textContent = share || 'Nothing is shared'; $('unshare').hidden = !share;
+}
+$('pickShare').onclick = () => sharing(pywebview.api.choose_share);
+$('unshare').onclick = () => sharing(pywebview.api.share_nothing);
+
 const actions = {
+  better: () => {
+    const rows = shown(); if (!rows.length) return toast('There is nothing in this list to look for.');
+    asked = [rows.map(r => r.path), tab === 'PLAY' ? 0 : below, player, tab === 'PLAY'];
+    return finding.state === 'login' ? login(finding.text) : look();
+  },
+  halt: async () => {
+    $('halt').disabled = true; $('halt').textContent = 'Stopping';
+    await pywebview.api.stop_finding(); await follow();
+    $('halt').disabled = false; $('halt').textContent = 'Stop';
+  },
+  see: () => { results($('found').hidden); if (!$('found').hidden) follow(); },
+  folder: () => pywebview.api.open_new_files(),
+  account: () => login(''),
   library: async () => { await pywebview.api.library(); begin(); },
   other: async () => {
     const problem = await pywebview.api.choose_library();
@@ -445,7 +623,7 @@ $('player').onchange = () => {
   all.forEach(refuse); numbers(); render();
 };
 $('find').oninput = narrow;
-$('find').onkeydown = e => { const first = lookup()[0]; if (e.key === 'Enter' && $('find').value.trim() && first) { at = first; render(); } };
+$('find').onkeydown = e => { const first = lookup()[0]; if (e.key === 'Enter' && $('find').value.trim() && first) choose(first); };
 addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyF' && !$('results').hidden) { e.preventDefault(); $('search').select(); } });
 async function showLibrary() {                     // without rekordbox on this PC, folders are the main way in
   const { path, chosen } = await pywebview.api.which_library();
@@ -462,6 +640,7 @@ addEventListener('pywebviewready', async () => {
   if (!$('below').value) $('below').value = 0;   // nothing remembered yet
   below = +$('below').value;
   await showLibrary();
+  account();
   if ((await pywebview.api.status(0)).state !== 'idle') begin();
 });
 </script>

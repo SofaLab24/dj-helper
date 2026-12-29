@@ -158,9 +158,9 @@ def should_reach(lossless, kbps):
 
 def result(path, verdict, reason=''):
     """level 0: nobody knows what it is worth. search: what to search for to download it again.
-    problems: why some players won't play it"""
+    problems: why some players won't play it. seconds 0: nobody knows how long it is"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path), problems=[])
+                search=search_name(path), problems=[], seconds=0)
 
 
 def _tag(name, *places):
@@ -218,7 +218,7 @@ def analyze(path):
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
             r['expected'] = should_reach(lossless, kbps)
             r['problems'] = problems(*_facts(path, c.format.name, cc, codec))
-            duration = (c.duration or 0) / 1e6
+            r['seconds'] = duration = (c.duration or 0) / 1e6
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []
                 for i in range(SPOTS):
@@ -240,7 +240,7 @@ def analyze(path):
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
         r['level'] = level(lossless, kbps, codec, r['verdict'], r['cutoff'])
     except Exception as e:
-        r.update(reason=f"This file could not be read ({getattr(e, 'strerror', None) or e})", problems=[])
+        r.update(reason=f"This file could not be read ({getattr(e, 'strerror', None) or e})", problems=[], seconds=0)
     return r
 
 

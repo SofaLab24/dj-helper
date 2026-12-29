@@ -81,7 +81,10 @@ that would change files needs the owner's yes first.
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The only thing the app writes is `%APPDATA%\DJ Helper\settings.json`.
+- The app writes `settings.json` and `soulseek.json` in `%APPDATA%\DJ Helper`, the Soulseek login in
+  the Windows Credential Manager, and new files in `Downloads\DJ Helper`. Nothing else.
+- Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.
+- Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.
 - The scan runs in several processes. In the .exe that only works because
   `freeze_support()` is the first thing `app.py` does.
