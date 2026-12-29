@@ -70,7 +70,3 @@ class SearchName(unittest.TestCase):
         self.files(('01', '01'), ('[1487168740]', '[1487168740]'), ('(Official Video)', '(Official Video)'), ('-', '-'))
         self.lines(('x.mp3', 'Orbital', 'Chime\r\nlive\0', 'Orbital - Chime live'),
                    ('x.mp3', 'Orbital', '(Audio)', 'Orbital - (Audio)'))
-
-
-if __name__ == '__main__':
-    unittest.main()

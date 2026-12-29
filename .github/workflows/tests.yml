@@ -1,6 +1,8 @@
 name: Tests
 
-on: push
+on:
+  push:
+    paths: [src/**, tests/**, requirements.txt, .github/workflows/tests.yml]
 
 permissions:
   contents: read
