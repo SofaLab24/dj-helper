@@ -22,7 +22,7 @@ BAND = 250                  # Hz per analysis band
 SPOTS, SPOT_SEC = 16, 3.0   # parts of the track that get sampled
 NO_WALL = 22.05
 
-FAKE, CHECK, OK, ERROR = 'FAKE', 'CHECK', 'OK', 'ERROR'
+FAKE, CHECK, OK, ERROR, MISSING = 'FAKE', 'CHECK', 'OK', 'ERROR', 'MISSING'
 ORDER = {FAKE: 0, CHECK: 1, ERROR: 2, OK: 3}
 
 
@@ -140,8 +140,12 @@ def should_reach(lossless, kbps):
     return next((k for b, k in ((300, 20.0), (240, 19.5), (180, 18.7), (150, 17.2)) if kbps >= b), 16.0)
 
 
+def result(path, verdict, reason=''):
+    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', reason=reason)
+
+
 def analyze(path):
-    r = dict(path=path, verdict=ERROR, claims='', cutoff=0.0, expected=0.0, looks='', reason='')
+    r = result(path, ERROR)
     try:
         av.logging.set_level(av.logging.PANIC)
         with av.open(path) as c:
@@ -205,12 +209,15 @@ def scan(paths, stop=None):
                 with ProcessPoolExecutor(1) as pool:
                     yield pool.submit(analyze, p).result()
             except BrokenProcessPool:
-                yield dict(path=p, verdict=ERROR, claims='', cutoff=0.0, expected=0.0, looks='', reason='Corrupt file: crashed the decoder')
+                yield result(p, ERROR, 'Corrupt file: crashed the decoder')
 
 
 def write_csv(path, rows):
+    fields = ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason']
+    if any('playlists' in r for r in rows):
+        fields.append('playlists')
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
+        w = csv.DictWriter(f, fields, extrasaction='ignore')
         w.writeheader()
         w.writerows(rows)
 

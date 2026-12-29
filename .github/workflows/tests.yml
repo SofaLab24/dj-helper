@@ -16,4 +16,4 @@ jobs:
           python-version: '3.13'
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python test_realquality.py
+      - run: python -m unittest

@@ -26,7 +26,11 @@
   .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 12px; text-align: center; padding: var(--gap); }
   .center .btn { margin-top: 16px; }
-  #start .main { padding: 12px 28px; font-size: 16px; }
+  #start .btn { padding: 12px 28px; font-size: 16px; }
+  #start .btn + .btn { margin-top: 0; }
+  #start p { max-width: 640px; }
+  #other { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+  #other:hover { color: var(--text); }
   .progress { width: min(420px, 80vw); height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 12px; }
   .progress i { display: block; height: 100%; width: 0; background: var(--text); transition: width .25s linear; }
   #count, .khz, .tab b { font-variant-numeric: tabular-nums; }
@@ -35,9 +39,21 @@
   header { display: flex; align-items: flex-start; gap: 10px; padding: 24px var(--gap) 18px; }
   header div { flex: 1; min-width: 0; }
   #where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  nav { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding: 0 var(--gap); border-bottom: 1px solid var(--line); }
-  #tabs { display: flex; gap: 22px; }
-  #search { font: inherit; color: inherit; width: 240px; margin-bottom: 8px; padding: 6px 12px; border-radius: 6px;
+  .body { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
+  #side { flex: none; width: 270px; overflow-y: auto; padding: 10px 10px 24px 16px; border-right: 1px solid var(--line); }
+  .list { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 24px 24px; gap: 6px; padding: 5px 10px 5px 12px;
+          border-radius: 6px; text-align: left; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .list:hover { background: var(--panel); }
+  .list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list.bad span, .list[aria-current=true] { color: var(--text); }
+  .list[aria-current=true] { background: #2c2836; }
+  .list.folder span { font-weight: 600; }
+  .list b { font-weight: 600; text-align: right; }
+  .list .FAKE, .tab .FAKE { color: var(--missing); } .list .CHECK, .tab .CHECK { color: var(--unsure); }
+  .tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+  nav { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--line); }
+  #tabs { display: flex; gap: 22px; white-space: nowrap; }
+  #search { font: inherit; color: inherit; width: 240px; min-width: 100px; margin-bottom: 8px; padding: 6px 12px; border-radius: 6px;
             background: var(--panel); border: 1px solid var(--line); }
   #search::placeholder { color: var(--dim); }
   .tab { padding: 8px 0 10px; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -67,6 +83,10 @@
   .track i { position: absolute; inset: 0 auto 0 0; background: var(--sound); }
   .track u { position: absolute; top: 0; bottom: 0;
              background: repeating-linear-gradient(115deg, var(--miss) 0 3px, transparent 3px 6px); }
+  @container (max-width: 760px) {                 /* narrow: the date goes first */
+    .grid { grid-template-columns: minmax(0, 1fr) 130px 170px 10px; }
+    .date, [data-sort=date] { display: none; }
+  }
   .date { color: var(--dim); font-size: 13px; white-space: nowrap; }
   .khz { width: 54px; font-size: 13px; text-align: right; }
   .FAKE { --miss: var(--missing); } .CHECK { --miss: var(--unsure); } .OK, .ERROR { --miss: transparent; }
@@ -91,8 +111,10 @@
 <section id="start" class="center">
   <h1>DJ Helper</h1>
   <p>Finds tracks that claim better quality than they really have.</p>
-  <button class="btn main" data-do="choose">Choose a folder</button>
-  <p id="startNote">Subfolders are included. Your files are never changed.</p>
+  <button class="btn main" data-do="library">Check my rekordbox library</button>
+  <button class="btn" data-do="choose">Choose a folder</button>
+  <p id="startNote">Your tracks and your rekordbox library are never changed.</p>
+  <button id="other" data-do="other"></button>
 </section>
 
 <section id="scanning" class="center" hidden>
@@ -106,8 +128,12 @@
   <header>
     <div><h1 id="headline"></h1><p id="where"></p></div>
     <button class="btn" data-do="export">Save list</button>
-    <button class="btn main" data-do="choose">Scan another folder</button>
+    <button class="btn" data-do="choose">Choose a folder</button>
+    <button class="btn main" data-do="library">Check my library</button>
   </header>
+  <div class="body">
+  <aside id="side" aria-label="Playlists"></aside>
+  <div class="tracks">
   <nav>
     <div role="tablist" id="tabs"></div>
     <input id="search" type="search" placeholder="Search by name" aria-label="Search by name" spellcheck="false" autocomplete="off">
@@ -121,6 +147,8 @@
     </div>
     <div id="rows"></div>
   </div>
+  </div>
+  </div>
 </section>
 <div id="toast" role="status" hidden></div>
 
@@ -128,12 +156,13 @@
 const $ = id => document.getElementById(id);
 const LOW = 10, HIGH = 22;                       // the bar shows 10-22 kHz, where fakes differ
 const pos = khz => Math.max(0, Math.min(100, (khz - LOW) / (HIGH - LOW) * 100));
-const TABS = [['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['ERROR', "Couldn't read"]];
+const TABS = [['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['MISSING', 'Missing'], ['ERROR', "Couldn't read"]];
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const byName = (a, b) => letters.compare(a.trim(), b.trim());
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const minute = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' });
 let all = [], tab = 'FAKE', timer = 0, folder = '', sort = 'cutoff', dir = 1;
+let whole = {}, playlists = [], at = whole;       // at: the playlist, folder or whole scan that is shown
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -142,7 +171,8 @@ function el(tag, cls, text) {                    // text only: file names are ne
   return e;
 }
 const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s !== id);
-const of = v => all.filter(r => r.verdict === v);
+const inside = p => p === whole ? all : all.filter(r => r.lists.some(i => p.holds.includes(i)));
+const count = (rows, v) => rows.filter(r => r.verdict === v).length;
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -152,7 +182,7 @@ function toast(text) {
 }
 
 function begin() {
-  all = []; clearTimeout(timer);
+  all = []; at = whole; clearTimeout(timer);
   $('count').textContent = 'Looking for tracks'; $('soFar').textContent = '\u00a0'; $('fill').style.width = 0;
   show('scanning'); poll();
 }
@@ -162,7 +192,7 @@ async function poll() {
   all.push(...s.results); folder = s.folder;
   if (s.total) {
     $('count').textContent = `${all.length} of ${s.total}`;
-    $('soFar').textContent = `${of('FAKE').length} fake so far`;
+    $('soFar').textContent = `${count(all, 'FAKE')} fake so far`;
     $('fill').style.width = all.length / s.total * 100 + '%';
   }
   if (s.state === 'done') finish(s); else timer = setTimeout(poll, 200);
@@ -170,22 +200,34 @@ async function poll() {
 
 function finish(s) {
   if (!all.length) {
-    $('startNote').textContent = s.error ? `Scan failed: ${s.error}` : s.stopped ? 'Scan stopped.' : `No audio files in ${folder}`;
+    $('startNote').textContent = s.error ? s.error : s.stopped ? 'Scan stopped.' : `No audio files in ${folder}`;
     return show('start');
   }
-  const n = of('FAKE').length;
-  $('headline').textContent = n ? plural(n, 'fake track') : 'No fakes found';
-  $('where').textContent = (all.length < s.total ? `Stopped after ${all.length} of ${s.total}` : `${plural(all.length, 'track')} scanned`) + ` in ${folder}`;
-  $('where').title = folder;
+  whole.text = (all.length < s.total ? `Stopped after ${all.length} of ${s.total}` : `${plural(all.length, 'track')} checked`) + ` in ${folder}`;
   if (s.error) toast(`Scan ended early: ${s.error}`);
-  tab = n ? 'FAKE' : of('CHECK').length ? 'CHECK' : 'OK';
+  tab = ['FAKE', 'CHECK'].find(v => count(all, v)) || 'OK';
   $('search').value = '';
-  render(); show('results');
+  playlists = s.playlists; sidebar(); render(); show('results');
+}
+
+function sidebar() {
+  $('side').hidden = !playlists.length;
+  $('side').replaceChildren(...[whole, ...playlists].map(p => {
+    const rows = inside(p), fake = count(rows, 'FAKE'), unsure = count(rows, 'CHECK');
+    const b = el('button', 'list' + (p.folder ? ' folder' : '') + (fake + unsure ? ' bad' : ''));
+    b.append(el('span', '', p.name || 'Whole library'), el('b', 'FAKE', fake || ''), el('b', 'CHECK', unsure || ''));
+    b.style.paddingLeft = 12 + 14 * (p.depth || 0) + 'px';
+    b.title = `${p.full || 'Whole library'}\n${plural(rows.length, 'track')}, ${fake} fake, ${unsure} not sure`;
+    b.onclick = () => { at = p; render(); };
+    p.button = b;
+    return b;
+  }));
+  $('side').scrollTop = 0;
 }
 
 function found() {                               // every word, in any order, in the file or folder name
   const words = plain($('search').value).split(/\s+/);
-  return all.filter(r => { r.text ??= plain(`${r.folder} ${r.name}`); return words.every(w => r.text.includes(w)); });
+  return inside(at).filter(r => { r.text ??= plain(`${r.folder || ''} ${r.name}`); return words.every(w => r.text.includes(w)); });
 }
 
 function shown() {
@@ -194,10 +236,13 @@ function shown() {
 }
 
 function render() {
-  const hits = found(), rows = shown(), searching = $('search').value.trim();
-  $('tabs').replaceChildren(...TABS.filter(([v]) => v !== 'ERROR' || of(v).length).map(([v, name]) => {
+  const hits = found(), rows = shown(), searching = $('search').value.trim(), tracks = inside(at), fakes = count(tracks, 'FAKE');
+  $('headline').textContent = fakes ? plural(fakes, 'fake track') : 'No fakes found';
+  $('where').textContent = $('where').title = at === whole ? whole.text : `${plural(tracks.length, 'track')} in ${at.full}`;
+  for (const p of [whole, ...playlists]) p.button.setAttribute('aria-current', p === at);
+  $('tabs').replaceChildren(...TABS.filter(([v]) => !['MISSING', 'ERROR'].includes(v) || count(all, v)).map(([v, name]) => {
     const b = el('button', 'tab', name + ' ');
-    b.append(el('b', '', hits.filter(r => r.verdict === v).length));
+    b.append(el('b', count(hits, v) ? v : '', count(hits, v)));
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v === tab);
     b.onclick = () => { tab = v; render(); };
     return b;
@@ -215,10 +260,11 @@ function item(r) {
   const box = el('div', 'item ' + r.verdict), row = el('button', 'row grid');
   const what = el('div'), date = el('div', 'date', r.date ? day.format(r.date * 1000) : ''), really = el('div'), bar = el('div', 'bar'), track = el('div', 'track');
   what.append(el('div', 'name', r.name));
-  if (r.folder) what.append(el('div', 'sub', r.folder));
+  const sub = r.lists ? r.lists.map(i => playlists.find(p => p.id === i).name).join(', ') || 'Not in a playlist' : r.folder;
+  if (sub) what.append(el('div', 'sub', sub));
   what.title = r.path;
   if (r.date) date.title = `Added ${minute.format(r.date * 1000)}`;
-  really.append(el('div', '', r.looks || '?'), el('div', 'sub', r.claims && `claims ${r.claims}`));
+  really.append(el('div', '', r.looks || (r.verdict === 'MISSING' ? 'Gone' : '?')), el('div', 'sub', r.claims && `claims ${r.claims}`));
   if (r.cutoff) {
     const has = el('i'), miss = el('u');
     has.style.width = pos(r.cutoff) + '%';
@@ -248,6 +294,8 @@ async function toggle(box, row, r) {
   if (!open) return box.lastChild.remove();
   const d = el('div', 'detail'), actions = el('div', 'actions');
   d.append(el('p', '', explain(r)));
+  if (r.playlists) d.append(el('p', '', `In ${r.playlists}`));
+  if (r.verdict === 'MISSING') return box.append(d);
   for (const [name, call] of [['Play', 'play'], ['Show in folder', 'reveal']]) {
     const b = el('button', 'btn', name); b.onclick = () => pywebview.api[call](r.path); actions.append(b);
   }
@@ -268,6 +316,12 @@ async function toggle(box, row, r) {
 }
 
 const actions = {
+  library: async () => { await pywebview.api.library(); begin(); },
+  other: async () => {
+    const problem = await pywebview.api.choose_library();
+    if (problem) $('startNote').textContent = problem;
+    else if (problem === '') { await showLibrary(); actions.library(); }
+  },
   choose: async () => { if (await pywebview.api.choose()) begin(); },
   cancel: () => pywebview.api.cancel(),
   export: async () => {                          // saves what is on screen, in the same order
@@ -283,6 +337,15 @@ document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
 for (const k of [12, 16, 20]) { const t = el('span', '', k); t.style.left = pos(k) + '%'; $('scale').append(t); }
 $('search').oninput = render;
 addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyF' && !$('results').hidden) { e.preventDefault(); $('search').select(); } });
-addEventListener('pywebviewready', async () => { if ((await pywebview.api.status(0)).state !== 'idle') begin(); });
+async function showLibrary() {                     // without rekordbox on this PC, folders are the main way in
+  const { path, chosen } = await pywebview.api.which_library();
+  document.querySelectorAll('[data-do=library]').forEach(b => b.hidden = !path);
+  document.querySelectorAll('[data-do=choose]').forEach(b => b.classList.toggle('main', !path));
+  $('other').textContent = chosen ? `Using ${path}. Change it` : path ? 'Use another rekordbox library' : 'Find my rekordbox library';
+}
+addEventListener('pywebviewready', async () => {
+  await showLibrary();
+  if ((await pywebview.api.status(0)).state !== 'idle') begin();
+});
 </script>
 </html>
