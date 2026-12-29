@@ -197,6 +197,8 @@ function el(tag, cls, text) {                    // text only: file names are ne
   if (text != null) e.textContent = text;
   return e;
 }
+let saved = Promise.resolve();                   // one at a time: two at once can break the settings file
+function remember(name, value) { const save = () => pywebview.api.remember(name, value); saved = saved.then(save, save); }
 const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s !== id);
 const inside = p => all.filter(r => r.homes.includes(p));
 const poor = r => !below || r.level < below;     // level 0 is unknown, so those always stay
@@ -434,12 +436,12 @@ document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
 for (const k of [12, 16, 20]) { const t = el('span', '', k); t.style.left = pos(k) + '%'; $('scale').append(t); }
 $('search').oninput = render;
 $('below').onchange = () => {
-  below = +$('below').value; pywebview.api.remember('below', below);
+  below = +$('below').value; remember('below', below);
   if (below) tab = 'ALL';
   numbers(); render();
 };
 $('player').onchange = () => {
-  player = $('player').value; pywebview.api.remember('player', player);
+  player = $('player').value; remember('player', player);
   all.forEach(refuse); numbers(); render();
 };
 $('find').oninput = narrow;
