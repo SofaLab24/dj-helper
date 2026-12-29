@@ -38,7 +38,7 @@ jobs:
         run: call build.bat
 
       - name: Run the tests
-        run: .venv\Scripts\python test_realquality.py
+        run: .venv\Scripts\python -m unittest
 
       - name: Open the .exe once
         run: |

@@ -1,19 +1,29 @@
 # DJ Helper
 
-Finds tracks whose real quality is lower than the file claims, e.g. a YouTube rip saved as MP3 320.
-Files are only read, never changed.
+Finds tracks whose real quality is lower than the file claims, e.g. a YouTube rip saved as MP3 320, and shows which of
+your rekordbox playlists they are in. Your tracks and your rekordbox library are only read, never changed.
 
-**Use it:** download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest), open it and choose a folder,
-or drop a folder on the .exe. Nothing else needs installing on Windows 11. If Windows says it protected your PC,
-click **More info > Run anyway**. It says that about every small program without a paid certificate.
+**Use it:** download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest), open it and press **Check my rekordbox library**.
+The playlists are on the left, with the number of fake and not sure tracks in each. Click one to see its tracks.
+For downloads that aren't in rekordbox yet, press **Choose a folder** or drop a folder on the .exe.
 
 - **Fake** - replace it.
 - **Not sure** - suspicious but not certain. Look and listen first.
 - **Fine** - nothing suspicious found.
+- **Missing** - rekordbox knows this track, but the file is gone.
 
 Click a track to see where its sound stops, play it, or show it in its folder.
-Click a column title to sort by name, date added or real quality; click again to reverse. Search looks in file and folder names.
+Click a column title to sort by name, date added or real quality; click again to reverse. Search looks in the names.
 **Save list** saves what is on screen, in the same order.
+
+## What it needs
+
+Windows 11, and rekordbox 6 or 7 for the playlists. Nothing else needs installing.
+
+- Windows may say it protected your PC. Click **More info > Run anyway**. It does that with small programs it hasn't seen often.
+- The app finds the rekordbox library by itself, also if you moved it. If it doesn't, choose the `master.db` file at the bottom of the start screen.
+- An update of rekordbox can change how it saves the library. The app then says that it can't read it, and folders still work.
+- Intelligent playlists aren't shown, because rekordbox only saves their rules.
 
 Command line: `.venv\Scripts\python realquality.py "D:\Music" --csv report.csv`
 
@@ -32,9 +42,10 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 ## Code
 
 - `realquality.py` - the analysis and command line
+- `rekordbox.py` - reads the playlists from a copy of the rekordbox library
 - `app.py`, `ui.html` - the window
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)
-- `test_realquality.py` - tests: `.venv\Scripts\python test_realquality.py`
+- `test_*.py` - tests: `.venv\Scripts\python -m unittest`
 - `.github/workflows/` - runs the tests on every push, and builds the releases
 - `.githooks/` - stops pushes straight to `main`. Turn it on once per clone: `git config core.hooksPath .githooks`
 - `CLAUDE.md` and `.claude/` - instructions for Claude

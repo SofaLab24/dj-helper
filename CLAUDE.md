@@ -1,7 +1,8 @@
 # Working on this repo
 
-A small Windows app for a DJ. Today it finds tracks that are worse than their file claims,
-and it is growing into a general helper for a DJ library. `README.md` says how to use it
+A small Windows app for a DJ. It finds tracks that are worse than their file claims and
+shows which rekordbox playlists they are in. The rekordbox library is the main way in,
+folders come second. It is growing into a general helper for a DJ library. `README.md` says how to use it
 and how it works. The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task
 board and the only list of what is left to do.
 
@@ -53,8 +54,8 @@ that would change files needs the owner's yes first.
 
 ## Testing
 
-- `.venv\Scripts\python test_realquality.py` takes a few seconds. The tests make their own
-  audio, so no real music goes into the repo.
+- `.venv\Scripts\python -m unittest` takes a few seconds. The tests make their own audio and
+  their own rekordbox library, so nothing of the owner's goes into the repo.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict. On 29 December 2026 `Documents\Soulseek Downloads\complete` had
   698 tracks: 40 fake, 14 not sure, 644 fine.
@@ -71,6 +72,10 @@ that would change files needs the owner's yes first.
   finds it by that path, so leave it.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
   through `_frames` in `realquality.py`, which skips them.
+- rekordbox's database is only ever read through `rekordbox.py`, which works on a copy. The
+  key in there is the same for every rekordbox. If an update changes it, look at how
+  `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
+- The only thing the app writes is `%APPDATA%\DJ Helper\settings.json`.
 - File names come from strangers. They go into the page as text, never as HTML.
 - The scan runs in several processes. In the .exe that only works because
   `freeze_support()` is the first thing `app.py` does.

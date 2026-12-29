@@ -1,5 +1,7 @@
-"""The window: pick a folder, scan it, show what is fake. The page itself is ui.html."""
+"""The window: check the rekordbox library or a folder and show what is fake. The page itself is ui.html."""
 import base64
+import itertools
+import json
 import multiprocessing
 import os
 import struct
@@ -11,8 +13,10 @@ import zlib
 import webview
 
 import realquality as q
+import rekordbox
 
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'DJ Helper', 'settings.json')
 
 
 def png(img):
@@ -23,6 +27,21 @@ def png(img):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
             + chunk(b'IDAT', zlib.compress(rows, 3)) + chunk(b'IEND', b''))
+
+
+def load_settings():
+    try:
+        with open(SETTINGS, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(**changes):
+    changed = {**load_settings(), **changes}
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+    with open(SETTINGS, 'w', encoding='utf-8') as f:
+        json.dump(changed, f)
 
 
 def added(path):
@@ -43,7 +62,7 @@ class Api:
         self._reset('')
 
     def _reset(self, folder):
-        self._folder, self._results, self._paths = folder, [], set()
+        self._folder, self._results, self._paths, self._playlists = folder, [], set(), []
         self._total, self._state, self._error = 0, 'scanning' if folder else 'idle', ''
 
     def choose(self):
@@ -51,22 +70,57 @@ class Api:
         return self.scan(picked[0]) if picked else None
 
     def scan(self, folder):
+        def find():
+            return {p: dict(folder=os.path.dirname(os.path.relpath(p, folder))) for p in q.find_audio(folder)}, []
+        return self._start(os.path.normpath(folder), find)
+
+    def which_library(self):
+        """The rekordbox library to use, and whether it was chosen by hand."""
+        chosen = load_settings().get('library')
+        if chosen and os.path.isfile(chosen):
+            return dict(path=chosen, chosen=True)
+        return dict(path=rekordbox.find(), chosen=False)
+
+    def choose_library(self):
+        """-> None if cancelled, otherwise what went wrong, or '' if it can be used"""
+        usual = rekordbox.find()
+        picked = self._window.create_file_dialog(webview.FileDialog.OPEN, directory=os.path.dirname(usual or rekordbox.ROOT),
+                                                 file_types=('rekordbox library (*.db)',))
+        if not picked:
+            return None
+        path = os.path.normpath(picked[0])
+        try:
+            rekordbox.read(path)
+            save_settings(library=None if usual and os.path.normcase(path) == os.path.normcase(usual) else path)
+        except (RuntimeError, OSError) as e:
+            return str(e)
+        return ''
+
+    def library(self):
+        def find():
+            tracks, playlists = rekordbox.read(self.which_library()['path'])
+            names = {p['id']: p['full'] for p in playlists}
+            return {p: dict(lists=ids, playlists=', '.join(names[i] for i in ids)) for p, ids in tracks.items()}, playlists
+        return self._start('your rekordbox library', find)
+
+    def _start(self, folder, find):
+        """find() -> {path: extra facts about that track}, playlists"""
         self._stop.set()
         self._stop = stop = threading.Event()
-        self._reset(os.path.normpath(folder))
+        self._reset(folder)
         results, paths = self._results, self._paths
 
         def work():
             error = ''
             try:
-                found = q.find_audio(folder)
+                found, playlists = find()
                 paths.update(found)
                 if not stop.is_set():
-                    self._total = len(found)
-                for r in q.scan(found, stop):
-                    r['folder'] = os.path.dirname(os.path.relpath(r['path'], folder))
-                    r['name'] = os.path.basename(r['path'])
-                    r['date'] = added(r['path'])
+                    self._total, self._playlists = len(found), playlists
+                here = [p for p in found if os.path.isfile(p)]
+                gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p in found.keys() - here]
+                for r in itertools.chain(gone, q.scan(here, stop)):
+                    r.update(found[r['path']], name=os.path.basename(r['path']), date=added(r['path']))
                     results.append(r)
             except Exception as e:
                 error = str(e)
@@ -81,7 +135,8 @@ class Api:
     def status(self, seen):
         state = self._state             # read before the results, so 'done' never misses any
         return dict(state=state, total=self._total, error=self._error, folder=self._folder,
-                    stopped=self._stop.is_set(), results=self._results[seen:])
+                    stopped=self._stop.is_set(), results=self._results[seen:],
+                    playlists=self._playlists if state == 'done' else [])
 
     def spectrogram(self, path):
         if path not in self._paths:
@@ -117,7 +172,7 @@ def create():
     api = Api()
     with open(os.path.join(HERE, 'ui.html'), encoding='utf-8') as f:
         page = f.read()
-    api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1080, height=780,
+    api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1240, height=820,
                                         min_size=(860, 560), background_color='#17151c')
     api._window.events.closing += lambda: api._stop.set()
     return api
