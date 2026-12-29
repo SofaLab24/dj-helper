@@ -97,6 +97,10 @@ gh issue create --title "..." --label "todo" --body-file body.md
    gh pr checks --watch && gh pr merge --squash --delete-branch
    gh issue edit 9 --remove-label "needs testing" --remove-label "in progress" --add-label done
    ```
+   The tests only run after a push that changes the code, and `gh pr checks` only looks at
+   the last push. If it finds nothing, look at the last run of the branch, which has to be
+   green: `gh run list --branch feature/wont-play-on-cdj --limit 1`. A pull request with
+   nothing but docs has no run at all and can be merged.
 8. **Replaced or no longer wanted:** cross the item out and say why. For a whole
    ticket, switch the label to `rejected` and close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`

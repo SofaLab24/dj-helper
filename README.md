@@ -33,7 +33,7 @@ Windows 11, and rekordbox 6 or 7 for the playlists. Nothing else needs installin
 - An update of rekordbox can change how it saves the library. The app then says that it can't read it, and folders still work.
 - Intelligent playlists aren't shown, because rekordbox only saves their rules.
 
-Command line: `.venv\Scripts\python realquality.py "D:\Music" --csv report.csv`
+Command line: `.venv\Scripts\python src\realquality.py "D:\Music" --csv report.csv`
 
 ## How it works
 
@@ -50,14 +50,15 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 
 ## Code
 
-- `realquality.py` - the analysis and command line
-- `names.py` - turns tags and file names into the lines of a saved list
-- `players.py` - which files each CDJ and XDJ plays
-- `rekordbox.py` - reads the playlists from a copy of the rekordbox library
-- `app.py`, `ui.html` - the window
+- `src/` - the app:
+  - `app.py`, `ui.html` - the window
+  - `realquality.py` - the analysis and command line
+  - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
+  - `players.py` - which files each CDJ and XDJ plays
+  - `names.py` - turns tags and file names into the lines of a saved list
+- `tests/` - run them with `.venv\Scripts\python -m unittest`
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)
-- `test_*.py` - tests: `.venv\Scripts\python -m unittest`
-- `.github/workflows/` - runs the tests on every push, and builds the releases
+- `.github/workflows/` - runs the tests when the code changes, and builds the releases
 - `.githooks/` - stops pushes straight to `main`. Turn it on once per clone: `git config core.hooksPath .githooks`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 

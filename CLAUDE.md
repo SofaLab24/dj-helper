@@ -2,9 +2,10 @@
 
 A small Windows app for a DJ. It finds tracks that are worse than their file claims and
 shows which rekordbox playlists they are in. The rekordbox library is the main way in,
-folders come second. It is growing into a general helper for a DJ library. `README.md` says how to use it
-and how it works. The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task
-board and the only list of what is left to do.
+folders come second. It is growing into a general helper for a DJ library. `README.md`
+says how to use it and how it works. The app is in `src/`, its tests in `tests/`. The
+[issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the only
+list of what is left to do.
 
 The setup here follows the owner's `homeserver` repo, except that tickets get a branch.
 
@@ -20,8 +21,8 @@ The setup here follows the owner's `homeserver` repo, except that tickets get a 
   plan. The hook in `.githooks` stops pushes to `main`, but a red pull request can still be
   merged by hand. Never do that, and never get around the hook with `--no-verify`.
 - **`main` can become the next version at any time.** So merge only after the owner has
-  tried what only they can try. GitHub runs the tests on every push and builds the .exe only
-  for a release. To try a branch, build it here with `build.bat`.
+  tried what only they can try. GitHub runs the tests when a push changes the code, not for
+  docs, and builds the .exe only for a release. To try a branch, build it here with `build.bat`.
 - **The owner decides when to release.** Never start a release without being asked. When
   they say so, look at what changed since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
