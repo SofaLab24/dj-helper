@@ -1,17 +1,14 @@
 """Real Quality Checker - finds tracks whose real audio quality is lower than the file claims.
 
-GUI:  python realquality.py [folder]
-CLI:  python realquality.py --cli folder [--csv out.csv] [--all]
+This is the analysis and the command line; app.py is the window.
+Usage: python realquality.py folder [--csv out.csv] [--all]
 
 Audio files are only ever read, never modified.
 """
 import argparse
 import csv
 import os
-import queue
-import subprocess
 import sys
-import threading
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
@@ -110,7 +107,7 @@ def judge(lossless, kbps, m, codec=''):
         if cut > 20.6:
             return OK, cut, looks_like(cut), ''
         if m['residue'] > -115 or m['p75'] > 20.6:
-            return CHECK, cut, looks_like(cut), 'Lossy-style wall with faint sound above it: loud transcode, or an edit made from a lossy source'
+            return CHECK, cut, looks_like(cut), 'There is faint sound above that, so it is a loud conversion or an edit made from lossy samples'
         return FAKE, cut, looks_like(cut), 'Lossless file made from a lossy source'
     cut = m['p75']
     need = next((k for b, k in ((300, 19.6), (240, 19.0), (180, 17.9), (150, 16.9)) if kbps >= b), 0)
@@ -120,14 +117,21 @@ def judge(lossless, kbps, m, codec=''):
     if reach >= .13:
         return OK, max(cut, need), 'as claimed', ''
     if reach >= .08:
-        return CHECK, cut, looks_like(cut), f'Only rarely reaches {need:g} kHz'
+        return CHECK, cut, looks_like(cut), f'It only rarely reaches {need:g} kHz'
     if m['shelf'] < -90:
-        return CHECK, cut, looks_like(cut), 'Very little treble in this track, hard to tell'
+        return CHECK, cut, looks_like(cut), 'There is very little treble in this track, so it is hard to tell'
     return FAKE, cut, looks_like(cut), f'Never really gets above {cut:.1f} kHz'
 
 
+def should_reach(lossless, kbps):
+    """Roughly how high (kHz) a genuine file of this kind goes."""
+    if lossless:
+        return 22.0
+    return next((k for b, k in ((300, 20.0), (240, 19.5), (180, 18.7), (150, 17.2)) if kbps >= b), 16.0)
+
+
 def analyze(path):
-    r = dict(path=path, verdict=ERROR, claims='', cutoff=0.0, looks='', reason='')
+    r = dict(path=path, verdict=ERROR, claims='', cutoff=0.0, expected=0.0, looks='', reason='')
     try:
         av.logging.set_level(av.logging.PANIC)
         with av.open(path) as c:
@@ -138,6 +142,7 @@ def analyze(path):
             kbps = round((cc.bit_rate or c.bit_rate or 0) / 1000)
             ext = os.path.splitext(path)[1][1:].upper()
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
+            r['expected'] = should_reach(lossless, kbps)
             duration = (c.duration or 0) / 1e6
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []
@@ -157,7 +162,7 @@ def analyze(path):
             return r
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
     except Exception as e:
-        r['reason'] = f'Could not read: {e}'
+        r['reason'] = f"This file could not be read ({getattr(e, 'strerror', None) or e})"
     return r
 
 
@@ -188,12 +193,12 @@ def scan(paths, stop=None):
                 with ProcessPoolExecutor(1) as pool:
                     yield pool.submit(analyze, p).result()
             except BrokenProcessPool:
-                yield dict(path=p, verdict=ERROR, claims='', cutoff=0.0, looks='', reason='Corrupt file: crashed the decoder')
+                yield dict(path=p, verdict=ERROR, claims='', cutoff=0.0, expected=0.0, looks='', reason='Corrupt file: crashed the decoder')
 
 
 def write_csv(path, rows):
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'])
+        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
         w.writeheader()
         w.writerows(sorted(rows, key=sort_key))
 
@@ -230,231 +235,12 @@ def spectrogram(path, width, height):
                      ([12, 70, 190, 250, 255], [12, 20, 50, 150, 245], [20, 110, 90, 50, 200])], -1).astype('u1')
 
 
-# --------------------------------------------------------------------- GUI
-
-def gui(folder=None):
-    import tkinter as tk
-    from tkinter import filedialog, font, ttk
-    try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(1)
-    except Exception:
-        pass
-
-    BG, PANEL, FG, DIM = '#17181c', '#1f2127', '#e6e6e6', '#8b8f99'
-    COLOR = {FAKE: '#ff6b6b', CHECK: '#ffc857', OK: '#7bd88f', ERROR: '#b0b0b0'}
-    W, H, AXIS = 1000, 230, 60
-    root = tk.Tk()
-    root.title('Real Quality Checker')
-    root.configure(bg=BG)
-    line = font.Font(family='Segoe UI', size=10).metrics('linespace')
-    scale = line / 17
-    root.geometry(f'{int(1180 * min(scale, 1.4))}x{int(800 * min(scale, 1.2))}')
-    st = ttk.Style()
-    st.theme_use('clam')
-    st.configure('.', background=BG, foreground=FG, fieldbackground=PANEL, bordercolor=BG, font=('Segoe UI', 10))
-    st.configure('Treeview', background=PANEL, rowheight=line + 8, borderwidth=0)
-    st.configure('Treeview.Heading', background='#2a2d35', relief='flat')
-    st.map('Treeview', background=[('selected', '#3a4152')], foreground=[('selected', '#ffffff')])
-    st.map('Treeview.Heading', background=[('active', '#343843')])
-    st.configure('TButton', background='#2f3440', padding=(12, 6), borderwidth=0)
-    st.map('TButton', background=[('active', '#3d4454'), ('disabled', '#22252c')], foreground=[('disabled', DIM)])
-    st.map('TCheckbutton', background=[('active', BG)])
-
-    results, events = {}, queue.Queue()
-    state = dict(stop=None, total=0, run=0, picked=None, sort=None, reverse=False)
-
-    top = ttk.Frame(root, padding=10)
-    top.pack(fill='x')
-    show = {v: tk.BooleanVar(value=v != OK) for v in (FAKE, CHECK, ERROR, OK)}
-    status = tk.StringVar(value='Choose a folder to scan. Files are never modified.')
-
-    cols = dict(verdict=('Verdict', 80), file=('File', 400), claims=('Claims', 105), looks=('Looks like', 110),
-                cutoff=('Cutoff', 80), reason=('Why', 300))
-    mid = ttk.Frame(root, padding=(10, 0))
-    mid.pack(fill='both', expand=True)
-    tree = ttk.Treeview(mid, columns=list(cols), show='headings')
-    bar = ttk.Scrollbar(mid, command=tree.yview)
-    tree.configure(yscrollcommand=bar.set)
-    bar.pack(side='right', fill='y')
-    tree.pack(side='left', fill='both', expand=True)
-    for v, c in COLOR.items():
-        tree.tag_configure(v, foreground=c)
-
-    def key(r):
-        k = state['sort']
-        if k in (None, 'verdict'):
-            return sort_key(r)
-        return r['cutoff'] if k == 'cutoff' else os.path.basename(r['path']).lower() if k == 'file' else r[k]
-
-    def refresh():
-        chosen = tree.selection()
-        tree.delete(*tree.get_children())
-        for r in sorted(results.values(), key=key, reverse=state['reverse']):
-            if show[r['verdict']].get():
-                cut = '' if not r['cutoff'] else 'none' if r['cutoff'] >= 22 else f"{r['cutoff']:.1f} kHz"
-                tree.insert('', 'end', r['path'], tags=(r['verdict'],), values=(
-                    r['verdict'], os.path.basename(r['path']), r['claims'], r['looks'], cut, r['reason']))
-        tree.selection_set([c for c in chosen if tree.exists(c)])
-
-    def sort_by(k):
-        state['reverse'] = state['sort'] == k and not state['reverse']
-        state['sort'] = k
-        refresh()
-
-    for k, (name, width) in cols.items():
-        tree.heading(k, text=name, anchor='w', command=lambda k=k: sort_by(k))
-        tree.column(k, width=int(width * scale), anchor='w', stretch=k in ('file', 'reason'))
-
-    def start(path):
-        state['run'] += 1
-        run, stop = state['run'], threading.Event()
-        state['stop'] = stop
-        results.clear()
-        refresh()
-        status.set('Looking for audio files...')
-        stop_btn.state(['!disabled'])
-        open_btn.state(['disabled'])
-
-        def work():
-            try:
-                paths = find_audio(path)
-                events.put(('total', run, len(paths)))
-                for r in scan(paths, stop):
-                    events.put(('result', run, r))
-            except Exception as e:
-                events.put(('failed', run, str(e)))
-            events.put(('done', run, stop.is_set()))
-        threading.Thread(target=work, daemon=True).start()
-
-    def choose():
-        path = filedialog.askdirectory(title='Folder to scan')
-        if path:
-            start(os.path.normpath(path))
-
-    def export():
-        path = filedialog.asksaveasfilename(defaultextension='.csv', filetypes=[('CSV', '*.csv')], initialfile='quality-report.csv')
-        if path:
-            write_csv(path, [r for r in results.values() if show[r['verdict']].get()])
-            status.set(f'Saved {path}')
-
-    def summary():
-        n = {v: sum(r['verdict'] == v for r in results.values()) for v in ORDER}
-        return f"{n[FAKE]} fake   {n[CHECK]} to check   {n[OK]} ok" + (f"   {n[ERROR]} unreadable" if n[ERROR] else '')
-
-    def poll():
-        changed = False
-        while not events.empty():
-            kind, run, value = events.get()
-            if kind == 'image':
-                if run == state['picked']:
-                    draw(run, value)
-            elif run != state['run']:
-                continue
-            elif kind == 'total':
-                state['total'] = value
-            elif kind == 'result':
-                results[value['path']] = value
-                changed = True
-            elif kind == 'failed':
-                status.set(f'Scan failed: {value}')
-            elif kind == 'done':
-                stop_btn.state(['disabled'])
-                open_btn.state(['!disabled'])
-                state['total'] = 0
-                refresh()
-                status.set(('Stopped.   ' if value else 'Done.   ') + summary() if results else 'No audio files found.')
-        if changed and state['total']:
-            refresh()
-            status.set(f"{len(results)} / {state['total']}   {summary()}")
-        root.after(300, poll)
-
-    canvas = tk.Canvas(root, height=H + 30, bg=BG, highlightthickness=0)
-    canvas.pack(fill='x', padx=10, pady=10)
-    hint = 'Click a track to see its spectrogram.  Double-click plays it.  Right-click shows it in Explorer.'
-
-    def message(text):
-        canvas.delete('all')
-        canvas.create_text(AXIS, H // 2, text=text, fill=DIM, anchor='w', font=('Segoe UI', 10))
-
-    def draw(path, img):
-        if isinstance(img, str):
-            return message(img)
-        canvas.delete('all')
-        h, w, _ = img.shape
-        canvas.photo = tk.PhotoImage(data=b'P6 %d %d 255\n' % (w, h) + img.tobytes())
-        canvas.create_image(AXIS, 5, image=canvas.photo, anchor='nw')
-        for k in (5, 10, 16, 20):
-            y = 5 + h * (1 - k / 22)
-            canvas.create_text(AXIS - 8, y, text=f'{k} kHz', fill=DIM, anchor='e', font=('Segoe UI', 9))
-            canvas.create_line(AXIS - 5, y, AXIS, y, fill=DIM)
-        cut = results.get(path, {}).get('cutoff', 0)
-        if 0 < cut < 21:
-            y = 5 + h * (1 - cut / 22)
-            canvas.create_line(AXIS, y, AXIS + w, y, fill='#5ad1ff', dash=(6, 4))
-        canvas.create_text(AXIS, h + 18, text=os.path.basename(path), fill=FG, anchor='w', font=('Segoe UI', 10))
-
-    def pick(_):
-        if len(tree.selection()) != 1 or tree.selection()[0] == state['picked']:
-            return
-        path = state['picked'] = tree.selection()[0]
-        message('Drawing...')
-        width = max(300, canvas.winfo_width() - AXIS - 5)
-
-        def work():
-            try:
-                img = spectrogram(path, width, H)
-            except Exception as e:
-                img = f'Could not draw: {e}'
-            events.put(('image', path, img))
-        threading.Thread(target=work, daemon=True).start()
-
-    def play(e):
-        if tree.identify_row(e.y):
-            os.startfile(tree.identify_row(e.y))
-
-    def reveal(e):
-        if tree.identify_row(e.y):
-            subprocess.Popen(f'explorer /select,"{tree.identify_row(e.y)}"')
-
-    tree.bind('<<TreeviewSelect>>', pick)
-    tree.bind('<Double-1>', play)
-    tree.bind('<Button-3>', reveal)
-    open_btn = ttk.Button(top, text='Choose folder...', command=choose)
-    stop_btn = ttk.Button(top, text='Stop', command=lambda: state['stop'].set())
-    stop_btn.state(['disabled'])
-    open_btn.pack(side='left')
-    stop_btn.pack(side='left', padx=6)
-    ttk.Button(top, text='Export list...', command=export).pack(side='left')
-    ttk.Label(top, textvariable=status).pack(side='left', padx=16)
-    for v, name in ((OK, 'OK'), (CHECK, 'Check'), (FAKE, 'Fake')):
-        ttk.Checkbutton(top, text=name, variable=show[v], command=refresh).pack(side='right', padx=6)
-    ttk.Label(top, text='Show:', foreground=DIM).pack(side='right')
-
-    message(hint)
-    poll()
-    if folder:
-        root.after(200, lambda: start(os.path.normpath(folder)))
-
-    def close():
-        if state['stop']:
-            state['stop'].set()
-        root.destroy()
-    root.protocol('WM_DELETE_WINDOW', close)
-    return root
-
-
 def main():
     ap = argparse.ArgumentParser(description='Find tracks whose real quality is lower than claimed.')
-    ap.add_argument('folder', nargs='?')
-    ap.add_argument('--cli', action='store_true', help='print results instead of opening the window')
-    ap.add_argument('--csv', help='save every result to this CSV file (with --cli)')
-    ap.add_argument('--all', action='store_true', help='also print the OK files (with --cli)')
+    ap.add_argument('folder')
+    ap.add_argument('--csv', help='save every result to this CSV file')
+    ap.add_argument('--all', action='store_true', help='also print the OK files')
     a = ap.parse_args()
-    if not a.cli:
-        return gui(a.folder).mainloop()
-    if not a.folder:
-        ap.error('--cli needs a folder')
     sys.stdout.reconfigure(encoding='utf-8')
     rows = sorted(scan(find_audio(a.folder)), key=sort_key)
     for r in rows:
@@ -466,6 +252,4 @@ def main():
 
 
 if __name__ == '__main__':
-    import multiprocessing
-    multiprocessing.freeze_support()
     main()

@@ -3,15 +3,16 @@
 Finds tracks whose real quality is lower than the file claims, e.g. a YouTube rip saved as MP3 320.
 Files are only read, never changed.
 
-**Use it:** double-click `run.bat`, or drop a folder on it. Needs Python 3.10+; the first run installs the rest.
+**Use it:** open `Real Quality Checker.exe` and choose a folder, or drop a folder on the .exe.
+Nothing else needs installing on Windows 11. If the .exe isn't there yet, run `build.bat` once (needs Python 3.10+).
 
-- **FAKE** - replace it.
-- **CHECK** - suspicious but not certain. Click it and look at the spectrogram.
-- **OK** - nothing suspicious found.
+- **Fake** - replace it.
+- **Not sure** - suspicious but not certain. Look and listen first.
+- **Fine** - nothing suspicious found.
 
-Click a track for its spectrogram, double-click to play, right-click to show it in Explorer.
+Click a track to see where its sound stops, play it, or show it in its folder.
 
-Command line: `.venv\Scripts\python realquality.py --cli "D:\Music" --csv report.csv`
+Command line: `.venv\Scripts\python realquality.py "D:\Music" --csv report.csv`
 
 ## How it works
 
@@ -22,7 +23,12 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 
 ## What it can't see
 
-- **YouTube Opus audio converted to MP3 320.** Both stop at 20 kHz, so it shows as OK. As FLAC/WAV it is usually caught.
+- **YouTube Opus audio converted to MP3 320.** Both stop at 20 kHz, so it shows as fine. As FLAC/WAV it is usually caught.
 - Edits and bootlegs built from lossy samples can be flagged even if they are the best version that exists.
 
-Tests: `.venv\Scripts\python test_realquality.py`
+## Code
+
+- `realquality.py` - the analysis and command line
+- `app.py`, `ui.html` - the window
+- `build.bat` - makes the .exe again after a change
+- `test_realquality.py` - tests: `.venv\Scripts\python test_realquality.py`

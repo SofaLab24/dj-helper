@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Real Quality Checker</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #17151c; --panel: #211e28; --line: #34303d;
+    --text: #f1ece6; --dim: #a49dae;
+    --sound: #8f86a6; --missing: #ff7d66; --unsure: #f0bd5e;
+    --gap: 28px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; height: 100vh; background: var(--bg); color: var(--text); overflow: hidden;
+         font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; }
+  h1 { font: 600 32px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; margin: 0; }
+  p { margin: 0; color: var(--dim); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .btn { padding: 8px 16px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); white-space: nowrap; }
+  .btn:hover { background: #2c2836; }
+  .main { background: var(--text); color: #1b1820; border-color: var(--text); font-weight: 600; }
+  .main:hover { background: #fff; }
+
+  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 12px; text-align: center; padding: var(--gap); }
+  .center .btn { margin-top: 16px; }
+  #start .main { padding: 12px 28px; font-size: 16px; }
+  .progress { width: min(420px, 80vw); height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 12px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--text); transition: width .25s linear; }
+  #count, .khz, .tab b { font-variant-numeric: tabular-nums; }
+
+  #results { height: 100%; display: flex; flex-direction: column; }
+  header { display: flex; align-items: flex-start; gap: 10px; padding: 24px var(--gap) 18px; }
+  header div { flex: 1; min-width: 0; }
+  #where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  nav { display: flex; gap: 22px; padding: 0 var(--gap); border-bottom: 1px solid var(--line); }
+  .tab { padding: 8px 0 10px; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected=true] { color: var(--text); border-color: var(--text); }
+  .tab b { font-weight: 600; margin-left: 4px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 140px 250px 10px; gap: 20px; align-items: center; }
+  .head { position: sticky; top: 0; z-index: 1; padding: 12px 12px 6px; background: var(--bg); color: var(--dim); font-size: 13px; }
+  .scale { position: relative; height: 18px; margin-right: 66px; }
+  .scale span { position: absolute; transform: translateX(-50%); }
+  #list { flex: 1; overflow-y: auto; padding: 0 var(--gap) 24px; scrollbar-gutter: stable; }
+  .item { border-radius: 8px; content-visibility: auto; contain-intrinsic-size: auto 58px; }
+  .item.open { background: var(--panel); margin: 6px 0; }
+  .row { width: 100%; text-align: left; padding: 9px 12px; border-radius: 8px; }
+  .row:hover { background: var(--panel); }
+  .row::after { content: ''; width: 7px; height: 7px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); }
+  .open .row::after { transform: rotate(-135deg) translate(-2px, -2px); }
+  .row div { min-width: 0; }
+  .name, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sub { color: var(--dim); font-size: 13px; }
+  .bar { display: flex; align-items: center; gap: 12px; }
+  .track { position: relative; flex: 1; height: 10px; border-radius: 2px; background: #2a2632; overflow: hidden; }
+  .track i { position: absolute; inset: 0 auto 0 0; background: var(--sound); }
+  .track u { position: absolute; top: 0; bottom: 0;
+             background: repeating-linear-gradient(115deg, var(--miss) 0 3px, transparent 3px 6px); }
+  .khz { width: 54px; font-size: 13px; text-align: right; }
+  .FAKE { --miss: var(--missing); } .CHECK { --miss: var(--unsure); } .OK, .ERROR { --miss: transparent; }
+  .FAKE .khz { color: var(--missing); } .CHECK .khz { color: var(--unsure); }
+
+  .detail { padding: 4px 12px 16px; }
+  .detail p { color: var(--text); margin-bottom: 12px; user-select: text; }
+  .spec { position: relative; height: 220px; margin-left: 52px; background: #0c0c14; border-radius: 4px; }
+  .spec img { width: 100%; height: 100%; display: block; border-radius: 4px; }
+  .spec span { position: absolute; right: calc(100% + 8px); transform: translateY(-50%); color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .spec em { position: absolute; left: 0; right: 0; border-top: 2px dashed #fff; }
+  .spec em b { position: absolute; right: 8px; bottom: 4px; padding: 1px 8px; border-radius: 4px; background: #000c; font: 600 12px/1.5 inherit; font-style: normal; font-size: 12px; }
+  .spec em.high b { bottom: auto; top: 6px; }
+  .spec .wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+  .actions { display: flex; gap: 8px; margin: 14px 0 0 52px; }
+  .empty { padding: 60px 0; text-align: center; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 80vw; padding: 10px 18px;
+           border-radius: 6px; background: var(--text); color: #1b1820; overflow-wrap: anywhere; }
+  @media (prefers-reduced-motion: reduce) { .progress i { transition: none; } }
+</style>
+
+<section id="start" class="center">
+  <h1>Real Quality Checker</h1>
+  <p>Finds tracks that claim better quality than they really have.</p>
+  <button class="btn main" data-do="choose">Choose a folder</button>
+  <p id="startNote">Subfolders are included. Your files are never changed.</p>
+</section>
+
+<section id="scanning" class="center" hidden>
+  <h1 id="count">Looking for tracks</h1>
+  <p id="soFar">&nbsp;</p>
+  <div class="progress"><i id="fill"></i></div>
+  <button class="btn" data-do="cancel">Stop</button>
+</section>
+
+<section id="results" hidden>
+  <header>
+    <div><h1 id="headline"></h1><p id="where"></p></div>
+    <button class="btn" data-do="export">Save list</button>
+    <button class="btn main" data-do="choose">Scan another folder</button>
+  </header>
+  <nav role="tablist" id="tabs"></nav>
+  <div id="list"></div>
+</section>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LOW = 10, HIGH = 22;                       // the bar shows 10-22 kHz, where fakes differ
+const pos = khz => Math.max(0, Math.min(100, (khz - LOW) / (HIGH - LOW) * 100));
+const TABS = [['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['ERROR', "Couldn't read"]];
+let all = [], tab = 'FAKE', timer = 0, folder = '';
+
+function el(tag, cls, text) {                    // text only: file names are never treated as HTML
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s !== id);
+const of = v => all.filter(r => r.verdict === v);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function toast(text) {
+  $('toast').textContent = text; $('toast').hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').hidden = true, 5000);
+}
+
+function begin() {
+  all = []; clearTimeout(timer);
+  $('count').textContent = 'Looking for tracks'; $('soFar').textContent = '\u00a0'; $('fill').style.width = 0;
+  show('scanning'); poll();
+}
+
+async function poll() {
+  const s = await pywebview.api.status(all.length);
+  all.push(...s.results); folder = s.folder;
+  if (s.total) {
+    $('count').textContent = `${all.length} of ${s.total}`;
+    $('soFar').textContent = `${of('FAKE').length} fake so far`;
+    $('fill').style.width = all.length / s.total * 100 + '%';
+  }
+  if (s.state === 'done') finish(s); else timer = setTimeout(poll, 200);
+}
+
+function finish(s) {
+  if (!all.length) {
+    $('startNote').textContent = s.error ? `Scan failed: ${s.error}` : s.stopped ? 'Scan stopped.' : `No audio files in ${folder}`;
+    return show('start');
+  }
+  all.sort((a, b) => a.cutoff - b.cutoff || a.name.localeCompare(b.name));
+  const n = of('FAKE').length;
+  $('headline').textContent = n ? plural(n, 'fake track') : 'No fakes found';
+  $('where').textContent = (all.length < s.total ? `Stopped after ${all.length} of ${s.total}` : `${plural(all.length, 'track')} scanned`) + ` in ${folder}`;
+  $('where').title = folder;
+  if (s.error) toast(`Scan ended early: ${s.error}`);
+  tab = n ? 'FAKE' : of('CHECK').length ? 'CHECK' : 'OK';
+  render(); show('results');
+}
+
+function render() {
+  $('tabs').replaceChildren(...TABS.filter(([v]) => v !== 'ERROR' || of(v).length).map(([v, name]) => {
+    const b = el('button', 'tab', name + ' ');
+    b.append(el('b', '', of(v).length));
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v === tab);
+    b.onclick = () => { tab = v; render(); };
+    return b;
+  }));
+  const rows = of(tab);
+  $('list').replaceChildren(...(rows.length ? [head(), ...rows.map(item)] : [el('p', 'empty', 'Nothing here.')]));
+  $('list').scrollTop = 0;
+}
+
+function head() {
+  const h = el('div', 'grid head'), scale = el('div', 'scale');
+  for (const k of [12, 16, 20]) { const t = el('span', '', k); t.style.left = pos(k) + '%'; scale.append(t); }
+  h.append(el('span', '', 'Track'), el('span', '', 'Really'), scale);
+  return h;
+}
+
+function item(r) {
+  const box = el('div', 'item ' + r.verdict), row = el('button', 'row grid');
+  const what = el('div'), really = el('div'), bar = el('div', 'bar'), track = el('div', 'track');
+  what.append(el('div', 'name', r.name));
+  if (r.folder) what.append(el('div', 'sub', r.folder));
+  what.title = r.path;
+  really.append(el('div', '', r.looks || '?'), el('div', 'sub', r.claims && `claims ${r.claims}`));
+  if (r.cutoff) {
+    const has = el('i'), miss = el('u');
+    has.style.width = pos(r.cutoff) + '%';
+    miss.style.left = pos(r.cutoff) + '%'; miss.style.right = 100 - pos(r.expected) + '%';
+    track.append(has, miss);
+  }
+  bar.append(track, el('span', 'khz', r.cutoff ? `${Math.min(r.cutoff, 22).toFixed(1)} kHz` : ''));
+  row.append(what, really, bar);
+  row.setAttribute('aria-expanded', false);
+  row.onclick = () => toggle(box, row, r);
+  box.append(row);
+  return box;
+}
+
+function explain(r) {
+  const stops = `the sound stops at ${r.cutoff.toFixed(1)} kHz`;
+  const goes = `A real ${r.claims} file reaches about ${r.expected} kHz.`;
+  if (r.verdict === 'FAKE') return `${goes} Here ${stops}, which is typical of a ${r.looks.replace('~', '').replace(' / ', ' or ')} file.`;
+  if (r.verdict === 'CHECK') return (r.cutoff ? `${goes} Here it mostly stops at ${r.cutoff.toFixed(1)} kHz. ` : '') + `${r.reason}. Listen before replacing it.`;
+  if (r.verdict === 'OK') return `${r.reason || 'Nothing suspicious found'}.`;
+  return r.reason;
+}
+
+async function toggle(box, row, r) {
+  const open = box.classList.toggle('open');
+  row.setAttribute('aria-expanded', open);
+  if (!open) return box.lastChild.remove();
+  const d = el('div', 'detail'), actions = el('div', 'actions');
+  d.append(el('p', '', explain(r)));
+  for (const [name, call] of [['Play', 'play'], ['Show in folder', 'reveal']]) {
+    const b = el('button', 'btn', name); b.onclick = () => pywebview.api[call](r.path); actions.append(b);
+  }
+  if (r.verdict === 'ERROR') { actions.style.marginLeft = 0; d.append(actions); return box.append(d); }
+  const spec = el('div', 'spec'), wait = el('div', 'wait', 'Drawing the track');
+  const top = khz => (1 - khz / 22) * 100 + '%';
+  for (const k of [5, 10, 16, 20]) { const t = el('span', '', `${k} kHz`); t.style.top = top(k); spec.append(t); }
+  spec.append(wait); d.append(spec, actions); box.append(d);
+  box.scrollIntoView({ block: 'nearest' });
+  const src = r.image ||= await pywebview.api.spectrogram(r.path);
+  if (!src) return wait.textContent = 'Could not draw this track.';
+  const img = el('img'); img.src = src; img.alt = 'Frequencies over the length of the track';
+  wait.replaceWith(img);
+  if (r.cutoff && r.verdict !== 'OK') {
+    const line = el('em', r.cutoff > 17 ? 'high' : ''); line.style.top = top(r.cutoff);
+    line.append(el('b', '', `${r.verdict === 'CHECK' ? 'mostly ' : ''}stops at ${r.cutoff.toFixed(1)} kHz`)); spec.append(line);
+  }
+}
+
+const actions = {
+  choose: async () => { if (await pywebview.api.choose()) begin(); },
+  cancel: () => pywebview.api.cancel(),
+  export: async () => { const m = await pywebview.api.export(tab); if (m) toast(m); },
+};
+document.querySelectorAll('[data-do]').forEach(b => b.onclick = actions[b.dataset.do]);
+addEventListener('pywebviewready', async () => { if ((await pywebview.api.status(0)).state !== 'idle') begin(); });
+</script>
+</html>
