@@ -1,9 +1,9 @@
-# Real Quality Checker
+# DJ Helper
 
 Finds tracks whose real quality is lower than the file claims, e.g. a YouTube rip saved as MP3 320.
 Files are only read, never changed.
 
-**Use it:** open `Real Quality Checker.exe` and choose a folder, or drop a folder on the .exe.
+**Use it:** open `DJ Helper.exe` and choose a folder, or drop a folder on the .exe.
 Nothing else needs installing on Windows 11. If the .exe isn't there yet, run `build.bat` once (needs Python 3.10+).
 
 - **Fake** - replace it.

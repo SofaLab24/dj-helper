@@ -117,7 +117,7 @@ def create():
     api = Api()
     with open(os.path.join(HERE, 'ui.html'), encoding='utf-8') as f:
         page = f.read()
-    api._window = webview.create_window('Real Quality Checker', html=page, js_api=api, width=1080, height=780,
+    api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1080, height=780,
                                         min_size=(860, 560), background_color='#17151c')
     api._window.events.closing += lambda: api._stop.set()
     return api
