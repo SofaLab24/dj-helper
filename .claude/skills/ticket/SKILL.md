@@ -37,7 +37,10 @@ First look for an existing ticket that covers it: `gh issue list --state all`.
   useful, in as few steps as possible. Write them before any code. If you can't, or the
   list is long, it isn't planned yet: go through `plan-feature` first. Leave the list out
   only when nothing changes for the user.
-- **Checkboxes** are results that can be checked, not steps to take. About 4 to 8.
+- **Checkboxes** are results that can be checked, not steps to take. About 4 to 8. The last
+  one is always the guide, with the page and what it has to say: "The guide says which
+  players read FLAC (`docs/wont-play.md`)". Write "Nothing changes in the guide" instead
+  when that's so.
 - **"To test by hand:"** is a separate list for what only the user can do, on their PC,
   in rekordbox or on a real player. Keep it to one to three things they would do in normal
   use anyway, and leave edge cases to automated tests.
@@ -79,7 +82,7 @@ gh issue create --title "..." --label "todo" --body-file body.md
    fresh start. Say which steps couldn't be tried. An extra step is a bug. Then open the
    pull request. Its title is what a user of the app would notice, because it ends up in the
    release notes. Its text is short: what changed, what to try, and `Closes #9`, which
-   links it to the ticket.
+   links it to the ticket. The guide in `docs/` changes in the same pull request.
    ```bash
    gh pr create --title "Mark tracks that won't play on your CDJ" --body-file pr.md
    ```

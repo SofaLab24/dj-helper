@@ -2,10 +2,10 @@
 
 A small Windows app for a DJ. It finds tracks that are worse than their file claims and
 shows which rekordbox playlists they are in. The rekordbox library is the main way in,
-folders come second. It is growing into a general helper for a DJ library. `README.md`
-says how to use it and how it works. The app is in `src/`, its tests in `tests/`. The
-[issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the only
-list of what is left to do.
+folders come second. It is growing into a general helper for a DJ library. The guide in
+`docs/` says how to use it and how it works. The app is in `src/`, its tests in `tests/`.
+The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the
+only list of what is left to do.
 
 The setup here follows the owner's `homeserver` repo, except that tickets get a branch.
 
@@ -42,7 +42,10 @@ The setup here follows the owner's `homeserver` repo, except that tickets get a 
   answer. Write down every click a change would need and find a way to drop each one.
 - **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
   helps to decide what to do with a track.
-- **Docs are for people.** The owner can't stand text that sounds like AI: edit the README
+- **Docs are for people.** `README.md` stays a start page that fits on one screen, and the
+  guide in `docs/` explains the rest. A pull request that changes what the app does also
+  changes its page there, and its pictures with `docs\pictures.py` if the window looks
+  different. The owner can't stand text that sounds like AI: edit the README, the guide
   and every ticket with the `humanizer` skill before it goes out.
 - **Short answers, plain words.** The owner is a software developer and a DJ. Explain
   audio terms in a few words.
