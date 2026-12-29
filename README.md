@@ -4,7 +4,7 @@ Finds tracks whose real quality is lower than the file claims, e.g. a YouTube ri
 your rekordbox playlists they are in. Your tracks and your rekordbox library are only read, never changed.
 
 **Use it:** download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest), open it and press **Check my rekordbox library**.
-The playlists are on the left, with the number of fake and not sure tracks in each. Click one to see its tracks.
+The playlists are on the left, with the number of fake and not sure tracks in each. Click one to see its tracks. With a lot of playlists, type part of the name in the box above them.
 For downloads that aren't in rekordbox yet, press **Choose a folder** or drop a folder on the .exe.
 
 - **Fake** - replace it.
