@@ -1,7 +1,7 @@
 """The quality check - finds tracks whose real audio quality is lower than the file claims.
 
 This is the analysis and the command line; app.py is the window.
-Usage: python realquality.py folder [--csv out.csv] [--all]
+Usage: python src/realquality.py folder [--csv out.csv] [--all]
 
 Audio files are only ever read, never modified.
 """

@@ -112,7 +112,3 @@ class Library(unittest.TestCase):
         self.assertEqual(rekordbox.find(self.tmp.name), moved)
         os.remove(moved)
         self.assertIsNone(rekordbox.find(self.tmp.name))
-
-
-if __name__ == '__main__':
-    unittest.main()

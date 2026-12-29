@@ -1,4 +1,4 @@
-"""python test_realquality.py - encodes noise in known ways and checks the verdicts."""
+"""python -m unittest - encodes noise in known ways and checks the verdicts."""
 import os
 import tempfile
 import unittest
@@ -134,7 +134,3 @@ class Level(unittest.TestCase):
                 ('fake 256 AAC', False, 256, 'aac', q.FAKE, 16.0, 128),
                 ('YouTube Opus', False, 130, 'opus', q.OK, 20.0, 320)):
             self.assertEqual(q.level(lossless, kbps, codec, verdict, khz), worth, what)
-
-
-if __name__ == '__main__':
-    unittest.main()

@@ -8,7 +8,7 @@ import numpy as np
 
 import realquality as q
 from players import PLAYERS, problems
-from test_realquality import write
+from tests.test_realquality import write
 
 NAMES = list(PLAYERS)
 UP_TO_96 = {'CDJ-3000X', 'CDJ-3000', 'CDJ-2000NXS2', 'OPUS-QUAD', 'XDJ-AZ'}
@@ -162,7 +162,3 @@ class RealFiles(unittest.TestCase):
         write(os.path.join(self.tmp, 'tiny.flac'), 'flac', self.noise[:, :1000])
         r = q.analyze(os.path.join(self.tmp, 'tiny.flac'))
         self.assertEqual((r['verdict'], r['problems']), (q.ERROR, []))
-
-
-if __name__ == '__main__':
-    unittest.main()

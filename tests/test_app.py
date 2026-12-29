@@ -173,7 +173,3 @@ class ChosenLibrary(unittest.TestCase):
         with mock.patch.object(app.rekordbox, 'read', side_effect=RuntimeError("can't read")):
             self.assertEqual(self.choose(self.other), "can't read")
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
-
-
-if __name__ == '__main__':
-    unittest.main()
