@@ -1,5 +1,6 @@
 """python -m unittest - which files play on which CDJ or XDJ."""
 import os
+import re
 import struct
 import tempfile
 import unittest
@@ -162,3 +163,12 @@ class RealFiles(unittest.TestCase):
         write(os.path.join(self.tmp, 'tiny.flac'), 'flac', self.noise[:, :1000])
         r = q.analyze(os.path.join(self.tmp, 'tiny.flac'))
         self.assertEqual((r['verdict'], r['problems']), (q.ERROR, []))
+
+
+class Guide(unittest.TestCase):
+    def test_the_table_in_the_guide_is_right(self):
+        page = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'wont-play.md')
+        with open(page, encoding='utf-8') as f:
+            table = re.findall(r'^\| (\S+) \| (yes|no) \| (yes|no) \| (\d+) kHz \|$', f.read(), re.M)
+        self.assertEqual(table, [(player, *('yes' if kind in types else 'no' for kind in ('FLAC', 'Apple Lossless')), str(khz))
+                                 for player, (khz, types) in PLAYERS.items()])

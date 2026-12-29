@@ -26,8 +26,10 @@ your report.
 - Look at anything you didn't create before deleting it.
 - Keep scripts quick and run independent tests side by side, but leave room for the DJ
   software that may be running.
-- Before you commit a change to the README, edit it as `.claude/skills/humanizer/SKILL.md`
-  says.
+- Change the page of the guide in `docs/` that the ticket touches, and run
+  `docs\pictures.py` if the window looks different.
+- Before you commit a change to the README or the guide, edit it as
+  `.claude/skills/humanizer/SKILL.md` says.
 - Stuck? Finish the rest and report it.
 
 Report briefly: what is done, what was tested and the result, what was **not** tested or
