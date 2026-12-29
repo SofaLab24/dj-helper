@@ -53,7 +53,7 @@
   .list.folder span { font-weight: 600; }
   .list b { font-weight: 600; text-align: right; }
   .list .any { grid-column: span 2; }
-  .list .FAKE, .tab .FAKE { color: var(--missing); } .list .CHECK, .tab .CHECK { color: var(--unsure); }
+  .list .FAKE, .tab .FAKE, .why .FAKE { color: var(--missing); } .list .CHECK, .tab .CHECK, .why .CHECK { color: var(--unsure); }
   .tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
   /* wrap-reverse: without enough room side by side, the search goes above the tabs */
   nav { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-start; gap: 0 22px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--line); }
@@ -86,6 +86,8 @@
   .row div { min-width: 0; }
   .name, .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sub { color: var(--dim); font-size: 13px; }
+  .why { grid-column: span 2; }             /* takes the place of Really and the bar */
+  .plays .really, .plays .bar, .plays .scale, #list:not(.plays) .why { display: none; }
   .bar { display: flex; align-items: center; gap: 12px; }
   .track { position: relative; flex: 1; height: 10px; border-radius: 2px; background: #2a2632; overflow: hidden; }
   .track i { position: absolute; inset: 0 auto 0 0; background: var(--sound); }
@@ -157,14 +159,16 @@
         <option value="192">Below 192k</option>
         <option value="160">Below 160k</option>
       </select>
+      <select id="player" aria-label="Player" title="The player you want to use"><option value="">Any player</option></select>
     </div>
   </nav>
   <div id="list">
     <div class="grid head" id="head">
       <button class="sort" data-sort="name">Track</button>
       <button class="sort" data-sort="date" title="The day the file was saved on this computer">Added</button>
-      <button class="sort" data-sort="cutoff" title="Where the sound stops">Really</button>
+      <button class="sort really" data-sort="cutoff" title="Where the sound stops">Really</button>
       <div class="scale" id="scale"></div>
+      <button class="sort why" data-sort="cutoff">Why</button>
     </div>
     <div id="rows"></div>
   </div>
@@ -177,7 +181,7 @@
 const $ = id => document.getElementById(id);
 const LOW = 10, HIGH = 22;                       // the bar shows 10-22 kHz, where fakes differ
 const pos = khz => Math.max(0, Math.min(100, (khz - LOW) / (HIGH - LOW) * 100));
-const TABS = [['ALL', 'All'], ['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['MISSING', 'Missing'], ['ERROR', "Couldn't read"]];
+const TABS = [['ALL', 'All'], ['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['PLAY', "Won't play"], ['MISSING', 'Missing'], ['ERROR', "Couldn't read"]];
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const byName = (a, b) => letters.compare(a.trim(), b.trim());
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -185,6 +189,7 @@ const minute = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 
 let all = [], tab = 'FAKE', timer = 0, folder = '', sort = 'cutoff', dir = 1;
 let whole = {}, playlists = [], at = whole;       // at: the playlist, folder or whole scan that is shown
 let below = 0;                                   // the chosen quality, 0 for any
+let players = [], player = '';                   // the chosen one, '' for any
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -195,11 +200,25 @@ function el(tag, cls, text) {                    // text only: file names are ne
 const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s !== id);
 const inside = p => all.filter(r => r.homes.includes(p));
 const poor = r => !below || r.level < below;     // level 0 is unknown, so those always stay
-const count = (rows, v) => v === 'ALL' ? rows.length : rows.filter(r => r.verdict === v).length;
+const refusals = r => player ? r.problems.filter(p => p.players.includes(players.indexOf(player))) : r.problems;
+const refused = r => Math.max(0, ...refusals(r).map(p => p.sure ? 2 : 1));   // 2 won't play, 1 might not
+const fits = (r, v) => v === 'PLAY' ? refused(r) > 0 : poor(r) && (v === 'ALL' || r.verdict === v);   // the quality doesn't count for players
+const count = (rows, v) => rows.filter(r => fits(r, v)).length;
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
-const limit = () => below ? ` below ${below}k` : '';
+const limit = () => below && tab !== 'PLAY' ? ` below ${below}k` : '';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const solid = name => name.replaceAll('-', '\u2011');     // so a name isn't split over two lines
+const on = () => player && ` on the ${player}`;
+const playable = n => n.WONT ? `${player && n.MIGHT ? n.WONT : plural(n.WONT, 'track')} won't play${on()}` + (n.MIGHT ? `, ${n.MIGHT} might not` : '')
+  : n.MIGHT ? `${plural(n.MIGHT, 'track')} might not play${on()}` : 'No problems found';
+
+function why(p, full) {                          // the problem in a sentence, with two players at most or all of them
+  const names = (player ? [player] : p.players.map(i => players[i])).map(solid), last = names.length - 1;
+  const some = full || names.length < 3 ? names.slice(0, last).join(', ') + (last ? ' and ' : '') + names[last]
+    : `${names.slice(0, 2).join(', ')} and ${plural(names.length - 2, 'other')}`;
+  return p.text.replace('{}', names.length === players.length ? (p.sure ? 'any of these players' : 'every player') : `the ${some}`);
+}
 
 function toast(text) {
   $('toast').textContent = text; $('toast').hidden = false;
@@ -217,7 +236,7 @@ async function poll() {
   all.push(...s.results); folder = s.folder;
   if (s.total) {
     $('count').textContent = `${all.length} of ${s.total}`;
-    $('soFar').textContent = `${count(all, 'FAKE')} fake so far`;
+    $('soFar').textContent = `${all.filter(r => r.verdict === 'FAKE').length} fake so far`;
     $('fill').style.width = all.length / s.total * 100 + '%';
   }
   if (s.state === 'done') finish(s); else timer = setTimeout(poll, 200);
@@ -253,23 +272,28 @@ function sidebar() {
   numbers();
 }
 
-function numbers() {                             // needed after every change of tab or below
-  const everything = [whole, ...playlists], split = ['FAKE', 'CHECK', 'OK'].includes(tab);
-  for (const p of everything) p.counts = { ALL: 0, FAKE: 0, CHECK: 0, OK: 0, MISSING: 0, ERROR: 0 };
-  for (const r of all) if (poor(r)) for (const p of r.homes) { p.counts.ALL++; p.counts[r.verdict]++; }
+function numbers() {                             // needed after every change of tab, below or player
+  const everything = [whole, ...playlists], plays = tab === 'PLAY', split = plays || ['FAKE', 'CHECK', 'OK'].includes(tab);
+  const [red, yellow] = plays ? ['WONT', 'MIGHT'] : [split ? 'FAKE' : tab, 'CHECK'];
+  for (const p of everything) p.counts = { ALL: 0, FAKE: 0, CHECK: 0, OK: 0, MISSING: 0, ERROR: 0, WONT: 0, MIGHT: 0 };
+  for (const r of all) {
+    const kinds = poor(r) ? ['ALL', r.verdict] : [], no = refused(r);
+    if (no) kinds.push(no > 1 ? 'WONT' : 'MIGHT');
+    for (const p of r.homes) for (const k of kinds) p.counts[k]++;
+  }
   for (const { button, full, counts: n } of everything) {
     const [, first, second] = button.children;
-    first.className = split ? 'FAKE' : 'any'; first.textContent = n[split ? 'FAKE' : tab] || '';
-    second.hidden = !split; second.textContent = n.CHECK || '';
-    button.classList.toggle('bad', split ? n.FAKE + n.CHECK > 0 : n[tab] > 0);
-    button.title = `${full || 'Whole library'}\n${plural(n.ALL, 'track')}${limit()}, ${n.FAKE} fake, ${n.CHECK} not sure`
-      + (n.MISSING ? `, ${n.MISSING} missing` : '') + (n.ERROR ? `, ${n.ERROR} couldn't be read` : '');
+    first.className = split ? 'FAKE' : 'any'; first.textContent = n[red] || '';
+    second.hidden = !split; second.textContent = n[yellow] || '';
+    button.classList.toggle('bad', n[red] + (split ? n[yellow] : 0) > 0);
+    button.title = `${full || 'Whole library'}\n` + (plays ? playable(n) : `${plural(n.ALL, 'track')}${limit()}, ${n.FAKE} fake, ${n.CHECK} not sure`
+      + (n.MISSING ? `, ${n.MISSING} missing` : '') + (n.ERROR ? `, ${n.ERROR} couldn't be read` : ''));
   }
 }
 
 function lookup() {                              // a folder's name finds everything in it
-  const fits = finder($('find').value);
-  return playlists.filter(p => fits(p.text ??= plain(p.full)));
+  const named = finder($('find').value);
+  return playlists.filter(p => named(p.text ??= plain(p.full)));
 }
 
 function narrow() {                              // the folders around a match stay, to show where it is
@@ -282,18 +306,20 @@ function narrow() {                              // the folders around a match s
 }
 
 function found() {
-  const fits = finder($('search').value);
-  return inside(at).filter(r => poor(r) && fits(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
+  const named = finder($('search').value);
+  return inside(at).filter(r => named(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
 }
 
 function shown() {
-  const diff = sort === 'name' ? (a, b) => byName(a.name, b.name) : (a, b) => a[sort] - b[sort];
-  return found().filter(r => tab === 'ALL' || r.verdict === tab).sort((a, b) => diff(a, b) * dir || byName(a.name, b.name));
+  const diff = sort === 'name' ? (a, b) => byName(a.name, b.name)
+    : sort === 'cutoff' && tab === 'PLAY' ? (a, b) => refused(b) - refused(a) : (a, b) => a[sort] - b[sort];
+  return found().filter(r => fits(r, tab)).sort((a, b) => diff(a, b) * dir || byName(a.name, b.name));
 }
 
 function render() {
   const hits = found(), rows = shown(), searching = $('search').value.trim(), { ALL, FAKE } = at.counts;
-  $('headline').textContent = below ? (ALL ? plural(ALL, 'track') : 'Nothing') + limit() : FAKE ? plural(FAKE, 'fake track') : 'No fakes found';
+  $('below').hidden = tab === 'PLAY'; $('player').hidden = tab !== 'PLAY'; $('list').classList.toggle('plays', tab === 'PLAY');
+  $('headline').textContent = tab === 'PLAY' ? playable(at.counts) : below ? (ALL ? plural(ALL, 'track') : 'Nothing') + limit() : FAKE ? plural(FAKE, 'fake track') : 'No fakes found';
   $('where').textContent = $('where').title = at === whole ? whole.text : `${plural(inside(at).length, 'track')} in ${at.full}`;
   for (const p of [whole, ...playlists]) p.button.setAttribute('aria-current', p === at);
   $('tabs').replaceChildren(...TABS.filter(([v]) => !['MISSING', 'ERROR'].includes(v) || count(all, v)).map(([v, name]) => {
@@ -309,13 +335,13 @@ function render() {
   });
   $('head').hidden = !rows.length;
   $('rows').replaceChildren(...(rows.length ? rows.map(r => r.box ??= item(r))
-    : [el('p', 'empty', !searching ? 'Nothing here.' : hits.length ? 'No matches here. Try the other tabs.' : `No track${limit()} matches "${searching}".`)]));
+    : [el('p', 'empty', !searching ? 'Nothing here.' : TABS.some(([v]) => count(hits, v)) ? 'No matches here. Try the other tabs.' : `No track${limit()} matches "${searching}".`)]));
   $('list').scrollTop = 0;
 }
 
 function item(r) {
   const box = el('div', 'item ' + r.verdict), row = el('button', 'row grid');
-  const what = el('div'), date = el('div', 'date', r.date ? day.format(r.date * 1000) : ''), really = el('div'), bar = el('div', 'bar'), track = el('div', 'track');
+  const what = el('div'), date = el('div', 'date', r.date ? day.format(r.date * 1000) : ''), really = el('div', 'really'), bar = el('div', 'bar'), track = el('div', 'track');
   what.append(el('div', 'name', r.name));
   const sub = r.lists ? r.lists.map(i => playlists.find(p => p.id === i).name).join(', ') || 'Not in a playlist' : r.folder;
   if (sub) what.append(el('div', 'sub', sub));
@@ -330,10 +356,20 @@ function item(r) {
   }
   bar.append(track, el('span', 'khz', r.cutoff ? `${Math.min(r.cutoff, 22).toFixed(1)} kHz` : ''));
   row.append(what, date, really, bar);
+  if (r.problems.length) row.append(r.why = el('div', 'why'));
+  refuse(r);
   row.setAttribute('aria-expanded', false);
   row.onclick = () => toggle(box, row, r);
   box.append(row);
   return box;
+}
+
+function refuse(r) {                             // needed after every change of player
+  if (r.why) {
+    r.why.replaceChildren(...refusals(r).map(p => el('div', p.sure ? 'FAKE' : 'CHECK', why(p))));
+    r.why.title = refusals(r).map(p => why(p, true)).join('\n');
+  }
+  if (r.note) { r.note.textContent = refusals(r).map(p => why(p, true) + '.').join(' '); r.note.hidden = !r.note.textContent; }
 }
 
 function explain(r) {
@@ -350,7 +386,8 @@ async function toggle(box, row, r) {
   row.setAttribute('aria-expanded', open);
   if (!open) return box.lastChild.remove();
   const d = el('div', 'detail'), actions = el('div', 'actions');
-  d.append(el('p', '', explain(r)));
+  d.append(el('p', '', explain(r)), r.note = el('p'));
+  refuse(r);
   if (r.playlists) d.append(el('p', '', `In ${r.playlists}`));
   if (r.verdict === 'MISSING') return box.append(d);
   for (const [name, call] of [['Play', 'play'], ['Show in folder', 'reveal']]) {
@@ -384,7 +421,8 @@ const actions = {
   export: async () => {                          // saves what is on screen, in the same order
     const rows = shown(); if (!rows.length) return toast('There is nothing in this list to save.');
     const kind = below && tab === 'ALL' ? '' : TABS.find(([v]) => v === tab)[1].toLowerCase();
-    const name = (at === whole ? [kind, 'tracks'] : [at.full, kind]).filter(Boolean).join(' ') + limit();
+    const name = tab === 'PLAY' ? `${at === whole ? 'Tracks that' : at.full} won't play` + (player && ` on ${player}`)
+      : (at === whole ? [kind, 'tracks'] : [at.full, kind]).filter(Boolean).join(' ') + limit();
     const m = await pywebview.api.export(name, rows.map(r => r.path)); if (m) toast(m);
   },
 };
@@ -400,6 +438,10 @@ $('below').onchange = () => {
   if (below) tab = 'ALL';
   numbers(); render();
 };
+$('player').onchange = () => {
+  player = $('player').value; pywebview.api.remember('player', player);
+  all.forEach(refuse); numbers(); render();
+};
 $('find').oninput = narrow;
 $('find').onkeydown = e => { const first = lookup()[0]; if (e.key === 'Enter' && $('find').value.trim() && first) { at = first; render(); } };
 addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyF' && !$('results').hidden) { e.preventDefault(); $('search').select(); } });
@@ -410,7 +452,11 @@ async function showLibrary() {                     // without rekordbox on this 
   $('other').textContent = chosen ? `Using ${path}. Change it` : path ? 'Use another rekordbox library' : 'Find my rekordbox library';
 }
 addEventListener('pywebviewready', async () => {
-  $('below').value = (await pywebview.api.settings()).below;
+  const chosen = await pywebview.api.settings();
+  players = await pywebview.api.players();
+  $('player').append(...players.map(name => el('option', '', name)));
+  if (players.includes(chosen.player)) $('player').value = player = chosen.player;
+  $('below').value = chosen.below;
   if (!$('below').value) $('below').value = 0;   // nothing remembered yet
   below = +$('below').value;
   await showLibrary();

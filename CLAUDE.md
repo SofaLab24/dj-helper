@@ -75,6 +75,8 @@ that would change files needs the owner's yes first.
 - rekordbox's database is only ever read through `rekordbox.py`, which works on a copy. The
   key in there is the same for every rekordbox. If an update changes it, look at how
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
+- The formats in `players.py` come from the manuals, under "Supported file formats". A new
+  player has to be added there by hand.
 - The only thing the app writes is `%APPDATA%\DJ Helper\settings.json`.
 - File names come from strangers. They go into the page as text, never as HTML.
 - The scan runs in several processes. In the .exe that only works because

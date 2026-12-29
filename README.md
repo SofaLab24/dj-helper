@@ -21,6 +21,9 @@ To get a list of the tracks worth replacing, click a playlist (or stay on **Whol
 It goes by how good a track really is: a fake WAV that is as good as a 320k MP3 isn't in the list, and an honest 128k MP3 is.
 Missing tracks and ones that can't be judged always stay in it.
 
+The tab **Won't play** shows the tracks that a CDJ or XDJ refuses, and why. Choose your player next to the search box. Red tracks won't play on it, and yellow ones might not.
+The quality you chose doesn't count there.
+
 ## What it needs
 
 Windows 11, and rekordbox 6 or 7 for the playlists. Nothing else needs installing.
@@ -43,11 +46,13 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 
 - **YouTube Opus audio converted to MP3 320.** Both stop at 20 kHz, so it shows as fine. As FLAC/WAV it is usually caught.
 - Edits and bootlegs built from lossy samples can be flagged even if they are the best version that exists.
+- **Won't play** only checks the files. A USB stick can also fail because of how it is formatted or exported.
 
 ## Code
 
 - `realquality.py` - the analysis and command line
 - `names.py` - turns tags and file names into the lines of a saved list
+- `players.py` - which files each CDJ and XDJ plays
 - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
 - `app.py`, `ui.html` - the window
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)

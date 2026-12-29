@@ -9,6 +9,7 @@ import argparse
 import csv
 import os
 import re
+import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
@@ -17,6 +18,7 @@ import av
 import numpy as np
 
 from names import search_name
+from players import problems
 
 AUDIO = ('.mp3', '.wav', '.flac', '.aiff', '.aif', '.m4a', '.aac', '.ogg', '.opus', '.wma')
 WORKERS = max(1, min(12, (os.cpu_count() or 4) // 2))   # leave room for DJ software
@@ -155,15 +157,50 @@ def should_reach(lossless, kbps):
 
 
 def result(path, verdict, reason=''):
-    """level 0: nobody knows what it is worth. search: what to search for to download it again"""
+    """level 0: nobody knows what it is worth. search: what to search for to download it again.
+    problems: why some players won't play it"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path))
+                search=search_name(path), problems=[])
 
 
 def _tag(name, *places):
     """OGG and Opus keep their tags in the stream. One with unreadable letters is as good as none."""
     return next((v for tags in places for k, v in tags.items()
                  if k.lower() == name and v.strip() and not re.search('[\ud800-\udfff\ufffd]', v)), '')
+
+
+def _extensible(path):
+    """Whether a WAV has the "extensible" kind of header. Decoding hides that, so it is read here."""
+    try:
+        with open(path, 'rb') as f:
+            f.seek(12)
+            for _ in range(50):                 # the parts before the sound. An odd file has no end of them
+                name, size = struct.unpack('<4sI', f.read(8))
+                if name == b'fmt ':
+                    return f.read(2) == b'\xfe\xff'
+                f.seek(size + size % 2, 1)
+    except (OSError, struct.error):
+        pass
+    return False
+
+
+def _facts(path, container, cc, codec):
+    """What players.problems wants to know."""
+    kind, bits = 'This file type', 0
+    if codec.startswith('pcm'):
+        kind = {'wav': 'WAV', 'aiff': 'AIFF'}.get(container, kind)
+        bits = 32 if codec.startswith('pcm_f') else int((re.findall(r'\d+', codec) or [8])[0])     # no number: A-law
+    elif codec == 'opus':
+        kind = 'Opus'
+    elif container == 'ogg' or codec == 'vorbis':
+        kind = 'OGG'
+    elif codec.startswith('wma'):
+        kind = 'WMA'
+    elif codec in ('flac', 'alac'):
+        kind, bits = {'flac': 'FLAC', 'alac': 'Apple Lossless'}[codec], cc.bits_per_raw_sample
+    elif codec in ('mp3', 'aac'):
+        kind = codec.upper()
+    return kind, os.path.splitext(path)[1][1:].lower(), cc.sample_rate, bits, kind == 'WAV' and _extensible(path)
 
 
 def analyze(path):
@@ -180,6 +217,7 @@ def analyze(path):
             ext = os.path.splitext(path)[1][1:].upper()
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
             r['expected'] = should_reach(lossless, kbps)
+            r['problems'] = problems(*_facts(path, c.format.name, cc, codec))
             duration = (c.duration or 0) / 1e6
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []
@@ -202,7 +240,7 @@ def analyze(path):
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
         r['level'] = level(lossless, kbps, codec, r['verdict'], r['cutoff'])
     except Exception as e:
-        r['reason'] = f"This file could not be read ({getattr(e, 'strerror', None) or e})"
+        r.update(reason=f"This file could not be read ({getattr(e, 'strerror', None) or e})", problems=[])
     return r
 
 
