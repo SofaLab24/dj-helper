@@ -48,6 +48,10 @@ class Problem(Exception):
     """Something only the owner can solve, as a sentence for the screen."""
 
 
+class BadLogin(Problem):
+    """Solved by logging in again."""
+
+
 # ---------------------------------------------------------------- the login, in the Windows Credential Manager
 
 class _Credential(ctypes.Structure):
@@ -68,6 +72,7 @@ _kernel = ctypes.WinDLL('kernel32', use_last_error=True)
 _kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel.CreateMutexW.restype = wintypes.HANDLE
 _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
 
 
 def save_login(name, password, target=LOGIN):
@@ -200,9 +205,9 @@ class Network:
                 await c.login()
         except AuthenticationError as e:
             if e.reason == 'INVALIDPASS':
-                raise Problem('Soulseek says that the password is wrong.') from None
+                raise BadLogin('Soulseek says that the password is wrong.') from None
             if e.reason == 'INVALIDUSERNAME':
-                raise Problem("Soulseek doesn't accept this name.") from None
+                raise BadLogin("Soulseek doesn't accept this name.") from None
             raise Lost from None
         except Exception:
             raise Lost from None
@@ -352,6 +357,7 @@ class Finder:
         self._ended.wait(15)
 
     def status(self):
+        """state: idle, connecting, working, pausing, done, stopped, problem, or login for a problem with the login"""
         state, text, until = self._shown
         return dict(state=state, text=text, until=until, done=self._done if self._tracks else 0, total=len(self._tracks),
                     current=self._current, tracks=[dict(t) for t in self._tracks.values()])
@@ -361,6 +367,7 @@ class Finder:
 
     async def _main(self):
         self._task = asyncio.current_task()
+        _kernel.SetThreadExecutionState(0x80000001)     # the PC stays awake until this thread ends
         end = 'done', ''
         try:
             if self._stopping:
@@ -370,7 +377,7 @@ class Finder:
         except asyncio.CancelledError:
             end = 'stopped', ''
         except Problem as e:
-            end = 'problem', str(e)
+            end = 'login' if isinstance(e, BadLogin) else 'problem', str(e)
         except OSError as e:
             end = 'problem', f'Could not save: {e.strerror}'
         except Exception as e:                      # its text could contain the login
@@ -451,7 +458,7 @@ class Finder:
         await self._hold(self._memory['login'], LOGIN_GAP)
         login = self._login()
         if not login:
-            raise Problem('Log in to Soulseek first.')
+            raise BadLogin('Log in to Soulseek first.')
         self._online_since = self._clock.now()
         self._memory.save(login=self._online_since)
         self._net = self._network()
@@ -582,7 +589,7 @@ class Finder:
                     return state == 'done'
                 if got > had:
                     moved, had = self._clock.now(), got
-                    track.update(text=f'Downloading, {min(99, got * 100 // file.size)}%')
+                    track.update(text=f'Downloading {min(99, got * 100 // file.size)}%')
                 elif self._clock.now() - moved >= PATIENCE:
                     return False
         finally:

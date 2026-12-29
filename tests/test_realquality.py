@@ -77,6 +77,11 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(q.analyze(p)['verdict'], q.CHECK)
         self.assertEqual(q.analyze(p)['level'], 0)
 
+    def test_length(self):
+        self.assertAlmostEqual(self.check('wav', 'pcm_s16le')['seconds'], 25, delta=.1)
+        self.assertAlmostEqual(self.check('mp3', 'libmp3lame', 320)['seconds'], 25, delta=.1)
+        self.assertEqual(q.result('C:/gone.mp3', q.MISSING)['seconds'], 0)
+
     def test_name_to_search_for(self):
         for ext, codec, sr in (('mp3', 'libmp3lame', SR), ('flac', 'flac', SR), ('opus', 'libopus', 48000)):
             p = os.path.join(self.tmp.name, 'file name.' + ext)

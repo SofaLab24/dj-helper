@@ -478,12 +478,23 @@ class LosingTheConnection(Finding):
         self.assertEqual(len(self.world.what('login')), 1)
 
     def test_wrong_password_or_no_login(self):
-        self.world.refused = soulseek.Problem('wrong')
-        self.assertEqual(self.run_all('Artist - Song')['state'], 'problem')
+        self.world.refused = soulseek.BadLogin('wrong')
+        self.assertEqual(self.run_all('Artist - Song')['state'], 'login')
         self.assertEqual(len(self.world.what('login')), 1)
         none = soulseek.Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
-        self.assertEqual(self.run_all('Artist - Song', finder=none)['text'], 'Log in to Soulseek first.')
+        s = self.run_all('Artist - Song', finder=none)
+        self.assertEqual((s['state'], s['text']), ('login', 'Log in to Soulseek first.'))
         self.assertEqual(len(self.world.what('login')), 1)
+
+
+class StayingAwake(Finding):
+    def test_the_pc_does_not_sleep_while_it_looks(self):
+        with mock.patch.object(soulseek._kernel, 'SetThreadExecutionState',
+                               side_effect=lambda flags: awake.append((flags, threading.current_thread()))):
+            awake = []
+            self.run_all('Artist - Song')
+        self.assertEqual([flags for flags, _ in awake], [0x80000001])
+        self.assertIsNot(awake[0][1], threading.current_thread())   # it ends with that thread
 
 
 class Stopping(Finding):
