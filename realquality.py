@@ -39,9 +39,19 @@ def _samples(frame):
     return a[:2].astype('f4')
 
 
+def _frames(container, stream):
+    """Decoded audio without the damaged bits. Many MP3s end in a scrap of old tag data, which isn't audio."""
+    for packet in container.demux(stream):
+        try:
+            frames = packet.decode()
+        except av.error.InvalidDataError:
+            continue
+        yield from frames
+
+
 def _read(container, stream, seconds):
     got, n, want = [], 0, seconds * stream.codec_context.sample_rate
-    for frame in container.decode(stream):
+    for frame in _frames(container, stream):
         got.append(_samples(frame))
         n += got[-1].shape[1]
         if n >= want:
@@ -156,6 +166,8 @@ def analyze(path):
         if sr < 44100:
             r.update(verdict=CHECK, reason=f'Low sample rate ({sr} Hz)')
             return r
+        if not len(bands):
+            raise ValueError('too short or damaged')
         m = measure(bands)
         if m is None:
             r.update(verdict=CHECK, reason='Too short or too quiet to judge')
@@ -215,7 +227,7 @@ def spectrogram(path, width, height):
         s = c.streams.audio[0]
         sr = s.codec_context.sample_rate
         hop = max(size, int((c.duration or 0) / 1e6 * sr / width))
-        for frame in c.decode(s):
+        for frame in _frames(c, s):
             buf.append(_samples(frame).mean(0))
             have += len(buf[-1])
             while have >= hop:

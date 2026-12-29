@@ -66,6 +66,19 @@ class Verdicts(unittest.TestCase):
         write(p, 'flac', self.noise * 0)
         self.assertEqual(q.analyze(p)['verdict'], q.CHECK)
 
+    def test_damaged_bits_are_skipped(self):
+        p = os.path.join(self.tmp.name, 'damaged.mp3')
+        write(p, 'libmp3lame', self.noise, 320)
+        with open(p, 'r+b') as f:
+            f.seek(500_000)                         # halfway
+            f.write(b'\x55' * 3000)
+            f.seek(0, 2)
+            f.write(b'LYRICSBEGININD0000200' + b'ETT00020Some old lyrics tag. ' * 7)
+        with av.open(p) as c, self.assertRaises(av.error.InvalidDataError):
+            list(c.decode(c.streams.audio[0]))      # the file really is damaged
+        self.assertEqual(q.analyze(p)['verdict'], q.OK)
+        self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300, 3))
+
 
 if __name__ == '__main__':
     unittest.main()
