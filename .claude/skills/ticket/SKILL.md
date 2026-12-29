@@ -9,7 +9,7 @@ The board is how the user sees progress without reading code or chat, and how a 
 session finds out what is going on. A ticket that says something untrue is worse than
 no ticket, so update it in the same go as the work.
 
-The user's `homeserver` repo works the same way.
+The user's `homeserver` repo works the same way, only without branches.
 
 ## Columns
 
@@ -19,7 +19,7 @@ Every ticket has exactly one of these labels, closed ones too.
 |---|---|
 | `todo` | Next, not started |
 | `in progress` | Being worked on now |
-| `needs testing` | Built. Only a test on the user's PC or on a real player is left |
+| `needs testing` | Built, and the pull request is open. Only a test on the user's PC or on a real player is left |
 | `to refine` | Not thought through yet. Leave it alone until the user brings it up, then plan it with `plan-feature` before it becomes `todo` |
 | `done` | Closed: finished |
 | `rejected` | Closed: not wanted anymore, or replaced before it was built |
@@ -58,8 +58,12 @@ gh issue create --title "..." --label "todo" --body-file body.md
 ## Following one
 
 1. **Starting:** check that "What you do" is there and still what the user asked for, then
-   switch the label to `in progress`.
-   `gh issue edit 9 --remove-label todo --add-label "in progress"`
+   switch the label to `in progress` and make a branch from a fresh `main`, named after
+   the issue:
+   ```bash
+   gh issue edit 9 --remove-label todo --add-label "in progress"
+   git switch main && git pull && git switch -c feature/wont-play-on-cdj
+   ```
 2. **Something is done:** tick its box only after checking that it works. Below it, add
    an indented line in italics with the result or what was decided:
    ```markdown
@@ -70,17 +74,26 @@ gh issue create --title "..." --label "todo" --body-file body.md
    overrides something in another open ticket, fix that one too. Leave the text of closed
    tickets as it is, and correct only a wrong label there.
 4. **More work turns up:** make a new ticket instead of stretching this one.
-5. **Built:** rebuild the .exe and follow "What you do" once in it, from a fresh start. Say
-   which steps couldn't be tried. An extra step is a bug. If hand tests are left, switch to
-   `needs testing` and tell the user what to try. Otherwise close it with one sentence and
-   switch its label to `done`:
+5. **Built:** rebuild the .exe from the branch and follow "What you do" once in it, from a
+   fresh start. Say which steps couldn't be tried. An extra step is a bug. Then open the
+   pull request. Its title is what a user of the app would notice, because it ends up in the
+   release notes. Its text is short: what changed, what to try, and `Closes #9`.
    ```bash
-   gh issue edit 9 --remove-label "in progress" --add-label done
-   gh issue close 9 --comment "Tracks that won't play are now marked."
+   gh pr create --title "Mark tracks that won't play on your CDJ" --body-file pr.md
    ```
+   If hand tests are left, switch to `needs testing` and tell the user that the .exe in the
+   project folder is the one to try. Something that can only be tried after merging doesn't
+   hold up the merge. Write `Part of #9` then, so the ticket stays open.
 6. **The user reports a test:** tick that box with what they saw. A failed test puts
-   the ticket back to `in progress`, with a new box for the problem.
-7. **Replaced or no longer wanted:** cross the item out and say why. For a whole
+   the ticket back to `in progress`, with a new box for the problem. The fix goes on the
+   same branch.
+7. **Merging:** when the tests are green and no hand test is left. Merging closes the
+   ticket, so only its label has to follow:
+   ```bash
+   gh pr merge --squash --delete-branch
+   gh issue edit 9 --remove-label "needs testing" --remove-label "in progress" --add-label done
+   ```
+8. **Replaced or no longer wanted:** cross the item out and say why. For a whole
    ticket, switch the label to `rejected` and close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
    Don't delete text silently.

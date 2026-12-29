@@ -40,13 +40,14 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 
 ## Releasing
 
-All work goes straight to `main`, and every push is tested. When it feels like a new version, open
+Each issue is built on its own `feature/` branch and gets to `main` through a pull request. GitHub runs the tests on
+every push. When it feels like a new version, open
 [Release](https://github.com/SofaLab24/dj-helper/actions/workflows/release.yml), press **Run workflow** and choose what kind of version it is:
 
 - **patch** - only fixes (1.2.3 becomes 1.2.4)
 - **minor** - new features (1.2.3 becomes 1.3.0)
 - **major** - a big change (1.2.3 becomes 2.0.0)
 
-That builds the .exe. The release shows up a few minutes later with it and a list of the commits since the last one.
+That builds the .exe. The release shows up a few minutes later with it and a list of what was merged since the last one.
 
 What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).

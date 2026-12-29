@@ -79,9 +79,9 @@ skill, including what was decided against and why.
 ## 8. Start
 
 - Start with the smallest version that is useful by itself.
-- Give the building to the `builder` agent. Most of this app is in three files, so two
-  builders at once only works when each has its own.
-- The brief names the ticket, the user's steps, the files to read, the decisions already
+- Give the building to the `builder` agent, one ticket at a time. Most of this app is in
+  three files, so two branches at once would keep running into each other.
+- The brief names the ticket, its branch, the user's steps, the files to read, the decisions already
   made, what not to touch, and how to test. The agent knows the general rules already.
 - Check the result yourself before ticking boxes: run the tests, look at the real window,
   read the changes. Then compare the steps that are really needed with the ones in the
