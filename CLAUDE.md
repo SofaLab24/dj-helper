@@ -1,0 +1,61 @@
+# Working on this repo
+
+A small Windows app for a DJ. Today it finds tracks that are worse than their file claims,
+and it is growing into a general helper for a DJ library. `README.md` says how to use it
+and how it works. The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task
+board and the only list of what is left to do.
+
+The setup here follows the owner's `homeserver` repo.
+
+## How the owner likes to work
+
+- **Work on `main`, commit and push without asking.** This repo is private. Ask first in
+  any public repo.
+- **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
+  up to date while the work goes on. Use the `ticket` skill. For a new feature, use
+  `plan-feature` first.
+- **Keep going.** When stuck on one thing, check that it really is stuck, then move on
+  to the next and report it at the end. Don't stop for a choice that has a sensible
+  default.
+- **Strong models plan, cheaper ones build.** Plan, coordinate and check in the main
+  session. Hand the building to the `builder` agent.
+- **Simple beats complete.** There is one user. Few files, few dependencies, no settings
+  page. Look for something that already exists before writing code.
+- **Think it through before building.** The owner wants to choose a folder and get an
+  answer. Write down every click a change would need and find a way to drop each one.
+- **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
+  helps to decide what to do with a track.
+- **Docs are for people.** The owner can't stand text that sounds like AI: edit the README
+  and every ticket with the `humanizer` skill before it goes out.
+- **Short answers, plain words.** The owner is a software developer and a DJ. Explain
+  audio terms in a few words.
+
+## Never touch the music
+
+The app and every script here only read music files. Nothing renames, moves, repairs or
+deletes them, and nothing writes to rekordbox's folder (`%APPDATA%\Pioneer`). A feature
+that would change files needs the owner's yes first.
+
+## Testing
+
+- `.venv\Scripts\python test_realquality.py` takes a few seconds. The tests make their own
+  audio, so no real music goes into the repo.
+- After a change to the analysis, scan the owner's real folder with the old and the new code
+  and compare every verdict. On 29 December 2026 `Documents\Soulseek Downloads\complete` had
+  698 tracks: 40 fake, 14 not sure, 644 fine.
+- Look at the real window after a change to `ui.html`, also at its smallest size.
+- The owner tests by hand on their PC and on real players. Tell them exactly what to click
+  and what should happen, and say what was not tested.
+
+## Things that bite
+
+- The owner uses `DJ Helper.exe`, which isn't in Git. Run `build.bat` after a change, or
+  they won't see it. It can't replace the .exe while the app is open: ask, don't close
+  their window.
+- The project folder on the owner's PC is still called `audio-real-quality-checker`. Orca
+  finds it by that path, so leave it.
+- Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
+  through `_frames` in `realquality.py`, which skips them.
+- File names come from strangers. They go into the page as text, never as HTML.
+- The scan runs in several processes. In the .exe that only works because
+  `freeze_support()` is the first thing `app.py` does.

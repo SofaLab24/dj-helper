@@ -1,0 +1,88 @@
+---
+name: plan-feature
+description: Plan a new feature or a change for this repo before building it - find out what the user is really after, walk through every step they would have to take, compare ways to do it, criticise the plan, prove the risky part, then split it into tickets and start. Use it when the user describes an idea ("I was wondering if...", "I'd like to be able to...", "I'm thinking about..."), complains that something is clunky or takes too many steps, asks for anything that takes more than one sitting, and before any change that adds a step, a setting or an install for the user, even a small one.
+---
+
+# Plan a feature
+
+The user wants to open the app, point it at their music and get an answer. The first plan
+is usually too big and thinks from the code's side. Building it anyway costs more than
+planning twice.
+
+## 1. Get the facts
+
+- **The goal in the user's own words.** Copy their sentence to the top of the plan. Every
+  later version is checked against that sentence, not against the ticket made from it.
+- **How things are now, really.** Look at the real music folder, the installed rekordbox
+  version, the formats in use. Read only. Don't plan for a state that you only assume.
+- **What already exists.** Read the docs of rekordbox and the manuals of the players. The
+  best feature is often something rekordbox can do already.
+- Don't ask the user what you can check yourself.
+
+## 2. Walk through it as the user
+
+Write down every click, from opening the app to the first moment it is useful: choosing a
+file, a dialog, an export in rekordbox, a setting. Do it for:
+
+- the first time
+- an ordinary day, once they know the app
+- the evening before a gig, in a hurry
+
+Then ask of every step: **why does a person have to do this?** Could the app find it, or
+remember it from last time?
+
+"rekordbox doesn't allow it" is an answer only after you found the place in the docs that
+says so **and** looked for a way around it. Write down both.
+
+Look again when there are more than about three steps, or a setting that has to be right
+before anything works.
+
+## 3. Compare two or three ways
+
+Make them really different, and let one be the way where the user does nothing or one thing,
+even if it sounds impossible. For each: the user's steps, what has to be built, what
+needs looking after later. Fewest steps for the user wins, unless it risks their music
+files or their rekordbox library.
+
+## 4. Pick it apart
+
+- **On the screen:** does anything technical show? Would a DJ know the word?
+- **Without us:** can rekordbox do most of it?
+- **Less:** what is left if you build only the part they asked for?
+- **Bad days:** files that were moved or renamed, broken files, an old export, a USB stick
+  that is pulled out, thousands of tracks.
+- **Wrong answers:** what happens if the app says "fine" and it isn't, or the other way
+  round? A track that fails at a gig is worse than one false alarm. Say "not sure" when
+  it isn't sure.
+- **Upkeep:** what breaks when rekordbox updates or a new player comes out?
+
+## 5. Second plan, and prove the risky part
+
+Fix what the review found. It should normally be smaller than the first.
+
+Name the one assumption that would sink the plan if it were wrong, and try exactly that on a
+copy **before** building the rest. If only the user can try it, make it a two-minute test and
+ask for it now, not at the end.
+
+## 6. Tell the user, briefly
+
+Start with what they will do, as numbered steps. Then what was wrong with the first plan in a
+line or two, the limits, and what couldn't be tested. Ask only about choices that are really
+theirs. If they only asked to investigate, stop here and recommend one option.
+
+## 7. Tickets
+
+Split it by what can be finished and tested on its own, in the order it has to be
+built. Often that is one ticket, rarely more than four. Write them with the `ticket`
+skill, including what was decided against and why.
+
+## 8. Start
+
+- Start with the smallest version that is useful by itself.
+- Give the building to the `builder` agent. Most of this app is in three files, so two
+  builders at once only works when each has its own.
+- The brief names the ticket, the user's steps, the files to read, the decisions already
+  made, what not to touch, and how to test. The agent knows the general rules already.
+- Check the result yourself before ticking boxes: run the tests, look at the real window,
+  read the changes. Then compare the steps that are really needed with the ones in the
+  ticket. If there are more, it isn't finished.

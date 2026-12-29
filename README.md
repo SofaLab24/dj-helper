@@ -34,3 +34,6 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 - `app.py`, `ui.html` - the window
 - `build.bat` - makes the .exe again after a change
 - `test_realquality.py` - tests: `.venv\Scripts\python test_realquality.py`
+- `CLAUDE.md` and `.claude/` - instructions for Claude
+
+What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).
