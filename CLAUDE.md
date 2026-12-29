@@ -5,20 +5,23 @@ and it is growing into a general helper for a DJ library. `README.md` says how t
 and how it works. The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task
 board and the only list of what is left to do.
 
-The setup here follows the owner's `homeserver` repo.
+The setup here follows the owner's `homeserver` repo, except that tickets get a branch.
 
 ## How the owner likes to work
 
-- **Work on `main`, commit and push without asking.** This repo is private. Ask first in
-  any public repo.
-- **`main` is the trunk.** No feature or release branches. Every commit on `main` can become
-  the next version, so keep a half-finished feature invisible in the app, and fix
-  failing tests before anything else. GitHub runs the tests on every push and builds the
-  .exe only for a release. For trying things out, build it here with `build.bat`.
+- **Commit, push and open pull requests without asking.** This repo is private. Ask first
+  in any public repo.
+- **One ticket, one branch, one pull request.** Build a ticket on `feature/<issue-name>`,
+  like `feature/wont-play-on-cdj`, and keep it short-lived. A quick fix or a text without a
+  ticket goes straight to `main`. There are no release branches.
+- **`main` can become the next version at any time.** So merge only when the tests are
+  green and the owner has tried what only they can try. GitHub runs the tests on every push
+  and builds the .exe only for a release. To try a branch, build it here with `build.bat`.
 - **The owner decides when to release.** Never start a release without being asked. When
   they say so, look at what changed since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
-  become the list of changes, so write them for somebody who uses the app.
+  on `main` become the list of changes, and a merged pull request is one commit with its
+  title. Write both for somebody who uses the app.
 - **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
   up to date while the work goes on. Use the `ticket` skill. For a new feature, use
   `plan-feature` first.

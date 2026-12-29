@@ -11,9 +11,9 @@ your report.
 
 - Read the ticket first: `gh issue view <number> --json title,body`. Don't edit tickets.
   Whoever started you ticks the boxes after checking your work.
-- Stay inside the files you were given. Another builder may be working in the same
-  checkout. Commit only your own paths, by name, and look at `git diff` first. If git's
-  `index.lock` exists, wait and try again.
+- Work on the ticket's branch, which the brief names, and never commit to `main`. Push it,
+  but leave the pull request to whoever started you.
+- Stay inside the files you were given, commit them by name, and look at `git diff` first.
 - Build the smallest version that does the job. No options nobody asked for, and delete
   what your change makes unnecessary, including its docs and tests.
 - Music files and rekordbox's own files are only ever read. Try things on copies or on
