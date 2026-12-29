@@ -89,8 +89,8 @@ gh issue create --title "..." --label "todo" --body-file body.md
    If hand tests are left, switch to `needs testing` and tell the user that the .exe in the
    project folder is the one to try. Something that can only be tried after merging doesn't
    hold up the merge. Write `Part of #9` then, so the ticket stays open. The same goes for
-   all but the last pull request of a large ticket. Look at the ticket after such a merge:
-   if the link closed it, open it again with `gh issue reopen 9`.
+   all but the last pull request of a large ticket. The linked branch still
+   closes the ticket when it is merged, so open it again: `gh issue reopen 9`.
 6. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
    same branch.
