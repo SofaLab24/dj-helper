@@ -40,7 +40,10 @@
   header div { flex: 1; min-width: 0; }
   #where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .body { flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
-  #side { flex: none; width: 270px; overflow-y: auto; padding: 10px 10px 24px 16px; border-right: 1px solid var(--line); }
+  #side { flex: none; width: 270px; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+  #side input { margin: 8px 10px 0 16px; }
+  #lists { flex: 1; overflow-y: auto; padding: 8px 10px 24px 16px; }
+  #lists p { padding: 12px; font-size: 14px; }
   .list { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 24px 24px; gap: 6px; padding: 5px 10px 5px 12px;
           border-radius: 6px; text-align: left; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
   .list:hover { background: var(--panel); }
@@ -53,9 +56,9 @@
   .tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
   nav { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--line); }
   #tabs { display: flex; gap: 22px; white-space: nowrap; }
-  #search { font: inherit; color: inherit; width: 240px; min-width: 100px; margin-bottom: 8px; padding: 6px 12px; border-radius: 6px;
-            background: var(--panel); border: 1px solid var(--line); }
-  #search::placeholder { color: var(--dim); }
+  input { font: inherit; color: inherit; padding: 6px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+  input::placeholder { color: var(--dim); }
+  #search { width: 240px; min-width: 100px; margin-bottom: 8px; }
   .tab { padding: 8px 0 10px; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tab:hover { color: var(--text); }
   .tab[aria-selected=true] { color: var(--text); border-color: var(--text); }
@@ -132,7 +135,10 @@
     <button class="btn main" data-do="library">Check my library</button>
   </header>
   <div class="body">
-  <aside id="side" aria-label="Playlists"></aside>
+  <aside id="side" aria-label="Playlists">
+    <input id="find" type="search" placeholder="Find a playlist" aria-label="Find a playlist" spellcheck="false" autocomplete="off">
+    <div id="lists"></div>
+  </aside>
   <div class="tracks">
   <nav>
     <div role="tablist" id="tabs"></div>
@@ -174,6 +180,7 @@ const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s
 const inside = p => p === whole ? all : all.filter(r => r.lists.some(i => p.holds.includes(i)));
 const count = (rows, v) => rows.filter(r => r.verdict === v).length;
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
+const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function toast(text) {
@@ -212,7 +219,8 @@ function finish(s) {
 
 function sidebar() {
   $('side').hidden = !playlists.length;
-  $('side').replaceChildren(...[whole, ...playlists].map(p => {
+  $('find').value = '';
+  $('lists').replaceChildren(...[whole, ...playlists].map(p => {
     const rows = inside(p), fake = count(rows, 'FAKE'), unsure = count(rows, 'CHECK');
     const b = el('button', 'list' + (p.folder ? ' folder' : '') + (fake + unsure ? ' bad' : ''));
     b.append(el('span', '', p.name || 'Whole library'), el('b', 'FAKE', fake || ''), el('b', 'CHECK', unsure || ''));
@@ -222,12 +230,26 @@ function sidebar() {
     p.button = b;
     return b;
   }));
-  $('side').scrollTop = 0;
+  $('lists').scrollTop = 0;
 }
 
-function found() {                               // every word, in any order, in the file or folder name
-  const words = plain($('search').value).split(/\s+/);
-  return inside(at).filter(r => { r.text ??= plain(`${r.folder || ''} ${r.name}`); return words.every(w => r.text.includes(w)); });
+function lookup() {                              // a folder's name finds everything in it
+  const fits = finder($('find').value);
+  return playlists.filter(p => fits(p.text ??= plain(p.full)));
+}
+
+function narrow() {                              // the folders around a match stay, to show where it is
+  const hits = lookup(), ids = new Set(hits.map(p => p.id));
+  for (const p of playlists) p.button.hidden = !p.holds.some(i => ids.has(i));
+  $('nothing')?.remove();
+  if (!hits.length) { const p = el('p', '', `No playlist matches "${$('find').value.trim()}".`); p.id = 'nothing'; $('lists').append(p); }
+  $('lists').scrollTop = 0;
+  if (!$('find').value) at.button.scrollIntoView({ block: 'nearest' });
+}
+
+function found() {
+  const fits = finder($('search').value);
+  return inside(at).filter(r => fits(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
 }
 
 function shown() {
@@ -336,6 +358,8 @@ document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
 });
 for (const k of [12, 16, 20]) { const t = el('span', '', k); t.style.left = pos(k) + '%'; $('scale').append(t); }
 $('search').oninput = render;
+$('find').oninput = narrow;
+$('find').onkeydown = e => { const first = lookup()[0]; if (e.key === 'Enter' && $('find').value.trim() && first) { at = first; render(); } };
 addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyF' && !$('results').hidden) { e.preventDefault(); $('search').select(); } });
 async function showLibrary() {                     // without rekordbox on this PC, folders are the main way in
   const { path, chosen } = await pywebview.api.which_library();
