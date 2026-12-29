@@ -36,12 +36,12 @@ a genuine 320 also drops *quiet* highs above 16 kHz.
 - `build.bat` - makes the .exe on your own PC (needs Python 3.12 or newer)
 - `test_realquality.py` - tests: `.venv\Scripts\python test_realquality.py`
 - `.github/workflows/` - runs the tests on every push, and builds the releases
+- `.githooks/` - stops pushes straight to `main`. Turn it on once per clone: `git config core.hooksPath .githooks`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
 ## Releasing
 
-Each issue is built on its own `feature/` branch and gets to `main` through a pull request. GitHub runs the tests on
-every push. When it feels like a new version, open
+Each issue is built on its own `feature/` branch and gets to `main` through a pull request with green tests. When it feels like a new version, open
 [Release](https://github.com/SofaLab24/dj-helper/actions/workflows/release.yml), press **Run workflow** and choose what kind of version it is:
 
 - **patch** - only fixes (1.2.3 becomes 1.2.4)

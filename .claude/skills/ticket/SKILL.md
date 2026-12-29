@@ -83,14 +83,15 @@ gh issue create --title "..." --label "todo" --body-file body.md
    ```
    If hand tests are left, switch to `needs testing` and tell the user that the .exe in the
    project folder is the one to try. Something that can only be tried after merging doesn't
-   hold up the merge. Write `Part of #9` then, so the ticket stays open.
+   hold up the merge. Write `Part of #9` then, so the ticket stays open. The same goes for
+   all but the last pull request of a large ticket.
 6. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
    same branch.
 7. **Merging:** when the tests are green and no hand test is left. Merging closes the
    ticket, so only its label has to follow:
    ```bash
-   gh pr merge --squash --delete-branch
+   gh pr checks --watch && gh pr merge --squash --delete-branch
    gh issue edit 9 --remove-label "needs testing" --remove-label "in progress" --add-label done
    ```
 8. **Replaced or no longer wanted:** cross the item out and say why. For a whole
