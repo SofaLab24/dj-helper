@@ -1,0 +1,576 @@
+"""python -m unittest - looking for better versions, with a pretend Soulseek and a made-up clock: no network, no waiting."""
+import asyncio
+import json
+import os
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+import soulseek
+from soulseek import File, safe_name, shorter
+
+
+def file(name, user='anna', size=100, kbps=320, seconds=60, free=True, queue=0, speed=1):
+    return File(user, name, size, kbps, seconds, free, queue, speed)
+
+
+def fits(name, line='Artist - Song', whole=None, seconds=60, limit=320, types=soulseek.TYPES, **more):
+    return soulseek.fits(file(name, **more), line, whole or line, seconds, limit, types)
+
+
+class Choosing(unittest.TestCase):
+    def test_every_word_has_to_be_there(self):
+        self.assertTrue(fits(r'Music\Artist - Song.mp3'))
+        self.assertFalse(fits(r'Music\Artist - Other.mp3'))
+        self.assertFalse(fits(r'Music\Somebody - Song.mp3'))
+
+    def test_artist_may_be_the_folder_but_the_title_may_not(self):
+        self.assertTrue(fits(r'Artist\01 Song.mp3'))
+        self.assertFalse(fits(r'Song\Artist - Track 1.mp3'))
+
+    def test_accents_capitals_and_apostrophes(self):
+        self.assertTrue(fits('BEYONCE - Dont Stop.mp3', 'Beyoncé - Don’t Stop'))
+        self.assertTrue(fits('Mø - Łove.mp3', 'MO - Love'))
+        self.assertTrue(fits('夜 - 東京.mp3', '夜 - 東京'))
+
+    def test_types(self):
+        self.assertFalse(fits('Artist - Song.flac'))
+        self.assertTrue(fits('Artist - Song.FLAC', types=('.flac',)))
+        self.assertFalse(fits('Artist - Song.mp3.exe'))
+        self.assertFalse(fits('Artist - Song.mp3', size=0))
+
+    def test_claimed_bitrate(self):
+        self.assertFalse(fits('Artist - Song.mp3', kbps=256))
+        self.assertTrue(fits('Artist - Song.mp3', kbps=256, limit=256))
+        self.assertTrue(fits('Artist - Song.mp3', kbps=0), 'unknown')
+        self.assertTrue(fits('Artist - Song.wav', kbps=1), 'only counts for MP3')
+
+    def test_length(self):
+        self.assertTrue(fits('Artist - Song.mp3', seconds=65))
+        self.assertFalse(fits('Artist - Song.mp3', seconds=66))
+        self.assertTrue(soulseek.fits(file('Artist - Song.mp3', seconds=0), 'Artist - Song', 'Artist - Song', 300, 320, ('.mp3',)))
+        self.assertTrue(fits('Artist - Song.mp3', seconds=0))
+
+    def test_another_version(self):
+        for name in ('Song (Joe Remix)', 'Song (Radio Edit)', 'Song live', 'Song [Instrumental]', 'Song (A Cappella)',
+                     'Song karaoke', 'Song (cover)', 'Song BOOTLEG', 'Song_mashup'):
+            self.assertFalse(fits(f'Artist - {name}.mp3'), name)
+        self.assertTrue(fits('Artist - Song (Joe Remix).mp3', 'Artist - Song (Joe Remix)'))
+        self.assertTrue(fits(r'Live Sets\Artist - Song.mp3'), 'only the name counts')
+
+    def test_best_first(self):
+        files = [file('a.mp3', 'busy', free=False, speed=99), file('a.mp3', 'queue', queue=3), file('a.mp3', 'slow'),
+                 file('a.mp3', 'far', seconds=63, speed=99), file('a.wav', 'lossless', queue=9),
+                 file('a.mp3', 'fast', speed=9), file('a.wav', 'busy lossless', free=False)]
+        self.assertEqual([f.user for f in sorted(files, key=lambda f: soulseek.order(f, 60))],
+                         ['lossless', 'fast', 'slow', 'far', 'queue', 'busy lossless', 'busy'])
+
+
+class SearchText(unittest.TestCase):
+    def test_punctuation_becomes_spaces(self):
+        self.assertEqual(soulseek._spaced('AC/DC - T.N.T. (-live) *x _y'), 'AC DC T N T live x y')
+
+    def test_shorter(self):
+        for line, less in (('Artist - Song (Original Mix)', 'Artist - Song'),
+                           ('Artist - Song [Label 001]', 'Artist - Song'),
+                           ('Artist - Song (Joe Remix) [Label]', 'Artist - Song (Joe Remix)'),
+                           ('Artist feat. Some Body - Song', 'Artist - Song'),
+                           ('Artist - Song ft. Some Body (Joe Remix)', 'Artist - Song (Joe Remix)'),
+                           ('Artist - Song - Original Mix', 'Artist - Song'),
+                           ('Artist - 6 Ft Under', 'Artist - 6 Ft Under'),
+                           ('Artist - Song', 'Artist - Song')):
+            self.assertEqual(shorter(line), less)
+
+
+class NamesFromStrangers(unittest.TestCase):
+    def test_only_the_last_part_and_only_what_windows_allows(self):
+        for path, name in ((r'..\..\x.mp3', 'x.mp3'), ('C:evil.mp3', 'C-evil.mp3'), (r'C:\Windows\a.mp3', 'a.mp3'),
+                           ('../../y.wav', 'y.wav'), (r'\\server\share\z.mp3', 'z.mp3'), ('CON.mp3', '_CON.mp3'),
+                           ('nul.x.mp3', '_nul.x.mp3'), ('com1 .mp3', '_com1.mp3'), ('a<b>"c"|d?*.mp3', 'a-b--c--d--.mp3'),
+                           ('a\0\n\u202eb.mp3', 'ab.mp3'), ('. . .mp3', 'track.mp3'), (' ..song. .mp3', 'song.mp3'),
+                           ('Šokiai 夜.mp3', 'Šokiai 夜.mp3')):
+            self.assertEqual(safe_name(path), name)
+
+    def test_not_too_long(self):
+        self.assertEqual(len(safe_name('x' * 999 + '.mp3')), 124)
+
+
+class Login(unittest.TestCase):
+    TARGET = 'DJ Helper test'
+
+    def setUp(self):
+        soulseek.forget_login(self.TARGET)
+        self.addCleanup(soulseek.forget_login, self.TARGET)
+
+    def test_save_load_forget(self):
+        self.assertIsNone(soulseek.load_login(self.TARGET))
+        soulseek.save_login('Žąsis', 'pass wörd 夜', self.TARGET)
+        self.assertEqual(soulseek.load_login(self.TARGET), ('Žąsis', 'pass wörd 夜'))
+        soulseek.save_login('b', 'new', self.TARGET)
+        self.assertEqual(soulseek.load_login(self.TARGET), ('b', 'new'))
+        soulseek.forget_login(self.TARGET)
+        self.assertIsNone(soulseek.load_login(self.TARGET))
+
+
+class Messages(unittest.TestCase):
+    def said(self, text, server=True):
+        net = soulseek.Network()
+        net._client = mock.Mock()                   # still connected
+        net._message(mock.Mock(message=mock.Mock(message=text, is_server_message=lambda: server)))
+        return net.trouble()
+
+    def test_banned_counts_as_lost_when_the_server_says_so(self):
+        self.assertEqual(self.said('You have been banned for 30 minutes.'), 'lost')
+        self.assertEqual(self.said('Welcome'), '')
+        self.assertEqual(self.said('You are banned', server=False), '')
+
+
+class LibrarySettings(unittest.TestCase):
+    def test_leaves_the_router_alone_and_never_reconnects_by_itself(self):
+        with mock.patch.dict(os.environ, DEBUG='yes', NETWORK='x'):
+            s = soulseek.Network.settings('me', 'x', '', 'C:/new')
+        self.assertFalse(s.network.upnp.enabled)
+        self.assertFalse(s.network.server.reconnect.auto)
+        self.assertEqual(s.shares.directories, [])
+
+    def test_shares_only_the_folder_that_was_given(self):
+        s = soulseek.Network.settings('me', 'x', os.path.dirname(__file__), 'C:/new')
+        self.assertEqual([(d.path, d.share_mode.value) for d in s.shares.directories], [(os.path.dirname(__file__), 'everyone')])
+
+    def test_another_port_when_the_usual_one_is_taken(self):
+        with soulseek.socket.socket() as s:
+            s.bind(('0.0.0.0', 0))
+            taken = s.getsockname()[1]
+            self.assertNotIn(soulseek._free_port(taken), (0, taken))
+
+
+class World:
+    """The pretend Soulseek, its clock and everything that happened in it."""
+
+    def __init__(self):
+        self.time, self.log, self.answers, self.bad, self.lose, self.kick = 1e9, [], {}, {}, [], []
+        self.nobody_sends, self.stalls, self.refused = set(), set(), None
+        self.freeze, self.frozen = '', threading.Event()
+
+    # the clock
+    def now(self):
+        return self.time
+
+    async def sleep(self, seconds):
+        await asyncio.sleep(0)
+        if self.frozen.is_set():                # stands still until somebody presses stop
+            await asyncio.sleep(.001)
+        else:
+            self.time += seconds
+
+    def at(self, phase, detail=''):
+        self.log.append((phase, self.time, detail))
+        if phase == self.freeze:
+            self.frozen.set()
+
+    def when(self, phase):
+        return [t for p, t, _ in self.log if p == phase]
+
+    def what(self, phase):
+        return [d for p, _, d in self.log if p == phase]
+
+    # in the place of realquality.scan
+    def scan(self, paths):
+        self.at('check', os.listdir(os.path.dirname(paths[0])))
+        with open(paths[0]) as f:
+            name = f.read()
+        verdict, level = self.bad.get(name, (soulseek.q.OK, 320))
+        yield {**soulseek.q.result(paths[0], verdict), 'level': level, 'claims': 'MP3 320'}
+
+
+class PretendNetwork:
+    def __init__(self, world):
+        self.world, self.gone, self.busy = world, '', []
+
+    async def open(self, name, password, share, folder):
+        self.world.at('login')
+        if self.world.refused:
+            raise self.world.refused
+        self.since = self.world.time
+
+    async def close(self):
+        self.world.at('close')
+
+    def trouble(self):
+        for times, what in ((self.world.lose, 'lost'), (self.world.kick, 'kicked')):
+            if times and self.world.time >= self.since + times[0]:
+                times.pop(0)
+                self.gone = what
+        return self.gone
+
+    async def search(self, text):
+        self.world.at('search', text)
+        return text
+
+    def answers(self, text):
+        return self.world.answers.get(text, [])
+
+    async def download(self, file, path):
+        self.world.at('download', file.user)
+        self.busy.append(path)
+        return dict(file=file, path=path, begun=self.world.time)
+
+    def progress(self, t):
+        name, age = t['file'].user, self.world.time - t['begun']
+        if name in self.world.nobody_sends:
+            return 'running', 0
+        with open(t['path'], 'w') as f:
+            f.write(name)
+        if name in self.world.stalls:
+            return 'running', 50
+        return ('done', 100) if age > 3 else ('running', int(age * 10))
+
+    async def drop(self, t):
+        self.world.at('drop', t['file'].user)
+        self.busy.remove(t['path'])
+
+
+class Finding(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder, self.state = os.path.join(tmp.name, 'new'), os.path.join(tmp.name, 'app', 'soulseek.json')
+        self.world = World()
+        patch = mock.patch.object(soulseek.q, 'scan', self.world.scan)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.finder = self.opened()
+
+    def opened(self):
+        """As after opening the app again."""
+        return soulseek.Finder(self.state, lambda: ('me', 'secret pass'), lambda: PretendNetwork(self.world), self.world)
+
+    def begin(self, *lines, finder=None, **more):
+        wanted = [dict(path=f'C:/{line}.mp3', search=line, seconds=60) for line in lines]
+        (finder or self.finder).start(wanted, more.pop('limit', 320), self.folder, **more)
+
+    def run_all(self, *lines, finder=None, **more):
+        finder = finder or self.finder
+        self.begin(*lines, finder=finder, **more)
+        self.assertTrue(finder._ended.wait(20))
+        return finder.status()
+
+    def has(self, *users, line='artist song', size=None):
+        self.world.answers[line] = [file('Artist - Song.mp3', user, size=size or 100 + i, speed=100 - i)
+                                    for i, user in enumerate(users)]
+
+    def files(self):
+        return sorted(os.path.relpath(os.path.join(d, f), self.folder) for d, _, fs in os.walk(self.folder) for f in fs)
+
+    def saved(self):
+        with open(self.state, encoding='utf-8') as f:
+            return json.load(f)
+
+
+class Tracks(Finding):
+    def test_nothing_happens_before_start(self):
+        self.assertEqual(self.finder.status(), dict(state='idle', text='', until=0, done=0, total=0, current='', tracks=[]))
+        self.assertEqual(self.world.log, [])
+
+    def test_found(self):
+        self.has('anna')
+        s = self.run_all('Artist - Song')
+        new = os.path.join(self.folder, 'Artist - Song.mp3')
+        self.assertEqual(s, dict(state='done', text='', until=0, done=1, total=1, current='', tracks=[
+            dict(path='C:/Artist - Song.mp3', search='Artist - Song', state='found', text='MP3 320', new=new)]))
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+        self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))
+
+    def test_fake_leads_to_the_next_one_without_a_new_search(self):
+        self.has('fake', 'unsure', 'low', 'good')
+        self.world.bad = dict(fake=('FAKE', 128), unsure=('CHECK', 320), low=('OK', 256))
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('download'), ['fake', 'unsure', 'low', 'good'])
+        self.assertEqual(len(self.world.what('search')), 1)
+        self.assertEqual([len(there) for there in self.world.what('check')], [1, 1, 1, 1], 'fakes are deleted right away')
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+
+    def test_same_size_as_a_fake_goes_last_but_is_not_skipped(self):
+        self.has('fake', 'same size', 'other')
+        answers = self.world.answers['artist song']
+        answers[1] = answers[1]._replace(size=answers[0].size)
+        self.world.bad = dict(fake=('FAKE', 128), other=('FAKE', 128))
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('download'), ['fake', 'other', 'same size'])
+
+    def test_gives_up_after_five(self):
+        self.has(*'abcdefg')
+        self.world.bad = {u: ('FAKE', 128) for u in 'abcdefg'}
+        t = self.run_all('Artist - Song')['tracks'][0]
+        self.assertEqual((t['state'], t['text']), ('only fakes', '5 not good enough'))
+        self.assertEqual(self.world.what('download'), list('abcde'))
+        self.assertEqual(self.files(), [])
+
+    def test_player_can_refuse(self):
+        self.has('a')
+        t = self.run_all('Artist - Song', refuse=lambda r: 'too modern')['tracks'][0]
+        self.assertEqual((t['state'], t['text']), ('not found', "1 won't play on your player"))
+
+    def test_never_replaces_a_file(self):
+        self.has('a')
+        os.makedirs(self.folder)
+        for name in ('Artist - Song.mp3', 'Artist - Song (2).mp3'):
+            with open(os.path.join(self.folder, name), 'w') as f:
+                f.write('mine')
+        self.assertTrue(self.run_all('Artist - Song')['tracks'][0]['new'].endswith('Artist - Song (3).mp3'))
+        with open(os.path.join(self.folder, 'Artist - Song.mp3')) as f:
+            self.assertEqual(f.read(), 'mine')
+
+    def test_download_that_does_not_start_or_stands_still(self):
+        self.has('silent', 'stalls', 'good')
+        self.world.nobody_sends, self.world.stalls = {'silent'}, {'stalls'}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        a, b, c = self.world.when('download')
+        self.assertAlmostEqual(b - a, 120, delta=2)
+        self.assertAlmostEqual(c - b, 120, delta=2)
+        self.assertEqual(self.world.what('drop'), ['silent', 'stalls', 'good'], 'nobody keeps sending')
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+
+    def test_second_search_only_when_nothing_fits(self):
+        self.has('a')
+        s = self.run_all('Artist - Song (Original Mix)', 'Artist - Other')
+        self.assertEqual([t['state'] for t in s['tracks']], ['found', 'not found'])
+        self.assertEqual(self.world.what('search'), ['artist song original mix', 'artist song', 'artist other'])
+
+    def test_apostrophe(self):
+        self.world.answers['artist don t'] = [file("Artist - Don't.mp3")]
+        self.assertEqual(self.run_all("Artist - Don't")['tracks'][0]['state'], 'found')
+
+    def test_full_disk(self):
+        self.has('a')
+        with mock.patch.object(soulseek.shutil, 'disk_usage', return_value=mock.Mock(free=1000)):
+            s = self.run_all('Artist - Song')
+        self.assertEqual((s['state'], s['text']), ('problem', 'The disk is almost full.'))
+
+
+class Pace(Finding):
+    LINES = [f'Artist - Track {c}' for c in 'abcdef']
+
+    def gaps(self, what):
+        times = self.world.when(what)
+        return [round(b - a, 3) for a, b in zip(times, times[1:])]
+
+    def test_twenty_seconds_between_searches(self):
+        self.run_all(*self.LINES)
+        self.assertEqual(len(self.gaps('search')), 5)
+        self.assertGreaterEqual(min(self.gaps('search')), 20)
+        self.assertEqual(len(self.world.what('login')), 1)
+
+    def test_also_after_stopping_and_after_opening_the_app_again(self):
+        for gap in (60, 0):                         # without the one for logins the searches still have theirs
+            with mock.patch.object(soulseek, 'LOGIN_GAP', gap):
+                self.world.log.clear()
+                self.run_all(f'Artist - First {gap}')
+                self.run_all(f'Artist - Second {gap}')
+                self.run_all(f'Artist - Third {gap}', finder=self.opened())
+                self.assertEqual(len(self.gaps('search')), 2)
+                self.assertGreaterEqual(min(self.gaps('search')), 20)
+                self.assertGreaterEqual(min(self.gaps('login')), gap)
+
+    def test_time_is_saved_before_the_search_is_sent(self):
+        async def crash(net, text):
+            self.assertEqual(self.saved()['search'], self.world.time)
+            self.assertIn(text, self.saved()['searches'])
+            self.world.at('search', text)
+            raise RuntimeError('crash')
+        with mock.patch.object(PretendNetwork, 'search', crash):
+            self.assertEqual(self.run_all(self.LINES[0])['text'], 'Something went wrong (RuntimeError)')
+        with mock.patch.object(soulseek, 'LOGIN_GAP', 0):
+            self.run_all(self.LINES[1], finder=self.opened())
+        self.assertGreaterEqual(min(self.gaps('search')), 20)
+
+    def test_clock_of_the_pc_was_set_back(self):
+        self.run_all(self.LINES[0])
+        self.world.time -= 9999
+        before = self.world.time
+        self.run_all(self.LINES[1])
+        self.assertEqual(self.world.when('search')[1] - before, 60 + 20)     # careful, but not hours
+
+    def test_never_the_same_search_within_a_day(self):
+        for finder in (self.finder, self.finder, self.opened()):
+            self.assertEqual(self.run_all('Artist - Song', 'ARTIST: Song!', finder=finder)['tracks'][0]['state'], 'not found')
+        self.assertEqual(self.world.what('search'), ['artist song'])
+        self.assertEqual(len(self.world.what('login')), 1, 'nothing to do, so no login')
+        self.world.time += soulseek.DAY
+        self.run_all('Artist - Song', finder=self.opened())
+        self.assertEqual(len(self.world.what('search')), 2)
+
+    def test_found_is_not_searched_again_while_the_file_is_there(self):
+        self.has('a')
+        new = self.run_all('Artist - Song')['tracks'][0]['new']
+        self.world.time += 9 * soulseek.DAY
+        self.assertEqual(self.run_all('Artist - Song', finder=self.opened())['tracks'][0]['new'], new)
+        self.assertEqual(len(self.world.what('search')), 1)
+        os.remove(new)
+        self.assertEqual(self.run_all('Artist - Song', finder=self.opened())['tracks'][0]['state'], 'found')
+        self.assertEqual(len(self.world.what('search')), 2)
+
+    def test_answers_are_gone_after_opening_the_app_again(self):
+        self.has('a')
+        self.world.freeze = 'download'
+        self.begin('Artist - Song')
+        self.assertTrue(self.world.frozen.wait(10))
+        self.finder.stop()
+        self.world.freeze = ''
+        self.world.frozen.clear()
+        t = self.run_all('Artist - Song', finder=self.opened())['tracks'][0]
+        self.assertEqual(t['state'], 'waiting')
+        self.assertIn('Already searched for today', t['text'])
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found', 'the first window still has them')
+        self.assertEqual(len(self.world.what('search')), 1)
+
+
+class LosingTheConnection(Finding):
+    def test_waits_35_minutes_and_goes_on(self):
+        self.has('a')
+        self.world.lose = [20]                      # between two searches
+        s = self.run_all('Artist - Other', 'Artist - Song')
+        self.assertEqual([t['state'] for t in s['tracks']], ['not found', 'found'])
+        self.assertGreaterEqual(self.world.when('login')[1] - self.world.when('close')[0], 35 * 60)
+
+    def test_download_is_done_again_from_the_same_answers(self):
+        self.has('a')
+        self.world.lose = [13]                      # the search takes 12
+        s = self.run_all('Artist - Song')
+        self.assertEqual((s['state'], s['tracks'][0]['state']), ('done', 'found'))
+        self.assertEqual(self.world.what('search'), ['artist song'])
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+
+    def test_waits_longer_and_then_gives_up(self):
+        self.world.lose = [1, 1, 1, 1]
+        s = self.run_all('Artist - Song', 'Artist - Other', 'Artist - Third', 'Artist - Fourth')
+        self.assertEqual((s['state'], s['text']), ('problem', 'Soulseek keeps closing the connection. Try again in a few hours.'))
+        logins, closed = self.world.when('login'), self.world.when('close')
+        self.assertEqual(len(logins), 3)
+        self.assertGreaterEqual(logins[1] - closed[0], 35 * 60)
+        self.assertGreaterEqual(logins[2] - closed[1], 70 * 60)
+
+    def test_opening_the_app_again_does_not_end_the_pause(self):
+        self.world.lose = [1]
+        self.world.freeze = 'close'
+        self.begin('Artist - Song', 'Artist - Third')
+        self.assertTrue(self.world.frozen.wait(10))
+        for _ in range(1000):
+            if self.finder.status()['state'] == 'pausing':
+                break
+            time.sleep(.005)
+        s = self.finder.status()
+        self.assertEqual(s['until'], self.world.time + 35 * 60)
+        self.assertIn('It goes on at', s['text'])
+        self.finder.stop()
+        self.world.freeze = ''
+        self.world.frozen.clear()
+        self.run_all('Artist - Other', finder=self.opened())
+        self.assertGreaterEqual(self.world.when('login')[1] - self.world.when('login')[0], 35 * 60)
+
+    def test_logged_in_somewhere_else(self):
+        self.world.kick = [5]
+        s = self.run_all('Artist - Song')
+        self.assertEqual(s['state'], 'problem')
+        self.assertIn('somewhere else', s['text'])
+        self.assertEqual(len(self.world.what('login')), 1)
+
+    def test_wrong_password_or_no_login(self):
+        self.world.refused = soulseek.Problem('wrong')
+        self.assertEqual(self.run_all('Artist - Song')['state'], 'problem')
+        self.assertEqual(len(self.world.what('login')), 1)
+        none = soulseek.Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
+        self.assertEqual(self.run_all('Artist - Song', finder=none)['text'], 'Log in to Soulseek first.')
+        self.assertEqual(len(self.world.what('login')), 1)
+
+
+class Stopping(Finding):
+    def stop_at(self, phase):
+        self.world.freeze = phase
+        self.begin('Artist - Song', 'Artist - Other')
+        self.assertTrue(self.world.frozen.wait(10))
+        self.finder.stop()
+        self.assertTrue(self.finder._ended.is_set())
+        s = self.finder.status()
+        self.assertEqual((s['state'], s['current'], [t['state'] for t in s['tracks']]), ('stopped', '', ['waiting', 'waiting']))
+        self.assertEqual(self.files(), [])
+        self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))
+        self.assertEqual(self.world.what('close'), [''])
+
+    def test_while_logging_in(self):
+        self.stop_at('login')
+
+    def test_while_searching(self):
+        self.stop_at('search')
+
+    def test_while_downloading_and_going_on_later(self):
+        self.has('a')
+        self.stop_at('download')
+        self.world.freeze = ''
+        self.world.frozen.clear()
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('search'), ['artist song'])
+
+    def test_while_checking(self):
+        self.has('a')
+        self.world.bad = dict(a=('FAKE', 128))
+        self.stop_at('check')
+
+    def test_starting_twice_changes_nothing(self):
+        self.world.freeze = 'search'
+        self.begin('Artist - Song')
+        self.assertTrue(self.world.frozen.wait(10))
+        self.begin('Artist - Other')
+        self.assertEqual(self.finder.status()['tracks'][0]['search'], 'Artist - Song')
+        self.assertIn('another window', self.run_all('Artist - Other', finder=self.opened())['text'])
+        self.finder.stop()
+
+
+class OnlyItsOwnFiles(Finding):
+    def test_deletes_nothing_else(self):
+        self.has('fake', 'fake 2')
+        self.world.bad = {'fake': ('FAKE', 128), 'fake 2': ('FAKE', 128)}
+        unfinished = os.path.join(self.folder, soulseek.UNFINISHED)
+        os.makedirs(unfinished)
+        left = os.path.join(unfinished, f'djhelper-{"0" * 32}.mp3')     # from a crash
+        for path in (left, os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
+            open(path, 'w').close()
+        self.run_all('Artist - Song')
+        self.assertEqual(self.files(), ['Artist - Song.mp3', os.path.join(soulseek.UNFINISHED, 'mine.mp3')])
+
+    def test_refuses_a_path_outside_its_folder(self):
+        self.run_all()
+        for name in ('mine.mp3', f'djhelper-{"0" * 32}.mp3'):
+            path = os.path.join(os.path.dirname(self.folder), name)
+            open(path, 'w').close()
+            self.finder._delete(path)
+            self.assertTrue(os.path.exists(path))
+
+
+class StateFile(Finding):
+    def test_no_password_and_nobody_elses_name(self):
+        self.has('stranger')
+        self.run_all('Artist - Song')
+        with open(self.state, encoding='utf-8') as f:
+            text = f.read()
+        for word in ('secret', 'stranger', '"me"'):
+            self.assertNotIn(word, text)
+
+    def test_crash_while_saving_leaves_the_old_one(self):
+        self.run_all('Artist - Song')
+        before = self.saved()
+        with mock.patch.object(soulseek.os, 'fsync', side_effect=OSError(28, 'No space left')):
+            s = self.run_all('Artist - Other', finder=self.opened())
+        self.assertEqual((s['state'], s['text']), ('problem', 'Could not save: No space left'))
+        self.assertEqual(self.saved(), before)
+        self.assertEqual(len(self.world.what('search')), 1, 'not saved, so not sent')
+
+    def test_unreadable_one_counts_as_just_searched(self):
+        os.makedirs(os.path.dirname(self.state))
+        with open(self.state, 'w') as f:
+            f.write('{"sear')
+        begun = self.world.time
+        self.run_all('Artist - Song')
+        self.assertGreaterEqual(self.world.when('login')[0] - begun, 60)
