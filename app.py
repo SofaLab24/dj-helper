@@ -14,12 +14,13 @@ import zlib
 
 import webview
 
+import players
 import realquality as q
 import rekordbox
 
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'DJ Helper', 'settings.json')
-REMEMBERED = ('below',)     # the choices on the page that are still there next time
+REMEMBERED = ('below', 'player')    # the choices on the page that are still there next time
 
 
 def png(img):
@@ -79,6 +80,9 @@ class Api:
     def remember(self, name, value):
         if name in REMEMBERED:
             save_settings(**{name: value})
+
+    def players(self):
+        return list(players.PLAYERS)
 
     def choose(self):
         picked = self._window.create_file_dialog(webview.FileDialog.FOLDER)

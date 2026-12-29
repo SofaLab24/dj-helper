@@ -11,14 +11,14 @@ import realquality as q
 SR = 44100
 
 
-def write(path, codec, audio, kbps=0, sr=SR, **tags):
+def write(path, codec, audio, kbps=0, sr=SR, flac='s16', **tags):
     with av.open(path, 'w') as out:
         out.metadata.update(tags)
-        s = out.add_stream(codec, rate=sr, layout='stereo')
+        s = out.add_stream(codec, rate=sr, layout='stereo', options={'strict': 'experimental'} if codec == 'vorbis' else {})
         if kbps:
             s.codec_context.bit_rate = kbps * 1000
         if codec == 'flac':
-            s.codec_context.format = 's16'
+            s.codec_context.format = flac
         rs = av.AudioResampler(s.codec_context.format, 'stereo', sr, frame_size=s.codec_context.frame_size or 1152)
         f = av.AudioFrame.from_ndarray(audio, format='fltp', layout='stereo')
         f.sample_rate = sr

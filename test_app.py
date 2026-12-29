@@ -22,6 +22,10 @@ class Remembered(unittest.TestCase):
         app.Api().remember('below', 320)
         self.assertEqual(app.Api().settings(), dict(below=320))
 
+    def test_player_is_still_there_next_time(self):
+        app.Api().remember('player', 'CDJ-2000NXS')
+        self.assertEqual(app.Api().settings(), dict(player='CDJ-2000NXS'))
+
     def test_other_names_are_refused(self):
         app.Api().remember('library', 'C:/other.db')
         self.assertEqual(app.load_settings(), {})
