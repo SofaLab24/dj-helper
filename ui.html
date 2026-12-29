@@ -52,17 +52,22 @@
   .list[aria-current=true] { background: #2c2836; }
   .list.folder span { font-weight: 600; }
   .list b { font-weight: 600; text-align: right; }
+  .list .any { grid-column: span 2; }
   .list .FAKE, .tab .FAKE { color: var(--missing); } .list .CHECK, .tab .CHECK { color: var(--unsure); }
   .tracks { flex: 1; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
-  nav { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--line); }
-  #tabs { display: flex; gap: 22px; white-space: nowrap; }
-  input { font: inherit; color: inherit; padding: 6px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
+  /* wrap-reverse: without enough room side by side, the search goes above the tabs */
+  nav { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-start; gap: 0 22px; padding: 8px var(--gap) 0; border-bottom: 1px solid var(--line); }
+  #tabs { display: flex; flex-wrap: wrap; gap: 0 22px; white-space: nowrap; }
+  .pick { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, select { font: inherit; color: inherit; padding: 6px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); }
   input::placeholder { color: var(--dim); }
-  #search { width: 240px; min-width: 100px; margin-bottom: 8px; }
+  select { padding: 6px 8px; }              /* it adds a little by itself */
+  option { background: var(--panel); }
+  #search { width: 240px; min-width: 100px; }
   .tab { padding: 8px 0 10px; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tab:hover { color: var(--text); }
   .tab[aria-selected=true] { color: var(--text); border-color: var(--text); }
-  .tab b { font-weight: 600; margin-left: 4px; }
+  .tab b { display: inline-block; font-weight: 600; margin-left: 4px; }
 
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 90px 130px minmax(170px, 25%) 10px; gap: 20px; align-items: center; }
   .head { position: sticky; top: 0; z-index: 1; padding: 12px 12px 6px; background: var(--bg); color: var(--dim); font-size: 13px; }
@@ -89,6 +94,7 @@
   @container (max-width: 760px) {                 /* narrow: the date goes first */
     .grid { grid-template-columns: minmax(0, 1fr) 130px 170px 10px; }
     .date, [data-sort=date] { display: none; }
+    #tabs { column-gap: 16px; }
   }
   .date { color: var(--dim); font-size: 13px; white-space: nowrap; }
   .khz { width: 54px; font-size: 13px; text-align: right; }
@@ -142,7 +148,16 @@
   <div class="tracks">
   <nav>
     <div role="tablist" id="tabs"></div>
-    <input id="search" type="search" placeholder="Search by name" aria-label="Search by name" spellcheck="false" autocomplete="off">
+    <div class="pick">
+      <input id="search" type="search" placeholder="Search by name" aria-label="Search by name" spellcheck="false" autocomplete="off">
+      <select id="below" aria-label="Quality" title="Only show tracks that are really worse than this">
+        <option value="0">Any quality</option>
+        <option value="320">Below 320k</option>
+        <option value="256">Below 256k</option>
+        <option value="192">Below 192k</option>
+        <option value="160">Below 160k</option>
+      </select>
+    </div>
   </nav>
   <div id="list">
     <div class="grid head" id="head">
@@ -162,13 +177,14 @@
 const $ = id => document.getElementById(id);
 const LOW = 10, HIGH = 22;                       // the bar shows 10-22 kHz, where fakes differ
 const pos = khz => Math.max(0, Math.min(100, (khz - LOW) / (HIGH - LOW) * 100));
-const TABS = [['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['MISSING', 'Missing'], ['ERROR', "Couldn't read"]];
+const TABS = [['ALL', 'All'], ['FAKE', 'Fake'], ['CHECK', 'Not sure'], ['OK', 'Fine'], ['MISSING', 'Missing'], ['ERROR', "Couldn't read"]];
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const byName = (a, b) => letters.compare(a.trim(), b.trim());
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const minute = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short' });
 let all = [], tab = 'FAKE', timer = 0, folder = '', sort = 'cutoff', dir = 1;
 let whole = {}, playlists = [], at = whole;       // at: the playlist, folder or whole scan that is shown
+let below = 0;                                   // the chosen quality, 0 for any
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -177,10 +193,12 @@ function el(tag, cls, text) {                    // text only: file names are ne
   return e;
 }
 const show = id => ['start', 'scanning', 'results'].forEach(s => $(s).hidden = s !== id);
-const inside = p => p === whole ? all : all.filter(r => r.lists.some(i => p.holds.includes(i)));
-const count = (rows, v) => rows.filter(r => r.verdict === v).length;
+const inside = p => all.filter(r => r.homes.includes(p));
+const poor = r => !below || r.level < below;     // level 0 is unknown, so those always stay
+const count = (rows, v) => v === 'ALL' ? rows.length : rows.filter(r => r.verdict === v).length;
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
+const limit = () => below ? ` below ${below}k` : '';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 function toast(text) {
@@ -212,7 +230,7 @@ function finish(s) {
   }
   whole.text = (all.length < s.total ? `Stopped after ${all.length} of ${s.total}` : `${plural(all.length, 'track')} checked`) + ` in ${folder}`;
   if (s.error) toast(`Scan ended early: ${s.error}`);
-  tab = ['FAKE', 'CHECK'].find(v => count(all, v)) || 'OK';
+  tab = below ? 'ALL' : ['FAKE', 'CHECK'].find(v => count(all, v)) || 'OK';
   $('search').value = '';
   playlists = s.playlists; sidebar(); render(); show('results');
 }
@@ -220,17 +238,33 @@ function finish(s) {
 function sidebar() {
   $('side').hidden = !playlists.length;
   $('find').value = '';
+  const holders = {};                            // which playlist and folders a track is in, each of them once
+  for (const p of playlists) for (const i of p.holds) (holders[i] ??= []).push(p);
+  for (const r of all) r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i]))];
   $('lists').replaceChildren(...[whole, ...playlists].map(p => {
-    const rows = inside(p), fake = count(rows, 'FAKE'), unsure = count(rows, 'CHECK');
-    const b = el('button', 'list' + (p.folder ? ' folder' : '') + (fake + unsure ? ' bad' : ''));
-    b.append(el('span', '', p.name || 'Whole library'), el('b', 'FAKE', fake || ''), el('b', 'CHECK', unsure || ''));
+    const b = el('button', 'list' + (p.folder ? ' folder' : ''));
+    b.append(el('span', '', p.name || 'Whole library'), el('b'), el('b', 'CHECK'));
     b.style.paddingLeft = 12 + 14 * (p.depth || 0) + 'px';
-    b.title = `${p.full || 'Whole library'}\n${plural(rows.length, 'track')}, ${fake} fake, ${unsure} not sure`;
     b.onclick = () => { at = p; render(); };
     p.button = b;
     return b;
   }));
   $('lists').scrollTop = 0;
+  numbers();
+}
+
+function numbers() {                             // needed after every change of tab or below
+  const everything = [whole, ...playlists], split = ['FAKE', 'CHECK', 'OK'].includes(tab);
+  for (const p of everything) p.counts = { ALL: 0, FAKE: 0, CHECK: 0, OK: 0, MISSING: 0, ERROR: 0 };
+  for (const r of all) if (poor(r)) for (const p of r.homes) { p.counts.ALL++; p.counts[r.verdict]++; }
+  for (const { button, full, counts: n } of everything) {
+    const [, first, second] = button.children;
+    first.className = split ? 'FAKE' : 'any'; first.textContent = n[split ? 'FAKE' : tab] || '';
+    second.hidden = !split; second.textContent = n.CHECK || '';
+    button.classList.toggle('bad', split ? n.FAKE + n.CHECK > 0 : n[tab] > 0);
+    button.title = `${full || 'Whole library'}\n${plural(n.ALL, 'track')}${limit()}, ${n.FAKE} fake, ${n.CHECK} not sure`
+      + (n.MISSING ? `, ${n.MISSING} missing` : '') + (n.ERROR ? `, ${n.ERROR} couldn't be read` : '');
+  }
 }
 
 function lookup() {                              // a folder's name finds everything in it
@@ -249,24 +283,25 @@ function narrow() {                              // the folders around a match s
 
 function found() {
   const fits = finder($('search').value);
-  return inside(at).filter(r => fits(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
+  return inside(at).filter(r => poor(r) && fits(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
 }
 
 function shown() {
   const diff = sort === 'name' ? (a, b) => byName(a.name, b.name) : (a, b) => a[sort] - b[sort];
-  return found().filter(r => r.verdict === tab).sort((a, b) => diff(a, b) * dir || byName(a.name, b.name));
+  return found().filter(r => tab === 'ALL' || r.verdict === tab).sort((a, b) => diff(a, b) * dir || byName(a.name, b.name));
 }
 
 function render() {
-  const hits = found(), rows = shown(), searching = $('search').value.trim(), tracks = inside(at), fakes = count(tracks, 'FAKE');
-  $('headline').textContent = fakes ? plural(fakes, 'fake track') : 'No fakes found';
-  $('where').textContent = $('where').title = at === whole ? whole.text : `${plural(tracks.length, 'track')} in ${at.full}`;
+  const hits = found(), rows = shown(), searching = $('search').value.trim(), { ALL, FAKE } = at.counts;
+  $('headline').textContent = below ? (ALL ? plural(ALL, 'track') : 'Nothing') + limit() : FAKE ? plural(FAKE, 'fake track') : 'No fakes found';
+  $('where').textContent = $('where').title = at === whole ? whole.text : `${plural(inside(at).length, 'track')} in ${at.full}`;
   for (const p of [whole, ...playlists]) p.button.setAttribute('aria-current', p === at);
   $('tabs').replaceChildren(...TABS.filter(([v]) => !['MISSING', 'ERROR'].includes(v) || count(all, v)).map(([v, name]) => {
-    const b = el('button', 'tab', name + ' ');
-    b.append(el('b', count(hits, v) ? v : '', count(hits, v)));
+    const b = el('button', 'tab', name + ' '), n = count(hits, v);
+    b.append(el('b', n ? v : '', n));
+    b.lastChild.style.minWidth = `${count(all, v)}`.length + 'ch';   // so the bar doesn't move while typing
     b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v === tab);
-    b.onclick = () => { tab = v; render(); };
+    b.onclick = () => { tab = v; numbers(); render(); };
     return b;
   }));
   document.querySelectorAll('.sort').forEach(b => {
@@ -274,7 +309,7 @@ function render() {
   });
   $('head').hidden = !rows.length;
   $('rows').replaceChildren(...(rows.length ? rows.map(r => r.box ??= item(r))
-    : [el('p', 'empty', !searching ? 'Nothing here.' : hits.length ? 'No matches here. Try the other tabs.' : `No track matches "${searching}".`)]));
+    : [el('p', 'empty', !searching ? 'Nothing here.' : hits.length ? 'No matches here. Try the other tabs.' : `No track${limit()} matches "${searching}".`)]));
   $('list').scrollTop = 0;
 }
 
@@ -348,7 +383,9 @@ const actions = {
   cancel: () => pywebview.api.cancel(),
   export: async () => {                          // saves what is on screen, in the same order
     const rows = shown(); if (!rows.length) return toast('There is nothing in this list to save.');
-    const m = await pywebview.api.export(tab, rows.map(r => r.path)); if (m) toast(m);
+    const kind = below && tab === 'ALL' ? '' : TABS.find(([v]) => v === tab)[1].toLowerCase();
+    const name = (at === whole ? [kind, 'tracks'] : [at.full, kind]).filter(Boolean).join(' ') + limit();
+    const m = await pywebview.api.export(name, rows.map(r => r.path)); if (m) toast(m);
   },
 };
 document.querySelectorAll('[data-do]').forEach(b => b.onclick = actions[b.dataset.do]);
@@ -358,6 +395,11 @@ document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
 });
 for (const k of [12, 16, 20]) { const t = el('span', '', k); t.style.left = pos(k) + '%'; $('scale').append(t); }
 $('search').oninput = render;
+$('below').onchange = () => {
+  below = +$('below').value; pywebview.api.remember('below', below);
+  if (below) tab = 'ALL';
+  numbers(); render();
+};
 $('find').oninput = narrow;
 $('find').onkeydown = e => { const first = lookup()[0]; if (e.key === 'Enter' && $('find').value.trim() && first) { at = first; render(); } };
 addEventListener('keydown', e => { if (e.ctrlKey && e.code === 'KeyF' && !$('results').hidden) { e.preventDefault(); $('search').select(); } });
@@ -368,6 +410,9 @@ async function showLibrary() {                     // without rekordbox on this 
   $('other').textContent = chosen ? `Using ${path}. Change it` : path ? 'Use another rekordbox library' : 'Find my rekordbox library';
 }
 addEventListener('pywebviewready', async () => {
+  $('below').value = (await pywebview.api.settings()).below;
+  if (!$('below').value) $('below').value = 0;   // nothing remembered yet
+  below = +$('below').value;
   await showLibrary();
   if ((await pywebview.api.status(0)).state !== 'idle') begin();
 });

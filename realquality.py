@@ -21,6 +21,9 @@ N = 4096                    # FFT size
 BAND = 250                  # Hz per analysis band
 SPOTS, SPOT_SEC = 16, 3.0   # parts of the track that get sampled
 NO_WALL = 22.05
+# sound that stops at or below this kHz: what it looks like, and the MP3 bitrate it is worth
+LOOKS = ((16.4, '~128k', 128), (17.6, '~160k', 160), (19.3, '~192k', 192), (19.6, '~256k', 256),
+         (20.6, '~320k / Opus', 320), (99, 'full range', 320))
 
 FAKE, CHECK, OK, ERROR, MISSING = 'FAKE', 'CHECK', 'OK', 'ERROR', 'MISSING'
 ORDER = {FAKE: 0, CHECK: 1, ERROR: 2, OK: 3}
@@ -104,10 +107,18 @@ def measure(bands):
 
 
 def looks_like(khz):
-    for limit, name in ((16.4, '~128k'), (17.6, '~160k'), (19.3, '~192k'), (19.6, '~256k'), (20.6, '~320k / Opus')):
-        if khz <= limit:
-            return name
-    return 'full range'
+    return next(name for limit, name, _ in LOOKS if khz <= limit)
+
+
+def level(lossless, kbps, codec, verdict, khz):
+    """What the track is really worth, as an MP3 bitrate."""
+    heard = next(worth for limit, _, worth in LOOKS if khz <= limit)
+    claimed = next((worth for b, worth in ((300, 320), (240, 256), (180, 192), (150, 160)) if kbps >= b), 128)
+    if lossless:
+        return heard
+    if codec == 'mp3':
+        return claimed if verdict == OK else min(heard, claimed)
+    return max(heard, claimed) if verdict == OK else heard      # the others do more with the same bitrate
 
 
 def judge(lossless, kbps, m, codec=''):
@@ -141,7 +152,8 @@ def should_reach(lossless, kbps):
 
 
 def result(path, verdict, reason=''):
-    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', reason=reason)
+    """level 0: nobody knows what it is worth"""
+    return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason)
 
 
 def analyze(path):
@@ -177,6 +189,7 @@ def analyze(path):
             r.update(verdict=CHECK, reason='Too short or too quiet to judge')
             return r
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
+        r['level'] = level(lossless, kbps, codec, r['verdict'], r['cutoff'])
     except Exception as e:
         r['reason'] = f"This file could not be read ({getattr(e, 'strerror', None) or e})"
     return r

@@ -16,6 +16,10 @@ Click a track to see where its sound stops, play it, or show it in its folder.
 Click a column title to sort by name, date added or real quality; click again to reverse. Search looks in the names.
 **Save list** saves what is on screen, in the same order.
 
+To get a list of the tracks worth replacing, click a playlist (or stay on **Whole library**), choose for example **Below 320k** next to the search box and press **Save list**.
+It goes by how good a track really is: a fake WAV that is as good as a 320k MP3 isn't in the list, and an honest 128k MP3 is.
+Missing tracks and ones that can't be judged always stay in it.
+
 ## What it needs
 
 Windows 11, and rekordbox 6 or 7 for the playlists. Nothing else needs installing.
