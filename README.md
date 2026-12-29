@@ -2,7 +2,7 @@
 
 Finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and tracks that won't play on your CDJ or XDJ. It shows which of your rekordbox playlists they are in.
 
-It only reads your tracks and your rekordbox library, and never changes them.
+It only reads your tracks and your rekordbox library, and never changes them. It can look for better versions on Soulseek, and saves those in a folder of its own.
 
 ![The window with playlists on the left and four fake tracks](docs/pictures/playlists.png)
 
@@ -13,7 +13,7 @@ It only reads your tracks and your rekordbox library, and never changes them.
 
 You need Windows 11, and rekordbox 6 or 7 for the playlists.
 
-**[Read the guide](docs/README.md)** to learn what the results mean, which files your player plays, and how to make a list of tracks to replace.
+**[Read the guide](docs/README.md)** to learn what the results mean, which files your player plays, and how to replace the bad ones.
 
 ## Work on it
 

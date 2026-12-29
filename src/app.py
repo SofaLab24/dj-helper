@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import threading
+import winreg
 import zlib
 
 import webview
@@ -53,6 +54,20 @@ def file_name(name):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name)[-100:].strip(' .') + '.txt'
 
 
+def new_files():
+    """Where found tracks go: in the Downloads folder of Windows, which can be anywhere."""
+    folder = ''
+    with contextlib.suppress(OSError), winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:
+        folder = os.path.expandvars(winreg.QueryValueEx(key, '{374DE290-123F-4565-9164-39C4925E467B}')[0])
+    return os.path.join(folder if os.path.isdir(folder) else os.path.expanduser(r'~\Downloads'), 'DJ Helper')
+
+
+def refused(r, player):
+    """Whether it won't play for sure on this player, or on any of them when none is chosen."""
+    return any(p['sure'] and (not player or list(players.PLAYERS).index(player) in p['players']) for p in r['problems'])
+
+
 def added(path):
     """When the file was saved here. Not the modified date: that changes when DJ software edits tags."""
     try:
@@ -63,10 +78,10 @@ def added(path):
 
 
 class Api:
-    """Everything the page can call. Only touches files that were part of the scan."""
+    """Everything the page can call. Only touches files that were part of the scan or that were found on Soulseek."""
 
     def __init__(self):
-        self._window = None
+        self._window = self._finder = None
         self._stop = threading.Event()
         self._reset('')
 
@@ -165,12 +180,15 @@ class Api:
         except Exception:
             return None
 
+    def _known(self, path):
+        return path in self._paths or bool(path and self._finder) and any(t['new'] == path for t in self._finder.status()['tracks'])
+
     def play(self, path):
-        if path in self._paths:
+        if self._known(path):
             os.startfile(path)
 
     def reveal(self, path):
-        if path in self._paths:
+        if self._known(path):
             subprocess.Popen(f'explorer /select,"{path}"')
 
     def export(self, name, paths):
@@ -196,6 +214,68 @@ class Api:
             os.startfile(path)
         return f"{len(lines)} track{'' if len(lines) == 1 else 's'} saved to {path}"
 
+    # soulseek is only imported in these, so that opening the app doesn't wait for it
+
+    def account(self):
+        import soulseek
+        login = soulseek.load_login()
+        return dict(name=login[0] if login else '', share=load_settings().get('share', ''))
+
+    def log_in(self, name, password):
+        """-> what went wrong, or ''. Soulseek itself only sees it when the search starts."""
+        import soulseek
+        if not name.strip() or not password:
+            return 'Type a name and a password.'
+        try:
+            soulseek.save_login(name.strip(), password)
+        except (OSError, ValueError):
+            return 'Windows could not save this login.'
+        return ''
+
+    def log_out(self):
+        import soulseek
+        self.stop_finding()
+        soulseek.forget_login()
+        save_settings(share='')
+
+    def choose_share(self):
+        picked = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        if picked:
+            save_settings(share=os.path.normpath(picked[0]))
+
+    def share_nothing(self):
+        save_settings(share='')
+
+    def find(self, paths, below, player, plays):
+        """Looks for better versions of these. plays: whether they were chosen because they won't play.
+        -> 'login' when that is needed first, 'nothing' when there is nothing to look for, or ''"""
+        import soulseek
+        limit, known = below or 320, {r['path']: r for r in self._results}
+        wanted = [known[p] for p in paths if p in known]
+        wanted = [r for r in wanted if r['verdict'] != q.OK or r['level'] < limit or (player or plays) and refused(r, player)]
+        if not wanted:
+            return 'nothing'
+        if not soulseek.load_login():
+            return 'login'
+        self._finder = self._finder or soulseek.Finder(os.path.join(os.path.dirname(SETTINGS), 'soulseek.json'))
+        flac = ('.flac',) if player and 'FLAC' in players.PLAYERS[player][1] else ()
+        self._finder.start(wanted, limit, new_files(), soulseek.TYPES + flac, load_settings().get('share', ''),
+                           lambda r: refused(r, player))
+        return ''
+
+    def finding(self, everything):
+        """How far it is. everything: also each track."""
+        s = self._finder.status()
+        return dict(s, folder=new_files(), tracks=s['tracks'] if everything else [])
+
+    def stop_finding(self):
+        if self._finder:
+            self._finder.stop()
+
+    def open_new_files(self):
+        os.makedirs(new_files(), exist_ok=True)
+        os.startfile(new_files())
+
 
 def create():
     api = Api()
@@ -213,3 +293,4 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]):    # a folder dropped on the .exe
         app.scan(sys.argv[1])
     webview.start(gui='edgechromium')
+    app.stop_finding()      # the window is gone by now, this only takes back what isn't finished

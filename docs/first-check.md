@@ -22,4 +22,5 @@ It reads MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus and WMA.
 - **Find a playlist** is the box above the playlists. Type part of a name, and press Enter to open the first match. The name of a folder shows everything in it.
 - **Search by name**, or Ctrl+F, looks in the file names of the playlist you're in.
 - Click **Track**, **Added** or **Really** to sort. Click again to turn the order around. "Added" is the day the file was saved on this computer, which can differ from the date in rekordbox.
+- The buttons below the tracks help you to [replace them](replacing-tracks.md).
 - The tabs split the tracks by result. [Fakes and quality](quality.md) says what each one means.

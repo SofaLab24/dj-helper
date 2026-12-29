@@ -21,8 +21,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
-  - `soulseek.py` - looks for better versions on Soulseek. Not in the window yet
-- `tests/` - they make their own audio and their own rekordbox library
+  - `soulseek.py` - looks for better versions on Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek
 - `docs/` - this guide
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases
 - `CLAUDE.md` and `.claude/` - instructions for Claude

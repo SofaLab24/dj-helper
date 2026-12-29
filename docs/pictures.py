@@ -38,6 +38,10 @@ TRACKS = [
     ('Kolm - Signal Hill.mp3', (1, 3), 27, 'OK', 'MP3 320', 'as claimed', 20.0, 20, MP3)]
 
 
+SEARCHED = [('found', 'MP3 320'), ('only fakes', '3 not good enough'), ('found', 'WAV lossless'), ('downloading', 'Downloading 45%'),
+            ('not found', 'Nobody has a file that fits'), ('looking', 'Waiting for the next search'), ('waiting', '')]
+
+
 def fake_track(folder):
     """A minute of beats, saved as a 128k MP3 and then as a 320k one."""
     sr, rnd = 44100, np.random.default_rng(3)
@@ -73,7 +77,11 @@ def page(drawing, found):
                  lists=[str(i) for i in ids], playlists=', '.join(lists[i]['full'] for i in ids), problems=players.problems(*facts))
         rows.append(r)
     rows[0].update({k: found[k] for k in ('claims', 'looks', 'cutoff', 'expected', 'reason')})
-    answers = dict(settings=dict(below=0, player=''), players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
+    looking = [dict(path=r['path'], search=r['name'].rsplit('.', 1)[0], state=state, text=text, new=state == 'found' and r['path'])
+               for r, (state, text) in zip(rows, SEARCHED)]
+    finding = dict(state='working', text='', until=0, total=len(looking), searched=5, done=4, found=2, downloading=1,
+                   folder=r'C:\Users\You\Downloads\DJ Helper', tracks=looking)
+    answers = dict(account=dict(name='', share=''), find='', finding=finding, settings=dict(below=0, player=''), players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
                    remember=None, spectrogram=drawing,
                    status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False,
                                results=rows, playlists=lists))
@@ -96,8 +104,9 @@ def main():
         assert found['verdict'] == q.FAKE, found
         drawing = 'data:image/png;base64,' + base64.b64encode(app.png(q.spectrogram(fake, 1200, 220))).decode()
         html = page(drawing, found)
-        for name, height, steps in (('playlists', 440, ''), ('track', 700, "open('Nightbus - Harbour')"),
-                                    ('wont-play', 440, '''go("Won't"); $('player').value = 'CDJ-2000NXS'; $('player').onchange()''')):
+        for name, height, steps in (('playlists', 500, ''), ('track', 760, "open('Nightbus - Harbour')"),
+                                    ('wont-play', 500, '''go("Won't"); $('player').value = 'CDJ-2000NXS'; $('player').onchange()'''),
+                                    ('better-versions', 620, "$('account').textContent = 'second_me'; $('account').hidden = false; look(); $('see').onclick()")):
             source, target = os.path.join(tmp, name + '.html'), os.path.join(HERE, 'pictures', name + '.png')
             with open(source, 'w', encoding='utf-8') as f:
                 f.write(html.replace('STEPS', steps))
