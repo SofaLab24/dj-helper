@@ -40,6 +40,7 @@ ORDER = {FAKE: 0, CHECK: 1, ERROR: 2, OK: 3}
 # ---------------------------------------------------------------- analysis
 
 def _samples(frame):
+    """Always two rows, because a stereo MP3 can have a few mono frames in it."""
     a = frame.to_ndarray()
     if a.dtype == np.uint8:
         a = (a.astype('f4') - 128) / 128
@@ -47,7 +48,7 @@ def _samples(frame):
         a = a.astype('f4') / np.iinfo(a.dtype).max
     if not frame.format.is_planar:
         a = a.reshape(-1, len(frame.layout.channels)).T
-    return a[:2].astype('f4')
+    return (a[:2] if len(a) > 1 else np.repeat(a, 2, 0)).astype('f4')
 
 
 def _frames(container, stream):
@@ -67,7 +68,7 @@ def _read(container, stream, seconds):
         n += got[-1].shape[1]
         if n >= want:
             break
-    return np.concatenate(got, 1) if got else np.zeros((1, 0), 'f4')
+    return np.concatenate(got, 1) if got else np.zeros((2, 0), 'f4')
 
 
 def _bands(x, sr):
@@ -76,7 +77,7 @@ def _bands(x, sr):
     if not count:
         return np.zeros((0, 88), 'f4')
     w = np.hanning(N).astype('f4')
-    mid, side = x.mean(0), (x[0] - x[-1]) / 2
+    mid, side = x.mean(0), (x[0] - x[1]) / 2
     power = sum(np.abs(np.fft.rfft(c[:count * N].reshape(count, N) * w)) ** 2 for c in (mid, side))
     db = 10 * np.log10(power / (w.sum() / 2) ** 2 + 1e-16)
     band = (np.fft.rfftfreq(N, 1 / sr) // BAND).astype(int)

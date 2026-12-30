@@ -15,15 +15,15 @@ import realquality as q
 SR = 44100
 
 
-def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, **tags):
+def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, layout='stereo', **tags):
     with av.open(path, 'w', options=how or {}) as out:
         out.metadata.update(tags)
-        s = out.add_stream(codec, rate=sr, layout='stereo', options={'strict': 'experimental'} if codec == 'vorbis' else {})
+        s = out.add_stream(codec, rate=sr, layout=layout, options={'strict': 'experimental'} if codec == 'vorbis' else {})
         if kbps:
             s.codec_context.bit_rate = kbps * 1000
         if codec == 'flac':
             s.codec_context.format = flac
-        rs = av.AudioResampler(s.codec_context.format, 'stereo', sr, frame_size=s.codec_context.frame_size or 1152)
+        rs = av.AudioResampler(s.codec_context.format, layout, sr, frame_size=s.codec_context.frame_size or 1152)
         f = av.AudioFrame.from_ndarray(audio, format='fltp', layout='stereo')
         f.sample_rate = sr
         for g in rs.resample(f) + rs.resample(None):
@@ -122,6 +122,20 @@ class Verdicts(unittest.TestCase):
             list(c.decode(c.streams.audio[0]))      # the file really is damaged
         self.assertEqual(q.analyze(p)['verdict'], q.OK)
         self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300))
+
+    def test_a_few_mono_frames_in_a_stereo_mp3(self):
+        def data(name, *how, **more):
+            write(os.path.join(self.tmp.name, name), 'libmp3lame', self.noise, *how, **more)
+            with open(os.path.join(self.tmp.name, name), 'rb') as f:
+                return f.read()
+        whole, mono, p = data('whole.mp3', 320), data('mono.mp3', 160, layout='mono'), os.path.join(self.tmp.name, 'mixed.mp3')
+        with open(p, 'wb') as f:
+            f.write(whole[:len(whole) // 2] + mono[2000:2000 + 521 * 6] + whole[len(whole) // 2:])
+        with av.open(p) as c:
+            self.assertEqual({len(f.layout.channels) for f in q._frames(c, c.streams.audio[0])}, {1, 2})
+        r, want = q.analyze(p), q.analyze(os.path.join(self.tmp.name, 'whole.mp3'))
+        self.assertEqual((r['verdict'], r['level'], r['reason']), (want['verdict'], want['level'], want['reason']))
+        self.assertEqual(want['verdict'], q.OK)
 
 
 KINDS = (('flac', 'flac', 0, {}), ('wav', 'pcm_s16le', 0, {}), ('aiff', 'pcm_s16be', 0, {}), ('mp3', 'libmp3lame', 320, {}),
