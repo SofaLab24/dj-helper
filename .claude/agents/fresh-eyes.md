@@ -38,7 +38,7 @@ Now read "What it's for" in `CLAUDE.md`, `docs/design.md`, the ticket and the ch
 
 Think of the app with this change in the newest `main`. For each thing the app can do already, ask
 what happens when both meet: checking, choosing a player and a quality, finding better versions,
-converting, **Replace** and **Undo**, copies, new tracks, lists, sizes, a folder instead of
+converting, **Get gig-ready**, **Upgrade** and **Undo**, copies, new tracks, lists, sizes, a folder instead of
 rekordbox. Read the code where you aren't sure what it really does.
 
 - Does one of them do something the owner wouldn't want with what the other made?
