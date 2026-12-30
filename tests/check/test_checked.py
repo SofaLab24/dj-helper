@@ -241,6 +241,83 @@ class CheckedBefore(Case):
             self.assertEqual({k: type(v) for k, v in again[name].items()}, {k: type(v) for k, v in r.items()}, name)
 
 
+class Said(Case):
+    """What the owner said about a track."""
+
+    def test_it_is_still_there_after_the_app_was_closed(self):
+        now = checked.Checked()
+        now.say(self.a, 'good')
+        now.say(self.b, 'fake')
+        for one in (now, checked.Checked()):
+            self.assertEqual([one.said(p) for p in (self.a, self.b, self.a.upper(), self.a + 'x')], ['good', 'fake', 'good', ''])
+        now.say(self.a, '')
+        self.assertEqual([one.said(self.a) for one in (now, checked.Checked())], ['', ''])
+        self.assertEqual(list(files.load(settings.beside('said.json'))), [os.path.normcase(self.b)])
+
+    def test_another_version_of_the_app_keeps_it(self):
+        self.check()
+        Api()._checked.say(self.a, 'good')
+        with mock.patch.object(checked, 'judges', lambda: 'newer'):
+            self.assertEqual(self.check(), ['a.wav', 'b.wav'])
+        self.assertEqual([r['said'] for r in self.status['results']], ['good', ''])
+
+    def test_a_changed_file_is_asked_about_again(self):
+        now = checked.Checked()
+        now.say(self.a, 'good')
+        library.sound(self.a, 3)
+        self.assertEqual([one.said(self.a) for one in (now, checked.Checked())], ['', ''])
+        now.say(self.a, 'fake')
+        os.remove(self.a)
+        self.assertEqual(now.said(self.a), '')
+
+    def test_a_file_that_is_gone_has_no_answer(self):
+        now = checked.Checked()
+        now.say(self.a + 'x', 'good')
+        self.assertEqual(now.said(self.a + 'x'), '')
+
+    def test_it_goes_along_when_the_file_is_moved(self):
+        now, new = checked.Checked(), os.path.join(self.tmp, 'new.wav')
+        now.say(self.a, 'good')
+        os.rename(self.a, new)
+        now.follow(self.a, new)
+        now.follow(self.b, self.b + 'x')
+        self.assertEqual([one.said(new) for one in (now, checked.Checked())], ['good', 'good'])
+        self.assertEqual(list(files.load(settings.beside('said.json'))), [os.path.normcase(new)])
+
+    def test_another_name_in_capitals_is_the_same_file(self):
+        now = checked.Checked()
+        now.say(self.a, 'good')
+        now.follow(self.a, self.a.upper())
+        self.assertEqual([one.said(self.a) for one in (now, checked.Checked())], ['good', 'good'])
+
+    def test_the_results_of_the_checks_are_without_it(self):
+        api = Api()
+        api._checked.say(self.a, 'fake')
+        self.check(api)
+        self.assertEqual([r['said'] for r in self.status['results']], ['fake', ''])
+        self.assertEqual(api._checked.result(self.a)['said'], 'fake')
+        os.utime(self.b, (1, 1))
+        api._checked.say(self.b, 'good')
+        self.assertEqual(api._checked.result(self.b)['said'], 'good')
+        api._checked.save()
+        self.assertEqual([r['said'] for _, r in files.load(settings.beside('checked.json'))['tracks'].values()], ['', ''])
+
+    def test_a_damaged_file_has_no_answers(self):
+        now = files.stamp(self.a)
+        for bad in ('', '[]', '\0', *(json.dumps({os.path.normcase(self.a): was}) for was in (5, None, [], [now], [now, 'great'], [now, ''], [now, ['good']], 'good', {}))):
+            files.write(settings.beside('said.json'), bad)
+            one = checked.Checked()
+            self.assertEqual(one.said(self.a), '', bad)
+            one.say(self.a, 'good')
+            self.assertEqual(checked.Checked().said(self.a), 'good', bad)
+
+    def test_when_it_can_not_be_saved_it_counts_until_the_app_is_closed(self):
+        now = checked.Checked()
+        with mock.patch.object(files.os, 'replace', side_effect=OSError('the disk is full')):
+            now.say(self.a, 'good')
+        self.assertEqual((now.said(self.a), checked.Checked().said(self.a)), ('good', ''))
+
+
 class Opening(Case):
     def open(self, *dropped):
         api = Api()

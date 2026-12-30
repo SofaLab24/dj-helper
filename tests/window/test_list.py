@@ -84,7 +84,7 @@ class List(Page):
         self.says('list', thrice=[['ABE', 1], ['EBA', 1], ['EBA', 0]])
 
     def test_the_chips(self):
-        self.says('list', fake=['BSW', True, 'Save list', '1'], unsure=['D', '', ''], broken=['A', True], quiet=['0', '', False],
+        self.says('list', fake=['BSW', True, 'Save list', '1'], unsure=['D', '', 'GoodFake'], broken=['A', True], quiet=['0', '', False],
                   save=[['export', 'All tracks fake', [rf'D:\Music\{n}' for n in ('B fake.mp3', 'S stops.mp3', 'W fake.wav')]]])
 
     def test_both_searches(self):

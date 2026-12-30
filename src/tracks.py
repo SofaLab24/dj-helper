@@ -38,6 +38,8 @@ class Tracks:
             for r in itertools.chain(gone, same.values(), q.scan([p for p, s in stamps.items() if s and p not in same], self.stop)):
                 if r['path'] not in same and r['verdict'] not in (q.MISSING, q.ERROR):
                     checked.add(stamps[r['path']], r)
+                if q.complete(r):
+                    r['said'] = checked.said(r['path'])
                 r.update(found[r['path']], **about(r['path'], r))
                 if self.folder == LIBRARY:
                     self._can_undo(r)
@@ -48,6 +50,15 @@ class Tracks:
             self.error = str(e)
         self.state = 'done'
         checked.save()
+
+    def say(self, path, what):
+        """The owner's answer about a track. what: 'good', 'fake', or '' to take it back. -> what is different in its rows now. [] is for
+        a track that can't be marked"""
+        rows = [r for r in list(self.rows.values()) if files.same(r['path'], path) and q.complete(r)]
+        for r in rows:
+            r['said'] = what
+            r.update(state=q.state(r), bars=q.bars(r))
+        return [{k: r[k] for k in ('path', 'said', 'state', 'bars')} for r in rows]
 
     def now_is(self, old, fresh, added, places, how):
         """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'"""

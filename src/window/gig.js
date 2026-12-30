@@ -82,13 +82,13 @@ function drawGig(anew) {                         // only when something is diffe
   if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
   const box = $('gigBody'), focus = box.contains(document.activeElement) && document.activeElement, top = box.querySelector('.many')?.scrollTop || 0;
   const words = b => b.getAttribute('aria-label') || b.firstChild?.textContent || b.textContent;      // of Start without the minutes
-  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', gig.c.tracks.filter(r => ['fake', 'low', 'broken'].includes(r.state) && r.bars !== '2').map(r => [r.state, title(r), sounds(r)])) : drawRun();
+  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', gig.c.tracks.filter(r => ['fake', 'low', 'broken'].includes(r.state) && (r.bars !== '2' || r.said)).map(r => [r.state, title(r), sounds(r)])) : drawRun();
   $('gigTitle').textContent = heading; box.replaceChildren(...nodes);
   if (box.querySelector('.many')) box.querySelector('.many').scrollTop = top;
   if (focus) ([...box.querySelectorAll('button, select')].find(b => !b.disabled && words(b) === which) || $('gigClose')).focus({ preventScroll: true });
 }
 const node = (tag, cls, ...nodes) => { const e = el(tag, cls); e.append(...nodes); return e; };
-const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === 'broken' ? "can't be read" : r.stops ? `stops at ${length(r.stops)}` : `sounds like ${r.level}`;
+const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === 'broken' ? "can't be read" : r.stops ? `stops at ${length(r.stops)}` : r.said === 'fake' ? "you said it's fake" : `sounds like ${r.level}`;
 
 function drawSettings() {
   const { p, plan, none, why, starts } = gig, goal = plan?.goal, tile = (name, inside, under) => node('div', 'tile', el('span', 'sm caps', name), inside, under);

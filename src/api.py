@@ -256,7 +256,7 @@ class Api:
         """-> the result for the better version that is there already, or None. Without reading it"""
         new = self._memory().get(path, 'found')
         known = new and self._checked.tracks().get(new)
-        return {**known[1], 'size': files.size(known[0])} if known and known[0] == files.stamp(new) else None
+        return {**known[1], 'size': files.size(known[0]), 'said': self._checked.said(new)} if known and known[0] == files.stamp(new) else None
 
     def get_ready(self, playlist, goal=None, alone=False):
         """Starts. alone: without Soulseek. -> '', 'login' when that is needed first, or why it can't as text"""
@@ -296,17 +296,24 @@ class Api:
             self._gig.alone = True
 
     def answer(self, path, what, alone=False):
-        """For a track that waits for the owner: 'good' or 'fake', 'use' or 'keep'. -> the same as get_ready()"""
+        """What the owner decided about a track. 'use' or 'keep' is for a run that asks. 'good' or 'fake' counts in the list and is
+        remembered, and a gig that asks gets it too. '' takes that back, but not from a gig. alone: without Soulseek
+        -> 'login' when the gig needs that first, otherwise what is different in the list, see Tracks.say()"""
+        rows = []
         with self._replacing:
-            if not self._gig or not self._gig.asks(path, what):
-                return ''
-            self._gig.alone = self._gig.alone or alone
-            if what == 'fake' and not self._gig.alone and not self._logged_in():
-                return 'login'
-            goes_on = self._gig.answer(path, what)
+            gig = self._gig if self._gig and self._gig.asks(path, what) else None
+            if gig:
+                gig.alone = gig.alone or alone
+                if what == 'fake' and not gig.alone and not self._logged_in():
+                    return 'login'
+            if what in ('good', 'fake', '') and path in self._list.rows:
+                rows = self._list.say(path, what)
+                if rows:
+                    self._checked.say(path, what)
+            goes_on = gig and gig.answer(path, what)
         if goes_on:
-            threading.Thread(target=self._gig.work, daemon=True).start()
-        return ''
+            threading.Thread(target=gig.work, daemon=True).start()
+        return rows
 
     def upgrade(self, paths, place):
         """Finds better versions of these, and puts them into every playlist that has the old one. Outside of the library they only
@@ -469,6 +476,9 @@ class Api:
         new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
         self._follow(fresh['path'], new)
         self._remember(old, new)
+        if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
+            self._checked.say(new, said)
+            fresh = {**fresh, 'said': said}
         if self._list is now:                   # otherwise another check was started, and that sees it by itself
             now.now_is(old, {**fresh, 'path': new}, added, places, how)
         return new
@@ -476,6 +486,7 @@ class Api:
     def _follow(self, before, now):
         """A file of ours was moved. Everything that remembers it has to know."""
         if now != before:
+            self._checked.follow(before, now)
             with contextlib.suppress(OSError):
                 self._copies().follow(before, now)
             with contextlib.suppress(OSError):

@@ -5,7 +5,7 @@ function info() {
   if ($('rows').querySelector('.open') !== r?.box || !opened) $('rows').querySelector('.open')?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = ''; clearTimeout(info.t); return; }
   r.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.lists, r.job?.new]);
+  const [kind, text, more] = lastOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.lists, r.job?.new]);
   if (shows === info.shows) return;
   const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
   info.shows = shows; info.path = r.path;
@@ -17,6 +17,7 @@ function info() {
   if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
   if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
+  else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
   else if (kind === 'can' || kind === 'word') act.append(button('big caps go', ...UP(), () => upgrade([r])));
   const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
   if (r.bars) parts.push(picture(r, same));
@@ -25,11 +26,12 @@ function info() {
   if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
   if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
   parts.push(act);
+  if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
   if (canUndo(r)) {
-    const undo = button('pill', 'back', 'Undo, put the old one back', () => takeBack([r]));
-    undo.style.marginTop = '14px'; parts.push(undo, p('In rekordbox, select it and choose Analyze Track.'));
+    parts.push(button('pill below', 'back', 'Undo, put the old one back', () => takeBack([r])), p('In rekordbox, select it and choose Analyze Track.'));
   }
   parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
+  if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   box.replaceChildren(...parts);
   if (!same) box.scrollTop = 0;

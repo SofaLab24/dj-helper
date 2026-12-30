@@ -91,9 +91,9 @@ class Copy(Gig):
         self.assertEqual((s['state'], self.waits(), s['done'], s['total']), ('almost', {'Fake.flac': 'new'}, 2, 3))
         self.assertIn('another version', self.row(self.fake)['text'])
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Fake.flac'], 'everything else is finished')
-        self.assertEqual(self.api.answer(self.fake, 'good'), '')
+        self.assertEqual([r['state'] for r in self.api.answer(self.fake, 'good')], ['good'], 'it counts in the list')
         self.assertEqual(self.waits(), {'Fake.flac': 'new'}, 'not an answer to that')
-        self.assertEqual(self.api.answer(self.fake, 'use'), '')
+        self.assertEqual(self.api.answer(self.fake, 'use'), [])
         self.assertEqual((self.api.getting_ready()['state'], self.names()), ('done', ['Good.wav', 'Song.aiff', 'Better.aiff']))
         self.reopened()
         self.assertEqual((self.ready()['state'], len(self.compared)), ('done', 1), 'the answer is still known')
@@ -123,7 +123,7 @@ class Copy(Gig):
         self.login = None
         self.assertEqual((self.api.answer(path, 'fake'), self.waits()), ('login', {'Unsure.wav': 'sound'}))
         self.login = ('me', 'x')
-        self.assertEqual(self.api.answer(path, 'fake'), '')
+        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake')], ['fake'])
         self.assertEqual((self.finder.asked, self.names(of=f'Sunday ({CDJ})')), (['Unsure.wav'], ['Good.wav', 'Song.aiff', 'Sure.wav']))
 
     def test_fake_without_a_login(self):
@@ -131,16 +131,16 @@ class Copy(Gig):
         self.login = None
         self.ready('3')
         self.assertEqual((self.api.answer(path, 'fake'), self.waits()), ('login', {'Unsure.wav': 'sound'}))
-        self.assertEqual(self.api.answer(path, 'fake', True), '')
+        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake', True)], ['fake'])
         self.assertEqual((self.api.getting_ready()['state'], self.finder.asked), ('done', []))
-        self.assertIn('Log in to Soulseek', self.row(path)['text'])
+        self.assertEqual(self.row(path)['text'], 'Not searched, because you pressed Skip')
 
     def test_fake_after_skipping_the_login(self):
         self.add('Dull.flac', 'flac', '3', sound=DULL)
         path = self.unsure()
         self.login = None
         self.assertEqual(self.api.get_ready('3', goal(), True), '')
-        self.assertEqual((self.api.answer(path, 'fake'), self.api.getting_ready()['state']), ('', 'done'))
+        self.assertEqual((len(self.api.answer(path, 'fake')), self.api.getting_ready()['state']), (1, 'done'))
 
     def test_an_answer_while_it_works(self):
         path = self.unsure()

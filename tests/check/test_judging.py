@@ -189,7 +189,7 @@ class Results(unittest.TestCase):
     def test_what_is_known_about_a_missing_file(self):
         self.assertEqual(q.result('C:/Music/01 - gone.mp3', q.MISSING), dict(
             path='C:/Music/01 - gone.mp3', verdict='MISSING', claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason='', search='gone',
-            problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0))
+            problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0, said=''))
 
 
 class Marks(unittest.TestCase):
@@ -211,6 +211,24 @@ class Marks(unittest.TestCase):
                 ('unreadable', q.ERROR, '', 0, 0, 'broken', '', False)):
             r = dict(q.result('x', verdict), claims=claims, level=level, stops=stops)
             self.assertEqual((q.state(r), q.bars(r), q.good_enough(r)), (state, bars, enough), what)
+
+    def test_the_owner_knows_better(self):
+        for what, verdict, claims, level, kbps, stops, good, fake in (       # good, fake: mark, bars and good enough for a gig after that answer
+                ('not sure 320', q.CHECK, 'MP3 320', 192, 320, 0, ('good', '2', True), ('fake', '1', False)),
+                ('not sure 320 that may be real', q.CHECK, 'MP3 320', 320, 320, 0, ('good', '2', True), ('fake', '2', False)),
+                ('not sure 300', q.CHECK, 'MP3 300', 192, 300, 0, ('good', '2', True), ('fake', '1', False)),
+                ('not sure 192', q.CHECK, 'MP3 192', 192, 192, 0, ('good', '1', True), ('fake', '1', False)),
+                ('not sure AAC worth 320', q.CHECK, 'AAC 256', 320, 256, 0, ('good', '2', True), ('fake', '2', False)),
+                ('not sure FLAC', q.CHECK, 'FLAC lossless', 192, 900, 0, ('good', '3', True), ('fake', '1', False)),
+                ('fake WAV worth 320', q.FAKE, 'WAV lossless', 320, 1411, 0, ('good', '3', True), ('fake', '2', False)),
+                ('real WAV', q.OK, 'WAV lossless', 320, 1411, 0, ('good', '3', True), ('fake', '2', False)),
+                ('fake 320', q.FAKE, 'MP3 320', 128, 320, 0, ('good', '2', True), ('fake', '1', False)),
+                ('cut off', q.CHECK, 'WAV lossless', 320, 1411, 99, ('fake', '1', False), ('fake', '1', False)),
+                ('gone', q.MISSING, '', 0, 0, 0, ('broken', '', False), ('broken', '', False)),
+                ('unreadable', q.ERROR, '', 0, 0, 0, ('broken', '', False), ('broken', '', False))):
+            for said, wanted in (('good', good), ('fake', fake)):
+                r = dict(q.result('x', verdict), claims=claims, level=level, kbps=kbps, stops=stops, said=said)
+                self.assertEqual((q.state(r), q.bars(r), q.good_enough(r)), wanted, f'{what}, said {said}')
 
 
 class Level(unittest.TestCase):

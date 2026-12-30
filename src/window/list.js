@@ -28,7 +28,7 @@ function render() {                              // the whole middle. paint() is
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
   $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
-  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'low'].includes(chip));
+  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'unsure', 'low'].includes(chip));
   settleCur(); info();
 }
 
@@ -109,6 +109,7 @@ function paint(r) {                              // only what is different, so n
   c[4].replaceChildren(...r.bars ? [bars(r.bars)] : []);
   c[6].textContent = r.kbps || ''; c[6].classList.toggle('fake', r.state === 'fake');
   put(r, last, { ask: () => [group('', button('pill', '', 'Use it', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
+    sound: () => [group('shy', button('pill', 'check', 'Good', () => answer(r, 'good')), button('pill', 'x', 'Fake', () => answer(r, 'fake')))],
     busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
     word: () => [group('word', el('span', '', text)), group('shy again', upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
 }
@@ -116,6 +117,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (r.doing) return ['busy', r.doing, ''];
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
+  if (doubtful(r) && !['up', 'conv'].includes(chip)) return ['sound', '', ''];      // those are for Undo
   if (canUndo(r)) return ['undo', r.was?.name, ''];
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];

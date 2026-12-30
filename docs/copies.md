@@ -29,7 +29,7 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 
 **Almost** means that only the tracks with a question are left. Press it to answer them:
 
-- **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one.
+- **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one. Your answer [counts everywhere](quality.md#when-you-know-better), so it doesn't ask about this track again.
 - **Use it** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
 
 A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.

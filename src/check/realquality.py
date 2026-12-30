@@ -172,9 +172,15 @@ def result(path, verdict, reason=''):
     """level 0: nobody knows what it is worth. search: what to search for to download it again.
     problems: why some players won't play it. kbps: what the file says, also for a lossless one. seconds 0: nobody knows how long
     it is. bits 0: it isn't lossless.
-    stops: the second at which the sound ends too early. 0: the track is complete, or nobody can tell"""
+    stops: the second at which the sound ends too early. 0: the track is complete, or nobody can tell
+    said: 'good' or 'fake' when the owner decided, which counts more than the check. It isn't part of it, checked.py adds it"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path), problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0)
+                search=search_name(path), problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0, said='')
+
+
+def complete(r):
+    """Whether all of it can be heard. Without that, the owner can't say that it's good."""
+    return r['verdict'] not in (MISSING, ERROR) and not r['stops']
 
 
 def state(r):
@@ -182,26 +188,31 @@ def state(r):
     middle), 'unsure', 'low' (honest, but below 320) or 'good'. r: the result of the check"""
     if r['verdict'] in (MISSING, ERROR):
         return 'broken'
-    if r['stops'] or r['verdict'] == FAKE:
+    if r['stops']:
+        return 'fake'
+    if r['said']:
+        return r['said']
+    if r['verdict'] == FAKE:
         return 'fake'
     return 'unsure' if r['verdict'] == CHECK else 'good' if r['level'] >= 320 else 'low'
 
 
 def good_enough(r):
     """For a gig, which is another question than the mark: a WAV that sounds like a 320 is a fake, and still good enough."""
-    return r['verdict'] not in (MISSING, ERROR) and not r['stops'] and r['level'] >= 320
+    return complete(r) and (r['said'] == 'good' or not r['said'] and r['level'] >= 320)
 
 
 def bars(r):
     """What it's worth, whatever the file says: '3' lossless, '2' 320, '1' less, '' when there is nothing to hear.
-    With a q in front when that isn't sure. A track that stops in the middle isn't worth more than '1'."""
+    With a q in front when that isn't sure, and nobody has said it. A track that stops in the middle isn't worth more than '1'."""
     if r['verdict'] in (MISSING, ERROR):
         return ''
     if r['stops']:
         return '1'
-    if r['verdict'] == OK and r['claims'].endswith(' lossless'):
+    good = r['said'] == 'good'
+    if (good or r['verdict'] == OK and not r['said']) and r['claims'].endswith(' lossless'):
         return '3'
-    return ('q' if r['verdict'] == CHECK else '') + ('2' if r['level'] >= 320 else '1')
+    return ('q' if r['verdict'] == CHECK and not r['said'] else '') + ('2' if r['level'] >= 320 or good and r['kbps'] >= 300 else '1')
 
 
 def analyze(path):

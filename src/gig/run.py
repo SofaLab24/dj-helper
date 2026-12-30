@@ -89,8 +89,8 @@ class _Failed(Exception):
 
 class _Track:
     def __init__(self, r, do):
-        self.path, self.r, self.do = r['path'], r, do       # r: the file that is in the playlist now. do: what the plan said
-        self.said = ''              # what the owner said about its sound
+        self.path, self.r, self.do = r['path'], dict(r), do     # r: the file that is in the playlist now. do: what the plan said.
+                                    # A copy, so that an answer in the list doesn't change what is just being done
         self.new, self.sure = None, False       # the result for a better version, and whether it may be used
         self.none = ''              # why there is no better version
         self.broken = False         # the file that goes along can't be converted
@@ -186,7 +186,7 @@ class Run:
         elif answer == 'keep':
             t.new, t.none = None, 'You kept the old one'
         else:
-            t.said = answer
+            t.r = {**t.r, 'said': answer}
         with self._lock:
             t.ask, t.text = '', t.none or ('You kept the old one' if answer == 'keep' else '')
             t.state = 'ready' if t.state == 'ready' else 'waiting'
@@ -205,7 +205,7 @@ class Run:
         if t.new and t.sure:
             do = plan.what(t.new, self._goal)
             return t.new, '' if t.broken or do == 'find' else do
-        return t.r, plan.what({**t.r, 'broken': t.broken}, self._goal, t.said, bool(t.none))
+        return t.r, plan.what({**t.r, 'broken': t.broken}, self._goal, bool(t.none))
 
     def _missing(self):
         """What has to be found now."""
@@ -251,7 +251,7 @@ class Run:
             return
         if self.alone or not self._api._logged_in():
             for t in left.values():
-                t.none = t.text = 'Log in to Soulseek to look for a better one'
+                t.none = t.text = 'Not searched, because you pressed Skip' if self.alone else 'Log in to Soulseek to look for a better one'
             return
         finder, types = self._api._soulseek(), self._api._types(self._goal['player']) if self.upgrades() else TYPES
         self._api._find_better([{**t.r, 'lossless': self._picky(t)} for t in left.values()], types, self._useless, self._goal['sound'] == plan.SMALL)

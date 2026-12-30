@@ -18,11 +18,13 @@ def judges():
 
 
 class Checked:
-    """The results of earlier checks. A track is only checked again when its file or the app has changed."""
+    """The results of earlier checks, and what the owner said about a track. It is only checked again when its file or the app has
+    changed. The answers are in a file of their own, because they stay when the app changes."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._tracks, self._new = None, False   # path -> stamp of the file, result
+        self._answers = None                    # path -> stamp of the file, 'good' or 'fake'
 
     def tracks(self):
         with self._lock:
@@ -53,7 +55,36 @@ class Checked:
             known = now, list(q.scan([path]))[0]
             if known[1]['verdict'] not in (q.MISSING, q.ERROR):
                 self.add(*known)
-        return {**known[1], 'size': files.size(now)}
+        return {**known[1], 'size': files.size(now), 'said': self.said(path)}
+
+    # what the owner said
+
+    def _said(self):
+        with self._lock:
+            if self._answers is None:
+                self._answers = files.load(settings.beside('said.json'))
+            return self._answers
+
+    def _keep(self, **answers):
+        """None takes one away."""
+        self._said().update(answers)
+        with contextlib.suppress(OSError):      # then it only counts until the app is closed
+            files.save(settings.beside('said.json'), **answers)
+
+    def said(self, path):
+        """-> 'good', 'fake', or '' when there is no answer, or only one about an older version of the file"""
+        was, now = self._said().get(os.path.normcase(path)), files.stamp(path)
+        return next((what for what in ('good', 'fake') if now and was == [now, what]), '')
+
+    def say(self, path, what):
+        """what: 'good', 'fake', or '' to take it back"""
+        self._keep(**{os.path.normcase(path): [files.stamp(path), what] if what else None})
+
+    def follow(self, before, now):
+        """This file was moved, and is still the same."""
+        a, b = os.path.normcase(before), os.path.normcase(now)
+        if was := self._said().get(a):
+            self._keep(**{a: None, b: was})
 
 
 def saved_on(path):
