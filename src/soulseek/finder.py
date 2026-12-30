@@ -77,15 +77,18 @@ class Finder:
             s = self._typed.get(key)
             if s and s['state'] in WORKING:
                 return
-            if not s or s['state'] != 'done' or abs(self._clock.now() - s['when']) >= DAY:
+            if not self._shows(s):
                 s = dict(typed=text, key=key, state='waiting', text='', when=0, found=[])
             self._typed.pop(key, None)
             self._typed[key] = s
 
     def knows(self, text):
         """Whether it can show this without a search."""
-        s = self._typed.get(choosing.spaced(text).lower())
-        return bool(s) and s['state'] == 'done'
+        return self._shows(self._typed.get(choosing.spaced(text).lower()))
+
+    def _shows(self, s):
+        """Whether a search by hand is finished and less than a day old. Any other is sent again."""
+        return bool(s) and s['state'] == 'done' and abs(self._clock.now() - s['when']) < DAY
 
     def good_enough(self, limit, types):
         """Which of the found versions are shown."""
