@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import tempfile
+import winreg
 
 from sqlcipher3 import dbapi2 as sqlite
 
@@ -27,6 +28,31 @@ def find(root=ROOT):
     except (OSError, ValueError, KeyError, TypeError):
         pass
     return path if os.path.isfile(path) else None
+
+
+def _installed():
+    """-> {rekordbox.exe: its version}, for every rekordbox that Windows knows"""
+    found, place = {}, r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, place) as programs:
+            names = [winreg.EnumKey(programs, i) for i in range(winreg.QueryInfoKey(programs)[0])]
+    except OSError:
+        return found
+    for name in names:
+        if 'rekordbox' in name.lower():
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf'{place}\{name}') as p:
+                    found[winreg.QueryValueEx(p, 'DisplayIcon')[0]] = winreg.QueryValueEx(p, 'DisplayVersion')[0]
+            except OSError:
+                pass
+    return found
+
+
+def program():
+    """The newest rekordbox on this PC, or '' when there is none."""
+    found = {exe: [int(n) for n in re.findall(r'\d+', version)] for exe, version in _installed().items()
+             if os.path.basename(exe).lower() == 'rekordbox.exe' and os.path.isfile(exe)}
+    return max(found, key=found.get, default='')
 
 
 def _query(path):

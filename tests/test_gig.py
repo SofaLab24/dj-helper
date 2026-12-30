@@ -319,6 +319,29 @@ class Copy(Gig):
         self.assertEqual(self.names(of='Friday (MP3 320)'), ['Good.mp3', 'Song.mp3', 'There.mp3', 'Better.mp3'])
         self.assertTrue(self.finder.mp3_first)
 
+    def test_the_tracks_of_the_copy(self):
+        name = self.api.plan('1', goal('MP3 320'))['copy']
+        s = self.ready(sound='MP3 320')
+        self.assertEqual((name, s['folder'], [(c['folder'], c['playlist']) for c in self.api.copies()]), ('Friday (MP3 320)', name, [(name, '1')]))
+        with mock.patch.object(q, 'scan', side_effect=AssertionError('it read a file')):
+            tracks = self.api.copy_tracks(name)
+        self.assertEqual([(t['name'], t['state'], t['bars'], t['kbps'], t['size'] > 0) for t in tracks],
+                         [(n, 'good', '2', 320, True) for n in ('Good.mp3', 'Song.mp3', 'Better.mp3')])
+        self.assertNotIn('undo', tracks[0])
+        real = list(q.scan([t['path'] for t in tracks]))
+        for t in tracks:
+            r = next(r for r in real if r['path'] == t['path'])
+            self.assertEqual([t[k] for k in ('claims', 'verdict', 'rate', 'bits', 'channels')], [r[k] for k in ('claims', 'verdict', 'rate', 'bits', 'channels')], t['name'])
+        self.assertTrue(self.api._known(tracks[0]['path']), 'so it can be played')
+        self.api.delete_copy(name)
+        self.assertEqual(self.api.copy_tracks(name), [])
+
+    def test_a_converted_fake_is_still_a_fake(self):
+        self.finder.files.clear()
+        self.ready()
+        fake = self.api.copy_tracks(f'Friday ({CDJ})')[-1]
+        self.assertEqual((fake['name'], fake['state'], fake['claims'], fake['kbps']), ('Fake.aiff', 'fake', 'AIFF lossless', 1411))
+
     def test_a_player_that_takes_flac(self):
         self.ready(player=NEW)
         self.assertEqual(self.names(of=f'Friday ({NEW})'), ['Good.wav', 'Song.aiff', 'Better.flac'])

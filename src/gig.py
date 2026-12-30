@@ -73,6 +73,15 @@ def kind(goal):
     return SMALL if goal['sound'] == SMALL else goal['player'] or copies.ANY
 
 
+def turned(r, path):
+    """The result for a file that was converted from the one of r, without reading it. It isn't worth more than before."""
+    small, rate, channels = path.lower().endswith('.mp3'), copies._rate(r['rate']), min(2, r['channels'])
+    bits = 0 if small else 24 if r['bits'] > 16 else 16
+    return {**r, 'path': path, 'claims': 'MP3 320' if small else 'AIFF lossless', 'kbps': 320 if small else round(rate * bits * channels / 1000),
+            'rate': rate, 'channels': channels, 'bits': bits, 'problems': [],
+            **(dict(verdict=q.OK, level=320) if small and q.good_enough(r) else {})}       # a WAV that sounds like a 320 is honest as one
+
+
 def plan(tracks, goal, found):
     """tracks: the results of all tracks. found(path): the result for a better version that is there already, or None.
     -> tracks: path and what happens to each of them, size: bytes of the whole playlist afterwards, seconds: about how long it takes.
@@ -176,7 +185,8 @@ class Run:
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
         self.login = False                          # whether it failed because of the login
-        self.state, self.text, self.file, self.folder = 'working', '', '', ''
+        self.state, self.text, self.file = 'working', '', ''
+        self.folder = api._copies().called(self._id, self.name, kind(goal)) if goal['into'] == COPY else ''
 
     # ------------------------------------------------ for the window
 
@@ -208,8 +218,8 @@ class Run:
     def status(self):
         """tracks: only those with something to do. do: like in what(). state: waiting, looking, downloading or checking like in
         soulseek.py, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
-        version, or what took the place of the track. text: what the owner should know. file, folder: of the copy. login: only a new
-        login helps"""
+        version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
+        file: its playlist file, when it's ready. login: only a new login helps"""
         tracks = [t for t in self._all() if t.do]
         rows = [dict(path=t.path, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]

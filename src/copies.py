@@ -392,7 +392,7 @@ class Copies:
     # ------------------------------------------------ for the window
 
     def rows(self):
-        """The copies that are there, the newest first. state: 'working', 'unfinished' or ''"""
+        """The copies that are there, the newest first. state: 'working', 'unfinished' or ''. playlist: the one it was made from"""
         with contextlib.suppress(OSError):
             self._tidy()
         found = []
@@ -400,7 +400,7 @@ class Copies:
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (_stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else '' if os.path.isfile(self._list(c)) else 'unfinished'
-                found.append(dict(folder=c['folder'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
+                found.append(dict(folder=c['folder'], playlist=c['playlist'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
         return sorted(found, key=lambda c: -c['when'])
 
     def place(self, folder):
@@ -474,9 +474,23 @@ class Copies:
                 alone.__exit__(None, None, None)
                 raise
 
-    def _plan(self, playlist, name, kind, tracks, into):
-        """-> the copy, and its tracks as (path, result, name of the converted file or '')"""
-        copies = self._read()
+    def called(self, playlist, name, kind):
+        """What the folder and the playlist of this copy are called, or will be."""
+        return self._one(self._read(), str(playlist), name, kind)['folder']
+
+    def tracks(self, folder):
+        """-> its tracks in their order, as the path and the original. That is '' for one that wasn't converted"""
+        c = next((c for c in self._read() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
+        try:
+            with open(self._list(c), encoding='utf-8', newline='') as f:
+                paths = [line for line in f.read().split('\r\n') if line and line[0] != '#']
+        except (OSError, ValueError, TypeError):        # it was deleted, or never finished
+            return []
+        made = {os.path.normcase(os.path.join(self._folder(c), n)): was[0] for n, was in c['files'].items()}
+        return [(p, made.get(os.path.normcase(p), '')) for p in paths]
+
+    def _one(self, copies, playlist, name, kind):
+        """-> this copy: the one from before, or a new one that isn't in the memory yet"""
         copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
         if copy and os.path.lexists(self._folder(copy)) and not self._ours(copy):
             copy = None
@@ -484,6 +498,11 @@ class Copies:
             stem, end, taken = _clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = _free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
             copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, files={}, plan={})
+        return copy
+
+    def _plan(self, playlist, name, kind, tracks, into):
+        """-> the copy, and its tracks as (path, result, name of the converted file or '')"""
+        copy = self._one(self._read(), playlist, name, kind)
         folder = self._folder(copy)
         there = {n.lower() for n in os.listdir(folder)} if os.path.isdir(folder) else set()
         names = {}                                  # original -> ending -> the converted file from before

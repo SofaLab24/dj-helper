@@ -364,6 +364,17 @@ class Api:
     def copies(self):
         return self._copies().rows()
 
+    def copy_tracks(self, folder):
+        """The tracks of a copy in their order, like the results in status(). Only reads a file that nobody knows yet."""
+        import gig
+        found = []
+        for path, original in self._copies().tracks(folder):
+            was = original and (self._rows.get(original) or self._result(original))
+            r = self._rows.get(path) or was and q.state(was) != 'broken' and gig.turned(was, path) or self._result(path)
+            self._paths.add(path)
+            found.append({**{k: r[k] for k in q.result('', '')}, **about(path, r)})
+        return found
+
     def show_copy(self, folder):
         path = self._copies().place(folder)
         if path:
@@ -390,16 +401,25 @@ class Api:
         what = 'upgrading tracks' if self._gig.upgrades() else f'getting {self._gig.name} ready'
         return f'DJ Helper is {what}. Wait until it is finished, or stop it'
 
+    def choices(self):
+        """What there is on this PC and for the player to choose from."""
+        return dict(players=list(players.PLAYERS), rekordbox=bool(rekordbox.program()))
+
+    def open_rekordbox(self):
+        if program := rekordbox.program():
+            os.startfile(program)
+
     def plan(self, playlist, goal=None):
         """What would happen. goal: what was changed in it, the rest is what this playlist had the last time. Reads no music files, so
-        it can be asked at every click. -> goal, tracks, size and seconds, like in gig.plan(). Or why there is none, as text"""
+        it can be asked at every click. -> goal, tracks, size and seconds, like in gig.plan(), and what a copy
+        will be called. Or why there is none, as text"""
         import gig
         try:
-            _, tracks = self._whole(playlist)
+            p, tracks = self._whole(playlist)
         except copies.Problem as e:
             return str(e)
         goal = gig.goal(load_settings(), playlist, goal)
-        return dict(goal=goal, **gig.plan(tracks, goal, self._found_before))
+        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], gig.kind(goal)), **gig.plan(tracks, goal, self._found_before))
 
     def _found_before(self, path):
         """-> the result for the better version that is there already, or None. Without reading it"""
