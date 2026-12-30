@@ -24,6 +24,16 @@ Every ticket has exactly one of these labels, closed ones too.
 
 GitHub's own issue statuses (the green "Backlog" button) are a preview and aren't used here.
 
+## Kinds
+
+Every ticket also has exactly one of these:
+
+| Label | Means |
+|---|---|
+| `bug` | The app does something wrong, or something nobody would want |
+| `feature` | The app can do something new |
+| `maintenance` | Easier to use, to read or to work on, but nothing new |
+
 ## Writing one
 
 First look for an existing ticket that covers it: `gh issue list --state all`.
@@ -36,7 +46,10 @@ First look for an existing ticket that covers it: `gh issue list --state all`.
   list is long, it isn't planned yet: go through `plan-feature` first. Leave the list out
   only when nothing changes for the user.
 - **On the screen:** when it shows up in the window, say in which part, using the names in
-  `docs/design.md`: left, top, middle, right or bottom.
+  `docs/design.md`: left, top, middle, right or bottom. If it changes more than a text, add a
+  sketch of that part, and say what goes away.
+- **With the rest of the app:** what it changes for the features that are there, and which open
+  tickets it touches. This is the result of "Fit it into the app" in `plan-feature`.
 - **Checkboxes** are results that can be checked, not steps to take. About 4 to 8. The last
   one is always the guide, with the page and what it has to say: "The guide says which
   players read FLAC (`docs/wont-play.md`)". Write "Nothing changes in the guide" instead
@@ -55,7 +68,7 @@ developer would jot it down, and check it with the `humanizer` skill. Put anythi
 starting with `@` in backticks, or GitHub notifies a stranger.
 
 ```bash
-gh issue create --title "..." --label "todo" --body-file body.md
+gh issue create --title "..." --label "todo" --label "feature" --body-file body.md
 ```
 
 ## Following one
@@ -74,7 +87,8 @@ gh issue create --title "..." --label "todo" --body-file body.md
    - [x] A track can be fake and unplayable at the same time
      *It shows up in both tabs.*
    ```
-3. **Plans change:** edit the ticket so that it is true again. If the change also
+3. **Plans change:** go through "Fit it into the app" in `plan-feature` again before you build
+   on. Then edit the ticket so that it is true again. If the change also
    overrides something in another open ticket, fix that one too. Leave the text of closed
    tickets as it is, and correct only a wrong label there.
 4. **More work turns up:** make a new ticket instead of stretching this one.
@@ -91,10 +105,22 @@ gh issue create --title "..." --label "todo" --body-file body.md
    hold up the merge. Write `Part of #9` then, so the ticket stays open. The same goes for
    all but the last pull request of a large ticket. The linked branch still
    closes the ticket when it is merged, so open it again: `gh issue reopen 9`.
-6. **The user reports a test:** tick that box with what they saw. A failed test puts
+6. **Look at the whole app again,** right after opening the pull request and once more before
+   merging. Something else may have been merged since the branch began, and green tests only
+   say that the branch works without it:
+   ```bash
+   git fetch && git log --oneline HEAD..origin/main
+   gh pr list && gh issue list --label "in progress"
+   ```
+   If there is something new, read what it changed, bring it in with `git merge origin/main`, and go
+   through "Fit it into the app" in `plan-feature` for both together. Run the tests and look at the
+   window again. If nothing is new, still use the finished feature next to the ones around it.
+   Fix what doesn't fit in this pull request, or write a ticket when it's bigger. Add a line to
+   the text of the pull request about what you looked at.
+7. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
    same branch.
-7. **Merging:** when the tests are green and no hand test is left. Merging closes the
+8. **Merging:** when the tests are green and no hand test is left. Merging closes the
    ticket, so only its label has to follow:
    ```bash
    gh pr checks --watch && gh pr merge --squash --delete-branch
@@ -104,7 +130,7 @@ gh issue create --title "..." --label "todo" --body-file body.md
    the last push. If it finds nothing, look at the last run of the branch, which has to be
    green: `gh run list --branch feature/wont-play-on-cdj --limit 1`. A pull request with
    nothing but docs has no run at all and can be merged.
-8. **Replaced or no longer wanted:** cross the item out and say why. For a whole
+9. **Replaced or no longer wanted:** cross the item out and say why. For a whole
    ticket, switch the label to `rejected` and close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
    Don't delete text silently.

@@ -25,6 +25,8 @@ your report.
 - Try it the way the owner will: in the real window, following only the steps in the
   ticket. A step that isn't in the ticket, or one that you can see how to drop, goes into
   your report.
+- Use it together with the features around it, too. When two of them give an odd result, or the
+  window gets fuller than the ticket says, that goes into your report.
 - Look at anything you didn't create before deleting it.
 - Keep scripts quick and run independent tests side by side, but leave room for the DJ
   software that may be running.
