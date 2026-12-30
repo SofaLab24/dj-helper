@@ -19,8 +19,9 @@ DJ Helper is a small, easy Windows app for a DJ who uses rekordbox. It does two 
 
 The rekordbox library is the main way in, folders come second. The guide in `docs/` says how to
 use the app and how it works. The app is in `src/`, its tests in `tests/`. The
-[issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the only list of
-what is left to do.
+[issues](https://github.com/SofaLab24/dj-helper/issues) are the only list of what is left to do,
+and the column of a ticket on the [board](https://github.com/users/SofaLab24/projects/2) is the only
+place that says how far it is.
 
 ## How the owner likes to work
 
@@ -42,7 +43,7 @@ what is left to do.
   on `main` become the list of changes, and a merged pull request is one commit with its
   title. Write both for somebody who uses the app.
 - **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
-  up to date while the work goes on. Use the `ticket` skill. For a new feature, use
+  up to date while the work goes on, its card on the board too. Use the `ticket` skill. For a new feature, use
   `plan-feature` first.
 - **Keep going.** When stuck on one thing, check that it really is stuck, then move on
   to the next and report it at the end. Don't stop for a choice that has a sensible

@@ -53,7 +53,7 @@ searched Soulseek for a better version of a WAV that was only too good for the p
 - **Go through what the app can do already:** the check, **Get gig-ready**, Soulseek,
   **Upgrade** and **Undo**, copies, new tracks, lists and sizes. What does each of them do with
   the tracks and files of the new feature, and is that what the user wants?
-- **Read the open tickets and pull requests** (`gh issue list`, `gh pr list`). If one of them wants
+- **Read the open tickets and pull requests** (`bash .claude/skills/ticket/board.sh`, `gh pr list`). If one of them wants
   the same button, place or file, plan both together and say which comes first.
 - **Look for what it can replace.** Widen a button, a list or a word that is there before you
   add one, and write down what goes away. If the window only gets fuller, plan it again.
