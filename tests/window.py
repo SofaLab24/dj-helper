@@ -1,0 +1,118 @@
+"""The page itself, in Edge without a window, for the tests of its parts: test_window_*.py. They look at what it shows, what it asks app.py for, and the keys."""
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from html import unescape
+
+import app
+
+EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
+FAKE, CHECK, OK, MISSING = app.q.FAKE, app.q.CHECK, app.q.OK, app.q.MISSING
+IDLE = dict(state='idle')
+SIZES = (860, 560), (1240, 820)           # the smallest window, and the usual one
+OPEN = 'Close rekordbox, then it goes on by itself'
+
+
+def track(name, verdict=OK, claims='MP3 320', level=320, lists=(), size=0, kbps=320, **more):
+    r = app.q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
+    r.update(name=name, claims=claims, level=level, kbps=kbps, cutoff=16.8, expected=20, seconds=200, lists=list(lists), date=5, size=size, became='', was=None, undo=[])
+    r.update(more)
+    return dict(r, state=app.q.state(r), bars=app.q.bars(r))
+
+
+def playlists(rows, *all):
+    """all: id, name, depth and which ones are in it, for a folder"""
+    return [dict(id=i, name=n, full=n if not d else f'Gigs / {n}', depth=d, folder=bool(h), holds=[i, *h],
+                 tracks=[] if h else [r['path'] for r in rows if i in r['lists']]) for i, n, d, h in all]
+
+
+def checked(rows, lists=(), folder=app.LIBRARY, **more):
+    return dict(dict(state='done', total=len(rows), error='', folder=folder, stopped=False, results=rows, playlists=list(lists)), **more)
+
+
+def data(x):
+    return json.dumps(x).replace('<', r'\u003c')
+
+
+def run(steps, size=None, **answers):
+    """Opens the page with these answers from the app, does the steps and returns what they put into said.
+    size: of the page. Without it, Edge takes something off for a window that nobody sees"""
+    answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
+                      changed=[], upgrade='', answer='', undo=[], look='', download='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
+                      get_ready='', delete_copy={}), **answers}
+    script = f'''<script>
+      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}};
+      window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
+        if (!['status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks'].includes(name)) calls.push([name, ...args]);
+        if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
+        return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
+      const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
+      const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{ key, bubbles: true, cancelable: true, ...more }}));
+      const shown = e => e && !e.closest('[hidden]') && e.offsetParent !== null;
+      const text = id => shown($(id)) ? $(id).textContent : '';
+      const names = () => rows.map(r => r.name[0]).join('');
+      const row = name => all.find(r => r.name.startsWith(name));
+      const last = name => row(name).box.lastChild.textContent;
+      const press = (words, where = document) => [...where.querySelectorAll('button')].find(b => shown(b) && b.textContent.replace(/^[?!]/, '') === words).click();
+      const kinds = () => [...$('kinds').children].map(c => c.textContent.replace(/^[?!]/, ''));
+      const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
+      const list = name => [whole, ...playlists].find(p => p.name === name).button;
+      const take = () => calls.splice(0);
+      const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
+      addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
+      dispatchEvent(new Event('pywebviewready'));
+      setTimeout(async () => {{ {steps}; put_(said); }}, 100);
+    </script></html>'''
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        path = os.path.join(tmp, 'page.html')
+        with open(path, 'w', encoding='utf-8') as page:
+            page.write(app.page().replace('</html>', script))
+        if size:                                # in a frame it has exactly this size
+            path = os.path.join(tmp, 'frame.html')
+            with open(path, 'w', encoding='utf-8') as page:
+                page.write('''<iframe src="page.html" style="border: 0; width: %spx; height: %spx"></iframe><script>
+                  onmessage = e => document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(e.data) }))</script>''' % size)
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1040,700', '--virtual-time-budget=20000', '--dump-dom', path],
+                             check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
+    answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
+    assert answer, 'the page stopped with an error'
+    said = json.loads(unescape(answer[1]))
+    assert 'error' not in said, said
+    return said
+
+
+# Tracks and playlists that more than one part uses
+some = [track('B fake.mp3', FAKE, level=160, lists='1'), track('C fake.wav', FAKE, 'WAV lossless', kbps=1411, lists='1'), track('D maybe.mp3', CHECK, level=192, lists='1'),
+        track('E good.mp3', lists='1'), track('F small.mp3', claims='MP3 192', level=192, kbps=192, lists='1'), track('G fake.mp3', FAKE, level=128, lists='1')]
+few = playlists(some, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))
+
+# Steps are done one after the other on the page, and the tests look at what each one said. These are shared by all that need the export window
+GIG = r'''
+  const goal = more => ({ sound: '320+', player: 'CDJ-2000', into: 'copy', ...more }), COPY = 'Friday (CDJ-2000)', path = name => row(name).path;
+  const plan = (does, more) => { const { size = 512 * 2 ** 20, seconds = 250, ...rest } = more || {}; answers.plan = { goal: goal(rest), copy: COPY, tracks: does.map((d, i) => ({ path: all[i].path, do: d })), size, seconds }; };
+  const job = (path, state, text = '', ask = '', new_ = '') => ({ path, do: 'find', state, text, ask, new: new_ });
+  const works = (state, tracks, more) => { answers.getting_ready = { state, text: '', playlist: '1', name: 'Friday', goal: goal(), folder: COPY, file: '', login: false, done: tracks.filter(t => t.state === 'ready').length, total: tracks.length, tracks, ...more }; };
+  const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : e.lastChild.textContent].join(' ').trim());
+  const on = () => [$('gig').querySelector('select').value, ...[...$('gig').querySelectorAll('[aria-pressed=true]')].map(b => b.textContent)];
+  const box = () => $('gig').open ? [$('gigTitle').textContent, $('gigBody').textContent] : 'closed';
+  const line = i => [...$('gigBody').querySelectorAll('.none')][i], open = async () => { $('toGig').click(); await wait(); }, copy = folder => lines.find(c => c.copy === folder);
+  const made_ = (folder, playlist) => ({ folder, playlist, when: 1, tracks: 1, size: 1, state: '' });
+'''
+
+
+class Page(unittest.TestCase):
+    pages = {}          # name: its steps, and what the app answers
+
+    @classmethod
+    def setUpClass(cls):
+        with ThreadPoolExecutor(3) as pool:         # each of them is an Edge
+            cls.said = dict(zip(cls.pages, pool.map(lambda page: run(page[0], **page[1]), cls.pages.values())))
+
+    def says(self, page, **steps):
+        for step, expected in steps.items():
+            with self.subTest(step):
+                self.assertEqual(self.said[page][step], expected)

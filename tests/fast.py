@@ -1,6 +1,9 @@
-"""python tests\\fast.py [name ...] - all tests, or those of test_name.py, with the classes side by side. Shows only what failed.
+"""python tests\\fast.py [name ...] - all tests, or only some, with the classes side by side. Shows only what failed.
+
+A name means every file that starts with it: window runs all of test_window_*.py, and window_gig only that one.
 
 python -m unittest runs the same ones, one after the other."""
+import glob
 import os
 import subprocess
 import sys
@@ -28,8 +31,13 @@ def run(name):
 
 
 def main(files):
-    load = unittest.defaultTestLoader
-    found = classes(load.loadTestsFromNames([f'tests.test_{f}' for f in files]) if files else load.discover('tests', top_level_dir=MAIN))
+    load, chosen = unittest.defaultTestLoader, set()
+    for f in files:
+        matches = glob.glob(f'test_{f}*.py', root_dir='tests')
+        if not matches:
+            sys.exit(f'No file in tests starts with test_{f}')
+        chosen.update('tests.' + m[:-3] for m in matches)
+    found = classes(load.loadTestsFromNames(chosen) if files else load.discover('tests', top_level_dir=MAIN))
     start, failed = time.monotonic(), 0
     with ThreadPoolExecutor(max(2, os.cpu_count() * 2 // 5)) as pool:      # leaves room for the DJ software that may be running
         done = list(pool.map(run, sorted(found, key=found.get, reverse=True)))      # the large ones first
