@@ -463,6 +463,7 @@ class Finder:
         self._tracks, self._searched, self._finished, self._hunting = {}, set(), set(), False   # the better versions
         self._typed, self._good_enough = {}, (320, TYPES)       # the searches by hand, the newest is the last one
         self._answers, self._checked = {}, {}       # kept while the app is open, so that you can stop and go on
+        self._asking = ''                           # the text that is sent, until its answers are here
         self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
         self._files = {}                            # for a version that was picked: the files to try
         self._memory = self._kept = self._net = None
@@ -861,27 +862,35 @@ class Finder:
 
     async def _look(self, track, text, words, by_hand=False):
         """-> files, and 0 or when this may be searched again, if the answers from before are gone"""
-        if before := self._sent_today(text):
-            if text in self._answers or before['nothing']:
-                return self._answers.get(text, []), 0
-            return [], before['when'] + DAY
-        await self._online()
-        if not by_hand:
-            track.update(state='looking', text='Waiting for the next search')
-        await self._turn(by_hand)
+        for ready in (False, True):                 # twice, because the other kind of search may send the same text meanwhile
+            while text == self._asking:
+                await self._sleep(.5)               # and then its answers are on the way
+            if before := self._sent_today(text):
+                if text in self._answers or before['nothing']:
+                    return self._answers.get(text, []), 0
+                return [], before['when'] + DAY
+            if not ready:
+                await self._online()
+                if not by_hand:
+                    track.update(state='looking', text='Waiting for the next search')
+                await self._turn(by_hand)
         now = self._clock.now()
         recent = {t: s for t, s in self._memory['searches'].items() if abs(now - s['when']) < DAY}
         self._answers = {t: files for t, files in self._answers.items() if t in recent}
         track.update(state='looking', text='Searching')
         # Saved before it is sent: if the app closes right now, the next start still knows about it.
         self._memory.save(search=now, searches={**recent, text: dict(when=now, nothing=False)})
-        request = await self._net.search(text)
+        self._asking = text
         try:
-            await self._sleep(LISTEN)
-        finally:                                    # also when stopped: this search can't be repeated today
-            files = list({(f.user, f.path): f for f in self._net.answers(request) if words <= _words(f.path)}.values())
-            if files:
-                self._answers[text] = files
+            request = await self._net.search(text)
+            try:
+                await self._sleep(LISTEN)
+            finally:                                # also when stopped: this search can't be repeated today
+                files = list({(f.user, f.path): f for f in self._net.answers(request) if words <= _words(f.path)}.values())
+                if files:
+                    self._answers[text] = files
+        finally:
+            self._asking = ''
         if not files:
             self._memory['searches'][text]['nothing'] = True
             self._memory.save()

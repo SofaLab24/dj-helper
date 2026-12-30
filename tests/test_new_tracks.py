@@ -186,6 +186,33 @@ class Searching(ByHand):
 
 
 class Pace(ByHand):
+    def typed_as_well(self, first, after):
+        """Looks for better versions of two songs. This many seconds after the first search the owner types one of them."""
+        self.has('a', 'b')
+        self.has('c', line='other song', name='Other - Song.mp3')
+        typed = []
+
+        async def sleep(seconds, real=self.world.sleep):
+            sent = self.world.when('search')
+            if not typed and sent and self.world.time - sent[0] >= after:
+                typed.append(self.finder.look('Artist - Song', self.folder))
+            await real(seconds)
+        with mock.patch.object(self.world, 'sleep', sleep):
+            self.begin(*sorted(['Artist - Song', 'Other - Song'], key=lambda line: line != first))
+            new = self.end()
+        self.assertEqual(sorted(self.world.what('search')), ['artist song', 'other song'])
+        self.assertEqual([(s['state'], len(s['versions'])) for s in new], [('done', 1)])
+        self.assertEqual([t['state'] for t in self.finder.status()['tracks']], ['found', 'found'])
+
+    def test_a_text_that_is_next_for_a_better_version_is_sent_once(self):
+        self.typed_as_well('Other - Song', 5)
+
+    def test_a_text_that_was_just_sent_for_a_better_version_is_not_sent_again(self):
+        self.typed_as_well('Artist - Song', 5)
+
+    def test_a_text_that_was_answered_for_a_better_version_is_not_sent_again(self):
+        self.typed_as_well('Artist - Song', 25)
+
     def gaps(self, what='search'):
         times = self.world.when(what)
         return [round(b - a, 3) for a, b in zip(times, times[1:])]
