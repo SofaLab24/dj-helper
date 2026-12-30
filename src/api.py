@@ -14,6 +14,7 @@ import webview
 
 import copies
 import files
+import plan
 import players
 import realquality as q
 import rekordbox
@@ -199,11 +200,10 @@ class Api:
 
     def copy_tracks(self, folder):
         """The tracks of a copy in their order, like the results in status(). Only reads a file that nobody knows yet."""
-        import gig
         found = []
         for path, original in self._copies().tracks(folder):
             was = original and (self._list.rows.get(original) or self._checked.result(original))
-            r = self._list.rows.get(path) or was and q.state(was) != 'broken' and gig.turned(was, path) or self._checked.result(path)
+            r = self._list.rows.get(path) or was and q.state(was) != 'broken' and plan.turned(was, path) or self._checked.result(path)
             self._list.paths.add(path)
             found.append({**{k: r[k] for k in q.result('', '')}, **about(path, r)})
         return found
@@ -220,7 +220,7 @@ class Api:
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
-    # a playlist that gets ready for a gig. gig.py decides everything. goal: a dict with sound, player and into
+    # a playlist that gets ready for a gig. plan.py decides, and gig.py does it. goal: a dict with sound, player and into
 
     def _memory(self):
         import gig
@@ -244,15 +244,14 @@ class Api:
 
     def plan(self, playlist, goal=None):
         """What would happen. goal: what was changed in it, the rest is what this playlist had the last time. Reads no music files, so
-        it can be asked at every click. -> goal, tracks, size and seconds, like in gig.plan(), and what a copy
+        it can be asked at every click. -> goal, tracks, size and seconds, like in plan.playlist(), and what a copy
         will be called. Or why there is none, as text"""
-        import gig
         try:
             p, tracks = self._whole(playlist)
         except copies.Problem as e:
             return str(e)
-        goal = gig.goal(settings.load(), playlist, goal)
-        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], gig.kind(goal)), **gig.plan(tracks, goal, self._found_before))
+        goal = plan.goal(settings.load(), playlist, goal)
+        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], plan.kind(goal)), **plan.playlist(tracks, goal, self._found_before))
 
     def _found_before(self, path):
         """-> the result for the better version that is there already, or None. Without reading it"""
@@ -269,7 +268,7 @@ class Api:
             if why := self._getting():
                 return why
             p, tracks = self._whole(playlist)
-            goal = gig.goal(settings.load(), playlist, goal)
+            goal = plan.goal(settings.load(), playlist, goal)
             run = gig.Run(self, p, tracks, goal, alone)
             if run.searches() and not alone and not self._logged_in():
                 return 'login'
@@ -318,8 +317,8 @@ class Api:
         while self._gig and self._gig.upgrades() and self._gig.stopping():
             time.sleep(.05)                     # it only cleans up
         with self._replacing:                   # a track that is just being replaced is fine in a moment
-            goal, wanted = gig.upgrade(settings.load(), self._list.folder == LIBRARY), set(paths)
-            tracks = [r for r in self._list.results if r['path'] in wanted and r['search'] and gig.what(r, goal) == 'find']
+            goal, wanted = plan.upgrade(settings.load(), self._list.folder == LIBRARY), set(paths)
+            tracks = [r for r in self._list.results if r['path'] in wanted and r['search'] and plan.what(r, goal) == 'find']
             if not tracks:
                 return ''
             if any(not self._memory().get(r['path'], 'found') for r in tracks) and not self._logged_in():
@@ -396,8 +395,7 @@ class Api:
 
     def _good_enough(self):
         """Which versions of new tracks are shown. -> the player that has to take them"""
-        import gig
-        player = gig.goal(settings.load(), None)['player']
+        player = plan.goal(settings.load(), None)['player']
         self._soulseek().good_enough(320, self._types(player))
         return player
 

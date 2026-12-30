@@ -14,6 +14,7 @@ import convert
 import copies
 import files
 import gig
+import plan
 import players
 import realquality as q
 import replace
@@ -70,7 +71,7 @@ class Rules(unittest.TestCase):
                 ('not sure, and refused', self.result('FLAC', q.CHECK, 0), 'ask', 'ask', 'ask'),
                 ('not sure, and cut off', self.result(verdict=q.CHECK, stops=100), 'find', 'find', 'find'),
                 ('could not be converted', self.result('FLAC', broken=True), 'find', '', 'find')):
-            self.assertEqual([gig.what(r, g) for g in (small, good, old)], wanted, name)
+            self.assertEqual([plan.what(r, g) for g in (small, good, old)], wanted, name)
 
     def test_the_mark_and_the_gig(self):
         """Two questions: a WAV that sounds like a 320 is a fake, and good enough."""
@@ -78,29 +79,29 @@ class Rules(unittest.TestCase):
             for verdict, mark, bad in ((q.FAKE, 'fake', 'find'), (q.CHECK, 'unsure', 'ask')):
                 for level, wanted in ((320, ''), (192, bad), (0, bad)):
                     r = self.result(kind, verdict, level)
-                    self.assertEqual((q.state(r), gig.what(r, goal(player=NEW))), (mark, wanted), (kind, verdict, level))
-                self.assertEqual(gig.what(self.result(kind, verdict, 320), goal(player=NEW), 'fake'), 'find', 'the owner heard it')
+                    self.assertEqual((q.state(r), plan.what(r, goal(player=NEW))), (mark, wanted), (kind, verdict, level))
+                self.assertEqual(plan.what(self.result(kind, verdict, 320), goal(player=NEW), 'fake'), 'find', 'the owner heard it')
 
     def test_an_upgrade(self):
-        up = gig.upgrade(dict(player=CDJ), True)
-        self.assertEqual((up['into'], up['player'], gig.upgrade({}, False)['into']), ('here', CDJ, 'loose'))
+        up = plan.upgrade(dict(player=CDJ), True)
+        self.assertEqual((up['into'], up['player'], plan.upgrade({}, False)['into']), ('here', CDJ, 'loose'))
         for wanted, r in (('find', self.result(verdict=q.FAKE)), ('find', self.result('MP3', level=192)), ('find', self.result(stops=9)), ('find', self.result(verdict=q.MISSING)),
                           ('', self.result(verdict=q.CHECK, level=128)), ('', self.result()), ('', self.result(bits=32)), ('', self.result('FLAC'))):
-            self.assertEqual(gig.what(r, up), wanted, 'and nothing is converted')
-        self.assertEqual(gig.what(self.result(verdict=q.FAKE), up, none=True), '')
+            self.assertEqual(plan.what(r, up), wanted, 'and nothing is converted')
+        self.assertEqual(plan.what(self.result(verdict=q.FAKE), up, none=True), '')
 
     def test_it_might_not_play(self):
         r = {**self.result(), 'problems': players.problems('WAV', 'wav', RATE, 16, True)}
-        self.assertEqual([gig.what(r, goal(sound)) for sound in ('320+', 'MP3 320')], ['aiff', 'mp3'])
+        self.assertEqual([plan.what(r, goal(sound)) for sound in ('320+', 'MP3 320')], ['aiff', 'mp3'])
 
     def test_every_player(self):
-        self.assertEqual(gig.what(self.result('FLAC'), goal(player='')), 'aiff')
+        self.assertEqual(plan.what(self.result('FLAC'), goal(player='')), 'aiff')
 
     def test_what_the_owner_said(self):
         unsure = self.result('FLAC', q.CHECK, 160)
-        self.assertEqual([gig.what(unsure, g, 'good') for g in (goal('MP3 320'), goal(player=NEW), goal())], ['mp3', '', 'aiff'])
-        self.assertEqual(gig.what(unsure, goal(), 'fake'), 'find')
-        self.assertEqual(gig.what({**unsure, 'stops': 9}, goal(), 'good'), 'find')
+        self.assertEqual([plan.what(unsure, g, 'good') for g in (goal('MP3 320'), goal(player=NEW), goal())], ['mp3', '', 'aiff'])
+        self.assertEqual(plan.what(unsure, goal(), 'fake'), 'find')
+        self.assertEqual(plan.what({**unsure, 'stops': 9}, goal(), 'good'), 'find')
 
     def test_nobody_has_a_better_one(self):
         for name, r, *wanted in (('fake FLAC', self.result('FLAC', q.FAKE, 128), '', 'mp3', 'aiff'),
@@ -109,19 +110,19 @@ class Rules(unittest.TestCase):
                                  ('OGG', self.result('OGG'), 'mp3', 'mp3', 'mp3'),
                                  ('gone', self.result(verdict=q.MISSING), '', '', ''),
                                  ('can not be converted', self.result('FLAC', q.FAKE, broken=True), '', '', '')):
-            self.assertEqual([gig.what(r, g, none=True) for g in (goal(player=NEW), goal('MP3 320'), goal())], wanted, name)
+            self.assertEqual([plan.what(r, g, none=True) for g in (goal(player=NEW), goal('MP3 320'), goal())], wanted, name)
 
 
 class Goals(unittest.TestCase):
     def test_each_playlist_has_its_own(self):
         settings = dict(player=CDJ, goal=goal('MP3 320'), goals={'1': goal(player=NEW)})
-        self.assertEqual(gig.goal(settings, '1'), goal(player=NEW))
-        self.assertEqual(gig.goal(settings, '2'), goal('MP3 320'), 'the last one that was used')
-        self.assertEqual(gig.goal(settings, '1', dict(into='here')), goal(player=NEW, into='here'))
-        self.assertEqual(gig.goal(dict(player=CDJ), '1'), goal())
+        self.assertEqual(plan.goal(settings, '1'), goal(player=NEW))
+        self.assertEqual(plan.goal(settings, '2'), goal('MP3 320'), 'the last one that was used')
+        self.assertEqual(plan.goal(settings, '1', dict(into='here')), goal(player=NEW, into='here'))
+        self.assertEqual(plan.goal(dict(player=CDJ), '1'), goal())
 
     def test_damaged_settings(self):
-        self.assertEqual(gig.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
+        self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
 
 
 class Finder:
