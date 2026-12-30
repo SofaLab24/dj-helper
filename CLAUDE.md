@@ -113,7 +113,7 @@ files needs the owner's yes first.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
 - The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json`,
-  `copies.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
+  `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Downloads\DJ Helper`, with a folder in it for each copy of a playlist. Nothing else, apart from
   `replace.py`.
 - Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.

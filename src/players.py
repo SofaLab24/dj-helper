@@ -50,3 +50,9 @@ def problems(kind, ending, rate, bits=0, extensible=False):
         if problem:
             found.setdefault(problem, []).append(i)
     return [dict(short=short, text=text, sure=sure, players=players) for (short, text, sure), players in found.items()]
+
+
+def refused(r, player, sure=True):
+    """Whether it won't play for sure on this player, or on any of them when none is chosen. Not sure: it might not.
+    r: the result of the check"""
+    return any((p['sure'] or not sure) and (not player or list(PLAYERS).index(player) in p['players']) for p in r['problems'])

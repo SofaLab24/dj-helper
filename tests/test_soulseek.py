@@ -330,6 +330,13 @@ class Tracks(Finding):
         self.run_all('Artist - Song')
         self.assertEqual(self.world.what('download'), ['lossless'])
 
+    def test_mp3_first_for_a_small_playlist(self):
+        self.has('mp3', 'other mp3')
+        self.world.answers['artist song'] += self.lossless('wav')
+        self.world.bad = {u: ('FAKE', 128) for u in ('mp3', 'other mp3')}
+        self.run_all('Artist - Song', mp3_first=True)
+        self.assertEqual(self.world.what('download'), ['mp3', 'other mp3', 'wav'])
+
     def lossless(self, *users):
         return [file('Artist - Song.wav', u, size=200 + i, speed=100 - i) for i, u in enumerate(users)]
 
@@ -689,6 +696,12 @@ class Pace(Finding):
         os.remove(new)
         self.assertEqual(self.run_all('Artist - Song', finder=self.opened())['tracks'][0]['state'], 'found')
         self.assertEqual(len(self.world.what('search')), 2)
+
+    def test_found_before_for_another_player_is_no_use(self):
+        self.has('a')
+        new = self.run_all('Artist - Song')['tracks'][0]['new']
+        t = self.run_all('Artist - Song', refuse=lambda r: r['path'] == new)['tracks'][0]
+        self.assertEqual((t['state'], os.path.basename(t['new']), os.path.isfile(new)), ('found', 'Artist - Song (2).mp3', True))
 
     def test_answers_are_gone_after_opening_the_app_again(self):
         self.has('a')

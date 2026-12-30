@@ -162,10 +162,10 @@ def is_lossless(file):
     return _parts(file.path)[1] in LOSSLESS
 
 
-def order(file, seconds):
+def order(file, seconds, mp3_first=False):
     """The best version first, then who is likely to send it soon."""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return not is_lossless(file), not file.free, file.queue, away, -file.speed
+    return is_lossless(file) == mp3_first, not file.free, file.queue, away, -file.speed
 
 
 def kind(file):
@@ -473,15 +473,16 @@ class Finder:
         self._ended.set()
         self._show('idle')
 
-    def start(self, wanted, limit, folder, types=TYPES, share='', refuse=None):
+    def start(self, wanted, limit, folder, types=TYPES, share='', refuse=None, mp3_first=False):
         """Looks for better versions. wanted: dicts with path, search and seconds. folder: where good files go. share: a
-        folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play."""
+        folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
+        mp3_first: for a playlist that has to be small"""
         with self._adding(folder, share):
             if self._looking_for_better():
                 return
             self._tracks = {w['path']: dict(path=w['path'], search=w['search'], state='waiting', text='', new='') for w in wanted}
             self._seconds = {w['path']: w.get('seconds') or 0 for w in wanted}
-            self._limit, self._types = limit, types
+            self._limit, self._types, self._mp3_first = limit, types, mp3_first
             self._searched, self._finished, self._hunting = set(), set(), True      # paths
             for path in self._tracks:
                 self._begin(path, limit, refuse)
@@ -841,7 +842,8 @@ class Finder:
         """-> the files that fit, the best one first. Without any there is nothing left to do for this track."""
         old = self._memory['tracks'].get(track['path'], {})
         if old.get('state') == 'found':
-            if os.path.isfile(old['new']):
+            # checked again, because the one before may have been looked for with another quality or player
+            if os.path.isfile(old['new']) and self._is_good(track['path'], await self._check(old['new'])):
                 return self._finish(track, **old)
             old = {}
         whole, seconds = track['search'], self._seconds[track['path']]
@@ -857,7 +859,7 @@ class Finder:
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
             good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
             if good:
-                return sorted(good, key=lambda f: order(f, seconds))
+                return sorted(good, key=lambda f: order(f, seconds, self._mp3_first))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words, by_hand=False):
@@ -896,17 +898,18 @@ class Finder:
             self._memory.save()
         return files, 0
 
+    def _honest(self, path, r):
+        return r['verdict'] == q.OK and r['level'] >= self._rules[path][0] and not r['stops']
+
+    def _is_good(self, path, r):
+        refuse = self._rules[path][1]
+        return self._honest(path, r) and not (refuse and refuse(r))
+
     async def _first_good(self, track, files):
-        tries, (limit, refuse) = self._tries[track['path']], self._rules[track['path']]
-
-        def honest(r):
-            return r['verdict'] == q.OK and r['level'] >= limit and not r['stops']
-
-        def is_good(r):
-            return honest(r) and not (refuse and refuse(r))
+        wanted, tries = track['path'], self._tries[track['path']]
         while True:
             checked = [(f, self._checked.get((f.user, f.path))) for f in files]     # also from before
-            bad = [(f, r) for f, r in checked if r and not is_good(r)]
+            bad = [(f, r) for f, r in checked if r and not self._is_good(wanted, r)]
             skip, sizes = tries['failed'] | {(f.user, f.path) for f, _ in bad}, {f.size for f, _ in bad}
             left = [f for f in files if (f.user, f.path) not in skip]
             if tries['lossless'] >= ON_LOSSLESS:    # or a few fake WAVs would use up all tries
@@ -922,12 +925,12 @@ class Finder:
             try:
                 track.update(state='checking', text='Checking the quality')
                 r = self._checked[file.user, file.path] = await self._check(path)
-                if is_good(r):
+                if self._is_good(wanted, r):
                     new = self._keep(path, file)
                     return self._result(track, 'found', r['claims'], new)
             finally:
                 self._delete(path)
-        unfit = sum(bool(refuse and honest(r)) for _, r in bad)
+        unfit = sum(self._honest(wanted, r) for _, r in bad)
         text = [f'{n} {what}' for n, what in ((len(bad) - unfit, 'not good enough'), (unfit, "won't play on your player"),
                                               (len(tries['failed']), 'did not arrive')) if n]
         self._result(track, 'only fakes' if len(bad) > unfit else 'not found', ', '.join(text))
