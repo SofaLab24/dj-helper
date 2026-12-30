@@ -28,7 +28,6 @@ import players
 import realquality as q
 
 SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
-NOWHERE = 'OGG', 'Opus', 'WMA', 'This file type'    # what no player plays, as players.py calls it
 SPARE = 20 * 2 ** 20        # bytes that stay free on the disk
 WRONG = 'TLEN', 'MLLT', 'TSIZ', 'TFLT', 'TSSE', 'ASPI', 'SEEK', 'AENC'      # tags about the old file, not about the track
 TAGS = dict(title=id3.TIT2, artist=id3.TPE1, album=id3.TALB, album_artist=id3.TPE2, genre=id3.TCON, track=id3.TRCK, disc=id3.TPOS,
@@ -159,23 +158,6 @@ def convert(source, target, small):
         return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken'
 
 
-def one(source, home, apart):
-    """A single track as AIFF, directly in home. apart: runs convert() in a process of its own.
-    -> the new file, and what went wrong like in convert()"""
-    os.makedirs(home, exist_ok=True)
-    stem = _clean(os.path.splitext(os.path.basename(source))[0], max(20, 220 - len(home))) or 'Track'
-    new = os.path.join(home, _free(stem, '.aiff', lambda n: any(os.path.lexists(os.path.join(home, n + end)) for end in ('', '.part'))))
-    try:
-        why = apart(convert, source, new, False)
-    except BrokenProcessPool:                       # a damaged file crashed it, so nobody cleaned up
-        why = 'broken'
-        with contextlib.suppress(OSError):
-            os.remove(new + '.part')
-    if not why:
-        _patiently(os.rename, new + '.part', new)
-    return new, why
-
-
 def _several(jobs, stop, heard):
     """jobs: {name: what convert() wants}. heard(name, what it says) comes as soon as one is finished. Those that were still in the
     middle after stop, or when the disk is full, aren't heard of."""
@@ -203,7 +185,7 @@ def _several(jobs, stop, heard):
 
 
 def many(sources, home, stop, heard):
-    """Like one(), side by side. sources: {path: whether it becomes an MP3 320, otherwise an AIFF}.
+    """Single tracks, side by side, directly in home. sources: {path: whether it becomes an MP3 320, otherwise an AIFF}.
     heard(path, the new file, what went wrong) comes as soon as one is ready"""
     os.makedirs(home, exist_ok=True)
     taken, jobs = {n.lower() for n in os.listdir(home)}, {}
@@ -244,30 +226,10 @@ def check_space(need, folder):
 
 # ---------------------------------------------------------------- what is planned
 
-def wanted(r, kind, refuse):
-    """Whether this kind of copy converts this track. refuse(r): the player won't play it, or might not"""
-    if r['verdict'] in (q.MISSING, q.ERROR):
-        return False
-    if kind == SMALL:       # MP3 and AAC stay: converting them again only makes them worse
-        return r['claims'].endswith(' lossless') or any(p['short'] in NOWHERE for p in r['problems'])
-    return refuse(r)
-
-
-def into(r, kind, refuse):
-    """-> the ending of the converted file, or '' when this kind of copy takes the track as it is"""
-    return ('.mp3' if kind == SMALL else '.aiff') if wanted(r, kind, refuse) else ''
-
-
 def will_take(r, small):
     """About how many bytes the converted track has."""
     a_second = 40000 if small else _rate(r['rate']) * min(2, r['channels']) * (3 if r['bits'] > 16 else 2)
     return int(r['seconds'] * a_second)
-
-
-def choice(tracks, kind, refuse):
-    """-> None when it would change nothing, otherwise how large all of it will be. A track that is in it twice counts once"""
-    files = {os.path.normcase(r['path']): (wanted(r, kind, refuse), r) for r in tracks}.values()
-    return sum(will_take(r, kind == SMALL) if new else r['size'] for new, r in files) if any(new for new, _ in files) else None
 
 
 def _clean(name, length=255):

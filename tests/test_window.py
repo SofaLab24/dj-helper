@@ -1,621 +1,386 @@
-"""python -m unittest - the page itself, in Edge without a window: how it sorts the tracks, the ticks and the buttons."""
-import itertools
+"""python -m unittest - the page itself, in Edge without a window: what it shows, what it asks app.py for, and the keys."""
 import json
 import os
 import re
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
 import app
-from players import PLAYERS, problems
 
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
 PAGE = os.path.join(os.path.dirname(app.__file__), 'ui.html')
-FLAC, ODD = problems('FLAC', 'flac', 44100, 16), problems('WAV', 'wav', 44100, 16, True)
+FAKE, CHECK, OK, MISSING, ERROR = app.q.FAKE, app.q.CHECK, app.q.OK, app.q.MISSING, app.q.ERROR
+IDLE = dict(state='idle')
+OPEN = 'Close rekordbox, then it goes on by itself'
 
 
-def track(name, verdict=app.q.OK, claims='MP3 320', level=320, problems=(), lists=(), size=0):
+def track(name, verdict=OK, claims='MP3 320', level=320, lists=(), size=0, kbps=320, **more):
     r = app.q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
-    r.update(name=name, claims=claims, level=level, looks='~160k', cutoff=16.8, expected=20, problems=list(problems), lists=list(lists), date=5, size=size)
-    return r
+    r.update(name=name, claims=claims, level=level, kbps=kbps, cutoff=16.8, expected=20, seconds=200, lists=list(lists), date=5, size=size, became='', was=None, undo=[])
+    r.update(more)
+    return dict(r, state=app.q.state(r), bars=app.q.bars(r))
+
+
+def playlists(rows, *all):
+    """all: id, name, depth and which ones are in it, for a folder"""
+    return [dict(id=i, name=n, full=n if not d else f'Gigs / {n}', depth=d, folder=bool(h), holds=[i, *h],
+                 tracks=[] if h else [r['path'] for r in rows if i in r['lists']]) for i, n, d, h in all]
+
+
+def checked(rows, lists=(), folder=app.LIBRARY, **more):
+    return dict(dict(state='done', total=len(rows), error='', folder=folder, stopped=False, results=rows, playlists=list(lists)), **more)
 
 
 def data(x):
     return json.dumps(x).replace('<', r'\u003c')
 
 
-def run(answers, steps):
-    """Opens the page with these answers from the app. -> what the steps put into "said"."""
+def run(steps, **answers):
+    """Opens the page with these answers from the app, does the steps and returns what they put into said."""
+    answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
+                      changed=[], upgrade='', answer='', undo=[], look='', download='', log_in='', spectrogram=None), **answers}
     script = f'''<script>
-      const answers = {data(dict(copies=[], **answers))}, calls = [], remembered = [], played = [], drawn = [], asked_for = [];
+      const answers = {data(answers)}, calls = [], said = {{}};
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-        asked_for.push(name);
-        if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args); else if (name === 'play') played.push(...args); else if (name === 'spectrogram') drawn.push(...args);
-        return structuredClone(answers[name]); }} }}) }};
-      const first = ['start', 'scanning', 'window'].filter(id => !$(id).hidden);
+        if (!['status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram'].includes(name)) calls.push([name, ...args]);
+        if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
+        return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
+      const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
+      const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{ key, bubbles: true, cancelable: true, ...more }}));
+      const shown = e => e && !e.closest('[hidden]') && e.offsetParent !== null;
+      const text = id => shown($(id)) ? $(id).textContent : '';
+      const names = () => rows.map(r => r.name[0]).join('');
+      const row = name => all.find(r => r.name.startsWith(name));
+      const last = name => row(name).box.lastChild.textContent;
+      const press = (words, where = document) => [...where.querySelectorAll('button')].find(b => shown(b) && b.textContent.replace(/^[?!]/, '') === words).click();
+      const kinds = () => [...$('kinds').children].map(c => c.textContent.replace(/^[?!]/, ''));
+      const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
+      const list = name => [whole, ...playlists].find(p => p.name === name).button;
+      const take = () => calls.splice(0);
+      const put_ = x => document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
+      addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
       dispatchEvent(new Event('pywebviewready'));
-      {steps}
+      setTimeout(async () => {{ {steps}; put_(said); }}, 100);
     </script></html>'''
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(PAGE, encoding='utf-8') as f:
         path = os.path.join(tmp, 'page.html')
         with open(path, 'w', encoding='utf-8') as page:
             page.write(f.read().replace('</html>', script))
-        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--virtual-time-budget=5000', '--dump-dom', path],
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1040,700', '--virtual-time-budget=20000', '--dump-dom', path],
                              check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
     answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
     assert answer, 'the page stopped with an error'
-    return json.loads(unescape(answer[1]))
+    said = json.loads(unescape(answer[1]))
+    assert 'error' not in said, said
+    return said
 
 
 # Done one after the other on the page. The tests look at what each step said
-STEPS = '''
-  const click = (r, shiftKey) => r.box.querySelector('.tick').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey }));
-  const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more }));
-  const names = list => [...list].map(r => r.name[0]).join('');
-  const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['swap', 'better', 'halt'].map(seen).filter(Boolean).join(', ');
-  const choose = (id, value) => { $(id).value = value; $(id).onchange(); };
-  const said = {};
-  said.sorted = COMBOS.map(([r, b, p]) => { below = b; player = p; const { state, text, more } = judge(r); return [state, text, more ?? '']; });
-  below = 320; player = '';
-  said.first = [tab, names(rows), seen('toFix'), [...document.querySelectorAll('.tab i')].map(i => +i.textContent), buttons(), seen('size')];
-  click(rows[0]); said.one = [names(picked), seen('size')];
-  click(rows[2], true); said.range = names(picked);
-  $('everything').click(); said.all = names(picked);
-  $('everything').click(); said.none = names(picked);
-  $('rows').focus(); key('ArrowDown'); key('ArrowDown'); key(' '); said.keys = [cur.name[0], names(picked), seen('name')];
-  key('a', { ctrlKey: true, code: 'KeyA' }); said.ctrlA = names(picked);
-  go(at, 'all'); said.gone = [names(picked), names(rows), cur];
-  click(rows[0]); choose('below', '160'); said.easier = [names(picked), tab, whole.counts];
-  choose('player', 'CDJ-3000'); said.player = whole.counts.fix;
-  choose('below', '320'); choose('player', '');
-  go(playlists[1]); said.playlist = [names(rows), $('headline').textContent];
-  $('search').value = 'zzz'; render(); said.empty = seen('empty'); $('search').value = '';
-  go(whole, 'fix'); await search(); await new Promise(done => setTimeout(done, 50));
-  said.searching = [buttons(), seen('news'), names(all.filter(r => r.hunt)), batch.button.hidden, rows.map(r => [...r.box.lastChild.children].map(e => e.textContent).join(' ').trim())];
-  go(batch); said.batch = [names(rows), tab];
-  go(whole); look(all[1]); const new_ = () => all.find(r => r.path === 'D:/Music/new.wav'); finding.state = 'done'; answers.finding.state = 'done'; answers.finding.tracks[0] = { ...answers.finding.tracks[0], state: 'replaced', offer: '', path: 'D:/Music/new.wav', new: 'D:/Music/new.wav' };
-  const before = names(rows); await actions.replace(); render();     // as when typing in the search
-  $('own').children[0].click(); await new Promise(done => setTimeout(done, 400));
-  said.file = [played, drawn.at(-1), rows.find(r => r === new_()).box.children[1].title];
-  said.replaced = [before === names(rows), new_().now.state, whole.counts.fix, $('offers').textContent, calls.at(-1), seen('said'), cur === new_()];
-  answers.replace = 'Close rekordbox first'; answers.finding.tracks = ['C', 'D'].map(n => ({ ...answers.finding.tracks[0], path: all.find(r => r.name[0] === n).path, state: 'found', offer: 'replace' }));
-  await follow(); calls.length = 0; go(whole, 'all'); await actions.replace(); said.open = [calls.length, seen('said'), $('swap').disabled];
-  said.cut = ['OK', 'FAKE'].map(verdict => { cur = { ...rows[0], verdict, level: verdict === 'OK' ? 320 : 160, claims: 'MP3 320', reason: '', stops: 201.3, seconds: 287.7 }; cur.now = judge(cur); wrongs(); return [...$('wrongs').children].map(p => p.textContent); });
-  go(whole, 'fix'); said.left = names(rows); said.remembered = remembered.slice(0, 2);
-  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
+LIST = r'''
+  said.first = [text('title'), text('about'), names(), kinds(), $('window').hidden];
+  said.marks = Object.fromEntries(all.map(r => { const c = r.box.children; return [r.name[0], [c[1].firstChild.className, c[4].firstChild?.className.trim() ?? '', c[5].textContent, c[6].textContent, c[6].classList.contains('fake'), c[1].firstChild.title]]; }));
+  const paints = Object.fromEntries(['good', 'bad', 'ear', 'text', 'off'].map(c => { const e = document.body.appendChild(el('p')); e.style.color = `var(--${c})`; const rgb = getComputedStyle(e).color; e.remove(); return [rgb, c]; }));
+  said.colours = ['B', 'W', 'E', 'X'].map(n => [...row(n).box.children[4].querySelectorAll('i')].map(i => paints[getComputedStyle(i).backgroundColor]).join(' '));
+  said.left = [whole, ...playlists].map(p => [p.name, p.button.lastChild.textContent]);
+  const head = i => $('head').children[i].querySelector('button').click();
+  said.sorted = [2, 2, 3, 4, 4, 5, 6, 1].map(i => { head(i); return names(); }); sort = ''; render();
+  list('Friday').click(); said.playlist = [text('title'), text('about'), names(), kinds()];
+  list('Gigs').click(); said.folder = [names(), text('about')];
+  list('Empty').click(); said.empty = [text('empty'), kinds(), names()];
+  list('All tracks').click(); press('Fake 3'); said.fake = [names(), text('head').includes('Upgrade all 3'), text('save'), getComputedStyle(row('B').box.querySelector('.shy')).opacity];
+  press('Save list'); said.save = take();
+  press('Not sure 1'); said.unsure = [names(), text('save'), last('D')];
+  press('Broken 1'); said.broken = [names(), text('head').includes('Upgrade it')];
+  press('All 9'); said.quiet = [getComputedStyle(row('B').box.querySelector('.shy')).opacity, last('E'), text('head').includes('Upgrade')];
+  type('search', 'GOOD e'); said.search = [names(), text('more')];
+  type('search', 'zzz'); said.none = [text('empty'), text('more')]; type('search', '');
+  type('find', 'gigs'); said.find = playlists.filter(p => !p.button.hidden).map(p => p.name);
+  type('find', 'friday'); said.around = playlists.filter(p => !p.button.hidden).map(p => p.name);
+  type('find', 'nope'); said.nowhere = $('lists').textContent.includes('No playlist called “nope”'); type('find', '');
+  said.tags = [document.querySelectorAll('#rows b, #rows img').length, row('C').box.children[2].textContent, list('<i>Odd</i>').textContent];
+  row('B').box.click(); await wait(); said.right = [...$('draw').querySelectorAll('h2, .say, .facts span, p, button')].map(e => e.textContent);
+  row('B').box.click(); said.again = $('draw').hidden;
+  row('S').box.click(); said.cut = $('draw').querySelector('.say').textContent; row('W').box.click(); said.lossless = $('draw').querySelector('.say').textContent;
+  row('D').box.click(); said.why = $('draw').textContent.includes('Nobody knows'); row('A').box.click(); said.gone = [...$('draw').querySelectorAll('.say, button')].map(e => e.textContent); shut();
+  $('settings').click(); said.settings = [...$('panel').querySelectorAll('p, button')].map(e => e.textContent.replace(/\d+:\d+/, 'now'));
+  key('Escape'); said.closed = [$('panel').hidden, document.activeElement.id];
+'''
+KEYS = r'''
+  key('ArrowDown'); key('ArrowDown'); said.down = [cur.name[0], document.activeElement === cur.box];
+  key('ArrowUp'); key('Enter'); said.enter = [cur.name[0], shown($('draw'))];
+  key('ArrowDown'); said.along = $('draw').querySelector('h2').textContent;
+  key(' '); said.space = take();
+  $('settings').click(); key('Escape'); said.top = [$('panel').hidden, $('draw').hidden]; key('Escape'); said.next = [$('draw').hidden, document.activeElement === cur.box];
+  key('f', { ctrlKey: true, code: 'KeyF' }); said.search = document.activeElement.id;
+  key('ArrowDown'); said.out = document.activeElement === cur.box;
+  said.tabs = [...$('rows').querySelectorAll('.item')].filter(b => b.tabIndex === 0).length;
+  said.inside = [...cur.box.querySelectorAll('button')].every(b => b.tabIndex === 0);
+  said.nameless = [...document.querySelectorAll('button')].filter(b => shown(b) && !b.textContent.trim() && !(b.title && b.getAttribute('aria-label'))).length;
+  type('find', 'fri'); $('find').focus(); key('Enter'); said.playlist = text('title'); key('ArrowUp'); said.up = document.activeElement.textContent;
+  $('toNew').click(); said.new = document.activeElement.id; key('Escape'); said.back = [shown($('list')), document.activeElement.id];
+'''
+UPGRADE = r'''
+  const job = (name, state, text = '', ask = '', new_ = '') => ({ path: `D:\\Music\\${name}`, do: 'find', state, text, ask, new: new_ });
+  const works = (tracks, more) => { answers.getting_ready = { state: 'working', text: '', playlist: '1', login: false, tracks, ...more }; };
+  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', undo: [r.lists], was: { name: r.name, state: r.state }, ...more }] }; };
+  const plainOf = r => { const { box, job, homes, kept, words, ...x } = r; return x; };
+  list('Friday').click(); press('Fake 3');
+  works([job('B fake.mp3', 'looking', 'Searching')]);
+  press('Upgrade', row('B').box); await wait(); said.one = [take(), last('B'), last('C'), text('head').includes('Stop'), names()];
+  works([job('B fake.mp3', 'downloading', 'Downloading 45%'), job('C fake.wav', 'looking', 'Waiting 20 seconds')]);
+  press('Upgrade', row('C').box); await wait(); said.joined = [take(), last('B'), last('C'), list('Friday').lastChild.textContent, list('Empty').lastChild.textContent];
+  const top = names(), height = row('B').box.offsetHeight;
+  answers.changed = [swapped('B', 'B new.wav')]; works([job('C fake.wav', 'checking')]);
+  await wait(1200); said.swapped = [names() === top, row('B').name, last('B'), kinds(), list('Friday').lastChild.textContent, row('B').box.offsetHeight === height, last('C')];
+  works([job('C fake.wav', 'checking')], { state: 'rekordbox', text: OPEN });
+  await wait(1200); said.open = [text('banner'), $('banner').classList.contains('warn')];
+  list('All tracks').click(); said.everywhere = text('banner').startsWith('Close rekordbox'); list('Friday').click(); press('Fake 2'); said.away = names();
+  works([job('C fake.wav', 'ready', 'Nobody has a better one'), job('F small.mp3', 'ask', 'May be another version. Listen before you use it', 'new', 'D:\\DJ\\f.wav')], { state: 'almost' });
+  await wait(1200); said.over = [last('C').startsWith('No better one found'), text('banner'), text('said'), text('head').includes('Stop'), kinds()];
+  press('Not sure 2'); said.doubt = [names(), last('F'), row('F').box.children[1].firstChild.className, row('F').box.lastChild.title];
+  row('F').box.click(); await wait(); said.both = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play new', $('draw')); press('Play old', $('draw')); said.played = take(); shut();
+  works([job('F small.mp3', 'checking')]); press('Use it', row('F').box); await wait(); said.use = take();
+  answers.changed.push(swapped('F', 'F new.wav')); answers.getting_ready = { state: 'done', tracks: [] }; await wait(1200); said.used = [last('F').includes('Undo'), text('said')];
+  answers.undo = 'Close rekordbox first'; list('Friday').click(); press('Upgraded 2'); said.upgraded = [names(), last('B')];
+  press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
+  const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
+  answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], became: '' }, old];
+  press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said')]; take();
+  press('Fake 3'); said.all = text('head').includes('Upgrade all'); works([]); press('Upgrade all 2'); await wait(); said.these = take();
+  press('Stop', $('head')); await wait(); said.stop = take();
+'''
+CONVERTED = r'''
+  press('Converted 2'); said.shown = [names(), last('H')];
+  const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], became: '', away: true }, { ...r, path: r.path + 'x', undo: [], became: '', back: true }]; };
+  answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
+'''
+LOGIN = r'''
+  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade it'); await wait(); said.asked = [$('login').open, take(), last('B')];
+  $('user').value = 'me'; $('password').value = 'secret'; answers.upgrade = ''; answers.getting_ready = { state: 'working', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'looking', text: '', ask: '', new: '' }] };
+  $('enter').click(); await wait(); said.goes_on = [$('login').open, take(), last('B')];
+  answers.getting_ready = { state: 'failed', text: 'Wrong name or password', login: true, tracks: [] }; await wait(1200); said.wrong = [$('login').open, $('wrong').textContent, $('password').value]; take();
+  $('cancel').click(); press('Upgrade', row('B').box); await wait(); said.again = [$('login').open, take()];
+  $('user').value = 'me'; $('password').value = 'better'; $('enter').click(); await wait(); said.then = take();
+'''
+NEW = r'''
+  list('Friday').click(); type('search', 'oru copper'); press('Find “oru copper” as a new track'); await wait(); said.sent = [take(), text('title'), $('new').value, shown($('list')), text('done')];
+  answers.finding = { state: 'working', text: '', new: [search('oru copper', [v('Oru (Dub)', 'WAV', 1411), v('Oru', 'MP3 320', 320)], { worse: 1, kinds: ['MP3 192'] })] }; await follow();
+  const lines = () => [...$('versions').children].map(b => b.className === 'lead' ? b.textContent : [...b.children].map(c => c.textContent).join('|'));
+  const box = name => [...versions.values()].find(x => x.name === name).box;
+  said.versions = lines(); said.grey = [box('Oru (Dub)').children[1].firstChild.className, box('Oru (Dub)').children[4].firstChild.className, $('versions').querySelectorAll('i i, em').length];
+  press('Download', box('Oru')); await wait(); said.download = take();
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 45%'); await follow(); said.progress = [box('Oru').lastChild.textContent, list('Friday').lastChild.textContent, text('shelfHead').includes('Stop')];
+  $('done').click(); said.back = [shown($('list')), names(), $('search').value]; list('All tracks').click(); $('toNew').click(); said.stay = lines().length;
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'found', 'MP3 320', 'D:\\DJ\\oru.mp3'); await follow();
+  said.found = [box('Oru').lastChild.textContent, box('Oru').children[1].firstChild.className, box('Oru').children[4].firstChild.className.trim()];
+  press('Show the file', box('Oru')); box('Oru').querySelector('.play').click(); said.file = take();
+  answers.finding.new.unshift(search('ab cd', [], { state: 'waiting', wait: 20 })); type('new', 'ab cd'); $('ask').requestSubmit(); await wait(); said.next = [take(), lines()[0], shelved.map(x => x.name)];
+  answers.look = 'short'; type('new', 'a'); $('ask').requestSubmit(); await wait(); said.short = text('said');
+  said.messages = [{ state: 'looking' }, { state: 'done' }, { state: 'done', worse: 2, kinds: ['MP3 192', 'OGG'] }, { state: 'again', note: '18:00' }].map(s => message(search('x', [], s)));
+  said.owned = [owned('good e'), owned('nothing')];
+  answers.finding = { state: 'pausing', text: 'Soulseek sent us away. It goes on in 10 minutes', new: [] }; await follow(); said.pause = text('banner');
+'''
+NEW = r'''const v = (name, kind, kbps, state = '', text = '', new_ = '') => ({ path: 'new: ' + name, name, seconds: 200, kind, kbps, people: 9, state, text, new: new_ });
+  const search = (text, versions, more) => ({ text, state: 'done', wait: 0, note: '', worse: 0, kinds: [], versions, ...more });
+''' + NEW
+FOLDER = r'''
+  said.first = [text('title'), text('toNew'), $('lists').textContent, shown($('find'))];
+  press('Fake 1'); said.words = [last('B'), text('head').includes('Download it')];
+  answers.getting_ready = { state: 'done', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'ready', text: '', ask: '', new: 'D:\\DJ\\b.wav' }] };
+  press('Download', row('B').box); await wait(); said.there = last('B'); press('Show the file', row('B').box); said.calls = take();
+  type('search', 'x'); said.more = text('more'); type('search', '');
+  $('settings').click(); said.settings = [...$('panel').querySelectorAll('button')].map(b => b.textContent);
 '''
 
 
-class Page(unittest.TestCase):
+def pages():
+    rows = [track('A gone.mp3', MISSING, '', 0, lists='12', seconds=0, kbps=0), track('B fake.mp3', FAKE, level=160, lists='12', size=3 * 2 ** 20),
+            track('C <b>flac</b>.flac', claims='FLAC lossless', kbps=900), track('D maybe.mp3', CHECK, level=192, lists='2', size=2 ** 20),
+            track('E good.mp3', lists='1', size=2 ** 20), track('L low.mp3', claims='MP3 192', level=192, kbps=192, lists='2'),
+            track('S stops.mp3', stops=201.3, seconds=287.7), track('W fake.wav', FAKE, 'WAV lossless', kbps=1411), track('X real.wav', claims='WAV lossless', kbps=1411)]
+    rows[0], rows[4] = rows[4], rows[0]       # so that the order of the playlist isn't the alphabet
+    lists = playlists(rows, ('0', 'Gigs', 0, '12'), ('1', 'Friday', 1, ''), ('2', 'New', 1, ''), ('3', 'Empty', 0, ''), ('4', '<i>Odd</i>', 0, ''))
+    some = [track('B fake.mp3', FAKE, level=160, lists='1'), track('C fake.wav', FAKE, 'WAV lossless', kbps=1411, lists='1'), track('D maybe.mp3', CHECK, level=192, lists='1'),
+            track('E good.mp3', lists='1'), track('F small.mp3', claims='MP3 192', level=192, kbps=192, lists='1'), track('G fake.mp3', FAKE, level=128, lists='1')]
+    few = playlists(some, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))
+    converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good')) for n in ('H.mp3', 'I.mp3')]
+    folder = [{k: v for k, v in dict(track('B fake.mp3', FAKE, level=160), folder='House').items() if k != 'lists'}]
+    many = [track(f'{i:04} track.mp3', FAKE if i % 9 == 0 else OK, lists='1') for i in range(1300)]
+    return dict(
+        list=(LIST, dict(status=checked(rows, lists))), keys=(KEYS, dict(status=checked(rows, lists))),
+        upgrade=(f'const OPEN = {data(OPEN)};' + UPGRADE, dict(status=checked(some, few))),
+        converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
+        login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))),
+        new=(NEW, dict(status=checked(some, few))), folder=(FOLDER, dict(status=checked(folder, folder=r'D:\Music\House'))),
+        checking=('''await wait(400); said.now = [text('title'), text('about'), text('halt'), text('toNew'), names(), $('line').firstChild.style.width]; press('Stop'); said.calls = take(); const first = row('B').box;
+          answers.status.results.push(answers.more); await wait(400); said.more = [names(), first === row('B').box]; answers.status.state = 'done'; answers.status.stopped = true; await wait(400); said.done = [text('about'), text('halt'), text('toNew')]''',
+                  dict(status=checked(some[:2], few, state='scanning', total=8), more=some[3])),
+        start=("said.start = [$('start').hidden, $('start').innerText.toUpperCase()]", dict(which_library=dict(path='', chosen=False), status=checked([], state='idle', folder=''))),
+        broken=("said.start = [$('start').hidden, $('note').textContent]", dict(status=checked([], error='The library cannot be read'))),
+        many=('''list('Friday').click(); const t = performance.now(); type('search', '7'); type('search', ''); press('Fake 145'); press('All 1300'); $('head').children[3].firstChild.click(); $('rows').offsetHeight;
+          said.time = performance.now() - t; said.rows = $('rows').children.length''', dict(status=checked(many, playlists(many, ('1', 'Friday', 0, ''))))))
+
+
+class Window(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        rows = [track('A gone.mp3', app.q.MISSING, '', 0, lists='1'), track('B fake.mp3', app.q.FAKE, level=160, lists='12'),
-                track('C <b>flac</b>.flac', claims='WMA 320', problems=FLAC), track('D maybe.mp3', app.q.CHECK, level=192, lists='2'),
-                track('E good.mp3'), track('F small.mp3', claims='MP3 192', level=192, lists='2')]
-        lists = [dict(id=i, name=n, full=n, depth=0, folder=False, holds=[i]) for i, n in (('1', 'Friday'), ('2', 'New'))]
-        kinds = [track('x.mp3', v, c, level, p) for (v, c), level, p in itertools.product(
-            ((app.q.MISSING, ''), (app.q.ERROR, ''), (app.q.FAKE, 'WAV lossless'), (app.q.CHECK, 'MP3 320'), (app.q.OK, 'MP3 192')),
-            (0, 160, 320), ([], FLAC, ODD))]
-        cls.combos = [(r, below, player) for r in kinds for below in (0, 192, 320) for player in ('', 'CDJ-2000NXS', 'CDJ-3000')]
-        cls.combos += [(dict(r, stops=201.3, seconds=287.7), *more) for r, *more in cls.combos if r['verdict'] not in (app.q.MISSING, app.q.ERROR)]
-        found = dict(state='found', text='MP3 320', note='', offer='replace', new='D:/new.mp3')
-        answers = dict(
-            settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
-            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            find='', replace=[dict(rows[1], away=True, lists=[]), dict(rows[1], path='D:/Music/new.wav', verdict=app.q.OK, level=320, became='Replaced', undo=[['1', '2']])],
-            finding=dict(state='working', better=True, new=[], text='', total=2, done=1, found=1, folder='D:/', tracks=[
-                dict(found, path=rows[1]['path']), dict(path=rows[2]['path'], state='downloading', text='Downloading 45%', note='', offer='', new='')]))
-        cls.said = run(answers, f"setTimeout(async () => {{ {STEPS.replace('COMBOS', data(cls.combos))} }}, 300);")
+        with ThreadPoolExecutor(3) as pool:         # each of them is an Edge
+            cls.said = dict(zip(pages(), pool.map(lambda page: run(page[0], **page[1]), pages().values())))
 
-    def judged(self, verdict, level, problems=(), below=320, player='', claims=None):
-        for (r, b, p), said in zip(self.combos, self.said['sorted']):
-            if (r['verdict'], r['level'], r['problems'], b, p) == (verdict, level, list(problems), below, player):
-                return said
+    def says(self, page, **steps):
+        for step, expected in steps.items():
+            with self.subTest(step):
+                self.assertEqual(self.said[page][step], expected)
 
-    def test_quality(self):
-        self.assertEqual(self.judged(app.q.FAKE, 160), ['fix', 'Sounds like 160k', 'says WAV'])
-        self.assertEqual(self.judged(app.q.OK, 160), ['fix', 'Only 160k', 'MP3 192'])
-        self.assertEqual(self.judged(app.q.CHECK, 160), ['unsure', 'Maybe 160k', 'says MP3 320'])
-        self.assertEqual(self.judged(app.q.CHECK, 0)[0], 'unsure')
-        self.assertEqual(self.judged(app.q.FAKE, 320)[0], 'good', 'a WAV that is worth 320k')
+    # the list
 
-    def test_as_good_as_it_says(self):
-        self.assertEqual([self.judged(v, 160, below=0)[0] for v in (app.q.FAKE, app.q.CHECK, app.q.OK)], ['fix', 'unsure', 'good'])
+    def test_the_marks(self):
+        self.says('list', marks=dict(
+            A=['st broken', '', 'MP3', '', False, 'Broken'], B=['st fake', 'bars b1', 'MP3', '320', True, 'Fake'], C=['st good', 'bars b3', 'FLAC', '900', False, 'Good'],
+            D=['st unsure', 'bars bq1', 'MP3', '320', False, 'Nobody knows'], E=['st good', 'bars b2', 'MP3', '320', False, 'Good'],
+            L=['st low', 'bars b1', 'MP3', '192', False, 'Real, but below 320'], S=['st fake', 'bars b1', 'MP3', '320', True, 'Fake'],
+            W=['st fake', 'bars b2', 'WAV', '1411', True, 'Fake'], X=['st good', 'bars b3', 'WAV', '1411', False, 'Good']))
 
-    def test_players(self):
-        self.assertEqual(self.judged(app.q.FAKE, 160, FLAC), ['fix', "Won't play", 'FLAC on 12 players'])
-        self.assertEqual(self.judged(app.q.OK, 320, FLAC, player='CDJ-2000NXS'), ['fix', "Won't play", 'FLAC on the CDJ-2000NXS'])
-        self.assertEqual(self.judged(app.q.OK, 320, FLAC, player='CDJ-3000')[0], 'good')
-        self.assertEqual(self.judged(app.q.OK, 320, ODD), ['unsure', 'Might not play', 'Oddly saved WAV on some players'])
-        self.assertEqual(self.judged(app.q.OK, 160, ODD)[1], 'Only 160k', 'the worse problem counts')
+    def test_the_colours_of_the_bars(self):
+        self.says('list', colours=['bad off off', 'text text off', 'text text off', 'good good good'])
 
-    def test_missing_and_unreadable(self):
-        self.assertEqual(self.judged(app.q.MISSING, 0), ['fix', 'File is gone', 'was in Music'])
-        self.assertEqual(self.judged(app.q.ERROR, 0), ['fix', "Can't be read", ''])
+    def test_all_tracks_and_the_numbers(self):
+        self.says('list', first=['All tracks', '9 tracks, 5 MB', 'ABCDELSWX', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1'], False],
+                  left=[['All tracks', '3'], ['Gigs', '1'], ['Friday', '1'], ['New', '1'], ['Empty', ''], ['<i>Odd</i>', '']])
 
-    def test_stops_in_the_middle(self):
-        cut = [said for (r, *_), said in zip(self.combos, self.said['sorted']) if r['stops']]
-        self.assertGreater(len(cut), 200, 'with every quality, player and other problem')
-        self.assertEqual({tuple(said) for said in cut}, {('fix', 'Stops after 3:21', 'should be 4:48')})
+    def test_a_playlist_has_the_order_of_rekordbox(self):
+        self.says('list', playlist=['Friday', '3 tracks, 4 MB', 'EBA', ['All 3', 'Fake 1', 'Broken 1']], folder=['ABDEL', '5 tracks, 5 MB'],
+                  empty=['No tracks here', ['All 0'], ''])
 
-    def test_what_the_right_side_says_about_a_cut_off_track(self):
-        good, fake = self.said['cut']
-        self.assertEqual(good, ["It stops after 3:21, but should be 4:48 long, so the file isn't complete."])
-        self.assertEqual((fake[0], len(fake), 'like a 160k file' in fake[1]), (good[0], 2, True))
+    def test_sorting(self):
+        up, down, time, bars, worse, kind, rate, mark = self.said['list']['sorted']
+        self.assertEqual((up, down), ('ABCDELSWX', 'XWSLEDCBA'))
+        self.assertEqual((time[0], time[-1]), ('A', 'S'))
+        self.assertEqual((bars, worse[:2]), ('ABLSDEWCX', 'CX'))
+        self.assertEqual((kind[0], kind[-2:], rate, mark), ('C', 'WX', 'ALBDESCWX', 'ABSWDLCEX'))
 
-    def test_the_search_goes_by_the_same_rules(self):
-        for (r, below, player), (state, *_) in zip(self.combos, self.said['sorted']):
-            self.assertEqual(app.not_good(r, below, player), state != 'good', (r, below, player))
+    def test_the_chips(self):
+        self.says('list', fake=['BSW', True, 'Save list', '1'], unsure=['D', '', ''], broken=['A', True], quiet=['0', '', False],
+                  save=[['export', 'All tracks fake', [rf'D:\Music\{n}' for n in ('B fake.mp3', 'S stops.mp3', 'W fake.wav')]]])
 
-    def test_worst_first(self):
-        self.assertEqual(self.said['first'], ['fix', 'ACBF', '4 to fix', [4, 1, 1, 6], 'Find better versions', '4 tracks, 0 MB'])
+    def test_both_searches(self):
+        self.says('list', search=['E', 'Find “GOOD e” as a new track'], none=['No track called “zzz”', 'Find “zzz” as a new track'],
+                  find=['Gigs', 'Friday', 'New'], around=['Gigs', 'Friday'], nowhere=True)
 
-    def test_ticks(self):
-        self.assertEqual([self.said[k] for k in ('one', 'range', 'all', 'none', 'ctrlA')], [['A', '1 picked, 0 MB'], 'ACB', 'ACBF', '', 'CABF'])
+    def test_names_are_never_html(self):
+        self.says('list', tags=[0, 'C <b>flac</b>', '<i>Odd</i>'])
 
-    def test_keys(self):
-        self.assertEqual(self.said['keys'], ['C', 'C', 'C <b>flac</b>'])
+    def test_the_right_side(self):
+        right = self.said['list']['right']
+        for part in ('B fake', 'Says 320, sounds like 160', 'MP3', '320 kbps', '3 MB', 'Play', 'Upgrade', 'In Gigs / Friday and Gigs / New', 'Show the file'):
+            self.assertIn(part, right)
+        self.says('list', again=True, cut='Stops at 3:21, should be 4:48', lossless='Says lossless, sounds like 320', why=True, gone=['', '!The file is gone', 'Upgrade'])
 
-    def test_ticks_go_away_with_the_list(self):
-        self.assertEqual(self.said['gone'], ['', 'ACBFDE', None])
+    def test_settings(self):
+        self.says('list', settings=['rekordbox library. Checked at now', 'Look again', 'Another library', 'Check a folder', 'Soulseek: me'], closed=[True, 'settings'])
 
-    def test_another_quality_and_player(self):
-        self.assertEqual(self.said['easier'], ['', 'all', dict(fix=2, unsure=0, good=4, all=6)])
-        self.assertEqual(self.said['player'], 1)
-        self.assertEqual(self.said['remembered'], [['below', 160], ['player', 'CDJ-3000']])
+    def test_1300_tracks(self):
+        self.assertEqual(self.said['many']['rows'], 1300)
+        self.assertLess(self.said['many']['time'], 1500)
 
-    def test_playlist_and_empty_list(self):
-        self.assertEqual(self.said['playlist'], ['BFD', 'New'])
-        self.assertEqual(self.said['empty'], 'No track matches "zzz".')
+    # the keyboard
 
-    def test_search_in_the_rows(self):
-        self.assertEqual(self.said['searching'], ['Change all playlists, Stop', '1 of 2 done, 1 found', 'BC', False,
-                                                  ['', 'Downloading 45%', 'MP3 320 found ready to replace', '']])
-        self.assertEqual(self.said['batch'], ['CB', 'all'])
+    def test_through_the_list(self):
+        self.says('keys', down=['B', True], enter=['A', True], along='B fake', space=[['play', r'D:\Music\B fake.mp3']], search='search', out=True)
+
+    def test_escape_closes_what_is_on_top(self):
+        self.says('keys', top=[True, False], next=[True, True], new='new', back=[True, 'toNew'])
+
+    def test_one_stop_for_the_whole_list(self):
+        self.says('keys', tabs=1, inside=True, nameless=0)
+
+    def test_playlists_with_the_keyboard(self):
+        self.says('keys', playlist='Friday', up='Gigs1')
+
+    # an upgrade
+
+    def test_upgrade_one(self):
+        self.says('upgrade', one=[[['upgrade', [r'D:\Music\B fake.mp3'], '1']], 'Searching', 'Upgrade', True, 'BCG'])
+
+    def test_another_one_joins(self):
+        self.says('upgrade', joined=[[['upgrade', [r'D:\Music\C fake.wav'], '1']], '45%', 'Waiting', '27%', ''])
 
     def test_a_replaced_track_stays_until_another_list(self):
-        self.assertEqual(self.said['replaced'][:3], [True, 'good', 3])
-        self.assertEqual(self.said['replaced'][3:], ['Undo', [r'D:\Music\B fake.mp3', False, 320, '', None],
-                                                     '1 track replaced. In rekordbox, choose Analyze Track for it', True])
-        self.assertEqual(self.said['left'], 'ACF')
+        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', ['All 6', 'Fake 2', 'Not sure 1', 'Below 320 1', 'Upgraded 1'], '95%', True, 'Checking'], away='CG')
 
-    def test_a_replaced_track_plays_and_shows_the_new_file(self):
-        self.assertEqual(self.said['file'], [['D:/Music/new.wav']] + ['D:/Music/new.wav'] * 2)
+    def test_rekordbox_is_open(self):
+        self.says('upgrade', open=[OPEN + 'Stop', True], everywhere=True)
 
-    def test_open_rekordbox_ends_the_whole_press(self):
-        self.assertEqual(self.said['open'], [1, 'Close rekordbox first', False])
-
-
-MB = 2 ** 20
-SIZES = [0, 1, 40 * 1024, MB // 2, MB - 1, MB, MB + 1, 12 * MB, 1023 * MB, 1024 * MB - 1, 1024 * MB, 1024 * MB + 1, 13.1 * 1024 * MB]
-SIZE_STEPS = '''
-  const said = {}, top = () => $('takes').textContent, bottom = () => $('size').textContent, tick = r => { pick(r); return bottom(); };
-  const named = name => all.find(r => r.name.startsWith(name));
-  said.units = SIZES.map(space);
-  said.top = [whole, ...playlists].map(p => { go(p, 'all'); return top(); });
-  go(whole, 'fix'); said.tab = [top(), bottom()];
-  go(whole, 'all'); said.ticked = [tick(named('Both')), tick(named('Friday')), top()];
-  $('search').value = 'both'; render(); said.away = [top(), bottom()]; $('search').value = '';
-  go(whole, 'all'); said.right = ['Both', 'Gone'].map(name => { look(named(name)); return $('about').textContent; });
-  await follow(); go(playlists[1], 'all'); look(named('Both'));
-  const now = () => [top(), bottom(), $('about').textContent.includes('50 MB')];
-  await swap([named('Both')]); said.replaced = now();
-  await swap([named('Both')], true); said.undone = now();
-  go(batch); said.batch = [top(), bottom()];
-  go(fresh); said.fresh = [top(), bottom()];
-  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
-'''
-
-
-class Sizes(unittest.TestCase):
-    """How much space the tracks take: at the top, at the bottom and on the right."""
-    @classmethod
-    def setUpClass(cls):
-        rows = [track('Both.mp3', app.q.FAKE, level=160, lists='23', size=10 * MB), track('Friday.mp3', lists='2', size=20 * MB),
-                track('Gone.mp3', app.q.MISSING, '', 0, lists='3'), track('Twice.mp3', lists='4', size=5 * MB), track('TWICE.mp3', lists='4', size=5 * MB)]
-        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h))
-                 for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Saturday', '3'), ('4', 'Twice', '4'), ('5', 'Empty', '5'))]
-        new = dict(rows[0], path='D:/Music/Both.wav', verdict=app.q.OK, level=320, size=50 * MB, became='Replaced', undo=[['2', '3']])
-        answers = dict(
-            settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
-            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            replace=[dict(rows[0], away=True, lists=[]), new], undo=[dict(new, away=True, lists=[]), rows[0]],
-            finding=dict(state='done', better=True, new=[], text='', total=1, done=1, found=1, folder='D:/', tracks=[
-                dict(path=rows[0]['path'], state='found', text='WAV lossless', note='', offer='replace', new='D:/new.wav')]))
-        cls.said = run(answers, f"setTimeout(async () => {{ {SIZE_STEPS.replace('SIZES', data(SIZES))} }}, 300);")
-
-    def test_units(self):
-        self.assertEqual(self.said['units'], ['0 MB', '1 KB', '40 KB', '0.5 MB', '1 MB', '1 MB', '1 MB', '12 MB', '1023 MB',
-                                              '1.0 GB', '1.0 GB', '1.0 GB', '13.1 GB'])
-
-    def test_a_track_in_two_playlists_counts_once_in_their_folder(self):
-        self.assertEqual(self.said['top'][1:4], ['3 tracks, 30 MB', '2 tracks, 30 MB', '2 tracks, 10 MB'])
-
-    def test_a_file_that_the_library_has_twice_counts_once(self):
-        self.assertEqual([self.said['top'][i] for i in (0, 4)], ['4 tracks, 35 MB', '1 track, 5 MB'])
-
-    def test_an_empty_playlist(self):
-        self.assertEqual(self.said['top'][5], '0 tracks, 0 MB')
-
-    def test_the_top_is_for_the_whole_playlist_and_the_bottom_for_the_list(self):
-        self.assertEqual(self.said['tab'], ['4 tracks, 35 MB', '2 tracks, 10 MB'])
-
-    def test_ticked_tracks(self):
-        self.assertEqual(self.said['ticked'], ['1 picked, 10 MB', '2 picked, 30 MB', '4 tracks, 35 MB'])
-        self.assertEqual(self.said['away'], ['4 tracks, 35 MB', '2 picked, 30 MB, 1 not in view'])
-
-    def test_one_track(self):
-        both, gone = self.said['right']
-        self.assertIn('. 10 MB. In Friday and Saturday.', both)
-        self.assertNotIn('MB', gone)
-
-    def test_replace_and_undo(self):
-        self.assertEqual(self.said['replaced'], ['2 tracks, 70 MB', '2 tracks, 70 MB', True])
-        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB: 1 found for all playlists', False])
-
-    def test_better_versions_and_new_tracks(self):
-        self.assertEqual(self.said['batch'], ['1 track, 10 MB', '1 track, 10 MB: 1 found'])
-        self.assertEqual(self.said['fresh'], ['', ''])
-
-
-def version(name, seconds=380, people=1, state='', text='', new=''):
-    return dict(path=f'new: {name}', name=name, seconds=seconds, kind='WAV', people=people, state=state, text=text, new=new)
-
-
-# "app" is what the app answers. Changing it and follow() is what happens every second
-NEW_STEPS = '''
-  const app = answers.finding, said = {}, wait = ms => new Promise(done => setTimeout(done, ms));
-  const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['get', 'swap', 'better', 'halt'].map(seen).filter(Boolean).join(', ');
-  const type = text => { $('search').value = text; render(); };
-  const parts = () => [...$('rows').children].map(e => [...(e.classList.contains('lead') ? e.children : [e.children[1], e.children[4]])].map(e => e.textContent).filter(Boolean).join(' | '));
-  const press = async text => { type(text); answers.finding.new.unshift({ text, state: 'waiting', wait: 14, note: '', worse: 0, kinds: [], versions: [] }); $('more').lastChild.click(); await wait(50); };
-  said.before = [seen('more'), fresh.button.hidden];
-  type('kolm ninth'); said.typed = [names(rows), $('more').hidden, seen('typed')];
-  type('zzz'); said.nothing = [seen('empty'), $('more').hidden]; said.sent = asked_for.includes('look');
-  answers.look = 'short'; $('more').lastChild.click(); await wait(20); said.short = [seen('said'), at.name]; $('said').textContent = '';
-  answers.look = 'login'; type('kolm ninth'); $('more').lastChild.click(); await wait(20); said.login = [$('login').open, at.name];
-  answers.look = ''; app.new = [{ text: 'kolm ninth', state: 'waiting', wait: 14, note: '', worse: 0, kinds: [], versions: [] }];
-  $('user').value = $('password').value = 'x'; $('loginForm').onsubmit(new Event('submit')); await wait(50);
-  said.after = [$('login').open, at.name, parts(), $('search').value, [...looked]];
-  app.new[0].wait = 0; app.new[0].state = 'looking'; await follow(); said.looking = parts();
-  Object.assign(app.new[0], { state: 'done', worse: 2, kinds: ['FLAC', 'MP3 192'], versions: VERSIONS }); await follow();
-  said.found = [parts(), names(rows), seen('size'), buttons(), $('tabs').hidden, $('list').querySelector('img')];
-  click(rows[0]); click(rows[1]); said.picked = [seen('size'), buttons()];
-  $('get').click(); await wait(20); said.download = [looked.at(-1), picked.size];
-  Object.assign(app.new[0].versions[0], { state: 'downloading', text: 'Downloading 45%' }); app.new[0].versions[1].state = 'waiting'; await follow();
-  look(rows[0]); said.downloading = [parts(), seen('news'), $('wrongs').textContent, $('own').childElementCount];
-  Object.assign(app.new[0].versions[0], { state: 'found', text: 'WAV lossless', new: 'D:/new.wav' });
-  Object.assign(app.new[0].versions[1], { state: 'only fakes', text: '2 not good enough' }); await follow();
-  $('own').firstChild.click(); said.done = [parts(), $('own').textContent, played, fresh.button.lastChild.textContent, buttons()];
-  pickAll(true); said.ready = seen('get'); pickAll(false);
-  await press('next one'); said.next = parts();
-  go(whole, 'all'); said.away = [names(rows), $('tabs').hidden, fresh.button.hidden, seen('news'), buttons()]; go(fresh); said.back = parts().length;
-  app.new[0].state = 'done'; await follow(); said.nobody = parts()[0];
-  Object.assign(app.new[0], { worse: 1, kinds: ['MP3 192'] }); await follow(); said.worse = parts()[0];
-  app.new[0].state = 'again'; app.new[0].note = '14:05'; await follow(); said.again = parts()[0];
-  $('below').value = '192'; $('below').onchange(); await wait(20); said.enough = looked.at(-1);
-  folder = 'D:/Music'; type('kolm'); said.folder = $('more').hidden;
-  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
-'''
-
-
-class NewTracks(unittest.TestCase):
-    """The line under the list, and what is behind "New tracks"."""
-    @classmethod
-    def setUpClass(cls):
-        rows = [track('Kolm - Ninth Floor.mp3', app.q.FAKE, level=160, lists='1'), track('Oru - Copper.mp3')]
-        lists = [dict(id='1', name='Friday', full='Friday', depth=0, folder=False, holds=['1'])]
-        found = [version('Kolm - Ninth Floor (Extended Mix)', 402, 14), version('<img src=x> - Ninth Floor', 0), version('Kolm - Ninth Floor (Live)')]
-        answers = dict(settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False),
-                       account=dict(name='', share=''), log_in='', look='', download='', good_enough=None,
-                       status=dict(state='done', total=2, error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-                       finding=dict(state='working', better=False, new=[], text='', total=0, done=0, found=0, folder='D:/', tracks=[]))
-        cls.said = run(answers, f'''
-          const looked = [], api = window.pywebview.api;
-          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (['look', 'download', 'good_enough'].includes(name)) looked.push(args); return api[name](...args); }} }});
-          const click = r => r.box.querySelector('.tick').click(), names = list => [...list].map(r => r.name[0]).join('');
-          setTimeout(async () => {{ {NEW_STEPS.replace('VERSIONS', data(found))} }}, 300);''')
-
-    def test_the_button_is_there_when_something_is_typed(self):
-        self.assertEqual(self.said['before'], ['', True])
-        self.assertEqual(self.said['typed'], ['K', False, 'Get "kolm ninth" as a new track'])
-        self.assertEqual(self.said['nothing'], ['No track matches "zzz".', False])
-        self.assertTrue(self.said['folder'], 'not while a folder is open')
-
-    def test_typing_sends_nothing(self):
-        self.assertFalse(self.said['sent'])
-
-    def test_too_short(self):
-        self.assertEqual(self.said['short'], ['Type at least 3 letters or digits.', 'Whole library'])
-
-    def test_login_first_and_then_it_goes_on(self):
-        self.assertEqual(self.said['login'], [True, 'Whole library'])
-        self.assertEqual(self.said['after'], [False, 'New tracks', ['kolm ninth | Starts in 14 seconds. Soulseek blocks people who search too quickly.'], '',
-                                              [['zzz', 320, '']] + [['kolm ninth', 320, '']] * 2])
-        self.assertEqual(self.said['looking'], ['kolm ninth | Searching. This takes 12 seconds.'])
-
-    def test_versions(self):
-        self.assertEqual(self.said['found'], [
-            ['kolm ninth | You already have Kolm - Ninth Floor (Friday) | 2 more versions are only there as FLAC and MP3 192.',
-             'Kolm - Ninth Floor (Extended Mix)', '<img src=x> - Ninth Floor', 'Kolm - Ninth Floor (Live)'],
-            'K<K', 'Tick the versions you want', 'Stop', True, None])
-
-    def test_download_only_what_is_ticked(self):
-        self.assertEqual(self.said['picked'], ['2 picked', 'Download 2, Stop'])
-        self.assertEqual(self.said['download'], [[['new: Kolm - Ninth Floor (Extended Mix)', 'new: <img src=x> - Ninth Floor'], 320, ''], 0])
-        self.assertEqual(self.said['ready'], 'Download 2', 'not the one that is here')
-
-    def test_progress(self):
-        rows, news, text, buttons = self.said['downloading']
-        self.assertEqual(rows[1:], ['Kolm - Ninth Floor (Extended Mix) | Downloading 45%', '<img src=x> - Ninth Floor | Waiting', 'Kolm - Ninth Floor (Live)'])
-        self.assertEqual((news, buttons), ('2 to go, 0 downloaded', 0))
-        self.assertIn('Downloading 45%', text)
-
-    def test_play_what_is_here(self):
-        rows, buttons, played, count, bottom = self.said['done']
-        self.assertEqual(rows[1:3], ['Kolm - Ninth Floor (Extended Mix) | WAV is herepassed the check', '<img src=x> - Ninth Floor | Only fakes2 tried'])
-        self.assertEqual((buttons, played, count, bottom), ('PlayShow in folder', ['D:/new.wav'], '1 new', 'Stop'), 'and no Replace')
-
-    def test_the_next_search_goes_on_top(self):
-        self.assertEqual([row.split(' | ')[0] for row in self.said['next']],
-                         ['next one', 'kolm ninth', 'Kolm - Ninth Floor (Extended Mix)', '<img src=x> - Ninth Floor'], 'what was not taken is gone')
-
-    def test_going_away_and_back(self):
-        self.assertEqual(self.said['away'], ['KO', False, False, 'Searching', 'Find better versions, Stop'])
-        self.assertEqual(self.said['back'], 4)
-
-    def test_nothing_good(self):
-        self.assertIn('Nobody has it right now', self.said['nobody'])
-        self.assertEqual(self.said['worse'], "next one | People only have it as MP3 192. If that's good enough, change the sentence at the top.")
-        self.assertEqual(self.said['again'], 'next one | Already searched for today. It can search again after 14:05.')
-
-    def test_another_quality_is_passed_on(self):
-        self.assertEqual(self.said['enough'], [192, ''])
-
-
-# "make" is what the app says about the copy that is being made
-COPY_STEPS = '''
-  const said = {}, wait = ms => new Promise(done => setTimeout(done, ms)), make = answers.copying;
-  const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['swap', 'better', 'copy', 'halt'].map(seen).filter(Boolean).join(', ');
-  const kinds = () => [...$('kinds').children].map(b => b.textContent);
-  const list = () => [...$('piles').children].map(e => [...e.querySelectorAll('h2, p, .name, small, button')].map(e => e.textContent));
-  const key = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-  said.where = [whole, ...playlists].map(p => { go(p, 'all'); return !$('copy').hidden; });
-  go(playlists[1], 'fix'); said.start = [buttons(), stash.button.hidden];
-  pick(rows[0]); $('copy').click(); await wait(20);
-  said.kinds = [seen('size'), seen('news'), kinds(), buttons(), $('kinds').hidden, document.activeElement.textContent, asks.at(-1)];
-  key('Escape'); said.back = [$('kinds').hidden, buttons(), document.activeElement.id, picked.size];
-  answers.copy_choices = 'Not checked'; $('copy').click(); await wait(20); said.not = [seen('said'), $('kinds').hidden];
-  answers.copy_choices = CHOICES; $('copy').click(); await wait(20); go(playlists[2], 'all'); said.left = $('kinds').hidden; go(playlists[1], 'all');
-  $('player').value = 'CDJ-2000'; $('player').onchange(); $('copy').click(); await wait(20); $('player').value = ''; $('player').onchange(); said.other = $('kinds').hidden;
-  answers.copy = { need: 3 * 2 ** 30, free: 2 ** 30 }; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(20); said.full = [seen('said'), buttons()];
-  $('said').textContent = ''; answers.copy = ''; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50);
-  said.converting = [asks.at(-1), seen('news'), buttons(), stash.button.hidden];
-  finding = { state: 'working', better: true, total: 2, done: 1, found: 1, tracks: [] }; bar(); said.both = [seen('news'), buttons()];
-  $('halt').click(); await wait(20); said.stopping = [asked_for.includes('stop_copying'), asked_for.includes('stop_finding')];
-  make.state = 'stopped'; finding = { state: 'idle' }; await wait(700); said.stopped = [seen('said'), at.name, buttons()];
-  make.state = 'working'; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50);
-  make.state = 'done'; await wait(700); said.jump = at.name;
-  go(playlists[1], 'fix'); make.state = 'working'; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50); pick(rows[0]);
-  Object.assign(make, { state: 'done', lost: { broken: ['<b>x</b>.flac'], cut: ['y.wav'] } }); answers.copies = COPIES; await wait(700);
-  said.busy = [at.name, picked.size, seen('said')]; go(playlists[2]); $('said').textContent = ''; go(stash);
-  said.ready = [at.name, list(), $('takes').textContent, seen('size'), buttons(), stash.button.textContent, $('tabs').hidden, $('search').hidden, $('piles').querySelector('b b')];
-  go(whole); said.away = [$('piles').hidden, $('search').hidden, stash.button.hidden]; go(stash); said.again = list()[0];
-  const press = n => $('piles').lastChild.querySelectorAll('button')[n].click();
-  press(0); said.show = asks.at(-1);
-  answers.delete_copy = { original: ['a.mp3'], used: ['b.mp3'] }; press(1); await wait(50); said.partly = list()[0];
-  answers.delete_copy = {}; answers.copies = []; press(1); await wait(50); said.deleted = [asks.at(-1), list(), stash.button.hidden, at.name + $('takes').textContent + seen('size')];
-  await follow(); said.stays = list()[0].length; go(whole); go(stash); said.gone = list();
-  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
-'''
-
-
-class Copies(unittest.TestCase):
-    """The button at the bottom, and what is behind "Copies"."""
-    @classmethod
-    def setUpClass(cls):
-        rows = [track('A.flac', app.q.FAKE, 'FLAC lossless', 160, FLAC, '2', 10 * MB), track('B.mp3', lists='23'), track('C.wav', app.q.MISSING, '', 0, lists='3'),
-                track('D.wav', claims='WAV lossless', lists='4', problems=[]), track('E.mp3', problems=ODD, lists='5')]
-        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h))
-                 for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Only MP3', '3'), ('4', 'WAV', '4'), ('5', 'Odd', '5'))]
-        choices = [dict(kind='MP3 320', size=264 * MB), dict(kind='CDJ-2000', size=1115 * MB)]
-        copies = [dict(folder='Friday (MP3 320)', when=1772000000, tracks=12, size=100 * MB, state=''), dict(folder='<i>Old</i>', when=5, tracks=1, size=20 * MB, state='unfinished')]
-        answers = dict(
-            settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''), copy_choices=choices,
-            copying=dict(state='working', folder='Friday (MP3 320)', file=r'D:\DJ Helper\Friday (MP3 320).m3u8', done=3, total=12, text='', lost={}),
-            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            finding=dict(state='idle', better=True, new=[], text='', total=0, done=0, found=0, folder='D:/', tracks=[]))
-        steps = COPY_STEPS.replace('CHOICES', data(choices)).replace('COPIES', data(copies))
-        cls.said = run(answers, f'''
-          const asks = [], api = window.pywebview.api;
-          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (/cop/.test(name) && args.length) asks.push([name, ...args]); return api[name](...args); }} }});
-          setTimeout(async () => {{ {steps} }}, 300);''')
-
-    def test_the_button_is_only_there_for_a_playlist_that_has_something_to_convert(self):
-        self.assertEqual(self.said['where'], [False, False, True, False, True, True])
-        self.assertEqual(self.said['start'], ['Find better versions, Make a copy', True])
-
-    def test_the_kinds_are_in_the_same_bar(self):
-        self.assertEqual(self.said['kinds'], ['A copy of all 2 tracks for one export, not only the ticked ones', 'Your own tracks stay as they are',
-                                              ['Small, as MP3 320: 264 MB', 'For the CDJ-2000: 1.1 GB', 'Back'], '', False, 'Small, as MP3 320: 264 MB', ['copy_choices', '2', '']])
-
-    def test_the_way_back(self):
-        self.assertEqual(self.said['back'], [True, 'Find better versions, Make a copy', 'copy', 1])
-        self.assertEqual((self.said['left'], self.said['other']), (True, True), 'another playlist or player')
-
-    def test_why_it_does_not_start(self):
-        self.assertEqual(self.said['not'], ['Not checked', True])
-        self.assertEqual(self.said['full'], ['Not enough space. The copy needs 3.0 GB, and the drive with your Downloads has 1.0 GB left.', 'Find better versions, Make a copy'])
-
-    def test_progress_and_stop(self):
-        self.assertEqual(self.said['converting'], [['copy', '2', 'MP3 320', ''], 'Converting 3 of 12', 'Find better versions, Stop', True])
-        self.assertEqual(self.said['both'], ['Converting 3 of 12', 'Stop'])
-        self.assertEqual(self.said['stopping'], [True, False], 'the search on Soulseek goes on')
-        self.assertEqual(self.said['stopped'], ['Stopped. What was converted is deleted again', 'Friday', 'Find better versions, Make a copy'])
-
-    def test_what_to_do_when_it_is_ready(self):
-        name, (lead, first, second), *rest = self.said['ready']
-        self.assertEqual((name, rest), ('Copies', ['2 copies, 120 MB', '2 copies, 120 MB', '', 'Copies120 MB', True, True, None]))
-        self.assertEqual(lead, ['Friday (MP3 320) is ready', 'In rekordbox, choose File > Import > Import Playlist and open this file:', r'D:\DJ Helper\Friday (MP3 320).m3u8',
-                                'Then export the playlist to your USB stick as usual. After that, press Delete here.',
-                                "These couldn't be converted, so the copy has the original:", '<b>x</b>.flac', 'Your files of these stop in the middle, so the copy does too:', 'y.wav'])
-        self.assertEqual(first, ['Friday (MP3 320)', '25 Feb 2026, 12 tracks converted, 100 MB', 'Show in folder', 'Delete'])
-        self.assertEqual(second[:2], ['<i>Old</i>', "Isn't finished. Make it again from the playlist, or delete it"])
-
-    def test_it_only_goes_there_by_itself_when_nothing_is_ticked(self):
-        self.assertEqual(self.said['jump'], 'Copies')
-        self.assertEqual(self.said['busy'], ['Friday', 1, 'Friday (MP3 320) is ready. Click Copies on the left'])
-
-    def test_going_away_and_back(self):
-        self.assertEqual(self.said['away'], [True, False, False])
-        self.assertIn('To use a copy', self.said['again'][0])
-        self.assertEqual(self.said['show'], ['show_copy', '<i>Old</i>'])
-
-    def test_deleting(self):
-        self.assertEqual([self.said['partly'][i] for i in (0, 2, 4)], ['<i>Old</i> is only partly deleted', 'a.mp3', 'b.mp3'])
-        call, (lead, *others), hidden, name = self.said['deleted']
-        self.assertEqual((call, others, hidden, name), (['delete_copy', '<i>Old</i>'], [], True, 'Copies'))
-        self.assertEqual((lead[0], len(lead), self.said['stays']), ('<i>Old</i> is deleted', 5, 5), 'and it stays there')
-        self.assertIn('Delete the playlist <i>Old</i>', lead[2])
-        self.assertIn('Display All Missing Files', lead[4])
-        self.assertEqual(self.said['gone'], [['There are no copies.']])
-
-
-# "changed" is what the app answers to the button
-CONVERT_STEPS = '''
-  const said = {}, wait = ms => new Promise(done => setTimeout(done, ms));
-  const buttons = () => ['swap', 'better', 'copy', 'halt'].filter(id => !$(id).hidden).map(id => $(id).textContent);
-  const list = () => rows.map(r => `${r.name} | ${r.box.children[3].firstChild.textContent} | ${[...r.box.lastChild.children].map(e => e.textContent).filter(Boolean).join(', ')}`);
-  const right = () => [$('new').hidden ? '' : $('becomes').textContent, $('news2').textContent, [...$('offers').children].map(b => b.textContent)];
-  const track = name => { const r = rows.find(r => r.name === name); look(r); return r; }, change = $('swap');
-  said.same = COMBOS.map(([r, b, p]) => { below = b; player = p; return onlyRefused(r); }); below = 320; player = 'CDJ-2000';
-  said.places = [whole, ...playlists].map(p => { go(p, 'fix'); return [change.hidden ? '' : change.textContent, $('size').textContent]; });
-  go(playlists[1], 'fix'); said.before = [list(), buttons(), $('list').classList.contains('finds')];
-  track('Song.wav'); said.right = right();
-  answers.replace = [{ ...all.find(r => r.name === 'Song.wav'), box: null, homes: null, hunt: null, now: null, kept: null, note: 'Has 2 cues, and they stay with the old track', offer: 'anyway' }];
-  pick(cur); said.ticked = change.textContent; await actions.replace(); said.cues = [list(), right(), $('said').textContent, buttons()];
-  answers.replace = CHANGED; const r = cur; await swap([r]);
-  said.sent = calls.at(-1); said.changed = [list(), right(), names([...picked]), playlists.map(p => p.counts.fix), whole.counts.all, cur.path];
-  go(playlists[2], 'fix'); said.other = [list(), playlists[2].counts]; go(whole, 'all'); said.whole = [list().length, $('takes').textContent];
-  go(playlists[1], 'all'); track('Song.aiff'); said.undo = right()[2]; go(playlists[2], 'all'); go(playlists[1], 'all'); track('Song.aiff');
-  answers.undo = BACK; await swap([cur], true); said.undone = [list(), undone.at(-1), cur.path, whole.counts.all];
-  answers.finding = { state: 'working', better: false, total: 0, done: 0, found: 0, tracks: [], new: [] }; await follow(); said.busy = buttons();
-  answers.finding = { state: 'idle' }; finding = { state: 'idle' };
-  choose('player', 'CDJ-3000'); said.another = list(); choose('player', 'CDJ-2000');
-  go(whole, 'all'); await actions.better(); said.looked = looked.at(-1);
-  const bad = all.find(r => r.name === 'Bad.mp3'), song = all.find(r => r.name === 'Song.wav');
-  bad.hunt = { state: 'found', offer: 'replace', text: 'MP3 320', note: '' }; said.both = [whole, playlists[1]].map(p => { go(p, 'fix'); return $('size').textContent; }); bad.hunt = null;
-  Object.assign(song, { note: "It can't be converted, so nothing was changed", offer: '', broken: true }); go(playlists[1], 'fix'); paint(song); track('Song.wav');
-  said.broken = [list(), right()]; await actions.better(); said.broken.push(looked.at(-1)); Object.assign(song, { note: '', offer: 'replace', broken: false }); go(whole, 'all');
-  folder = 'D:/Music'; for (const r of all) paint(r); render(); said.folder = [list(), buttons()];
-  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
-'''
-
-
-class Converting(unittest.TestCase):
-    """A good track that the player doesn't take, in one playlist or in all of them."""
-    @classmethod
-    def setUpClass(cls):
-        bits = problems('WAV', 'wav', 96000, 24)
-        song = track('Song.wav', claims='WAV lossless', problems=bits, lists='23', size=30 * MB)
-        rows = [song, track('Bad.mp3', app.q.FAKE, level=160, lists='2'), track('Good.mp3', lists='23')]
-        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h)) for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Saturday', '3'))]
-        new = dict(track('Song.aiff', claims='AIFF lossless', lists='2', size=20 * MB), became='Converted', undo=[['2']])
-        cls.combos = [(track('x', v, c, level, p), below, player) for v, c, level, p, below, player in itertools.product(
-            (app.q.OK, app.q.FAKE, app.q.CHECK, app.q.ERROR, app.q.MISSING), ('WAV lossless', 'OGG 320'), (0, 192, 320), ([], FLAC, ODD, bits), (0, 192, 320), ('', 'CDJ-2000', 'CDJ-3000'))]
-        cls.combos += [(dict(r, stops=5), *more) for r, *more in cls.combos]
-        answers = dict(
-            settings=dict(below=320, player='CDJ-2000'), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
-            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists), find='', finding=dict(state='idle'))
-        steps = (CONVERT_STEPS.replace('COMBOS', data(cls.combos)).replace('CHANGED', data([dict(song, lists=['3'], note='', offer='replace'), new]))
-                 .replace('BACK', data([dict(new, lists=[], away=True), song])))
-        cls.said = run(answers, f'''
-          const undone = [], looked = [], api = window.pywebview.api, names = list => [...list].map(r => r.name).join(', ');
-          const choose = (id, value) => {{ $(id).value = value; $(id).onchange(); }};
-          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (name === 'undo') undone.push(args); if (name === 'find') looked.push(args); return api[name](...args); }} }});
-          setTimeout(async () => {{ {steps} }}, 300);''')
-
-    def test_the_same_rule_as_the_search(self):
-        for (r, below, player), said in zip(self.combos, self.said['same']):
-            self.assertEqual(app.to_convert(r, below, player), said, (r, below, player))
-        self.assertIn(True, self.said['same'])
-
-    def test_what_the_button_changes(self):
-        self.assertEqual([name for name, _ in self.said['places']], ['Change all playlists', 'Change these playlists', 'Change this playlist', 'Change this playlist'])
-        self.assertEqual(self.said['places'][2][1], '2 tracks, 30 MB: 1 to convert')
-        self.assertEqual(self.said['ticked'], 'Change 1 track')
-
-    def test_better_versions_say_that_they_go_everywhere(self):
-        self.assertEqual(self.said['both'], [f'{n} tracks, 30 MB: 1 found{more}' for n, more in ((2, ', 1 to convert'), (2, ' for all playlists, 1 to convert here'))])
-
-    def test_a_file_that_cannot_be_converted_is_looked_for(self):
-        rows, right, looked = self.said['broken']
-        self.assertEqual((rows[0], right), ("Song.wav | Won't play | Not converted, It can't be converted", ['Not converted', "It can't be converted, so nothing was changed.Press Find better versions to look for another file.", []]))
-        self.assertIn('Song.wav', looked[0][0])
-
-    def test_before(self):
-        self.assertEqual(self.said['before'], [["Song.wav | Won't play | Convert to AIFF", 'Bad.mp3 | Sounds like 160k | '],
-                                               ['Change this playlist', 'Find better versions', 'Make a copy'], True])
-        self.assertEqual(self.said['right'], ['Convert to AIFF', 'As AIFF it plays there and sounds the same.It only changes in Friday. Close rekordbox first.', ['Replace']])
-
-    def test_cues(self):
-        rows, right, text, buttons = self.said['cues']
-        self.assertEqual((rows[0], right[0], right[2], text), ("Song.wav | Won't play | Not converted, Has 2 cues", 'Not converted', ['Replace anyway'], '0 tracks replaced. 1 needs a look: click the row to see why'))
-        self.assertNotIn('Change this playlist', buttons)
-
-    def test_the_new_one_is_in_its_place_and_the_old_one_in_the_other_playlist(self):
-        self.assertEqual(self.said['sent'], [r'D:\Music\Song.wav', True, 320, 'CDJ-2000', ['2']])
-        rows, right, picked, counts, all_, cur = self.said['changed']
-        self.assertEqual((rows[0], right[0], right[2]), ('Song.aiff | AIFF | Converted, AIFF', 'Converted', ['Undo']))
-        self.assertEqual((picked, counts, all_, cur), ('Song.aiff', [2, 1, 1], 4, r'D:\Music\Song.aiff'))
-        self.assertEqual(self.said['other'], [["Song.wav | Won't play | Convert to AIFF"], dict(fix=1, unsure=0, good=1, all=2)])
-        self.assertEqual(self.said['whole'], [4, '4 tracks, 50 MB'])
+    def test_a_doubt(self):
+        self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look under Not sure.', False,
+                                   ['All 6', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Upgraded 1']],
+                  doubt=['DF', 'Use itKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use it', 'Keep old'],
+                  played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use']],
+                  used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
     def test_undo(self):
-        rows, sent, cur, count = self.said['undone']
-        self.assertEqual((self.said['undo'], sent, cur, count), (['Undo'], [r'D:\Music\Song.aiff', ['2']], r'D:\Music\Song.wav', 3))
-        self.assertIn("Song.wav | Won't play | Convert to AIFF", rows)
+        self.says('upgrade', upgraded=['BF', 'was MP3Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
+                  undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1', 'Upgraded 1'], 'The old one is back'])
 
-    def test_three_buttons_at_most(self):
-        self.assertEqual(self.said['busy'], ['Change this playlist', 'Find better versions', 'Stop'])
+    def test_upgrade_all_leaves_out_what_was_taken_back(self):
+        self.says('upgrade', these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
 
-    def test_a_player_that_takes_it(self):
-        self.assertIn('Song.wav | WAV | ', self.said['another'])
+    def test_undo_all(self):
+        self.says('converted', shown=['HI', 'was WAVUndo'], first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
 
-    def test_a_folder_only_says_what_is_wrong(self):
-        self.assertEqual(self.said['folder'][1], ['Find better versions'])
-        self.assertIn("Song.wav | Won't play | ", self.said['folder'][0])
+    def test_login_first_and_then_it_goes_on(self):
+        self.says('login', asked=[True, [['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Upgrade'],
+                  goes_on=[False, [['log_in', 'me', 'secret'], ['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Searching'])
+
+    def test_a_refused_login_is_not_tried_again(self):
+        self.says('login', wrong=[True, 'Wrong name or password', ''], again=[True, []], then=[['log_in', 'me', 'better'], ['upgrade', [r'D:\Music\B fake.mp3'], None]])
+
+    # new tracks
+
+    def test_from_the_track_search(self):
+        self.says('new', sent=[[['look', 'oru copper']], 'Friday', 'oru copper', False, 'Done'])
+
+    def test_versions(self):
+        self.says('new', versions=['oru copper1 more version is only there as MP3 192.', '||Oru (Dub)|3:20||WAV|1411|9|Download', '||Oru|3:20||MP3|320|9|Download'],
+                  grey=['st raw', 'bars b3 raw', 0])
+
+    def test_download(self):
+        self.says('new', download=[['download', ['new: Oru']]], progress=['45%', '46%', True], found=['Show the file', 'st good', 'bars b2'],
+                  file=[['reveal', r'D:\DJ\oru.mp3'], ['play', r'D:\DJ\oru.mp3']])
+
+    def test_going_away_and_back(self):
+        self.says('new', back=[True, 'BCDEFG', ''], stay=3)
+
+    def test_the_next_search_goes_on_top(self):
+        self.says('new', next=[[['look', 'ab cd']], 'ab cdStarts in 20 seconds. Soulseek blocks people who search too quickly.', ['Oru']], short='Type at least 3 letters or digits.')
+
+    def test_what_a_search_says(self):
+        self.says('new', messages=['Searching. This takes 12 seconds.', 'Nobody has it right now. Check the spelling, or try fewer words.', 'People only have it as MP3 192 and OGG.',
+                                   'Already searched for today. It can search again after 18:00.'],
+                  owned=['You already have E good (Friday)', ''], pause='Soulseek sent us away. It goes on in 10 minutesStop')
+
+    # a folder, the check and the start
+
+    def test_a_folder(self):
+        self.says('folder', first=['House', '', 'House1', False], words=['Download', True], there='Show the file', more='',
+                  calls=[['upgrade', [r'D:\Music\B fake.mp3'], None], ['reveal', r'D:\DJ\b.wav']],
+                  settings=['Look again', 'My rekordbox library', 'Another library', 'Check another folder', 'Soulseek: me'])
+
+    def test_a_check(self):
+        self.says('checking', now=['All tracks', '2 of 8 tracks checked', 'Stop', '', 'BC', '25%'], calls=[['cancel']], more=['BCE', True],
+                  done=['3 tracks, 0 MB. 3 of 8 checked', '', 'Find new tracks'])
+
+    def test_the_start(self):
+        hidden, text = self.said['start']['start']
+        self.assertFalse(hidden)
+        self.assertIn('CHECK A FOLDER', text)
+        self.assertIn('FIND MY REKORDBOX LIBRARY', text)
+        self.assertNotIn('MY REKORDBOX LIBRARY\n', text.replace('FIND MY', ''))
+        self.says('broken', start=[False, 'The library cannot be read'])
 
 
-class Opening(unittest.TestCase):
-    """Which part of the page is there, from the first moment on."""
-
-    def shown(self, path='x', later=None, **status):
-        """later: what the app says after a second"""
-        status = dict(dict(state='done', total=0, error='', folder='your rekordbox library', stopped=False, results=[], playlists=[]), **status)
-        answers = dict(settings={}, players=list(PLAYERS), which_library=dict(path=path, chosen=False), account=dict(name='', share=''), status=status)
-        return run(answers, f'''
-          const screens = [...first];
-          const watch = () => {{ const now = ['start', 'scanning', 'window'].find(id => !$(id).hidden); if (now && now !== screens.at(-1)) screens.push(now); }};
-          new MutationObserver(watch).observe(document.body, {{ attributes: true, subtree: true, attributeFilter: ['hidden'] }});
-          setTimeout(() => Object.assign(answers.status, {data(later or {})}), 1000);
-          setTimeout(() => {{
-            const said = {{ screens, note: $('startNote').textContent, started: asked_for.filter(n => ['library', 'scan'].includes(n)).length }};
-            document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(said) }}));
-          }}, 2000);''')
-
-    def test_the_library_is_there_without_the_start_screen(self):
-        said = self.shown(state='scanning', later=dict(state='done', total=1, results=[track('A.mp3')]))
-        self.assertEqual((said['screens'], said['started']), (['scanning', 'window'], 0))
-
-    def test_the_start_screen_without_a_library(self):
-        self.assertEqual(self.shown(path=None, state='idle', folder='')['screens'], ['start'])
-
-    def test_a_library_that_cannot_be_read(self):
-        said = self.shown(error="can't read this")
-        self.assertEqual((said['screens'], said['note'], said['started']), (['scanning', 'start'], "can't read this", 0))
+if __name__ == '__main__':
+    unittest.main()

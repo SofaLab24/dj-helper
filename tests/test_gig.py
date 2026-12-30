@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import threading
 import unittest
 from unittest import mock
 
@@ -54,11 +55,33 @@ class Rules(unittest.TestCase):
                 ('cut off', self.result(stops=100), 'find', 'find', 'find'),
                 ('gone', self.result(verdict=q.MISSING), 'find', 'find', 'find'),
                 ('unreadable', self.result(verdict=q.ERROR), 'find', 'find', 'find'),
+                ('fake WAV worth 320', self.result(verdict=q.FAKE), 'mp3', '', ''),
+                ('fake FLAC worth 320', self.result('FLAC', q.FAKE), 'mp3', '', 'aiff'),
+                ('fake that nobody knows', self.result(verdict=q.FAKE, level=0), 'find', 'find', 'find'),
                 ('not sure', self.result('MP3', q.CHECK, 160), 'ask', 'ask', 'ask'),
+                ('not sure, but worth 320', self.result('MP3', q.CHECK), '', '', ''),
+                ('not sure, but worth 320', self.result('FLAC', q.CHECK), 'mp3', '', 'aiff'),
                 ('not sure, and refused', self.result('FLAC', q.CHECK, 0), 'ask', 'ask', 'ask'),
                 ('not sure, and cut off', self.result(verdict=q.CHECK, stops=100), 'find', 'find', 'find'),
                 ('could not be converted', self.result('FLAC', broken=True), 'find', '', 'find')):
             self.assertEqual([gig.what(r, g) for g in (small, good, old)], wanted, name)
+
+    def test_the_mark_and_the_gig(self):
+        """Two questions: a WAV that sounds like a 320 is a fake, and good enough."""
+        for kind in ('WAV', 'FLAC', 'MP3'):
+            for verdict, mark, bad in ((q.FAKE, 'fake', 'find'), (q.CHECK, 'unsure', 'ask')):
+                for level, wanted in ((320, ''), (192, bad), (0, bad)):
+                    r = self.result(kind, verdict, level)
+                    self.assertEqual((q.state(r), gig.what(r, goal(player=NEW))), (mark, wanted), (kind, verdict, level))
+                self.assertEqual(gig.what(self.result(kind, verdict, 320), goal(player=NEW), 'fake'), 'find', 'the owner heard it')
+
+    def test_an_upgrade(self):
+        up = gig.upgrade(dict(player=CDJ), True)
+        self.assertEqual((up['into'], up['player'], gig.upgrade({}, False)['into']), ('here', CDJ, 'loose'))
+        for wanted, r in (('find', self.result(verdict=q.FAKE)), ('find', self.result('MP3', level=192)), ('find', self.result(stops=9)), ('find', self.result(verdict=q.MISSING)),
+                          ('', self.result(verdict=q.CHECK, level=128)), ('', self.result()), ('', self.result(bits=32)), ('', self.result('FLAC'))):
+            self.assertEqual(gig.what(r, up), wanted, 'and nothing is converted')
+        self.assertEqual(gig.what(self.result(verdict=q.FAKE), up, none=True), '')
 
     def test_it_might_not_play(self):
         r = {**self.result(), 'problems': app.players.problems('WAV', 'wav', RATE, 16, True)}
@@ -105,7 +128,7 @@ class Finder:
     def start(self, wanted, limit, folder, types, share, refuse, mp3_first):
         self.mp3_first, self.state = mp3_first, 'working'
         self.asked += [os.path.basename(w['path']) for w in wanted]
-        self.refuse = refuse
+        self.refuse, self.types, self.picky = refuse, types, {w['path'] for w in wanted if w.get('lossless')}
         self.tracks = [dict(path=w['path'], state='waiting', text='', new='') for w in wanted]
 
     def status(self):
@@ -118,7 +141,7 @@ class Finder:
         elif t and self.state == 'working':
             t.update(state='not found', text='Nobody has a file that fits')
             for f in self.files.get(os.path.basename(t['path']), []):
-                if self.refuse(q.analyze(f)):
+                if self.refuse(r := q.analyze(f)) or t['path'] in self.picky and q.bars(r) != '3':
                     t.update(state='only fakes', text='1 not good enough')
                     continue
                 os.makedirs(self.home, exist_ok=True)
@@ -128,10 +151,16 @@ class Finder:
                 break
         elif self.state == 'working':
             self.state = 'done'
-        return dict(state=self.state, text=self.text, better=self.state == 'working', done=0, total=0, new=[], tracks=[dict(t) for t in self.tracks])
+        return dict(state=self.state, text=self.text, better=self.state == 'working', new=[],
+                    done=sum(t['state'] in ('found', 'only fakes', 'not found') for t in self.tracks), total=len(self.tracks), tracks=[dict(t) for t in self.tracks])
 
     def stop(self):
         self.state, self.stops = 'stopped', self.stops + 1
+
+    def look(self, *_):
+        """New tracks."""
+
+    knows = good_enough = download = look
 
 
 class Gig(Case):
@@ -455,7 +484,7 @@ class Here(Gig):
     def test_a_converted_mp3_is_no_aiff(self):
         self.ready(into='here', sound='MP3 320')
         self.convert('2')
-        self.assertEqual(self.order('2'), ['Song.aiff', 'Better.flac'])
+        self.assertEqual(self.order('2'), ['Song.aiff', 'Better.aiff'])
 
     def test_cues_wait(self):
         self.cues('11', 1)
@@ -731,22 +760,13 @@ class Together(Gig):
 
         def meanwhile():
             if not said:
-                said.extend((self.api.get_ready('2', goal()), self.api.copy('1', copies.SMALL, CDJ), self.api.replace(self.song, True, 320, CDJ, ['1']),
-                             self.api.undo(self.song, None), self.api.find([self.fake], 320, CDJ), self.api.look('something', 320, CDJ), self.api.download([], 320, CDJ)))
+                said.extend((self.api.get_ready('2', goal()), self.api.undo(self.song, None), self.api.upgrade([self.fake], None), self.api.look('something'), self.api.download([])))
         self.finder.meanwhile = meanwhile
         self.ready()
-        self.assertEqual(said, ['DJ Helper is getting Friday ready. Wait until it is finished, or stop it'] * 7)
+        self.assertEqual(said, ['DJ Helper is getting Friday ready. Wait until it is finished, or stop it'] * 3 + [''] * 2, 'new tracks can be looked for meanwhile')
         self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac'])
 
     def test_what_is_in_the_way(self):
-        self.api._soulseek()
-        self.finder.state = 'pausing'
-        self.assertIn('looking for tracks', self.api.get_ready('1', goal()))
-        self.finder.state = 'done'
-        self.api._making = mock.Mock(state='working')
-        self.assertIn('making a copy', self.api.get_ready('1', goal()))
-        self.assertIn('making a copy', self.api.replace(self.song, True, 320, CDJ, ['1']), 'the copy may be reading this file')
-        self.api._making = None
         with self.api._replacing:
             self.assertIn('busy with your library', self.api.get_ready('1', goal()))
         self.assertEqual(self.api.getting_ready(), dict(state='idle'))
@@ -804,6 +824,303 @@ class Together(Gig):
             self.api = app.Api()
             self.api.library()
             self.assertEqual(self.ready()['state'], 'done', text)
+
+
+class Upgrade(Gig):
+    """One press: a better version is found, checked and put into every playlist that has the old one."""
+
+    def up(self, *paths, place=None):
+        self.assertEqual(self.api.upgrade(list(paths) or [self.fake], place), '')
+        return self.api.getting_ready()
+
+    def before(self):
+        return [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac'], ['Song.wav', 'Fake.flac'], ['Good.wav', 'Song.wav']]
+
+    def flac(self):
+        """The owner has a player that takes it."""
+        app.save_settings(player=NEW)
+
+    def test_one_track(self):
+        self.flac()
+        music = content(self.fake)
+        s = self.up(place='1')
+        self.assertEqual((s['state'], s['done'], s['total'], s['playlist'], s['text']), ('done', 1, 1, '1', ''))
+        self.assertEqual(self.orders(), [['Good.wav', 'Song.wav', 'gone.mp3', 'Better.flac'], ['Song.wav', 'Better.flac'], ['Good.wav', 'Song.wav']])
+        self.right()
+        self.assertEqual((content(self.fake), self.converted, self.api.copies()), (music, [], []))
+        change, = self.api.changed(0)
+        old, new = change['rows']
+        self.assertEqual((change['old'], old['away'], new['path'], new['became'], new['undo'], new['was']),
+                         (self.fake, True, os.path.join(self.music, 'Better.flac'), 'Replaced', [['1', '2']], dict(name='Fake.flac', state='fake')))
+        self.assertEqual((new['state'], new['bars'], self.api.changed(1)), ('good', '3', []))
+        self.assertEqual(app.load_settings(), dict(player=NEW), 'the goal of the last gig stays')
+
+    def test_undo(self):
+        self.flac()
+        self.up()
+        gone, old = self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual((gone['away'], old['path'], old['back'], self.orders(), os.listdir(self.home)), (True, self.fake, True, self.before(), ['Better.flac']))
+        self.right()
+        self.finder.asked.clear()
+        self.up()
+        self.assertEqual((self.order('2'), self.finder.asked), (['Song.wav', 'Better.flac'], []), 'the same file again')
+
+    def test_only_what_is_bad(self):
+        self.up(self.good, self.song, self.gone, self.fake, 'C:/Windows/notepad.exe')
+        self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac'])
+        self.assertEqual(self.api.upgrade([self.good], None), '')
+
+    def test_nothing_is_converted(self):
+        """The player takes no FLAC, so the better FLAC is no better."""
+        app.save_settings(player=CDJ)
+        self.up()
+        self.assertEqual((self.orders(), self.finder.types, self.row(self.fake)['state']), (self.before(), soulseek.TYPES, 'ready'))
+        self.assertIn('Nobody has a better one', self.row(self.fake)['text'])
+        self.somebody('Fake.flac', 'Plain.wav', 'pcm_s16le')
+        self.up()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Plain.wav'])
+
+    def worth_320(self):
+        self.api._rows[self.fake].update(verdict=q.FAKE, level=320, claims='WAV lossless')
+
+    def test_a_fake_that_sounds_like_a_320_only_gets_a_lossless_one(self):
+        self.finder.files.clear()
+        self.somebody('Fake.flac', 'Honest.mp3', 'libmp3lame', kbps=320)
+        self.worth_320()
+        self.up()
+        self.assertEqual((self.orders(), self.row(self.fake)['text'][:23]), (self.before(), 'Nobody has a better one'))
+        self.somebody('Fake.flac', 'Real.wav', 'pcm_s16le')
+        self.up()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Real.wav'])
+
+    def test_another_fake_takes_a_320(self):
+        self.finder.files.clear()
+        self.somebody('Fake.flac', 'Honest.mp3', 'libmp3lame', kbps=320)
+        self.up()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Honest.mp3'])
+
+    def test_an_earlier_320_is_not_lossless_either(self):
+        self.finder.files.clear()
+        self.up()
+        self.api._memory().keep(self.fake, 'found', self.somebody('Fake.flac', 'Honest.mp3', 'libmp3lame', kbps=320))
+        self.worth_320()
+        self.up()
+        self.assertEqual(self.orders(), self.before())
+
+    def test_more_can_join(self):
+        self.flac()
+        self.somebody('gone.mp3', 'There.mp3', 'libmp3lame', kbps=320)
+        said = []
+
+        def meanwhile():
+            if not said:
+                said.append(None)
+                said.append(self.api.upgrade([self.gone], None))
+                said.append(self.api.upgrade([self.fake], None))
+                said.append([(os.path.basename(t['path']), t['state']) for t in self.api.getting_ready()['tracks']])
+        self.finder.meanwhile = meanwhile
+        s = self.up()
+        self.assertEqual(said[1:], ['', '', [('Fake.flac', 'waiting'), ('gone.mp3', 'waiting')]], 'the same one twice is once')
+        self.assertEqual((self.finder.asked, s['state'], self.waits()), (['Fake.flac', 'gone.mp3'], 'almost', {'gone.mp3': 'new'}))
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
+    def test_a_question_stays_while_another_one_is_looked_for(self):
+        self.flac()
+        self.other = True
+        self.up()
+        self.up(self.gone)
+        self.assertEqual((self.waits(), len(self.api.getting_ready()['tracks'])), ({'Fake.flac': 'new'}, 2))
+        self.api.answer(self.fake, 'use')
+        self.assertEqual((self.order('2'), self.api.getting_ready()['state']), (['Song.wav', 'Better.flac'], 'done'))
+
+    def test_a_found_one_goes_in_while_the_others_are_looked_for(self):
+        self.flac()
+        orders = []
+        self.finder.meanwhile = lambda: orders.append(self.order('2')[1])
+        self.up(self.fake, self.gone)
+        self.up(self.gone)
+        self.assertIn('Fake.flac', orders)
+        self.assertIn('Better.flac', orders)
+
+    def test_another_version_and_cues_wait(self):
+        self.flac()
+        self.other = True
+        self.cues('Fake.flac', 2)
+        s = self.up()
+        self.assertEqual((s['state'], self.waits(), self.orders()), ('almost', {'Fake.flac': 'new'}, self.before()))
+        self.assertIn('Has 2 cues, and they stay with the old track. May be another version', self.row(self.fake)['text'])
+        self.assertTrue(self.api._known(self.row(self.fake)['new']), 'to listen to it')
+        self.api.answer(self.fake, 'keep')
+        self.assertEqual((self.api.getting_ready()['state'], self.orders()), ('done', self.before()))
+
+    def test_only_cues(self):
+        self.flac()
+        self.cues('Fake.flac')
+        self.up()
+        self.assertEqual((self.row(self.fake)['text'], self.orders()), ('Has 1 cue, and it stays with the old track', self.before()))
+        self.api.answer(self.fake, 'use')
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
+    def test_login_first(self):
+        self.flac()
+        self.login = None
+        self.assertEqual((self.api.upgrade([self.fake], None), self.api.getting_ready()), ('login', dict(state='idle')))
+        self.login = ('me', 'x')
+        self.assertEqual(self.up()['state'], 'done')
+
+    def test_a_refused_login(self):
+        def meanwhile():
+            self.finder.state, self.finder.text = 'login', 'Soulseek says that the password is wrong.'
+        self.finder.meanwhile = meanwhile
+        s = self.up()
+        self.assertEqual((s['state'], s['login'], s['text']), ('failed', True, 'Soulseek says that the password is wrong.'))
+
+    def test_rekordbox_is_open(self):
+        self.flac()
+        looks, seen = [], []
+
+        def programs():
+            looks.append(1)
+            seen.append((self.api.getting_ready()['state'], self.api.getting_ready()['text']))
+            return {'rekordbox.exe'} if len(looks) < 9 else {'explorer.exe'}
+        with mock.patch.object(replace, '_programs', programs):
+            self.assertEqual(self.up()['state'], 'done')
+        self.assertIn(('rekordbox', 'Close rekordbox, then it goes on by itself'), seen)
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
+    def test_stop(self):
+        self.finder.meanwhile = lambda: self.api.stop_getting_ready()
+        self.assertEqual((self.up()['state'], self.orders()), ('stopped', self.before()))
+        self.finder.meanwhile = lambda: None
+        self.flac()
+        self.assertEqual((self.up()['state'], self.order('2')), ('done', ['Song.wav', 'Better.flac']))
+
+    def test_a_file_that_is_in_use(self):
+        self.flac()
+        real = replace.put
+
+        def put(*args):
+            with open(args[2]):
+                return real(*args)
+        with mock.patch.object(replace, 'put', put):
+            self.up()
+        self.assertIn('Another program uses it', self.row(self.fake)['text'])
+        self.assertEqual(self.orders(), self.before())
+
+    def test_no_longer_in_the_library(self):
+        self.flac()
+        self.change("DELETE FROM djmdContent WHERE ID = 'Fake.flac'", "DELETE FROM djmdSongPlaylist WHERE ContentID = 'Fake.flac'")
+        self.up()
+        self.assertEqual((self.row(self.fake)['state'], self.api.changed(0)), ('ready', []))
+        self.assertIn('library', self.row(self.fake)['text'])
+
+    def test_in_no_playlist(self):
+        self.flac()
+        self.change("DELETE FROM djmdSongPlaylist WHERE ContentID = 'Fake.flac'")
+        self.api.library()
+        self.up()
+        self.right()
+        self.assertEqual([r['name'] for r in self.api.changed(0)[0]['rows']], ['Fake.flac', 'Better.flac'])
+        self.assertNotIn(self.fake, self.shown()[0])
+
+    def test_a_folder_only_gets_the_file(self):
+        self.flac()
+        self.api.scan(self.music)
+        s = self.up()
+        self.assertEqual((s['state'], self.row(self.fake)['new'], self.compared), ('done', os.path.join(self.home, 'Better.flac'), []))
+        self.assertEqual((self.orders(), self.api.changed(0)), (self.before(), []))
+        with mock.patch.object(app.subprocess, 'Popen') as opened:
+            self.api.reveal(os.path.join(self.home, 'Better.flac'))
+        self.assertTrue(opened.called)
+
+    def test_the_old_file_is_gone(self):
+        self.flac()
+        os.remove(self.fake)
+        self.api.library()
+        self.up()
+        self.assertEqual((self.waits(), self.compared, self.orders()), ({'Fake.flac': 'new'}, [], self.before()))
+        self.assertIn('Your old file is gone, so there is nothing to compare', self.row(self.fake)['text'])
+        self.api.answer(self.fake, 'use')
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+        self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual(self.orders(), self.before())
+
+    def test_the_new_file_is_gone(self):
+        self.flac()
+        self.other = True
+        self.up()
+        os.remove(os.path.join(self.home, 'Better.flac'))
+        self.api.answer(self.fake, 'use')
+        self.assertEqual(self.orders(), self.before())
+        self.assertIn('gone', self.row(self.fake)['text'])
+
+    def test_they_can_not_be_compared(self):
+        self.flac()
+        with mock.patch.object(app, 'apart', side_effect=ValueError('damaged')):
+            self.up()
+        self.assertEqual((self.waits(), self.orders()), ({'Fake.flac': 'new'}, self.before()))
+
+    def test_a_second_press(self):
+        self.flac()
+        self.up()
+        there = os.path.join(self.music, 'Better.flac')
+        self.assertEqual(self.api.upgrade([self.fake], None), '')
+        self.assertEqual((self.finder.asked, self.order('2')), (['Fake.flac'], ['Song.wav', 'Better.flac']))
+        self.assertTrue(self.api.undo(there, None))
+        self.assertEqual(self.api.undo(there, None), [])
+        self.assertEqual(self.orders(), self.before())
+
+    def test_two_presses_at_the_same_moment(self):
+        self.flac()
+        with self.api._replacing:                   # the first one is just at it
+            second = threading.Thread(target=self.api.upgrade, args=([self.fake], None))
+            second.start()
+            second.join(.1)
+            self.assertEqual((second.is_alive(), self.finder.asked), (True, []))
+        second.join()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
+    def test_undo_after_rekordbox_analyzed_it(self):
+        """Then rekordbox knows things about the new one, so it stays where it is."""
+        self.flac()
+        self.up()
+        self.change("UPDATE djmdContent SET Analysed = 105 WHERE FileNameL = 'Better.flac'")
+        there = os.path.join(self.music, 'Better.flac')
+        self.api.undo(there, None)
+        self.assertEqual((self.orders(), os.path.isfile(there)), (self.before(), True))
+        self.up()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
+    def test_the_old_one_does_not_come_back(self):
+        def names():
+            self.api.library()
+            return sorted(r['name'] for r in self.api.status(0)['results'])
+        self.flac()
+        self.up()
+        self.assertEqual(names(), ['Better.flac', 'Good.wav', 'Song.wav', 'gone.mp3'])
+        self.change("INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, created_at, updated_at) VALUES ('again', '3', 'Fake.flac', 9, 'x', 'x')")
+        self.assertIn('Fake.flac', names(), 'it is in a playlist again')
+        self.change("DELETE FROM djmdSongPlaylist WHERE ID = 'again'", "DELETE FROM djmdContent WHERE FileNameL = 'Better.flac'")
+        self.assertIn('Fake.flac', names(), 'the new one was deleted')
+
+    def test_after_undo_nothing_is_remembered(self):
+        self.flac()
+        self.up()
+        self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual(app.load(app.beside('replaced.json')), {})
+
+    def test_play_and_show_the_new_file(self):
+        self.flac()
+        self.up()
+        there = os.path.join(self.music, 'Better.flac')
+        self.assertEqual((there in self.api._paths, self.api._known(os.path.join(self.home, 'Better.flac'))), (True, False))
+        self.assertEqual(self.api._rows[there]['size'], os.path.getsize(there))
+
+    def test_a_gig_waits_for_it(self):
+        said = []
+        self.finder.meanwhile = lambda: said or said.append(self.api.get_ready('1', goal()))
+        self.up()
+        self.assertEqual(said, ['DJ Helper is upgrading tracks. Wait until it is finished, or stop it'])
 
 
 class RealFinder(Gig):

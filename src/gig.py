@@ -1,4 +1,5 @@
-"""Gets a playlist ready for a gig: every track good enough, and in a format that the player takes.
+"""Gets a playlist ready for a gig: every track good enough, and in a format that the player takes. An upgrade of single tracks is the
+same work without the converting.
 
 what() decides what happens to a track, plan() says it for a whole playlist, and a Run does it. The work itself is somewhere else:
 soulseek.py looks for better versions, copies.py converts and makes the copy, and app.py puts a file into the library.
@@ -17,7 +18,9 @@ import replace
 import soulseek
 
 SMALL, BETTER = copies.SMALL, '320+'        # the sounds to choose from
-COPY, HERE = 'copy', 'here'                 # where it goes
+UPGRADE = 'upgrade'                         # in the place of a sound: only bad tracks get a better one, and nothing is converted
+COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes into the downloads
+OPEN = 'Close rekordbox, then it goes on by itself'
 ENDINGS = {'mp3': '.mp3', 'aiff': '.aiff'}
 TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted
 LENGTH = 6 * 60             # seconds, for a track when nobody knows how long it is
@@ -32,6 +35,8 @@ LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is close
 def what(r, goal, said='', none=False):
     """r: the result of the check. said: 'good' or 'fake', when the owner decided. none: nobody has a better one, or the owner
     doesn't want it. -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
+    if goal['sound'] == UPGRADE:
+        return 'find' if q.state(r) in ('fake', 'low', 'broken') and not none else ''
     lossless, no = r['claims'].endswith(' lossless'), players.refused(r, goal['player'], False)
     into = 'mp3' if goal['sound'] == SMALL or not lossless else 'aiff'
     gone = r['verdict'] in (q.MISSING, q.ERROR)
@@ -39,10 +44,10 @@ def what(r, goal, said='', none=False):
         return into if (no or lossless and goal['sound'] == SMALL) and not gone and not r.get('broken') else ''
     if gone or r['stops']:      # both answers would lead to this too, so nobody has to be asked
         return 'find'
-    if r['verdict'] == q.CHECK and not said:
-        return 'ask'
-    if said == 'fake' or said != 'good' and (r['verdict'] == q.FAKE or r['level'] < 320):
+    if said == 'fake':
         return 'find'
+    if not q.good_enough(r) and said != 'good':
+        return 'ask' if r['verdict'] == q.CHECK else 'find'
     if lossless and goal['sound'] == SMALL or no:
         return into if lossless and not r.get('broken') else 'find'
     return ''
@@ -56,6 +61,11 @@ def goal(settings, playlist, changed=None):
         g.update(more if isinstance(more, dict) else {})
     return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
                 into=HERE if g['into'] == HERE else COPY)
+
+
+def upgrade(settings, library):
+    """The goal of an upgrade. library: whether there are playlists to put it into"""
+    return {**goal(settings, None), 'sound': UPGRADE, 'into': HERE if library else LOOSE}
 
 
 def kind(goal):
@@ -151,8 +161,9 @@ class _Track:
 
 
 class Run:
-    """One playlist. state: 'working', 'rekordbox' while it waits until that is closed, 'almost' while only the owner is left to
-    decide something, 'done', 'stopped' or 'failed'. api: the Api of app.py, which has the library, the finder and the copies."""
+    """One playlist, or an upgrade of some tracks. For that one, playlist is only the place where the owner pressed the button.
+    state: 'working', 'rekordbox' while it waits until that is closed, 'almost' while only the owner is left to decide something,
+    'done', 'stopped' or 'failed'. api: the Api of app.py, which has the library, the finder and the copies."""
 
     def __init__(self, api, playlist, tracks, goal):
         self._api, self._id, self._goal, self.name = api, playlist['id'], goal, playlist['name']
@@ -164,12 +175,31 @@ class Run:
                 t.ask, t.text = 'sound', t.r['reason']
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
+        self.login = False                          # whether it failed because of the login
         self.state, self.text, self.file, self.folder = 'working', '', '', ''
 
     # ------------------------------------------------ for the window
 
     def working(self):
         return self.state in ('working', 'rekordbox')
+
+    def stopping(self):
+        return self._stop.is_set() and self.working()
+
+    def upgrades(self):
+        return self._goal['sound'] == UPGRADE
+
+    def join(self, tracks):
+        """More of them for an upgrade. -> the state it was in: after 'almost' somebody has to start work() again, and when it was
+        over, nothing joined"""
+        with self._lock:
+            was = self.state
+            if self.working() or was == 'almost':
+                had = self._tracks if self.working() else {key: t for key, t in self._tracks.items() if t.ask}
+                more = {os.path.normcase(r['path']): _Track(r, 'find') for r in tracks}
+                self._tracks = {**had, **{key: t for key, t in more.items() if key not in had or had[key].state == 'ready'}}
+                self.state, self._again = 'working' if was == 'almost' else was, True
+            return was
 
     def searches(self):
         """Whether something has to be found that isn't there yet."""
@@ -178,11 +208,12 @@ class Run:
     def status(self):
         """tracks: only those with something to do. do: like in what(). state: waiting, looking, downloading or checking like in
         soulseek.py, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
-        version, or what took the place of the track. text: what the owner should know. file, folder: of the copy"""
+        version, or what took the place of the track. text: what the owner should know. file, folder: of the copy. login: only a new
+        login helps"""
         tracks = [t for t in self._all() if t.do]
         rows = [dict(path=t.path, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]
-        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, file=self.file, folder=self.folder,
+        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, file=self.file, folder=self.folder, login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
 
     def _finished(self, t):
@@ -225,7 +256,7 @@ class Run:
     # ------------------------------------------------ the work
 
     def _all(self):
-        return self._tracks.values()
+        return list(self._tracks.values())          # a copy, because more can join
 
     def _do(self, t):
         """-> the result for the file that goes along, and what has to happen to it"""
@@ -249,7 +280,7 @@ class Run:
                 self._again = False
                 self._find()
                 if not self._stop.is_set():
-                    self._here() if self._goal['into'] == HERE else self._copy()
+                    self._copy() if self._goal['into'] == COPY else self._here()
                 with self._lock:
                     if not self._stop.is_set() and (self._again or self._missing()):    # one that couldn't be converted has to be found
                         continue
@@ -280,13 +311,12 @@ class Run:
             for t in left.values():
                 t.none = t.text = 'Log in to Soulseek to look for a better one'
             return
-        finder = self._api._soulseek()
-        self._api._find_better([t.r for t in left.values()], TYPES, lambda r: what(r, self._goal) == 'find', self._goal['sound'] == SMALL)
+        finder, types = self._api._soulseek(), self._api._types(self._goal['player']) if self.upgrades() else TYPES
+        self._api._find_better([{**t.r, 'lossless': self._picky(t)} for t in left.values()], types, self._useless, self._goal['sound'] == SMALL)
         while True:
-            s = finder.status()
-            over = not s['better'] and s['state'] not in ('connecting', 'working', 'pausing')
+            s = finder.status()                     # it may be busy with new tracks after this
+            over = not s['better'] and (s['done'] >= s['total'] or s['state'] not in ('connecting', 'working', 'pausing'))
             s = finder.status()                     # it may have finished one in between
-            self.text = s['text'] if s['state'] == 'pausing' else ''
             for row in s['tracks']:
                 t = left.get(row['path'])
                 if not t:
@@ -307,24 +337,36 @@ class Run:
                 return finder.stop()
             if over:
                 break
+            waits = self._soon() if self.upgrades() else ''
+            self.state, self.text = 'rekordbox' if waits == OPEN else 'working', waits or (s['text'] if s['state'] == 'pausing' else '')
             self._stop.wait(ASK)
-        if s['state'] == 'stopped':                 # by somebody else, like logging out
+        self.state, self.text = 'working', ''
+        if s['state'] == 'stopped' and s['done'] < s['total']:      # by somebody else, like logging out
             self._stop.set()
-        elif s['state'] != 'done':
+        elif s['done'] < s['total']:
+            self.login = s['state'] == 'login'
             raise _Failed(s['text'])
         else:
             for t in left.values():                 # searched for today already, and nobody knows anymore what was there
                 t.none, t.state = t.text or 'Nobody has a better one', 'waiting'
 
+    def _picky(self, t):
+        """Whether only a lossless file is better than this one: a fake that sounds like a 320."""
+        return self.upgrades() and t.r['verdict'] == q.FAKE and q.good_enough(t.r)
+
+    def _useless(self, r):
+        """A file that somebody has. For an upgrade it also has to play as it is."""
+        return what(r, self._goal) == 'find' or self.upgrades() and players.refused(r, self._goal['player'])
+
     def _take(self, t, new):
         """A better version is here. Is it the same recording?"""
         r = self._api._result(new)
-        if what(r, self._goal) == 'find':           # it was found for another player, or is damaged by now
+        if self._useless(r) or self._picky(t) and q.bars(r) != '3':     # it was found for another player, or is damaged by now
             return
         t.new, t.broken, t.state, t.text = r, False, 'waiting', ''
         self._remember(t.path, 'found', new)
         t.state, doubt = 'checking', ''
-        if self._api._memory().get(t.path, 'same') != new:
+        if self._goal['into'] != LOOSE and self._api._memory().get(t.path, 'same') != new:
             if not os.path.isfile(t.path):
                 doubt = 'Your old file is gone, so there is nothing to compare. Listen to the new one first'
             elif not self._api._same(t.path, new):
@@ -385,33 +427,53 @@ class Run:
 
     def _here(self):
         """First everything that takes long. rekordbox only has to be closed for the end."""
-        for t in self._all():
-            if t.state != 'ready' and not t.ask and not t.new and not self._do(t)[1]:
-                t.state = 'ready'                   # nothing to do, or nothing that can be done
-        if replace.is_closed():
+        self._settle()
+        if self._left() and replace.is_closed():
             for t in self._left():                  # so that nothing gets converted in vain
                 self._cues(t)
         self._convert()
         for t in self._left():
-            while not self._stop.is_set():
+            while True:
                 self._wait()
-                if self._stop.is_set():
+                if self._stop.is_set() or self._again:      # somebody wants more, so that goes on first
                     return
-                try:
-                    with self._api._replacing:
-                        if self._api._state == 'scanning':      # it began just now
-                            continue
-                        self._put(t)
+                if self._in(t):
                     break
-                except replace.Stop as e:
-                    if replace.is_closed():         # otherwise it was opened just now
-                        raise _Failed(str(e)) from e
-                except replace.NotThere as e:
-                    t.state, t.text = 'ready', str(e) or "It isn't in your rekordbox library"
-                    break
-                except OSError as e:
-                    t.state, t.text = 'ready', self._api._went_wrong(e)
-                    break
+
+    def _settle(self):
+        """Where there is nothing to do, or nothing that can be done."""
+        for t in self._all():
+            if t.state != 'ready' and not t.ask and (not t.new or self._goal['into'] == LOOSE) and not self._do(t)[1]:
+                t.state = 'ready'
+
+    def _soon(self):
+        """An upgrade goes in as soon as it's found, while the others are still looked for. -> what it waits for, or ''"""
+        self._settle()
+        for t in self._left():
+            if not replace.is_closed():
+                return OPEN
+            try:
+                self._in(t)
+            except _Failed as e:                    # it tries again until everything is found
+                return str(e)
+        return ''
+
+    def _in(self, t):
+        """-> whether that's settled, one way or the other. Otherwise rekordbox or a check was started just now"""
+        try:
+            with self._api._replacing:
+                if self._api._state == 'scanning':
+                    return False
+                self._put(t)
+        except replace.Stop as e:
+            if replace.is_closed():
+                raise _Failed(str(e)) from e
+            return False
+        except replace.NotThere as e:
+            t.state, t.text = 'ready', str(e) or "It isn't in your rekordbox library"
+        except OSError as e:
+            t.state, t.text = 'ready', self._api._went_wrong(e)
+        return True
 
     def _left(self):
         """What isn't in the playlist yet and doesn't wait for an answer."""
@@ -446,9 +508,9 @@ class Run:
 
     def _wait(self):
         """Until rekordbox is closed, and no check is running, because that has just read the playlists."""
-        while not self._stop.is_set():
+        while not self._stop.is_set() and not self._again:
             if not replace.is_closed():
-                self.state, self.text = 'rekordbox', 'Close rekordbox, then it goes on by itself'
+                self.state, self.text = 'rekordbox', OPEN
                 self._stop.wait(LOOK)
             elif self._api._state == 'scanning':
                 self._stop.wait(.3)
@@ -472,13 +534,13 @@ class Run:
         if self._cues(t):
             return
         if t.new:                                   # into every playlist that has the old one
-            new, _ = self._api._swap(t.r['path'], t.new, None, 'Replaced')
+            new = self._api._swap(t.r['path'], t.new, None, 'Replaced')
             t.r, t.new, t.sure = {**t.new, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else ''
         r, do = self._do(t)
         fresh = do in ENDINGS and self._api._converted_before(r['path'], self._goal['player'], ENDINGS[do])
         if fresh:                                   # only into this one
-            new, _ = self._api._swap(r['path'], fresh, [self._id], 'Converted')
+            new = self._api._swap(r['path'], fresh, [self._id], 'Converted')
             t.r = {**fresh, 'path': new}
         elif do in ENDINGS:
             t.none = 'The converted file is gone. Start again to make it once more'

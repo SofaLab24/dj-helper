@@ -51,6 +51,14 @@ def facts(path):
         return s.codec_context.name, s.codec_context.sample_rate, s.codec_context.channels, sum(f.samples for f in c.decode(s)) / s.codec_context.sample_rate
 
 
+def into(r, kind, player=''):
+    """-> the ending of the converted file, or '' when it goes along as it is"""
+    lossless, odd = r['claims'].endswith(' lossless'), r['claims'].split(' ')[0] in ('OGG', 'OPUS', 'WMA')
+    if r['verdict'] in (q.MISSING, q.ERROR) or not (lossless or odd if kind == copies.SMALL else app.refused(r, player, False)):
+        return ''
+    return '.mp3' if kind == copies.SMALL else '.aiff'
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -83,7 +91,7 @@ class Case(unittest.TestCase):
         return [known[p] for p in paths]
 
     def start(self, *paths, kind=copies.SMALL, name='Friday', player='', playlist='1'):
-        return self.copies.start(playlist, name, kind, self.tracks(*paths), lambda r: copies.into(r, kind, lambda r: app.refused(r, player, False)))
+        return self.copies.start(playlist, name, kind, self.tracks(*paths), lambda r: into(r, kind, player))
 
     def make(self, *paths, **more):
         run = self.start(*paths, **more)
@@ -139,13 +147,6 @@ class Small(Case):
             self.assertAlmostEqual(seconds, facts(source)[3], delta=.1)
             with av.open(made) as f:
                 self.assertAlmostEqual(f.streams.audio[0].codec_context.bit_rate, 320000, delta=1000)
-
-    def test_choice_says_how_large_all_of_it_will_be(self):
-        a, b = self.wav(seconds=10), self.encoded('b.mp3', 'libmp3lame', kbps=320)
-        for r in (tracks := self.tracks(a, a, b)):      # app.py adds the size of the file
-            r['size'] = os.path.getsize(r['path'])
-        self.assertEqual(copies.choice(tracks, copies.SMALL, None), 400000 + os.path.getsize(b))
-        self.assertIsNone(copies.choice(tracks[2:], copies.SMALL, None), 'nothing would change')
 
 
 class ForAPlayer(Case):
@@ -345,7 +346,7 @@ class Trouble(Case):
         tracks = self.tracks(bad, good, unreadable)
         with open(bad, 'wb') as f:
             f.write(b'fLaC' + b'\0' * 5000)         # damaged after the check
-        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: copies.into(r, copies.SMALL, None))
+        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: into(r, copies.SMALL))
         run.work()
         self.assertEqual((run.state, run.lost), ('done', dict(broken=['bad.flac', 'none.wav'])))
         self.assertEqual(self.listed(), [r'Music\bad.flac', r'Downloads\DJ Helper\Friday (MP3 320)\good.mp3', r'Music\none.wav'])
@@ -355,7 +356,7 @@ class Trouble(Case):
         tracks = self.tracks(self.wav())
         with open(self.path('a.wav'), 'wb') as f:
             f.write(b'x')
-        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: copies.into(r, copies.SMALL, None))
+        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: into(r, copies.SMALL))
         run.work()
         self.assertEqual((run.state, 'None of these' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 
@@ -674,7 +675,7 @@ class InTheLibrary(Case):
         self.library = os.path.join(self.tmp, 'master.db')
         self.patch(app.rekordbox, 'find', lambda: self.library)
         self.patch(app, 'threading', mock.Mock(wraps=app.threading, Thread=lambda target, daemon: mock.Mock(start=target)))
-        self.patch(q, 'scan', lambda paths, stop=None: map(q.analyze, paths))
+        self.patch(q, 'scan', lambda paths, stop=None: map(self.fine, paths))
         self.db = library.make(self.library)
         self.addCleanup(self.db.close)
         library.add(self.db, 'djmdPlaylist', ID='9', Name='Gigs', ParentID='root', Attribute=1, Seq=1)
@@ -685,6 +686,10 @@ class InTheLibrary(Case):
         for n, i in ((3, '10'), (1, '11'), (2, '12'), (4, '12')):          # not in the order they were added
             library.add(self.db, 'djmdSongPlaylist', ID=f'1-{n}', PlaylistID='1', ContentID=i, TrackNo=n)
         self.api = app.Api()
+
+    def fine(self, path):
+        """The files are too short to judge them."""
+        return dict(q.analyze(path), verdict=q.OK, level=320)
 
     def look(self):
         """-> the tracks and playlists on the screen"""
@@ -699,6 +704,9 @@ class InTheLibrary(Case):
             self.assertLessEqual(set(r['lists']), ids)
         return sorted(r['name'] for r in s['results']), [p['name'] for p in s['playlists']]
 
+    def copy(self, playlist='1'):
+        return self.api.get_ready(playlist, dict(sound=copies.SMALL, player='', into='copy'))
+
     def import_it(self):
         library.add(self.db, 'djmdPlaylist', ID='2', Name='Friday (MP3 320)', ParentID='9', Attribute=0, Seq=2)
         for n, path in enumerate(self.listed()):
@@ -710,10 +718,9 @@ class InTheLibrary(Case):
     def test_from_the_button_to_the_end(self):
         everything = ['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday']
         self.assertEqual(self.look(), everything)
-        self.assertEqual([c['kind'] for c in self.api.copy_choices('1', '')], ['MP3 320'], 'all of it plays everywhere')
-        self.assertEqual(self.api.copy('1', copies.SMALL, ''), '')
-        s = self.api.copying()
-        self.assertEqual((s['state'], s['done'], s['total'], s['lost']), ('done', 2, 2, {}))
+        self.assertEqual(self.copy(), '')
+        s = self.api.getting_ready()
+        self.assertEqual((s['state'], s['done'], s['total']), ('done', 2, 2))
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['b.mp3', 'c.mp3', 'a.mp3', 'c.mp3'], 'the order of rekordbox')
         self.import_it()
         self.assertEqual(self.look(), everything)
@@ -728,44 +735,46 @@ class InTheLibrary(Case):
     def test_a_converted_track_in_a_playlist_of_the_owner(self):
         """Only the track is hidden, and the playlist can still be copied."""
         self.look()
-        self.api.copy('1', copies.SMALL, '')
+        self.copy()
         self.import_it()
         library.add(self.db, 'djmdPlaylist', ID='3', Name='Mine', ParentID='root', Attribute=0, Seq=2)
         for n, i in enumerate(('21', '10', '11')):
             library.add(self.db, 'djmdSongPlaylist', ID=f'3-{n}', PlaylistID='3', ContentID=i, TrackNo=n + 1)
         self.assertEqual(self.look(), (['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday', 'Mine']))
         self.assertEqual([p['tracks'] for p in self.api._playlists][-1], [self.a, self.b])
-        self.assertEqual([c['kind'] for c in self.api.copy_choices('3', '')], ['MP3 320'])
+        self.assertEqual(self.copy('3'), '')
+        self.assertEqual(self.api.getting_ready()['state'], 'done')
 
     def test_a_replaced_track_is_converted_from_the_new_file(self):
         self.look()
         new = self.wav('new.wav')
-        self.api._now_is(self.api._results, self.a, q.analyze(new), True, [('1', 3, '10', True)], 'Replaced')
-        self.api.copy('1', copies.SMALL, '')
+        self.api._now_is(self.api._results, self.a, self.fine(new), True, [('1', 3, '10', True)], 'Replaced')
+        self.copy()
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['b.mp3', 'c.mp3', 'new.mp3', 'c.mp3'])
 
     def test_a_check_that_was_stopped(self):
         self.look()
         del self.api._rows[self.a]
-        for answer in (self.api.copy_choices('1', ''), self.api.copy('1', copies.SMALL, '')):
+        for answer in (self.api.plan('1'), self.copy()):
             self.assertIn('only checked in part', answer)
-        self.assertEqual(self.api.copying(), dict(state='idle'))
+        self.assertEqual(self.api.getting_ready(), dict(state='idle'))
 
     def test_the_size_that_is_offered(self):
         self.look()
-        size, = (c['size'] for c in self.api.copy_choices('1', ''))
-        self.api.copy('1', copies.SMALL, '')
+        size = self.api.plan('1', dict(sound=copies.SMALL))['size']
+        self.copy()
         real = sum(os.path.getsize(os.path.join(self.tmp, p)) for p in set(self.listed()))
         self.assertAlmostEqual(size, real, delta=real * .05)
 
     def test_no_space(self):
         self.look()
         with mock.patch.object(copies.shutil, 'disk_usage', return_value=mock.Mock(free=5)):
-            self.assertEqual(self.api.copy('1', copies.SMALL, '')['free'], 5)
+            self.copy()
+        self.assertIn('not enough space', self.api.getting_ready()['text'])
 
     def test_show_in_folder(self):
         self.look()
-        self.api.copy('1', copies.SMALL, '')
+        self.copy()
         with mock.patch.object(app.subprocess, 'Popen') as opened:
             self.api.show_copy('Friday (MP3 320)')
             self.api.show_copy('..')
