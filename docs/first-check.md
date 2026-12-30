@@ -14,6 +14,12 @@ rekordbox can stay open while you do this. A check only reads your tracks and ch
 
 The app remembers the results. The next time you open it, your library is there right away, and only new and changed tracks get checked. After an update of the app it checks everything once more, because the new version may judge tracks differently.
 
+## How much space a playlist takes
+
+The size of a playlist is next to its name at the top, like "905 tracks, 13.1 GB". For a folder or the whole library, a track that is in several playlists only counts once, like on a USB stick. The bottom left shows the size of the list you see, or of the tracks you ticked. The size of a single track is on the right.
+
+The sizes are counted like in Windows Explorer, so you can compare them with the free space on your stick. They only cover the music files. When you export, rekordbox adds about 0.3 MB per track for waveforms and beat grids. That's about 300 MB for 1000 tracks.
+
 ## Tracks that aren't in rekordbox
 
 Press **Check a folder instead** at the bottom left, or drop a folder on the .exe. Without rekordbox, press **Choose a folder** on the start screen. The app also checks the folders inside. This is handy for new downloads, before you import them. **Back to my rekordbox library** at the bottom left shows the library again.

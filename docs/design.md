@@ -9,7 +9,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 | Part | Job |
 |---|---|
 | Left | **Where you look:** the whole library, a playlist, a folder, the tracks it found better versions for, or **New tracks**, which are your own searches on Soulseek. What you set up once is at the bottom |
-| Top | **What is good enough:** the quality and the player, in one sentence. Then how many tracks need fixing |
+| Top | **What is good enough:** the quality and the player, in one sentence. Then how many tracks there are, how much space they take, and how many need fixing |
 | Middle | **The tracks:** one problem each, and what is happening to it |
 | Right | **One track:** everything about the one you clicked |
 | Bottom | **What you can do** with the ticked tracks, or with the whole list when nothing is ticked. **Download** needs ticks, because nobody wants all versions |
@@ -70,6 +70,7 @@ Everything is set in Bahnschrift, which is part of Windows. It has a narrow cut,
 - **Narrow, bold capitals** (`font-stretch: 75%`) for names of playlists, tabs, buttons and headings.
 - **Normal letters** for tracks and sentences. Names of tracks and files are never in capitals, because the owner has to recognize them.
 - Sizes: 46 for the playlist, 23 for a heading, 16 for tracks and buttons, 15 for text, 13 for the second line. No others.
+- The number of tracks and their size are at 13 next to the name of the playlist. A long name gets cut off, they don't.
 - Long names end in `...` and show all of it under the mouse. In **New tracks** they have two lines, because the end says which version it is.
 
 ## Words

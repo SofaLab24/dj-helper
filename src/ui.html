@@ -78,6 +78,7 @@
   h1 { min-width: 0; font-size: 46px; line-height: 1.2; letter-spacing: -.005em; }     /* lower would cut the hook off a capital Š */
   .title mark { flex: none; padding: 0 9px; margin: 0; font-size: 23px; }
   .title .grey { font-size: 23px; white-space: nowrap; }
+  .title small { flex: none; }
   .want { margin: 4px 24px 14px; color: var(--grey); }
   .want span { position: relative; display: inline-block; color: var(--toner); }
   .want span::after { content: '\25be'; position: absolute; right: 2px; bottom: 2px; font-size: 13px; pointer-events: none; }
@@ -206,7 +207,7 @@
   </aside>
 
   <header>
-    <div class="title"><h1 id="headline" class="cut"></h1><span id="toFix"></span></div>
+    <div class="title"><h1 id="headline" class="cut"></h1><small id="takes"></small><span id="toFix"></span></div>
     <p class="want">A good track is
       <span><select id="below" aria-label="Quality">
         <option value="0">as good as it says</option>
@@ -322,6 +323,16 @@ function remember(name, value) { const save = () => pywebview.api.remember(name,
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function space(bytes) {                          // counted like in Windows Explorer
+  const mb = bytes / 2 ** 20;
+  if (mb >= 1023.5) return `${(mb / 1024).toFixed(1)} GB`;
+  if (!mb || mb >= .95) return `${Math.round(mb)} MB`;
+  return mb >= .05 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+}
+function weigh(tracks) {                         // -> how many files, and their size. One that the library has twice counts once
+  const files = new Map(tracks.map(r => [current(r).toLowerCase(), r.size]));
+  return [files.size, space([...files.values()].reduce((sum, size) => sum + size, 0))];
+}
 const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
 const solid = name => name.replaceAll('-', '\u2011');     // so a name isn't split over two lines
 const lossless = r => r.claims.endsWith(' lossless');
@@ -484,9 +495,9 @@ function numbers() {                             // needed after every change of
 }
 
 function headline() {
-  const { fix, all } = at.counts;
+  const { fix, all } = at.counts, [n, size] = at === fresh ? [] : weigh(inside(at));
   $('headline').textContent = at === whole ? at.full : at.name;
-  $('headline').title = at.full;
+  $('headline').title = at.full; $('takes').textContent = size ? `${plural(n, 'track')}, ${size}` : '';
   $('toFix').replaceChildren(fix ? el('mark', 'caps', `${fix} to fix`) : el('span', 'caps grey', all ? 'Nothing to fix' : ''));
 }
 
@@ -650,7 +661,7 @@ function info() {
   if (!r) return;
   if (r.version) return about(r);
   $('name').textContent = title(r); $('name').title = current(r);
-  $('about').textContent = (r.date ? `Added ${day.format(r.date * 1000)}. ` : '') + (r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}.` : 'Not in a playlist.') : r.folder ? `In ${r.folder}.` : '');
+  $('about').textContent = (r.date ? `Added ${day.format(r.date * 1000)}. ` : '') + (r.size ? `${space(r.size)}. ` : '') + (r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}.` : 'Not in a playlist.') : r.folder ? `In ${r.folder}.` : '');
   wrongs();
   const file = !['MISSING', 'ERROR'].includes(r.verdict);
   $('own').dataset.shows = '';
@@ -715,8 +726,8 @@ function bar() {
     return $('list').classList.toggle('finds', rows.some(v => v.state));
   }
   $('get').hidden = true;
-  const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, n = ready().length;
-  $('size').textContent = picked.size ? `${picked.size} picked` + (away ? `, ${away} not in view` : '') : plural(rows.length, 'track');
+  const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, n = ready().length, [, size] = weigh(list);
+  $('size').textContent = picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`;
   $('swap').hidden = !n; $('swap').textContent = `Replace ${n}`; $('swap').disabled = replacing;
   $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good');
   $('save').hidden = !list.length;
