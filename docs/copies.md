@@ -52,4 +52,4 @@ Press **Make a copy** in the same playlist and choose the same kind. It only con
 
 ## Copies in DJ Helper
 
-DJ Helper doesn't show a copy that you imported as another playlist, and doesn't check its tracks. That also means: if you put a converted track into a playlist of your own, that playlist isn't shown until you take the track out.
+DJ Helper doesn't show a copy that you imported as another playlist, and doesn't check its tracks. If you put a converted track into a playlist of your own, DJ Helper leaves out that track and still shows the playlist. Deleting the copy deletes the file of that track too.

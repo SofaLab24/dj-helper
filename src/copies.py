@@ -371,19 +371,21 @@ class Copies:
         return c and next((p for p in (self._list(c), self._folder(c)) if os.path.exists(p)), None)
 
     def without(self, tracks, playlists):
-        """The library without the copies that were imported. tracks, playlists: from rekordbox.read()"""
+        """The library without the copies that were imported. A playlist of the owner with a converted track in it stays, without
+        that track. tracks, playlists: from rekordbox.read()"""
         copies = self._read()
         if not copies:
             return tracks, playlists
         places = {os.path.normcase(os.path.normpath(self._folder(c))): c for c in copies}
         known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
-        hidden = {i for p, c in known.items() if c for i in tracks[p]}
+        hidden = {p['id'] for p in playlists if any(known[t] and p['name'].startswith(known[t]['folder']) for t in p['tracks'])}
         still = {c['folder'] for c in known.values() if c}
         if any(c['deleted'] and c['folder'] not in still for c in copies):      # rekordbox forgot them, so we can too
             with _one_at_a_time, contextlib.suppress(OSError):
                 self._save([c for c in self._read() if not c['deleted'] or c['folder'] in still])
         return ({p: [i for i in ids if i not in hidden] for p, ids in tracks.items() if not known[p]},
-                [dict(p, holds=[i for i in p['holds'] if i not in hidden]) for p in playlists if p['id'] not in hidden])
+                [dict(p, holds=[i for i in p['holds'] if i not in hidden], tracks=[t for t in p['tracks'] if not known[t]])
+                 for p in playlists if p['id'] not in hidden])
 
     def delete(self, folder):
         """-> None when it isn't there, otherwise the names of the files that stay, by the reason"""

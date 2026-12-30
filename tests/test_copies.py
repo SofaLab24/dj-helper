@@ -731,6 +731,18 @@ class InTheLibrary(Case):
         self.db.execute("DELETE FROM djmdPlaylist WHERE ID = '2'")
         self.assertEqual((self.look(), self.remembered()), (everything, []), 'now nobody has to remember it')
 
+    def test_a_converted_track_in_a_playlist_of_the_owner(self):
+        """Only the track is hidden, and the playlist can still be copied."""
+        self.look()
+        self.api.copy('1', copies.SMALL, '')
+        self.import_it()
+        library.add(self.db, 'djmdPlaylist', ID='3', Name='Mine', ParentID='root', Attribute=0, Seq=2)
+        for n, i in enumerate(('21', '10', '11')):
+            library.add(self.db, 'djmdSongPlaylist', ID=f'3-{n}', PlaylistID='3', ContentID=i, TrackNo=n + 1)
+        self.assertEqual(self.look(), (['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday', 'Mine']))
+        self.assertEqual([p['tracks'] for p in self.api._playlists][-1], [self.a, self.b])
+        self.assertEqual([c['kind'] for c in self.api.copy_choices('3', '')], ['MP3 320'])
+
     def test_a_replaced_track_is_converted_from_the_new_file(self):
         self.look()
         new = self.wav('new.wav')

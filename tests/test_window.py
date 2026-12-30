@@ -388,7 +388,10 @@ COPY_STEPS = '''
   $('halt').click(); await wait(20); said.stopping = [asked_for.includes('stop_copying'), asked_for.includes('stop_finding')];
   make.state = 'stopped'; finding = { state: 'idle' }; await wait(700); said.stopped = [seen('said'), at.name, buttons()];
   make.state = 'working'; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50);
+  make.state = 'done'; await wait(700); said.jump = at.name;
+  go(playlists[1], 'fix'); make.state = 'working'; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50); pick(rows[0]);
   Object.assign(make, { state: 'done', lost: { broken: ['<b>x</b>.flac'], cut: ['y.wav'] } }); answers.copies = COPIES; await wait(700);
+  said.busy = [at.name, picked.size, seen('said')]; go(playlists[2]); $('said').textContent = ''; go(stash);
   said.ready = [at.name, list(), $('takes').textContent, seen('size'), buttons(), stash.button.textContent, $('tabs').hidden, $('search').hidden, $('piles').querySelector('b b')];
   go(whole); said.away = [$('piles').hidden, $('search').hidden, stash.button.hidden]; go(stash); said.again = list()[0];
   const press = n => $('piles').lastChild.querySelectorAll('button')[n].click();
@@ -451,6 +454,10 @@ class Copies(unittest.TestCase):
                                 "These couldn't be converted, so the copy has the original:", '<b>x</b>.flac', 'These stop in the middle, in the original too:', 'y.wav'])
         self.assertEqual(first, ['Friday (MP3 320)', '25 Feb 2026, 12 tracks converted, 100 MB', 'Show in folder', 'Delete'])
         self.assertEqual(second[:2], ['<i>Old</i>', "Isn't finished. Make it again from the playlist, or delete it"])
+
+    def test_it_only_goes_there_by_itself_when_nothing_is_ticked(self):
+        self.assertEqual(self.said['jump'], 'Copies')
+        self.assertEqual(self.said['busy'], ['Friday', 1, 'Friday (MP3 320) is ready. Click Copies on the left'])
 
     def test_going_away_and_back(self):
         self.assertEqual(self.said['away'], [True, False, False])

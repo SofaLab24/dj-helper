@@ -519,7 +519,7 @@ function go(p, v) {                              // to another list, or tab. Tha
   else if (p === batch && at !== batch) { before = tab; tab = 'all'; }
   else if (at === batch && p !== batch) tab = before;
   if (p !== at && !hunting()) old = true;
-  if (p !== stash) told = null;
+  if (at === stash && p !== stash) told = null;
   at = p; picked.clear(); anchor = cur = null; offered = false;
   for (const r of all) r.kept = null;
   for (const p of [whole, batch, fresh, stash, ...playlists]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
@@ -790,13 +790,13 @@ async function copy(list, kind) {
   const problem = await pywebview.api.copy(list.id, kind, player);
   if (problem) return say(typeof problem === 'string' ? problem
     : `Not enough space. The copy needs ${space(problem.need)}, and the drive with your Downloads has ${space(problem.free)} left.`);
-  await keepUp(); stack();
+  await keepUp(list); stack();
 }
 
-async function keepUp() {                         // until it's ready. Then its list says what to do next
+async function keepUp(list) {                    // until it's ready. Then its list says what to do next
   const s = await pywebview.api.copying();
   making = s.state === 'working' ? s : null;
-  if (making) { bar(); return void setTimeout(keepUp, 500); }
+  if (making) { bar(); return void setTimeout(keepUp, 500, list); }
   await stack(); bar();
   if (s.state === 'stopped') return say('Stopped. What was converted is deleted again');
   if (s.state === 'failed') return say(s.text);
@@ -806,7 +806,7 @@ async function keepUp() {                         // until it's ready. Then its 
     s.lost.cut && ['These stop in the middle, in the original too:', ...s.lost.cut],
     s.lost.missing && ["The file of these is gone, so they aren't in the copy:", ...s.lost.missing],
     s.lost.used && ['Another program is using the converted file of these, so it is still the old one. Close it there and make the copy again:', ...s.lost.used]];
-  if (!$('window').hidden) go(stash);
+  if ([list, stash].includes(at) && !picked.size) go(stash); else say(`${s.folder} is ready. Click Copies on the left`);
 }
 
 async function stack() {                         // asks which copies there are
