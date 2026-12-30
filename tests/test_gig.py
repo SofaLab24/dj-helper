@@ -27,8 +27,8 @@ NEW = 'CDJ-3000'
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
 
 
-def goal(sound='320+', player=CDJ, into='copy', size=0):
-    return dict(sound=sound, player=player, into=into, size=size)
+def goal(sound='320+', player=CDJ, into='copy'):
+    return dict(sound=sound, player=player, into=into)
 
 
 class Rules(unittest.TestCase):
@@ -75,7 +75,8 @@ class Rules(unittest.TestCase):
 
     def test_nobody_has_a_better_one(self):
         for name, r, *wanted in (('fake FLAC', self.result('FLAC', q.FAKE, 128), '', 'mp3', 'aiff'),
-                                 ('fake WAV', self.result(verdict=q.FAKE, level=128), '', '', ''),
+                                 ('fake WAV', self.result(verdict=q.FAKE, level=128), '', 'mp3', ''),
+                                 ('fake MP3', self.result('MP3', q.FAKE, 128), '', '', ''),
                                  ('OGG', self.result('OGG'), 'mp3', 'mp3', 'mp3'),
                                  ('gone', self.result(verdict=q.MISSING), '', '', ''),
                                  ('can not be converted', self.result('FLAC', q.FAKE, broken=True), '', '', '')):
@@ -84,14 +85,14 @@ class Rules(unittest.TestCase):
 
 class Goals(unittest.TestCase):
     def test_each_playlist_has_its_own(self):
-        settings = dict(player=CDJ, goal=goal('MP3 320'), goals={'1': goal(player=NEW, size=5)})
-        self.assertEqual(gig.goal(settings, '1'), goal(player=NEW, size=5))
+        settings = dict(player=CDJ, goal=goal('MP3 320'), goals={'1': goal(player=NEW)})
+        self.assertEqual(gig.goal(settings, '1'), goal(player=NEW))
         self.assertEqual(gig.goal(settings, '2'), goal('MP3 320'), 'the last one that was used')
-        self.assertEqual(gig.goal(settings, '1', dict(into='here')), goal(player=NEW, size=5, into='here'))
+        self.assertEqual(gig.goal(settings, '1', dict(into='here')), goal(player=NEW, into='here'))
         self.assertEqual(gig.goal(dict(player=CDJ), '1'), goal())
 
     def test_damaged_settings(self):
-        self.assertEqual(gig.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], size='x', into=None)), goal(player=''))
+        self.assertEqual(gig.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
 
 
 class Finder:
@@ -229,10 +230,6 @@ class Planning(Gig):
         rows = self.api._rows
         self.assertEqual(p['size'], sum(int((rows[f]['seconds'] or 360) * 40000) for f in (self.good, self.song, self.gone, self.fake)))
         self.assertEqual([t['do'] for t in p['tracks']], ['mp3', 'mp3', 'find', 'find'])
-
-    def test_the_stick(self):
-        size = self.api.plan('1', goal())['size']
-        self.assertEqual([self.api.plan('1', goal(size=s))['fits'] for s in (0, size, size - 1)], [True, True, False])
 
     def test_twice_in_the_playlist(self):
         self.change("UPDATE djmdSongPlaylist SET ContentID = '11' WHERE ID = '1-3'")

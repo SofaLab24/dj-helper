@@ -34,9 +34,10 @@ def what(r, goal, said='', none=False):
     doesn't want it. -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
     lossless, no = r['claims'].endswith(' lossless'), players.refused(r, goal['player'], False)
     into = 'mp3' if goal['sound'] == SMALL or not lossless else 'aiff'
-    if none:                                        # it doesn't get any better, but at least it plays
-        return into if no and not r.get('broken') else ''
-    if r['verdict'] in (q.MISSING, q.ERROR) or r['stops']:      # both answers would lead to this too, so nobody has to be asked
+    gone = r['verdict'] in (q.MISSING, q.ERROR)
+    if none:                                        # it doesn't get any better, but at least it plays, and is small when that's wanted
+        return into if (no or lossless and goal['sound'] == SMALL) and not gone and not r.get('broken') else ''
+    if gone or r['stops']:      # both answers would lead to this too, so nobody has to be asked
         return 'find'
     if r['verdict'] == q.CHECK and not said:
         return 'ask'
@@ -49,12 +50,12 @@ def what(r, goal, said='', none=False):
 
 def goal(settings, playlist, changed=None):
     """What this playlist should become: what it had the last time, or the last one of all, with what was changed now."""
-    g = dict(sound=BETTER, player=settings.get('player'), size=0, into=COPY)
+    g = dict(sound=BETTER, player=settings.get('player'), into=COPY)
     goals = settings.get('goals')
     for more in (isinstance(goals, dict) and goals.get(playlist) or settings.get('goal'), changed):
         g.update(more if isinstance(more, dict) else {})
     return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
-                size=g['size'] if isinstance(g['size'], (int, float)) else 0, into=HERE if g['into'] == HERE else COPY)
+                into=HERE if g['into'] == HERE else COPY)
 
 
 def kind(goal):
@@ -64,9 +65,9 @@ def kind(goal):
 
 def plan(tracks, goal, found):
     """tracks: the results of all tracks. found(path): the result for a better version that is there already, or None.
-    -> tracks: path and what happens to each of them, size: bytes of the whole playlist afterwards, fits: whether that fits on the
-    stick, seconds: about how long it takes. A better version that isn't there yet counts as an MP3 320, or as a 16-bit AIFF when
-    lossless ones are looked for first. That's rather too large, but nobody wants to find out while exporting."""
+    -> tracks: path and what happens to each of them, size: bytes of the whole playlist afterwards, seconds: about how long it takes.
+    A better version that isn't there yet counts as an MP3 320, or as a 16-bit AIFF when lossless ones are looked for first. That's
+    rather too large, but nobody wants to find out while exporting to the stick."""
     rows, size, searches, work = [], 0, 0, 0
     for r in {os.path.normcase(r['path']): r for r in tracks}.values():     # one that is in it twice counts once
         do = what(r, goal)
@@ -81,7 +82,7 @@ def plan(tracks, goal, found):
         size += copies.will_take(r, do == 'mp3') if do in ENDINGS else r['size']
         work += r['seconds'] * WORK.get(do, 0)
     seconds = searches * soulseek.SEARCH_GAP + (LOGIN if searches else 0) + work / max(1, q.WORKERS / 2)
-    return dict(tracks=rows, size=size, fits=not goal['size'] or size <= goal['size'], seconds=round(seconds))
+    return dict(tracks=rows, size=size, seconds=round(seconds))
 
 
 # ---------------------------------------------------------------- what it remembers
@@ -185,12 +186,13 @@ class Run:
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
 
     def _finished(self, t):
-        return t.state == 'ready' or bool(self._making and self._do(t)[0]['path'] in self._making.ready)
+        making = self._making                       # work() may end it right now
+        return t.state == 'ready' or bool(making and self._do(t)[0]['path'] in making.ready)
 
     def stop(self):
         self._stop.set()
-        if self._making:
-            self._making.stop()
+        if making := self._making:
+            making.stop()
         with self._lock:
             if self.state == 'almost':
                 self.state = 'stopped'

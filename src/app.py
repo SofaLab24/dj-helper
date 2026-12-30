@@ -428,7 +428,7 @@ class Api:
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
-    # a playlist that gets ready for a gig. gig.py decides everything. goal: a dict with sound, player, size (of the stick) and into
+    # a playlist that gets ready for a gig. gig.py decides everything. goal: a dict with sound, player and into
 
     def _memory(self):
         import gig
@@ -451,7 +451,7 @@ class Api:
 
     def plan(self, playlist, goal=None):
         """What would happen. goal: what was changed in it, the rest is what this playlist had the last time. Reads no music files, so
-        it can be asked at every click. -> goal, tracks, size, fits and seconds, like in gig.plan(). Or why there is none, as text"""
+        it can be asked at every click. -> goal, tracks, size and seconds, like in gig.plan(). Or why there is none, as text"""
         import gig
         try:
             _, tracks = self._whole(playlist)
