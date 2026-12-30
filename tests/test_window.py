@@ -29,7 +29,7 @@ def data(x):
 def run(answers, steps):
     """Opens the page with these answers from the app. -> what the steps put into "said"."""
     script = f'''<script>
-      const answers = {data(answers)}, calls = [], remembered = [], played = [], drawn = [], asked_for = [];
+      const answers = {data(dict(copies=[], **answers))}, calls = [], remembered = [], played = [], drawn = [], asked_for = [];
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
         asked_for.push(name);
         if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args); else if (name === 'play') played.push(...args); else if (name === 'spectrogram') drawn.push(...args);
@@ -363,6 +363,108 @@ class NewTracks(unittest.TestCase):
 
     def test_another_quality_is_passed_on(self):
         self.assertEqual(self.said['enough'], [192, ''])
+
+
+# "make" is what the app says about the copy that is being made
+COPY_STEPS = '''
+  const said = {}, wait = ms => new Promise(done => setTimeout(done, ms)), make = answers.copying;
+  const seen = id => $(id).hidden ? '' : $(id).textContent;
+  const buttons = () => ['swap', 'better', 'save', 'copy', 'halt'].map(seen).filter(Boolean).join(', ');
+  const kinds = () => [...$('kinds').children].map(b => b.textContent);
+  const list = () => [...$('piles').children].map(e => [...e.querySelectorAll('h2, p, .name, small, button')].map(e => e.textContent));
+  const key = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  said.where = [whole, ...playlists].map(p => { go(p, 'all'); return !$('copy').hidden; });
+  go(playlists[1], 'fix'); said.start = [buttons(), stash.button.hidden];
+  pick(rows[0]); $('copy').click(); await wait(20);
+  said.kinds = [seen('size'), seen('news'), kinds(), buttons(), $('kinds').hidden, document.activeElement.textContent, asks.at(-1)];
+  key('Escape'); said.back = [$('kinds').hidden, buttons(), document.activeElement.id, picked.size];
+  answers.copy_choices = 'Not checked'; $('copy').click(); await wait(20); said.not = [seen('said'), $('kinds').hidden];
+  answers.copy_choices = CHOICES; $('copy').click(); await wait(20); go(playlists[2], 'all'); said.left = $('kinds').hidden; go(playlists[1], 'all');
+  $('player').value = 'CDJ-2000'; $('player').onchange(); $('copy').click(); await wait(20); $('player').value = ''; $('player').onchange(); said.other = $('kinds').hidden;
+  answers.copy = { need: 3 * 2 ** 30, free: 2 ** 30 }; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(20); said.full = [seen('said'), buttons()];
+  $('said').textContent = ''; answers.copy = ''; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50);
+  said.converting = [asks.at(-1), seen('news'), buttons(), stash.button.hidden];
+  finding = { state: 'working', better: true, total: 2, done: 1, found: 1, tracks: [] }; bar(); said.both = [seen('news'), buttons()];
+  $('halt').click(); await wait(20); said.stopping = [asked_for.includes('stop_copying'), asked_for.includes('stop_finding')];
+  make.state = 'stopped'; finding = { state: 'idle' }; await wait(700); said.stopped = [seen('said'), at.name, buttons()];
+  make.state = 'working'; $('copy').click(); await wait(20); $('kinds').firstChild.click(); await wait(50);
+  Object.assign(make, { state: 'done', lost: { broken: ['<b>x</b>.flac'], cut: ['y.wav'] } }); answers.copies = COPIES; await wait(700);
+  said.ready = [at.name, list(), $('takes').textContent, seen('size'), buttons(), stash.button.textContent, $('tabs').hidden, $('search').hidden, $('piles').querySelector('b b')];
+  go(whole); said.away = [$('piles').hidden, $('search').hidden, stash.button.hidden]; go(stash); said.again = list()[0];
+  const press = n => $('piles').lastChild.querySelectorAll('button')[n].click();
+  press(0); said.show = asks.at(-1);
+  answers.delete_copy = { original: ['a.mp3'], used: ['b.mp3'] }; press(1); await wait(50); said.partly = list()[0];
+  answers.delete_copy = {}; answers.copies = []; press(1); await wait(50); said.deleted = [asks.at(-1), list(), stash.button.hidden, at.name + $('takes').textContent + seen('size')];
+  await follow(); said.stays = list()[0].length; go(whole); go(stash); said.gone = list();
+  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
+'''
+
+
+class Copies(unittest.TestCase):
+    """The button at the bottom, and what is behind "Copies"."""
+    @classmethod
+    def setUpClass(cls):
+        rows = [track('A.flac', app.q.FAKE, 'FLAC lossless', 160, FLAC, '2', 10 * MB), track('B.mp3', lists='23'), track('C.wav', app.q.MISSING, '', 0, lists='3'),
+                track('D.wav', claims='WAV lossless', lists='4', problems=[]), track('E.mp3', problems=ODD, lists='5')]
+        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h))
+                 for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Only MP3', '3'), ('4', 'WAV', '4'), ('5', 'Odd', '5'))]
+        choices = [dict(kind='MP3 320', size=264 * MB), dict(kind='CDJ-2000', size=1115 * MB)]
+        copies = [dict(folder='Friday (MP3 320)', when=1772000000, tracks=12, size=100 * MB, state=''), dict(folder='<i>Old</i>', when=5, tracks=1, size=20 * MB, state='unfinished')]
+        answers = dict(
+            settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''), copy_choices=choices,
+            copying=dict(state='working', folder='Friday (MP3 320)', file=r'D:\DJ Helper\Friday (MP3 320).m3u8', done=3, total=12, text='', lost={}),
+            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
+            finding=dict(state='idle', better=True, new=[], text='', total=0, done=0, found=0, folder='D:/', tracks=[]))
+        steps = COPY_STEPS.replace('CHOICES', data(choices)).replace('COPIES', data(copies))
+        cls.said = run(answers, f'''
+          const asks = [], api = window.pywebview.api;
+          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (/cop/.test(name) && args.length) asks.push([name, ...args]); return api[name](...args); }} }});
+          setTimeout(async () => {{ {steps} }}, 300);''')
+
+    def test_the_button_is_only_there_for_a_playlist_that_has_something_to_convert(self):
+        self.assertEqual(self.said['where'], [False, False, True, False, True, True])
+        self.assertEqual(self.said['start'], ['Find better versions, Save list, Make a copy', True])
+
+    def test_the_kinds_are_in_the_same_bar(self):
+        self.assertEqual(self.said['kinds'], ['A copy of all 2 tracks for one export, not only the ticked ones', 'Your own tracks stay as they are',
+                                              ['Small, as MP3 320: 264 MB', 'For the CDJ-2000: 1.1 GB', 'Back'], '', False, 'Small, as MP3 320: 264 MB', ['copy_choices', '2', '']])
+
+    def test_the_way_back(self):
+        self.assertEqual(self.said['back'], [True, 'Find better versions, Save list, Make a copy', 'copy', 1])
+        self.assertEqual((self.said['left'], self.said['other']), (True, True), 'another playlist or player')
+
+    def test_why_it_does_not_start(self):
+        self.assertEqual(self.said['not'], ['Not checked', True])
+        self.assertEqual(self.said['full'], ['Not enough space. The copy needs 3.0 GB, and the drive with your Downloads has 1.0 GB left.', 'Find better versions, Save list, Make a copy'])
+
+    def test_progress_and_stop(self):
+        self.assertEqual(self.said['converting'], [['copy', '2', 'MP3 320', ''], 'Converting 3 of 12', 'Find better versions, Save list, Stop', True])
+        self.assertEqual(self.said['both'], ['Converting 3 of 12', 'Save list, Stop'])
+        self.assertEqual(self.said['stopping'], [True, False], 'the search on Soulseek goes on')
+        self.assertEqual(self.said['stopped'], ['Stopped. What was converted is deleted again', 'Friday', 'Find better versions, Save list, Make a copy'])
+
+    def test_what_to_do_when_it_is_ready(self):
+        name, (lead, first, second), *rest = self.said['ready']
+        self.assertEqual((name, rest), ('Copies', ['2 copies, 120 MB', '2 copies, 120 MB', '', 'Copies120 MB', True, True, None]))
+        self.assertEqual(lead, ['Friday (MP3 320) is ready', 'In rekordbox, choose File > Import > Import Playlist and open this file:', r'D:\DJ Helper\Friday (MP3 320).m3u8',
+                                'Then export the playlist to your USB stick as usual. After that, press Delete here.',
+                                "These couldn't be converted, so the copy has the original:", '<b>x</b>.flac', 'These stop in the middle, in the original too:', 'y.wav'])
+        self.assertEqual(first, ['Friday (MP3 320)', '25 Feb 2026, 12 tracks converted, 100 MB', 'Show in folder', 'Delete'])
+        self.assertEqual(second[:2], ['<i>Old</i>', "Isn't finished. Make it again from the playlist, or delete it"])
+
+    def test_going_away_and_back(self):
+        self.assertEqual(self.said['away'], [True, False, False])
+        self.assertIn('To use a copy', self.said['again'][0])
+        self.assertEqual(self.said['show'], ['show_copy', '<i>Old</i>'])
+
+    def test_deleting(self):
+        self.assertEqual([self.said['partly'][i] for i in (0, 2, 4)], ['<i>Old</i> is only partly deleted', 'a.mp3', 'b.mp3'])
+        call, (lead, *others), hidden, name = self.said['deleted']
+        self.assertEqual((call, others, hidden, name), (['delete_copy', '<i>Old</i>'], [], True, 'Copies'))
+        self.assertEqual((lead[0], len(lead), self.said['stays']), ('<i>Old</i> is deleted', 5, 5), 'and it stays there')
+        self.assertIn('Delete the playlist <i>Old</i>', lead[2])
+        self.assertIn('Display All Missing Files', lead[4])
+        self.assertEqual(self.said['gone'], [['There are no copies.']])
 
 
 class Opening(unittest.TestCase):

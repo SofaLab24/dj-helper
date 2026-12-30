@@ -64,10 +64,10 @@
   #lists p { padding: 5px 16px; color: var(--grey); overflow-wrap: anywhere; }
   .list { display: flex; width: 100%; gap: 12px; padding: 5px 16px; line-height: 1.35; text-align: left; color: var(--grey); }
   .list span { flex: 1; }
-  .list.bad, #batch, #fresh { color: var(--toner); }
+  .list.bad, #batch, #fresh, #stash { color: var(--toner); }
   .list.folder { font-weight: 700; }
   .list:hover { background: var(--hover); }
-  .list.list[aria-current=true], #batch[aria-current=true], #fresh[aria-current=true] { background: var(--toner); color: var(--paper); }
+  .list.list[aria-current=true], #batch[aria-current=true], #fresh[aria-current=true], #stash[aria-current=true] { background: var(--toner); color: var(--paper); }
   .list:focus-visible { outline-offset: -2px; }
   .list[aria-current=true]:focus-visible { outline-color: var(--paper); outline-offset: -4px; }
   .foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line); }
@@ -111,6 +111,12 @@
   .shelf .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }     /* the end says which version it is */
   .lead { padding: 14px 24px 11px; border-bottom: 1px solid var(--line); }
   .row + .lead { margin-top: 18px; }
+  .lead:focus { outline: 0; }
+  #piles .lead p { user-select: text; overflow-wrap: anywhere; }
+  #piles .lead p:not(:has(b)) { margin-top: 9px; }
+  #piles .lead b { font-weight: 600; color: var(--toner); }
+  .pile { display: flex; align-items: center; gap: 14px; padding: 9px 24px; border-bottom: 1px solid var(--line); }
+  .pile div:first-child { flex: 1; min-width: 0; }
   .lead h2 { font-size: 23px; line-height: 1.2; font-stretch: 75%; font-weight: 700; }
   .lead p { margin-top: 3px; color: var(--grey); }
   #more { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: -1px; padding: 9px 24px; background: var(--paper); border-block: 1px solid var(--line); }
@@ -231,6 +237,7 @@
       <button class="sort" data-sort="problem">Problem</button>
       <span class="better">Better version</span>
     </div>
+    <div id="piles" hidden></div>
     <div id="rows" role="listbox" aria-multiselectable="true" aria-label="Tracks" tabindex="0"></div>
     <p id="empty" class="empty"></p>
     <div id="more"><span id="typed" class="cut"></span><button class="btn" data-do="look">Look on Soulseek</button></div>
@@ -242,6 +249,8 @@
     <button id="get" class="btn main" data-do="get"></button>
     <button id="better" class="btn" data-do="better">Find better versions</button>
     <button id="save" class="btn" data-do="export">Save list</button>
+    <button id="copy" class="btn" data-do="copy">Make a copy</button>
+    <span id="kinds" class="two"></span>
     <button id="halt" class="btn" data-do="halt">Stop</button>
   </footer>
 
@@ -294,9 +303,12 @@ const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
 let all = [], timer = 0, folder = '', library = {};
 let whole = {}, batch = { name: 'Better versions', full: 'Better versions' }, playlists = [];
 let fresh = { name: 'New tracks', full: 'New tracks', counts: { fix: 0, unsure: 0, good: 0, all: 0 } };     // the searches by hand
+let stash = { name: 'Copies', full: 'Copies', counts: fresh.counts };     // the copies of playlists for an export
+let copies = [], making = null, told = null;     // those, how far the next one is, and what to do after the last one
+let offered = false;                             // whether the bar shows the kinds of copies
 let versions = new Map(), shelves = '';          // what those found, and what is on the screen of it
 let folded = new Set();                          // searches that only show what was downloaded, since the next one
-let at = whole;                                  // the playlist, or one of these three, that is shown
+let at = whole;                                  // the playlist, or one of these four, that is shown
 let tab = 'fix', before = 'fix';                 // before: the tab to go back to after "Better versions"
 let sort = 'problem', dir = 1;
 let below = 0, players = [], player = '';        // what is good enough. 0: as good as it says, '': on every player
@@ -421,7 +433,7 @@ function story(r) {                              // the same for the right side,
 // ---------------------------------------------- the check
 
 function begin() {
-  all = []; at = whole; cur = null; $('said').textContent = ''; clearTimeout(timer);
+  all = []; at = whole; cur = null; offered = false; $('said').textContent = ''; clearTimeout(timer);
   $('count').textContent = 'Looking for tracks'; $('soFar').textContent = '\u00a0'; $('fill').style.width = 0;
   screen('scanning'); poll();
 }
@@ -455,7 +467,7 @@ function finish(s) {
   playlists = s.playlists; $('search').value = '';
   sidebar(); attach(); numbers();
   tab = ['fix', 'unsure'].find(v => whole.counts[v]) || 'good';
-  screen('window'); go(whole);
+  screen('window'); go(whole); stack();
   if (s.error) say(`The check ended early: ${s.error}`);
 }
 
@@ -466,7 +478,7 @@ function sidebar() {
   const holders = {};                            // which playlist and folders a track is in, each of them once
   for (const p of playlists) for (const i of p.holds) (holders[i] ??= []).push(p);
   for (const r of all) r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i]))];
-  $('lists').replaceChildren(...[whole, batch, fresh, ...playlists].map(p => {
+  $('lists').replaceChildren(...[whole, batch, fresh, stash, ...playlists].map(p => {
     const b = el('button', 'list' + (p.folder ? ' folder' : ''));
     b.append(el('span', 'cut', p.name), el('b'));
     b.style.paddingLeft = 16 + 16 * (p.depth || 0) + 'px';
@@ -475,6 +487,7 @@ function sidebar() {
     return b;
   }));
   batch.button.id = 'batch'; fresh.button.id = 'fresh'; fresh.button.title = 'What you looked for on Soulseek';
+  stash.button.id = 'stash'; stash.button.hidden = true; stash.button.title = 'Playlists that you copied for an export';
   $('lists').scrollTop = 0;
 }
 
@@ -495,9 +508,9 @@ function numbers() {                             // needed after every change of
 }
 
 function headline() {
-  const { fix, all } = at.counts, [n, size] = at === fresh ? [] : weigh(inside(at));
+  const { fix, all } = at.counts, [n, size] = at === fresh || at === stash ? [] : weigh(inside(at));
   $('headline').textContent = at === whole ? at.full : at.name;
-  $('headline').title = at.full; $('takes').textContent = size ? `${plural(n, 'track')}, ${size}` : '';
+  $('headline').title = at.full; $('takes').textContent = at === stash ? heap() : size ? `${plural(n, 'track')}, ${size}` : '';
   $('toFix').replaceChildren(fix ? el('mark', 'caps', `${fix} to fix`) : el('span', 'caps grey', all ? 'Nothing to fix' : ''));
 }
 
@@ -506,9 +519,10 @@ function go(p, v) {                              // to another list, or tab. Tha
   else if (p === batch && at !== batch) { before = tab; tab = 'all'; }
   else if (at === batch && p !== batch) tab = before;
   if (p !== at && !hunting()) old = true;
-  at = p; picked.clear(); anchor = cur = null;
+  if (p !== stash) told = null;
+  at = p; picked.clear(); anchor = cur = null; offered = false;
   for (const r of all) r.kept = null;
-  for (const p of [whole, batch, fresh, ...playlists]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
+  for (const p of [whole, batch, fresh, stash, ...playlists]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
   headline(); render(); info();
 }
 
@@ -543,11 +557,12 @@ function ordered(tracks) {
 
 function render() {                              // another list. While it is the same one, paint() changes single rows
   const typed = $('search').value.trim();
-  $('more').hidden = !typed || folder !== LIBRARY;
+  $('more').hidden = !typed || folder !== LIBRARY || at === stash;
   $('typed').textContent = `Get "${typed}" as a new track`; $('typed').title = typed;
-  $('tabs').hidden = at === fresh; $('list').classList.toggle('shelf', at === fresh);
-  $('none').textContent = at === fresh ? 'Click a version to see more about it.' : 'Click a track to see what is wrong with it.';
+  $('tabs').hidden = at === fresh || at === stash; $('search').hidden = at === stash; $('piles').hidden = at !== stash; $('list').classList.toggle('shelf', at === fresh);
+  $('none').textContent = at === fresh ? 'Click a version to see more about it.' : at === stash ? 'Deleting a copy never touches your own tracks.' : 'Click a track to see what is wrong with it.';
   if (at === fresh) return shelve(true);
+  if (at === stash) return pile();
   const hits = found();
   rows = ordered(hits.filter(r => fits(r, tab)));
   $('head').hidden = $('rows').hidden = !rows.length; $('empty').hidden = !!rows.length;
@@ -716,13 +731,17 @@ const chosen = () => picked.size ? ordered([...picked]) : rows;
 const ready = () => chosen().filter(r => r.hunt?.offer === 'replace');
 
 function bar() {
-  $('news').textContent = news(); $('news').hidden = !!$('said').textContent;
-  $('halt').hidden = !busy();
+  $('news').textContent = offered ? 'Your own tracks stay as they are' : news(); $('news').hidden = !!$('said').textContent;
+  $('halt').hidden = offered || !busy() && !making; $('kinds').hidden = !offered;
+  if (offered || at === stash) {
+    $('size').textContent = !offered ? heap() : `A copy of all ${plural(at.counts.all, 'track')} for one export` + (picked.size ? ', not only the ticked ones' : '');
+    return ['swap', 'get', 'better', 'save', 'copy'].forEach(id => $(id).hidden = true);
+  }
   if (at === fresh) {
     const n = wanted().length;
     $('size').textContent = picked.size ? `${picked.size} picked` : rows.length ? 'Tick the versions you want' : '';
     $('get').hidden = !n; $('get').textContent = `Download ${n}`;
-    $('swap').hidden = $('better').hidden = $('save').hidden = true;
+    $('swap').hidden = $('better').hidden = $('save').hidden = $('copy').hidden = true;
     return $('list').classList.toggle('finds', rows.some(v => v.state));
   }
   $('get').hidden = true;
@@ -730,11 +749,13 @@ function bar() {
   $('size').textContent = picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`;
   $('swap').hidden = !n; $('swap').textContent = `Replace ${n}`; $('swap').disabled = replacing;
   $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good');
-  $('save').hidden = !list.length;
+  $('save').hidden = !list.length || making && n > 0 && !$('better').hidden;       // three buttons at most
+  $('copy').hidden = !!making || n > 0 || !at.id || at.folder || !inside(at).some(converts);      // first the better versions, then a copy
   $('list').classList.toggle('finds', rows.some(r => r.hunt && progress(r)));
 }
 
 function news() {                                // what Soulseek is doing. New tracks only where nothing is said about better versions
+  if (making) return `Converting ${making.done} of ${making.total}`;
   const s = finding, all = [...versions.values()], n = all.filter(v => v.state === 'found').length;
   const left = all.filter(v => v.active).length, looks = (s.new || []).some(s => ['waiting', 'looking'].includes(s.state));
   const mine = at === fresh ? left || looks || !hunting() : !s.total || old && !hunting();
@@ -744,6 +765,92 @@ function news() {                                // what Soulseek is doing. New 
   if (mine) return left ? `${left} to go, ${n} downloaded` : looks ? 'Searching' : s.state === 'stopped' ? 'Stopped' : n ? `${n} downloaded` : '';
   if (hunting()) return `${s.done} of ${s.total} done, ${s.found} found`;
   return s.done < s.total ? `Stopped, ${s.found} found` : `${s.found} of ${s.total} found`;
+}
+
+// ---------------------------------------------- a copy of a playlist for one export
+
+const converts = r => !['MISSING', 'ERROR'].includes(r.verdict) && (lossless(r) || refusals(r).length > 0);     // wanted() in copies.py goes by the same rules
+const heap = () => copies.length ? `${copies.length === 1 ? '1 copy' : `${copies.length} copies`}, ${space(copies.reduce((sum, c) => sum + c.size, 0))}` : '';
+
+async function kinds() {                         // what kinds of copies there are, in the bar
+  const list = at, found = await pywebview.api.copy_choices(at.id, player);
+  if (at !== list) return;
+  if (typeof found === 'string') return say(found);
+  $('said').textContent = '';
+  $('kinds').replaceChildren(...found.map(({ kind, size }) => {
+    const name = kind === 'MP3 320' ? 'Small, as MP3 320' : `For ${players.includes(kind) ? 'the ' : ''}${kind}`;
+    return btn(`${name}: ${space(size)}`, () => copy(list, kind));
+  }), btn('Back', back));
+  offered = true; bar(); $('kinds').firstChild.focus();
+}
+function back() { offered = false; bar(); $('copy').focus(); }
+
+async function copy(list, kind) {
+  offered = false; bar();
+  const problem = await pywebview.api.copy(list.id, kind, player);
+  if (problem) return say(typeof problem === 'string' ? problem
+    : `Not enough space. The copy needs ${space(problem.need)}, and the drive with your Downloads has ${space(problem.free)} left.`);
+  await keepUp(); stack();
+}
+
+async function keepUp() {                         // until it's ready. Then its list says what to do next
+  const s = await pywebview.api.copying();
+  making = s.state === 'working' ? s : null;
+  if (making) { bar(); return void setTimeout(keepUp, 500); }
+  await stack(); bar();
+  if (s.state === 'stopped') return say('Stopped. What was converted is deleted again');
+  if (s.state === 'failed') return say(s.text);
+  told = [`${s.folder} is ready`, ['In rekordbox, choose File > Import > Import Playlist and open this file:', s.file],
+    ['Then export the playlist to your USB stick as usual. After that, press Delete here.'],
+    s.lost.broken && ["These couldn't be converted, so the copy has the original:", ...s.lost.broken],
+    s.lost.cut && ['These stop in the middle, in the original too:', ...s.lost.cut],
+    s.lost.missing && ["The file of these is gone, so they aren't in the copy:", ...s.lost.missing],
+    s.lost.used && ['Another program is using the converted file of these, so it is still the old one. Close it there and make the copy again:', ...s.lost.used]];
+  if (!$('window').hidden) go(stash);
+}
+
+async function stack() {                         // asks which copies there are
+  copies = await pywebview.api.copies();
+  const { button } = stash;
+  button.hidden = !copies.length; button.lastChild.textContent = copies.some(c => c.size) ? space(copies.reduce((sum, c) => sum + c.size, 0)) : '';
+  empty();
+  if (at === stash) { headline(); render(); }
+}
+
+function pile() {                                // what to do next, and one row for each copy
+  rows = []; $('head').hidden = $('rows').hidden = $('empty').hidden = true;
+  const [title, ...parts] = told || ['', [copies.length ? 'To use a copy, choose File > Import > Import Playlist in rekordbox. Show in folder shows the file to open.' : 'There are no copies.']];
+  const lead = el('div', 'lead');
+  lead.tabIndex = -1;
+  if (title) lead.append(el('h2', '', title));
+  for (const [text, ...names] of parts.filter(Boolean)) {
+    lead.append(el('p', '', text), ...names.map(name => { const p = el('p'); p.append(el('b', '', name)); return p; }));
+  }
+  $('piles').replaceChildren(lead, ...copies.map(c => {
+    const box = el('div', 'pile'), what = el('div'), name = el('div', 'name', c.folder), act = el('div', 'two');
+    name.title = c.folder;
+    what.append(name, el('small', '', c.state === 'working' ? 'Being made'
+      : c.state ? "Isn't finished. Make it again from the playlist, or delete it" : `${day.format(c.when * 1000)}, ${plural(c.tracks, 'track')} converted, ${space(c.size)}`));
+    if (c.state !== 'working') act.append(btn('Show in folder', () => pywebview.api.show_copy(c.folder)), btn('Delete', e => discard(c, e.target)));
+    box.append(what, act);
+    return box;
+  }));
+  $('list').scrollTop = 0; bar();
+}
+
+async function discard(c, button) {
+  button.disabled = true;
+  const stay = await pywebview.api.delete_copy(c.folder);
+  if (typeof stay === 'string') say(stay);
+  else if (stay) told = Object.keys(stay).length ? [`${c.folder} is only partly deleted`,
+    stay.original && ["These stay, because the original is gone or its drive isn't plugged in:", ...stay.original],
+    stay.used && ['Another program is using these. Close them there and press Delete again:', ...stay.used],
+    stay.odd && ["These stay, because they don't look like files from DJ Helper:", ...stay.odd]]
+    : [`${c.folder} is deleted`, ['If you imported it, clean up in rekordbox:'],
+      [`1. Delete the playlist ${c.folder}. Don't remove its tracks from the collection there, because your own tracks are in it too.`],
+      ["2. Plug in your other drives. Their tracks count as missing while they aren't there."],
+      ["3. Choose File > Display All Missing Files and delete what's listed there."]];
+  if (at === stash) { await stack(); $('piles').firstChild.focus(); } else { told = null; stack(); }
 }
 
 // ---------------------------------------------- new tracks: the versions that people have
@@ -883,6 +990,8 @@ async function follow() {
   if (busy()) follow.t = setTimeout(follow, 1000);
 }
 
+function empty() { $('lists').hidden = !playlists.length && [batch, fresh, stash].every(p => p.button.hidden); }
+
 function attach() {                              // gives each track what the search says about it
   const news = new Map((finding.tracks || []).map(t => [t.path, t]));
   let other = false;
@@ -894,7 +1003,7 @@ function attach() {                              // gives each track what the se
   const { button } = batch;
   button.hidden = !all.some(r => r.hunt); button.lastChild.textContent = `${finding.found || 0} found`;
   stock();
-  $('lists').hidden = !playlists.length && button.hidden && fresh.button.hidden;
+  empty();
   if (other) numbers();
   if (other && at === batch) render(); else bar();
   offer();
@@ -1001,9 +1110,13 @@ const actions = {
   },
   halt: async () => {
     $('halt').disabled = true; $('halt').textContent = 'Stopping';
-    await pywebview.api.stop_finding(); await follow();
+    if (making) {                                // the bar says what it stops
+      await pywebview.api.stop_copying();
+      while (making) await new Promise(done => setTimeout(done, 100));
+    } else { await pywebview.api.stop_finding(); await follow(); }
     $('halt').disabled = false; $('halt').textContent = 'Stop';
   },
+  copy: kinds,
   replace: async () => {
     const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
     if (stop && !n) return;
@@ -1032,7 +1145,7 @@ document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
 });
 function enough() {                              // something else is good enough now
   for (const r of all) { r.now = judge(r); r.kept = null; paint(r); }
-  picked.clear(); numbers(); render();
+  picked.clear(); offered = false; numbers(); render();
   if (finding.new?.length) pywebview.api.good_enough(below, player).then(follow);
   if (cur && !cur.version) { wrongs(); if (cur.image) drawing(cur); }
 }
@@ -1047,7 +1160,7 @@ addEventListener('keydown', e => {
   if ($('window').hidden || $('login').open) return;
   const t = e.target, typing = t.matches('input'), by = { ArrowDown: 1, ArrowUp: -1 }[e.key], first = $('find').value.trim() && lookup()[0];
   const shown = [...$('lists').querySelectorAll('.list:not([hidden])')];
-  const act = e.ctrlKey ? (e.code === 'KeyF' ? () => $('search').select() : e.code === 'KeyA' && !typing ? () => pickAll(true) : null)
+  const act = e.key === 'Escape' && offered ? back : e.ctrlKey ? (e.code === 'KeyF' ? () => $('search').select() : e.code === 'KeyA' && !typing ? () => pickAll(true) : null)
     : e.key === 'Escape' && $('info').classList.contains('open') ? $('close').onclick
     : t === $('find') ? (e.key === 'Enter' && first ? () => go(first) : by > 0 ? () => (at.button.hidden ? shown[0] : at.button).focus() : null)
     : by && $('lists').contains(t) ? () => shown[shown.indexOf(t) + by]?.focus()

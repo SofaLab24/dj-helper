@@ -1,0 +1,575 @@
+"""Makes a copy of a playlist for one export, smaller or for an older player, and throws it away again.
+
+This is the only code that deletes finished music files, and only those that it converted itself: listed in its memory of that copy,
+directly in the folder of that copy, and only while the original is there. See Copies._remove. Originals are only ever read.
+"""
+import contextlib
+import ctypes
+import errno
+import json
+import multiprocessing
+import os
+import re
+import shutil
+import struct
+import threading
+import time
+import zlib
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
+from ctypes import wintypes
+
+import av
+import mutagen
+from mutagen import id3
+from mutagen.aiff import AIFF
+from mutagen.mp3 import MP3
+
+import players
+import realquality as q
+
+SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
+NOWHERE = 'OGG', 'Opus', 'WMA', 'This file type'    # what no player plays, as players.py calls it
+CUT = 3                     # seconds that have to be missing before a track counts as cut off
+SPARE = 20 * 2 ** 20        # bytes that stay free on the disk
+WRONG = 'TLEN', 'MLLT', 'TSIZ', 'TFLT', 'TSSE', 'ASPI', 'SEEK', 'AENC'      # tags about the old file, not about the track
+TAGS = dict(title=id3.TIT2, artist=id3.TPE1, album=id3.TALB, album_artist=id3.TPE2, genre=id3.TCON, track=id3.TRCK, disc=id3.TPOS,
+            label=id3.TPUB, publisher=id3.TPUB, organization=id3.TPUB, initialkey=id3.TKEY, key=id3.TKEY, bpm=id3.TBPM)
+
+_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel.CreateMutexW.restype = _kernel.GetCurrentProcess.restype = wintypes.HANDLE
+_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+
+
+class Problem(Exception):
+    """Why a copy can't be made, for the screen."""
+
+
+class NoSpace(Exception):
+    def __init__(self, need, free):
+        self.need, self.free = need, free
+
+
+# ---------------------------------------------------------------- one track, in a process of its own
+
+_stop = None
+
+
+def _begin(stop):
+    global _stop
+    _stop = stop
+    _kernel.SetPriorityClass(_kernel.GetCurrentProcess(), 0x4000)       # below normal, so DJ software comes first
+
+
+def _missing(path, bytes_per_second):
+    """How many seconds a WAV or AIFF is shorter than it says at its start. FFmpeg doesn't tell for WAV."""
+    with open(path, 'rb') as f:
+        head = f.read(8)
+    if head[:4] not in (b'RIFF', b'FORM') or len(head) < 8 or not bytes_per_second:
+        return 0
+    says = struct.unpack('<I' if head[:4] == b'RIFF' else '>I', head[4:])[0]
+    return 0 if says >= 0x7fffff00 else (says + 8 - os.path.getsize(path)) / bytes_per_second      # as large as possible: it wasn't known
+
+
+def _about(path, container):
+    """-> kind, ending, rate, bits (0 when it isn't lossless), and whether a WAV was saved oddly"""
+    cc = container.streams.audio[0].codec_context
+    return q._facts(path, container.format.name, cc, cc.name.replace('float', ''))
+
+
+def _rate(rate):
+    """44.1 or 48 kHz, whichever fits better."""
+    return rate if rate in (44100, 48000) else 48000 if rate % 8000 == 0 else 44100
+
+
+def _sound(source, target, small):
+    """-> how many seconds of sound there are, and how many are missing at the end"""
+    with av.open(source) as i:
+        s = i.streams.audio[0]
+        cc = s.codec_context
+        rate, bits = _about(source, i)[2:4]
+        layout, seconds = 'mono' if cc.channels == 1 else 'stereo', 0
+        codec, form, how = ('libmp3lame', 'fltp', 'mp3') if small else ('pcm_s24be', 's32', 'aiff') if bits > 16 else ('pcm_s16be', 's16', 'aiff')
+        with av.open(target, 'w', format=how, options={'id3v2_version': '0'} if small else {}) as o:
+            out = o.add_stream(codec, rate=_rate(rate), layout=layout)
+            if small:
+                out.codec_context.bit_rate = 320000
+            to = av.AudioResampler(form, layout, _rate(rate))
+            for frame in q._frames(i, s):
+                if _stop and _stop.is_set():
+                    raise InterruptedError
+                seconds += frame.samples / frame.sample_rate
+                frame.pts = None                    # damaged bits leave gaps, and the times would keep them
+                for f in to.resample(frame):
+                    o.mux(out.encode(f))
+            for f in to.resample(None):
+                o.mux(out.encode(f))
+            o.mux(out.encode(None))
+        return seconds, max((i.duration or 0) / 1e6 - seconds, _missing(source, rate * cc.channels * bits // 8))
+
+
+def _tags(source):
+    """What the file says about the track, as ID3."""
+    try:
+        was = mutagen.File(source)
+    except Exception:                               # damaged, but FFmpeg may still read some of it
+        was = None
+    if was is not None and isinstance(was.tags, id3.ID3) and was.tags:
+        return [f for f in was.tags.values() if f.FrameID not in WRONG]
+    found, cover = {}, []
+    with av.open(source) as i:
+        for part in (i, *i.streams.audio):
+            for name, text in part.metadata.items():
+                if text.strip() and not re.search('[\ud800-\udfff\ufffd]', text):       # without broken letters
+                    found.setdefault(name.lower(), text.strip())
+        picture = next(iter(i.streams.video), None)
+        if picture:
+            cover = [bytes(p) for p in i.demux(picture) if p.size][:1]
+    if was is not None and was.tags and was.tags.get('tmpo'):        # the BPM of an M4A. FFmpeg leaves it out
+        found.setdefault('bpm', str(was.tags['tmpo'][0]))
+    tags = {TAGS[n]: TAGS[n](encoding=3, text=found[n]) for n in reversed(TAGS) if n in found}
+    year = re.match(r'\d{4}', found.get('date', ''))
+    return [*tags.values(), *([id3.TDRC(encoding=3, text=year[0])] if year else []),
+            *([id3.COMM(encoding=3, lang='eng', desc='', text=found['comment'])] if 'comment' in found else []),
+            *(id3.APIC(encoding=3, mime='image/png' if c.startswith(b'\x89PNG') else 'image/jpeg', type=3, desc='', data=c) for c in cover)]
+
+
+def _check(source, target, name, seconds):
+    """Reads all of the new file again."""
+    with av.open(target) as c:
+        s = c.streams.audio[0]
+        if players.problems(*_about(name, c)):
+            raise ValueError("the result doesn't play everywhere")
+        if abs(sum(f.samples / f.sample_rate for f in c.decode(s)) - seconds) > .1 or not seconds:
+            raise ValueError('the length is different')
+
+
+def convert(source, target, small):
+    """target only gets its name when it's complete. Until then it has .part at the end.
+    -> what went wrong: '', 'broken', 'full' or 'stopped', and whether the original stops in the middle"""
+    part = target + '.part'
+    try:
+        av.logging.set_level(av.logging.PANIC)
+        seconds, missing = _sound(source, part, small)
+        new = (MP3 if small else AIFF)(part)
+        if new.tags is None:
+            new.add_tags()
+        for f in _tags(source):
+            new.tags.add(f)
+        new.tags.update_to_v23()
+        new.save(v2_version=3)                      # older CDJs don't read v2.4
+        _check(source, part, target, seconds)
+        with open(part, 'r+b') as f:
+            os.fsync(f.fileno())
+        return '', missing > CUT
+    except Exception as e:
+        with contextlib.suppress(OSError):          # what this has just made, and nobody else has seen
+            os.remove(part)
+        full = getattr(e, 'errno', 0) == errno.ENOSPC or shutil.disk_usage(os.path.dirname(target)).free < 2 ** 20
+        return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken', False
+
+
+# ---------------------------------------------------------------- what is planned
+
+def wanted(r, kind, refuse):
+    """Whether this kind of copy converts this track. refuse(r): the player won't play it, or might not"""
+    if r['verdict'] in (q.MISSING, q.ERROR):
+        return False
+    if kind == SMALL:       # MP3 and AAC stay: converting them again only makes them worse
+        return r['claims'].endswith(' lossless') or any(p['short'] in NOWHERE for p in r['problems'])
+    return refuse(r)
+
+
+def _will_take(r, kind):
+    """About how many bytes the converted track has."""
+    a_second = 40000 if kind == SMALL else _rate(r['rate']) * min(2, r['channels']) * (3 if r['bits'] > 16 else 2)
+    return int(r['seconds'] * a_second)
+
+
+def choice(tracks, kind, refuse):
+    """-> None when it would change nothing, otherwise how large all of it will be. A track that is in it twice counts once"""
+    files = {os.path.normcase(r['path']): (wanted(r, kind, refuse), r) for r in tracks}.values()
+    return sum(_will_take(r, kind) if new else r['size'] for new, r in files) if any(new for new, _ in files) else None
+
+
+def _clean(name, length=255):
+    """A name that Windows accepts. It counts an emoji as two letters."""
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name).strip(' .')
+    return name.encode('utf-16-le', 'ignore')[:2 * length].decode('utf-16-le', 'ignore').strip(' .')
+
+
+def _fine(name):
+    """Only a name, without any way out of the folder."""
+    return isinstance(name, str) and name != '' and name == _clean(name)
+
+
+def _files(found, ending):
+    """What the memory says about files, without anything that can't be from us."""
+    return {name: [was[0], was[1], was[2]] for name, was in (found.items() if isinstance(found, dict) else ())
+            if _fine(name) and name.endswith(ending) and isinstance(was, list) and len(was) == 3 and isinstance(was[0], str)}
+
+
+def _stamp(path):
+    with contextlib.suppress(OSError):
+        s = os.stat(path)
+        if os.path.isfile(path):
+            return [s.st_size, s.st_mtime_ns]
+
+
+def _patiently(do, *paths):
+    """A virus scanner may hold on to a new file for a moment."""
+    for _ in range(10):
+        with contextlib.suppress(PermissionError):
+            return do(*paths)
+        time.sleep(.05)
+    return do(*paths)
+
+
+def _write(path, text):
+    """In one step, so there is never half a file."""
+    with open(path + '.new', 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    _patiently(os.replace, path + '.new', path)
+
+
+_one_at_a_time = threading.RLock()                  # changes of the memory
+
+
+class Copies:
+    """memory: the file that remembers them. home: the folder that has a folder for each copy.
+
+    In the memory, each copy has: playlist (its ID), name, kind, folder (only its name), when, deleted,
+    files {name of the converted file: [original, size and time of the original]}, and plan, which is the same for
+    those that are being made. A deleted copy stays in there as long as rekordbox still knows its tracks."""
+
+    def __init__(self, memory, home):
+        self._memory, self._home = memory, home
+
+    # ------------------------------------------------ the memory
+
+    def _read(self):
+        try:
+            with open(self._memory, encoding='utf-8') as f:
+                found = json.load(f)['copies']
+            return [self._entry(c) for c in found if isinstance(c, dict) and _fine(c.get('folder'))]
+        except (OSError, ValueError, KeyError, TypeError):      # nothing there yet, or damaged
+            return []
+
+    @staticmethod
+    def _entry(c):
+        ending = '.mp3' if c.get('kind') == SMALL else '.aiff'
+        when = c.get('when')
+        return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
+                    when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')),
+                    files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
+
+    def _save(self, copies):
+        os.makedirs(os.path.dirname(self._memory), exist_ok=True)
+        _write(self._memory, json.dumps(dict(copies=copies)))
+
+    def _keep(self, copy):
+        """Writes down this one, and leaves the others."""
+        others = [c for c in self._read() if c['folder'].lower() != copy['folder'].lower()]
+        self._save([*others, copy])
+
+    @contextlib.contextmanager
+    def _alone(self):
+        """-> whether no copy is being made right now, also not in another window of DJ Helper"""
+        handle = _kernel.CreateMutexW(None, False, f'DJ Helper copies {zlib.crc32(os.path.normcase(os.path.abspath(self._memory)).encode())}')
+        alone = ctypes.get_last_error() != 183
+        try:
+            yield alone
+        finally:
+            _kernel.CloseHandle(handle)
+
+    # ------------------------------------------------ the folders
+
+    def _folder(self, copy):
+        return os.path.join(self._home, copy['folder'])
+
+    def _list(self, copy):
+        return os.path.join(self._folder(copy), copy['folder'] + '.m3u8')
+
+    def _ours(self, copy):
+        """Whether it's a real folder in our own, and not a link to somewhere else."""
+        folder = self._folder(copy)
+        return _fine(copy['folder']) and os.path.isdir(folder) and not os.path.islink(folder) and not os.path.isjunction(folder)
+
+    def _remove(self, copy, name, original):
+        """The only place where a music file gets deleted. name: a converted file, or that with .part while it wasn't finished.
+        -> '' when it's gone, or why it stays: 'original' when that is gone, 'used', or 'odd' when it can't be ours"""
+        folder, path = self._folder(copy), os.path.join(self._folder(copy), name)
+        listed = {**copy['files'], **copy['plan']}
+        if not os.path.lexists(folder):
+            return ''
+        if not self._ours(copy) or not _fine(name) or original != listed.get(name.removesuffix('.part'), [None])[0]:
+            return 'odd'
+        try:
+            if name not in os.listdir(folder):      # exactly this name, and not a short or a similar one
+                return ''
+            if os.path.islink(path) or not os.path.isfile(path):
+                return 'odd'
+            if not os.path.isabs(original) or not (_stamp(original) or [0])[0]:
+                return 'original'
+            inside = os.path.normcase(os.path.realpath(folder)) + os.sep
+            if os.path.samefile(original, path) or os.path.normcase(os.path.realpath(original)).startswith(inside):
+                return 'original'                   # then this is the only one there is
+            _patiently(os.remove, path)
+        except OSError:
+            return 'used'
+        return ''
+
+    def _clear(self, copy):
+        """The folder goes too, when nothing is left in it. What the owner put there stays."""
+        if not copy['files'] and self._ours(copy):
+            with contextlib.suppress(OSError):
+                os.remove(self._list(copy))
+            with contextlib.suppress(OSError):
+                os.remove(self._list(copy) + '.new')
+            with contextlib.suppress(OSError):
+                os.rmdir(self._folder(copy))
+        copy['deleted'] = not copy['files']
+
+    def _take_back(self, copy):
+        """What was being made goes away. The copy is what it was before."""
+        for name, was in copy['plan'].items():
+            if self._remove(copy, name + '.part', was[0]):
+                copy['files'].setdefault(name, was)     # so it isn't forgotten
+        copy['plan'] = {}
+        if not copy['files']:
+            self._clear(copy)
+        self._keep(copy)
+
+    def _tidy(self):
+        """After the PC went off in the middle."""
+        with _one_at_a_time, self._alone() as alone:
+            for copy in self._read() if alone else ():
+                if copy['plan']:
+                    self._take_back(copy)
+
+    # ------------------------------------------------ for the window
+
+    def rows(self):
+        """The copies that are there, the newest first. state: 'working', 'unfinished' or ''"""
+        with contextlib.suppress(OSError):
+            self._tidy()
+        found = []
+        for c in self._read():
+            if not c['deleted'] and self._ours(c):
+                sizes = [s[0] for s in (_stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
+                state = 'working' if c['plan'] else '' if os.path.isfile(self._list(c)) else 'unfinished'
+                found.append(dict(folder=c['folder'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
+        return sorted(found, key=lambda c: -c['when'])
+
+    def place(self, folder):
+        """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
+        c = next((c for c in self._read() if c['folder'] == folder and self._ours(c)), None)
+        return c and next((p for p in (self._list(c), self._folder(c)) if os.path.exists(p)), None)
+
+    def without(self, tracks, playlists):
+        """The library without the copies that were imported. tracks, playlists: from rekordbox.read()"""
+        copies = self._read()
+        if not copies:
+            return tracks, playlists
+        places = {os.path.normcase(os.path.normpath(self._folder(c))): c for c in copies}
+        known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
+        hidden = {i for p, c in known.items() if c for i in tracks[p]}
+        still = {c['folder'] for c in known.values() if c}
+        if any(c['deleted'] and c['folder'] not in still for c in copies):      # rekordbox forgot them, so we can too
+            with _one_at_a_time, contextlib.suppress(OSError):
+                self._save([c for c in self._read() if not c['deleted'] or c['folder'] in still])
+        return ({p: [i for i in ids if i not in hidden] for p, ids in tracks.items() if not known[p]},
+                [dict(p, holds=[i for i in p['holds'] if i not in hidden]) for p in playlists if p['id'] not in hidden])
+
+    def delete(self, folder):
+        """-> None when it isn't there, otherwise the names of the files that stay, by the reason"""
+        with _one_at_a_time:
+            copy = next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
+            if not copy or copy['plan']:
+                return None
+            stay = {}
+            for name, was in list(copy['files'].items()):
+                why = self._remove(copy, name, was[0]) or self._remove(copy, name + '.part', was[0])
+                if why:
+                    stay.setdefault(why, []).append(name)
+                else:
+                    del copy['files'][name]
+            self._clear(copy)
+            self._keep(copy)
+            return stay
+
+    def start(self, playlist, name, kind, tracks, refuse):
+        """Writes down what will be made. tracks: the results of all tracks, in their order. -> a Run"""
+        with _one_at_a_time:
+            self._tidy()
+            alone = self._alone()
+            try:
+                if not alone.__enter__():
+                    raise Problem('DJ Helper is making another copy. Wait until it is ready.')
+                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, refuse))
+            except BaseException:
+                alone.__exit__(None, None, None)
+                raise
+
+    def _plan(self, playlist, name, kind, tracks, refuse):
+        """-> the copy, and its tracks as (path, result, name of the converted file or '')"""
+        copies = self._read()
+        copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
+        if copy and os.path.lexists(self._folder(copy)) and not self._ours(copy):
+            copy = None
+        if not copy:
+            stem, end, taken = _clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
+            folder = _free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, files={}, plan={})
+        folder, ending = self._folder(copy), '.mp3' if kind == SMALL else '.aiff'
+        there = {n.lower() for n in os.listdir(folder)} if os.path.isdir(folder) else set()
+        names = {os.path.normcase(was[0]): n for n, was in copy['files'].items()}
+        taken, items, need, done = there | {n.lower() for n in copy['files']}, [], 0, {}
+        for r in tracks:
+            key, new = os.path.normcase(r['path']), ''
+            if key in done:
+                items.append(done[key])
+                continue
+            if wanted(r, kind, refuse) or r['verdict'] == q.MISSING and key in names:
+                stamp, new = _stamp(r['path']), names.get(key, '')
+                if stamp and (new.lower() not in there or copy['files'][new][1:] != stamp):
+                    if not new:
+                        stem = _clean(os.path.splitext(os.path.basename(r['path']))[0], max(20, 220 - len(folder))) or 'Track'
+                        new = _free(stem, ending, lambda n: n.lower() in taken or n.lower() + '.part' in taken)
+                        taken.add(new.lower())
+                    copy['plan'][new] = [r['path'], *stamp]
+                    need += _will_take(r, kind)
+            done[key] = r['path'], r, new
+            items.append(done[key])
+        try:
+            os.makedirs(self._home, exist_ok=True)
+            free = shutil.disk_usage(self._home).free
+            if need * 1.02 + SPARE > free:
+                raise NoSpace(int(need * 1.02) + SPARE, free)
+            copy['deleted'] = False
+            self._keep(copy)
+            os.makedirs(folder, exist_ok=True)
+        except OSError as e:
+            raise Problem(f"DJ Helper can't write into {self._home}: {e.strerror}") from e
+        return copy, items
+
+
+def _free(stem, end, taken):
+    """The first name that isn't taken: as it is, or with a number."""
+    name, n = stem + end, 2
+    while taken(name):
+        name, n = f'{stem} ({n}){end}' if end.startswith('.') else f'{stem}{end} ({n})', n + 1
+    return name
+
+
+class Run:
+    """One copy that is being made. state: 'working', then 'done', 'stopped' or 'failed'. text: why it failed.
+    lost: the names of the tracks that need a look, by the reason: 'broken', 'cut', 'missing', 'used'"""
+
+    def __init__(self, copies, alone, copy, items):
+        self._copies, self._alone, self._copy, self._items = copies, alone, copy, items
+        self._stop = multiprocessing.Event()
+        self.folder, self.file, self.total, self.done = copy['folder'], copies._list(copy), len(copy['plan']), 0
+        self.state, self.text, self.lost = 'working', '', {}
+
+    def stop(self):
+        self._stop.set()
+
+    def work(self):
+        """Takes as long as it takes."""
+        state = 'failed'
+        try:
+            results = self._convert()
+            with _one_at_a_time:
+                if self._stop.is_set():
+                    self._copies._take_back(self._copy)
+                    state = 'stopped'
+                elif any(why == 'full' for why, _ in results.values()):
+                    self._copies._take_back(self._copy)
+                    self.text = 'The disk is full, so this run was taken back.'
+                elif self._finish(results):
+                    state = 'done'
+        except Exception as e:
+            self.text = f'The copy could not be made: {getattr(e, "strerror", None) or e}'
+        finally:
+            self._alone.__exit__(None, None, None)
+            self.state = state
+
+    def _convert(self):
+        """-> {name: what convert() says}"""
+        folder, small = self._copies._folder(self._copy), self._copy['kind'] == SMALL
+        jobs = {name: (was[0], os.path.join(folder, name), small) for name, was in self._copy['plan'].items()}
+        results = {}
+
+        def run(names, workers):
+            with ProcessPoolExecutor(workers, initializer=_begin, initargs=(self._stop,)) as pool:
+                for f in as_completed(asked := {pool.submit(convert, *jobs[n]): n for n in names}):
+                    results[asked[f]] = f.result()
+                    self.done = len(results)
+                    if self._stop.is_set() or results[asked[f]][0] == 'full':
+                        return pool.shutdown(cancel_futures=True)
+        try:
+            if jobs:
+                run(jobs, min(q.WORKERS, len(jobs)))
+        except BrokenProcessPool:                   # a damaged file crashed it: the others one by one
+            for name in [n for n in jobs if n not in results]:
+                if self._stop.is_set():
+                    break
+                try:
+                    run([name], 1)
+                except BrokenProcessPool:
+                    results[name] = 'broken', False
+        return results
+
+    def _finish(self, results):
+        """All of them get their names, and the playlist file is written. When the PC goes off in the middle of this, the
+        playlist file is missing, and the originals have no time in the memory, so that they are converted again.
+        -> whether there is a copy now"""
+        copies, copy = self._copies, self._copy
+        folder, plan, before = copies._folder(copy), copy['plan'], copy['files']
+        lost = {path: 'broken' for path, r, _ in self._items if r['verdict'] == q.ERROR}
+        for name, (why, cut) in results.items():
+            if why or cut:
+                lost[plan[name][0]] = 'broken' if why else 'cut'
+            if why:
+                copies._remove(copy, name + '.part', plan[name][0])     # still there after a crash
+        made = {name: was for name, was in plan.items() if not results[name][0]}
+        if not made and not before:
+            copies._take_back(copy)
+            self.text = 'None of these tracks could be converted, so there is no copy.'
+            return False
+        copy['files'] = {**before, **{name: [was[0], 0, 0] for name, was in made.items()}}
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(copies._list(copy))
+        copies._keep(copy)
+        for name, was in made.items():
+            path = os.path.join(folder, name)
+            try:
+                _patiently(os.replace, path + '.part', path)
+                copy['files'][name] = was
+            except OSError:                         # the one from before is playing somewhere. It stays
+                copies._remove(copy, name + '.part', was[0])
+                lost[was[0]] = 'used'
+        lines, used = ['#EXTM3U'], set()
+        for path, r, name in self._items:
+            here = name and name in copy['files'] and (name not in plan or name in made) and os.path.isfile(os.path.join(folder, name))
+            if not here and not os.path.isfile(path):
+                lost[path] = 'missing'
+                continue
+            if here:
+                used.add(name)
+            lines += [f"#EXTINF:{round(r['seconds']) or -1},{r['search']}", os.path.join(folder, name) if here else path]
+        for name, was in list(copy['files'].items()):       # of tracks that left the playlist
+            if name not in used and not copies._remove(copy, name, was[0]):
+                del copy['files'][name]
+        _write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
+        copy.update(plan={}, when=time.time())
+        copies._keep(copy)
+        for path in dict.fromkeys(path for path, *_ in self._items):
+            if path in lost:
+                self.lost.setdefault(lost[path], []).append(os.path.basename(path))
+        return True

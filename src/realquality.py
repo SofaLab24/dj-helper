@@ -158,9 +158,9 @@ def should_reach(lossless, kbps):
 
 def result(path, verdict, reason=''):
     """level 0: nobody knows what it is worth. search: what to search for to download it again.
-    problems: why some players won't play it. seconds 0: nobody knows how long it is"""
+    problems: why some players won't play it. seconds 0: nobody knows how long it is. bits 0: it isn't lossless"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path), problems=[], seconds=0)
+                search=search_name(path), problems=[], seconds=0, rate=0, channels=0, bits=0)
 
 
 def _tag(name, *places):
@@ -217,7 +217,8 @@ def analyze(path):
             ext = os.path.splitext(path)[1][1:].upper()
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
             r['expected'] = should_reach(lossless, kbps)
-            r['problems'] = problems(*_facts(path, c.format.name, cc, codec))
+            facts = _facts(path, c.format.name, cc, codec)
+            r.update(problems=problems(*facts), rate=sr, channels=cc.channels, bits=facts[3])
             r['seconds'] = duration = (c.duration or 0) / 1e6
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []

@@ -46,7 +46,9 @@ This comes from the manuals. For the CDJ-2000, XDJ-700 and XDJ-1000MK2 it comes 
 
 ## What to do about it
 
-DJ Helper only marks the tracks. It doesn't convert anything.
+For one gig, [make a copy of the playlist](copies.md) for that player. DJ Helper converts what won't play, and you delete the copy after the export.
+
+To fix a track for good, do it yourself:
 
 | The app says | What helps |
 |---|---|

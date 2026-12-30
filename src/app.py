@@ -12,12 +12,14 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 import winreg
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 import webview
 
+import copies
 import players
 import realquality as q
 import rekordbox
@@ -183,11 +185,13 @@ class Api:
         self._moved = {}                        # path -> where the new file is after Undo
         self._notes = {}                        # path -> why it wasn't replaced, and the button that is left
         self._checked = Checked()
+        self._making = None                     # the copy of a playlist that is being made, or was the last one
         self._stop = threading.Event()
         self._reset('')
 
     def _reset(self, folder):
         self._folder, self._results, self._paths, self._playlists = folder, [], set(), []
+        self._rows = {}                         # path at the time of the check -> the result, also after replacing
         self._total, self._state, self._error = 0, 'scanning' if folder else 'idle', ''
 
     def _open(self, dropped=''):
@@ -240,7 +244,7 @@ class Api:
 
     def library(self):
         def find():
-            tracks, playlists = rekordbox.read(self.which_library()['path'])
+            tracks, playlists = self._copies().without(*rekordbox.read(self.which_library()['path']))
             here, new = {os.path.normcase(p) for p in tracks}, load(beside('replaced.json'))
             return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
                     if ids or os.path.normcase(new.get(os.path.normcase(p), '')) not in here}, playlists
@@ -251,7 +255,7 @@ class Api:
         self._stop.set()
         self._stop = stop = threading.Event()
         self._reset(folder)
-        results, paths = self._results, self._paths
+        results, paths, rows = self._results, self._paths, self._rows
 
         def work():
             error = ''
@@ -267,6 +271,7 @@ class Api:
                     if r['path'] not in same and r['verdict'] not in (q.MISSING, q.ERROR):
                         self._checked.add(stamps[r['path']], r)
                     r.update(found[r['path']], name=os.path.basename(r['path']), date=added(r['path']), size=size(stamps[r['path']]))
+                    rows[r['path']] = r
                     results.append(r)
             except Exception as e:
                 error = str(e)
@@ -283,7 +288,7 @@ class Api:
         state = self._state             # read before the results, so 'done' never misses any
         return dict(state=state, total=self._total, error=self._error, folder=self._folder,
                     stopped=self._stop.is_set(), results=self._results[seen:],
-                    playlists=self._playlists if state == 'done' else [])
+                    playlists=[{k: v for k, v in p.items() if k != 'tracks'} for p in self._playlists] if state == 'done' else [])
 
     def spectrogram(self, path):
         if path not in self._paths:
@@ -329,6 +334,64 @@ class Api:
         with contextlib.suppress(OSError):      # it is saved, also when nothing can open it
             os.startfile(path)
         return f"{len(lines)} track{'' if len(lines) == 1 else 's'} saved to {path}"
+
+    # a copy of a playlist for one export. The page calls a copy by the name of its folder
+
+    def _copies(self):
+        return copies.Copies(beside('copies.json'), new_files())
+
+    def _whole(self, playlist):
+        """-> the playlist, and what is known about its tracks now, in their order"""
+        p = next(p for p in self._playlists if p['id'] == playlist)
+        rows = [self._rows.get(t) for t in p['tracks']]
+        if None in rows:
+            raise copies.Problem('This playlist was only checked in part. Press Again at the top left first.')
+        return p, [{**r, 'path': r.get('file') or r['path']} for r in rows]
+
+    def copy_choices(self, playlist, player):
+        """-> the kinds of copies that change something: name, and how large the whole playlist will be. Or why there are none, as text"""
+        try:
+            _, tracks = self._whole(playlist)
+        except copies.Problem as e:
+            return str(e)
+        sizes = [(kind, copies.choice(tracks, kind, lambda r: refused(r, player, False))) for kind in (copies.SMALL, player or copies.ANY)]
+        return [dict(kind=kind, size=size) for kind, size in sizes if size is not None]
+
+    def copy(self, playlist, kind, player):
+        """Starts to make one. -> '', why it can't as text, or how much space it needs and how much is free"""
+        try:
+            p, tracks = self._whole(playlist)
+            self._making = run = self._copies().start(playlist, p['name'], kind, tracks, lambda r: refused(r, player, False))
+        except copies.NoSpace as e:
+            return dict(need=e.need, free=e.free)
+        except copies.Problem as e:
+            return str(e)
+        threading.Thread(target=run.work, daemon=True).start()
+        return ''
+
+    def copying(self):
+        """How far it is, and what came out."""
+        m = self._making
+        return dict(state=m.state, folder=m.folder, file=m.file, total=m.total, done=m.done, text=m.text, lost=m.lost) if m else dict(state='idle')
+
+    def stop_copying(self):
+        if self._making:
+            self._making.stop()
+
+    def copies(self):
+        return self._copies().rows()
+
+    def show_copy(self, folder):
+        path = self._copies().place(folder)
+        if path:
+            subprocess.Popen(f'explorer /select,"{path}"')
+
+    def delete_copy(self, folder):
+        """-> the names of the files that stay, by the reason. None when there is no such copy"""
+        try:
+            return self._copies().delete(folder)
+        except OSError as e:
+            return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
     # soulseek is only imported in these, so that opening the app doesn't wait for it
 
@@ -548,6 +611,7 @@ def create():
     api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1240, height=820,
                                         min_size=(860, 560), background_color=paper())
     api._window.events.closing += lambda: api._stop.set()
+    api._window.events.closing += lambda: api.stop_copying()
     return api
 
 
@@ -559,4 +623,6 @@ if __name__ == '__main__':
     app._checked.save()     # when the window was closed in the middle of a check
     with app._replacing:    # a file that is being replaced gets finished first
         pass
+    while app.copying()['state'] == 'working':      # what was converted for a copy that isn't ready goes away
+        time.sleep(.1)
     app.stop_finding()      # the window is gone by now, this only takes back what isn't finished
