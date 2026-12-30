@@ -43,6 +43,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `soulseek/` - everything about Soulseek, for upgrades and new tracks
     - `finder.py` - decides what is searched, downloaded and checked, and when
     - `pace.py` - makes the pauses that keep Soulseek from banning you
+    - `downloads.py` - asks people for a file, follows whoever sends first, and deletes what is no use
     - `choosing.py` - decides which files are the right track, and which one to try first
     - `network.py` - the connection to Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
     - `memory.py` - what it still knows after the app was closed

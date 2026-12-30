@@ -83,7 +83,7 @@ deletes them. The one exception is a file that DJ Helper downloaded or converted
 an upgrade moves it into the folder of the old track, and Undo moves it back. The original of a converted
 track is only read.
 
-Only `copies.py` may delete finished music files (`soulseek/finder.py` throws away downloads that fail
+Only `copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.

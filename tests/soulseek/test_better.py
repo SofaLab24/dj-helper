@@ -3,7 +3,7 @@ import os
 import shutil
 from unittest import mock
 
-from soulseek import finder
+from soulseek import downloads
 from tests.soulseek.world import Finding, file
 
 
@@ -20,7 +20,7 @@ class Tracks(Finding):
         self.assertEqual(s, dict(state='done', text='', until=0, total=1, searched=1, done=1, found=1, downloading=0, better=False, new=[], tracks=[
             dict(path='C:/Artist - Song.mp3', search='Artist - Song', state='found', text='MP3 320', new=new)]))
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
 
     def test_the_best_version_goes_first(self):
         self.world.answers['artist song'] = [file('Artist - Song.mp3', 'quick', speed=99), file('Artist - Song.wav', 'lossless', free=False)]

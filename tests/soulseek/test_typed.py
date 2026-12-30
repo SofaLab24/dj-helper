@@ -2,7 +2,7 @@
 import os
 from unittest import mock
 
-from soulseek import Finder, choosing, finder, memory
+from soulseek import Finder, choosing, downloads, memory
 from tests.soulseek.world import ByHand, PretendNetwork, file
 
 ALL = choosing.TYPES + ('.flac',)
@@ -211,7 +211,7 @@ class Downloading(ByHand):
         self.assertEqual((s['state'], s['better'], s['tracks'][0]['state']), ('stopped', False, 'waiting'))
         self.assertEqual([(n['state'], [v['state'] for v in n['versions']]) for n in s['new']], [('stopped', []), ('done', [''])])
         self.assertEqual((self.files(), self.world.what('search')), ([], ['artist song']))
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
         self.world.nobody_sends = set()
         self.look('Artist - Other')                     # doesn't wake up what was stopped
         self.assertEqual(self.world.what('search'), ['artist song', 'artist other'])

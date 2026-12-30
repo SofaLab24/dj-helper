@@ -4,7 +4,7 @@ import os
 import threading
 from unittest import mock
 
-from soulseek import finder
+from soulseek import downloads, finder
 from tests.soulseek.world import Finding, PretendNetwork
 
 
@@ -18,7 +18,7 @@ class Stopping(Finding):
         s = self.finder.status()
         self.assertEqual((s['state'], [t['state'] for t in s['tracks']]), ('stopped', ['waiting', 'waiting']))
         self.assertEqual(self.files(), [])
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
         self.assertEqual(self.world.what('close'), [''])
 
     def test_while_logging_in(self):
@@ -99,20 +99,20 @@ class OnlyItsOwnFiles(Finding):
     def test_deletes_nothing_else(self):
         self.has('fake', 'fake 2')
         self.world.bad = {'fake': ('FAKE', 128), 'fake 2': ('FAKE', 128)}
-        unfinished = os.path.join(self.folder, finder.UNFINISHED)
+        unfinished = os.path.join(self.folder, downloads.UNFINISHED)
         os.makedirs(unfinished)
         left = os.path.join(unfinished, f'djhelper-{"0" * 32}.mp3')     # from a crash
         for path in (left, os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
             open(path, 'w').close()
         self.run_all('Artist - Song')
-        self.assertEqual(self.files(), ['Artist - Song.mp3', os.path.join(finder.UNFINISHED, 'mine.mp3')])
+        self.assertEqual(self.files(), ['Artist - Song.mp3', os.path.join(downloads.UNFINISHED, 'mine.mp3')])
 
     def test_refuses_a_path_outside_its_folder(self):
         self.run_all()
         for name in ('mine.mp3', f'djhelper-{"0" * 32}.mp3'):
             path = os.path.join(os.path.dirname(self.folder), name)
             open(path, 'w').close()
-            self.finder._delete(path)
+            self.finder._downloads.delete(path)
             self.assertTrue(os.path.exists(path))
 
 

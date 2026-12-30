@@ -4,7 +4,7 @@ import os
 import shutil
 from unittest import mock
 
-from soulseek import choosing, finder, pace
+from soulseek import choosing, downloads, pace
 from tests.soulseek.world import Finding, PretendNetwork, file
 
 
@@ -190,8 +190,8 @@ class AskingSeveral(Finding):
         self.assertTrue(self.world.frozen.wait(10))
         self.finder.stop()
         self.assertEqual((self.finder.status()['state'], self.world.left_behind), ('stopped', [[]]))
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
-        self.assertEqual((self.files(), self.finder._busy, self.finder._needed), ([], set(), {}))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
+        self.assertEqual((self.files(), self.finder._downloads._busy, self.finder._downloads._needed), ([], set(), {}))
 
     def test_stop_while_several_wait(self):
         self.has('a', 'b', 'c')
@@ -241,7 +241,7 @@ class SideBySide(Finding):
             seen.append((s['downloading'], [t['text'] for t in s['tracks']].count('Waiting for a free download place')))
             return real(net, t)
         with mock.patch.object(PretendNetwork, 'progress', progress), \
-                mock.patch.object(pace, 'SEARCH_GAP', 13), mock.patch.object(finder, 'GIVE_UP', 150):
+                mock.patch.object(pace, 'SEARCH_GAP', 13), mock.patch.object(downloads, 'GIVE_UP', 150):
             s = self.run_all(*self.SONGS)
         self.assertEqual(self.most_at_once(), 5)
         self.assertEqual(max(seen), (5, 3))
@@ -281,12 +281,12 @@ class SideBySide(Finding):
         self.begin(*self.SONGS)
         self.assertTrue(self.world.frozen.wait(10))
         self.assertEqual(self.finder.status()['downloading'], 5)
-        self.assertEqual(len(os.listdir(os.path.join(self.folder, finder.UNFINISHED))), 4, 'the last one just began')
+        self.assertEqual(len(os.listdir(os.path.join(self.folder, downloads.UNFINISHED))), 4, 'the last one just began')
         self.finder.stop()
         s = self.finder.status()
         self.assertEqual((s['state'], s['downloading'], {t['state'] for t in s['tracks']}), ('stopped', 0, {'waiting'}))
         self.assertEqual(self.files(), [])
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
 
     def test_same_name_at_the_same_moment(self):
         self.world.slow = {'user 0': 23, 'user 1': 3}

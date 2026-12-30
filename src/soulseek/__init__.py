@@ -6,6 +6,7 @@ people who search or log in too often. The only files it ever deletes are its ow
 
 finder.py    does the work: what is searched and downloaded when
 pace.py      the pauses in between, which keep Soulseek from banning the owner
+downloads.py asks people for a file, follows whoever sends first, and deletes what is no use
 choosing.py  which files are the right track, and which one is tried first
 network.py   the connection to Soulseek
 memory.py    what is still known after the app was closed
