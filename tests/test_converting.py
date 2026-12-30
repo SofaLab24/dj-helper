@@ -290,6 +290,7 @@ class Taking(Case):
         self.convert('1')
         gone, old = self.undo('1')
         self.assertEqual((gone['away'], old['lists']), (True, ['1', '2', '3']))
+        self.assertEqual((old['note'], old['offer']), ('The old track is back in its playlists', 'anyway'), 'not again with the button at the bottom')
         shown = self.shown()
         self.assertEqual(([self.ask(f'SELECT * FROM {t} ORDER BY ID') for t in ('djmdContent', 'djmdPlaylist')], self.orders()), everything[:2])
         self.assertEqual((shown[1], shown[0]), (everything[2][1], everything[2][0]))
@@ -381,6 +382,10 @@ class Refusing(Case):
             with mock.patch.object(app, 'apart', side_effect=[result]):
                 self.stays(note, offer, self.convert('1'))
             self.assertEqual(os.listdir(self.home), [])
+            self.api.find([self.song], 320, CDJ)
+            self.assertEqual(self.finder.start.called, not offer, 'only a damaged one is looked for')
+            self.finder.start.reset_mock()
+            self.api._results[[r['path'] for r in self.api._results].index(self.song)].pop('broken')
 
     def test_a_crash_leaves_nothing(self):
         def crash(work, source, target, small):

@@ -254,7 +254,7 @@ class Sizes(unittest.TestCase):
 
     def test_replace_and_undo(self):
         self.assertEqual(self.said['replaced'], ['2 tracks, 70 MB', '2 tracks, 70 MB', True])
-        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB: 1 found', False])
+        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB: 1 found for all playlists', False])
 
     def test_better_versions_and_new_tracks(self):
         self.assertEqual(self.said['batch'], ['1 track, 10 MB', '1 track, 10 MB: 1 found'])
@@ -498,7 +498,7 @@ CONVERT_STEPS = '''
   go(playlists[1], 'fix'); said.before = [list(), buttons(), $('list').classList.contains('finds')];
   track('Song.wav'); said.right = right();
   answers.replace = [{ ...all.find(r => r.name === 'Song.wav'), box: null, homes: null, hunt: null, now: null, kept: null, note: 'Has 2 cues, and they stay with the old track', offer: 'anyway' }];
-  pick(cur); await actions.replace(); said.cues = [list(), right(), $('said').textContent, buttons()];
+  pick(cur); said.ticked = change.textContent; await actions.replace(); said.cues = [list(), right(), $('said').textContent, buttons()];
   answers.replace = CHANGED; const r = cur; await swap([r]);
   said.sent = calls.at(-1); said.changed = [list(), right(), names([...picked]), playlists.map(p => p.counts.fix), whole.counts.all, cur.path];
   go(playlists[2], 'fix'); said.other = [list(), playlists[2].counts]; go(whole, 'all'); said.whole = [list().length, $('takes').textContent];
@@ -508,6 +508,10 @@ CONVERT_STEPS = '''
   answers.finding = { state: 'idle' }; finding = { state: 'idle' };
   choose('player', 'CDJ-3000'); said.another = list(); choose('player', 'CDJ-2000');
   go(whole, 'all'); await actions.better(); said.looked = looked.at(-1);
+  const bad = all.find(r => r.name === 'Bad.mp3'), song = all.find(r => r.name === 'Song.wav');
+  bad.hunt = { state: 'found', offer: 'replace', text: 'MP3 320', note: '' }; said.both = [whole, playlists[1]].map(p => { go(p, 'fix'); return $('size').textContent; }); bad.hunt = null;
+  Object.assign(song, { note: "It can't be converted, so nothing was changed", offer: '', broken: true }); go(playlists[1], 'fix'); paint(song); track('Song.wav');
+  said.broken = [list(), right()]; await actions.better(); said.broken.push(looked.at(-1)); Object.assign(song, { note: '', offer: 'replace', broken: false }); go(whole, 'all');
   folder = 'D:/Music'; for (const r of all) paint(r); render(); said.folder = [list(), buttons()];
   document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
 '''
@@ -544,15 +548,24 @@ class Converting(unittest.TestCase):
     def test_what_the_button_changes(self):
         self.assertEqual([name for name, _ in self.said['places']], ['Change all playlists', 'Change these playlists', 'Change this playlist', 'Change this playlist'])
         self.assertEqual(self.said['places'][2][1], '2 tracks, 30 MB: 1 to convert')
+        self.assertEqual(self.said['ticked'], 'Change 1 track')
+
+    def test_better_versions_say_that_they_go_everywhere(self):
+        self.assertEqual(self.said['both'], [f'{n} tracks, 30 MB: 1 found{more}' for n, more in ((2, ', 1 to convert'), (2, ' for all playlists, 1 to convert here'))])
+
+    def test_a_file_that_cannot_be_converted_is_looked_for(self):
+        rows, right, looked = self.said['broken']
+        self.assertEqual((rows[0], right), ("Song.wav | Won't play | Not converted, It can't be converted", ['Not converted', "It can't be converted, so nothing was changed.Find better versions looks for another file now.", []]))
+        self.assertIn('Song.wav', looked[0][0])
 
     def test_before(self):
         self.assertEqual(self.said['before'], [["Song.wav | Won't play | Convert to AIFF", 'Bad.mp3 | Sounds like 160k | '],
                                                ['Change this playlist', 'Find better versions', 'Make a copy'], True])
-        self.assertEqual(self.said['right'], ['Convert to AIFF', 'As AIFF it plays there and sounds the same.', ['Replace']])
+        self.assertEqual(self.said['right'], ['Convert to AIFF', 'As AIFF it plays there and sounds the same.It only changes in Friday. Close rekordbox first.', ['Replace']])
 
     def test_cues(self):
         rows, right, text, buttons = self.said['cues']
-        self.assertEqual((rows[0], right[2], text), ("Song.wav | Won't play | Convert to AIFF, Has 2 cues", ['Replace anyway'], '0 tracks replaced, 1 needs a look'))
+        self.assertEqual((rows[0], right[0], right[2], text), ("Song.wav | Won't play | Not converted, Has 2 cues", 'Not converted', ['Replace anyway'], '0 tracks replaced, 1 needs a look. Click it to see why'))
         self.assertNotIn('Change this playlist', buttons)
 
     def test_the_new_one_is_in_its_place_and_the_old_one_in_the_other_playlist(self):

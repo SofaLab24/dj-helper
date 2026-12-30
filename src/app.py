@@ -102,7 +102,7 @@ def not_good(r, below, player):
 
 def to_convert(r, below, player):
     """Whether it's fine and only the player doesn't take it, so that nobody can have a better one. The page has the same rule."""
-    return r['claims'].endswith(' lossless') and not damaged(r, below) and refused(r, player, False)
+    return r['claims'].endswith(' lossless') and not r.get('broken') and not damaged(r, below) and refused(r, player, False)
 
 
 def stamp(path):
@@ -615,6 +615,7 @@ class Api:
         if not fresh:
             new, why = copies.one(old, new_files(), apart)
             if why:
+                r['broken'] = why == 'broken'       # then only another file helps
                 return self._held(r, *(('The disk is full, so nothing was changed', 'replace') if why == 'full' else ("It can't be converted, so nothing was changed", '')))
             self._converted[old], fresh = new, list(q.scan([new]))[0]
         new, added, places = replace.put(self.which_library()['path'], old, fresh['path'], beside('Library copies'), playlists)
@@ -661,15 +662,17 @@ class Api:
 
     def _take_back(self, r, c):
         import replace
-        new, old, results = r['path'], c['old'], self._results
+        new, old, results, back = r['path'], c['old'], self._results, ('The old track is back in its playlists', 'anyway')     # so the button at the bottom leaves it alone
         needed = any(x['old'] == new for changes in self._changes.values() for x in changes)     # for the Undo of another track
         where, left = replace.take_back(self.which_library()['path'], new, c['places'], new in self._added and not needed, new_files(), beside('Library copies'))
         if c['how'] == 'Replaced':
             self._replaced.pop(old, None)
             self._moved[old] = where
-            self._notes[old] = 'The old track is back in its playlists', 'anyway'      # so the button at the bottom leaves it alone
+            self._notes[old] = back
         else:
             self._converted[old] = where
+            for was, _ in c['lost']:
+                self._held(was, *back)
         self._changes[new].remove(c)
         if self._results is not results:
             return None

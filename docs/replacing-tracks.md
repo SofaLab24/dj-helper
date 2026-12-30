@@ -51,7 +51,7 @@ Click your Soulseek name at the bottom left. There you can change the shared fol
 ## Put the new track in place of the old one
 
 1. Close rekordbox.
-2. Tick the tracks you want to replace, or none for the whole list, and press **Change this playlist** at the bottom. It does the better versions that were found and the tracks to convert. The text next to it says how many there are, like "2 found, 7 to convert". For a single track, click it and press **Replace** on the right.
+2. Tick the tracks you want to replace, or none for the whole list, and press **Change this playlist** at the bottom. It does the better versions that were found and the tracks to convert. The text next to it says how many there are, like "2 found for all playlists, 7 to convert here". With ticks, the button says how many tracks it changes. For a single track, click it and press **Replace** on the right.
 3. Open rekordbox. The new tracks are in the same playlists, in the same places. Sort the collection by the date added to find them at the top. Select them, right-click and choose **Analyze Track**. rekordbox doesn't do that by itself for these, even with **Auto Analysis** on.
 
 Which playlists change depends on the track:
@@ -65,7 +65,7 @@ The new file moves into the folder of the old one. If that name is taken, it get
 
 DJ Helper doesn't change or delete the old file. The old track also stays in the collection. When it's in no playlist anymore, DJ Helper doesn't show it, unless you put it into one again.
 
-**Undo** puts the old track back into its playlists. Click the track to find the button. It's there until you check your tracks again or close the app. rekordbox has to be closed for this too. If you converted a track in one playlist after the other, **Undo** takes back the last change in the playlist you're in. If you haven't analyzed the new track yet and no other playlist has it, it leaves the collection and its file goes back to `DJ Helper` in your Downloads. Otherwise both stay.
+**Undo** puts the old track back into its playlists. Click the track to find the button. It's there until you check your tracks again or close the app. rekordbox has to be closed for this too. If you converted a track in one playlist after the other, **Undo** takes back the last change in the playlist you're in. If you haven't analyzed the new track yet and no other playlist has it, it leaves the collection and its file goes back to `DJ Helper` in your Downloads. Otherwise both stay. After that, the button at the bottom leaves this track alone. **Replace anyway** on the right still works.
 
 Before it changes anything, DJ Helper makes a copy of your rekordbox library. [Get the old library back](problems.md#get-the-old-library-back) says how to use it.
 
@@ -77,7 +77,7 @@ The row says why, and the track stays as it is. Click it to read more. For the f
 - **It may be another version.** Listen to both. Tracks shorter than about half a minute always end up here, because there is too little to compare.
 - **Your old file is gone**, so there is nothing to compare. Listen to the new one before you replace it. Cues stay with the old track here too, but the row doesn't say if there are any.
 - **Another program is using the new file.** It may be playing in a music player. Close it there and press the button again.
-- **It can't be converted.** The file is damaged. Check if it plays, and download it again if it doesn't.
+- **It can't be converted.** The file is damaged. **Find better versions** looks for another one now.
 - **It isn't in this playlist anymore.** You changed the playlist in rekordbox. Press **Again** at the top left.
 - **It isn't in your rekordbox library.** That happens when you checked a folder. Import the new file into rekordbox yourself.
 

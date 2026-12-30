@@ -380,7 +380,7 @@ function judge(r) {
 }
 
 // It's fine, and only the player doesn't take it: nobody can have a better one. to_convert() in app.py goes by the same rules
-const onlyRefused = r => lossless(r) && !r.stops && !['MISSING', 'ERROR'].includes(r.verdict)
+const onlyRefused = r => lossless(r) && !r.stops && !r.broken && !['MISSING', 'ERROR'].includes(r.verdict)
   && (below ? r.level >= below : r.verdict === 'OK') && refusals(r).length > 0;
 const toConvert = r => folder === LIBRARY && !r.version && onlyRefused(r);     // in a folder there is no playlist to change
 
@@ -415,7 +415,8 @@ const offerOf = r => r.hunt?.offer || (toConvert(r) ? r.offer ?? 'replace' : '')
 
 function happens(r) {                            // the two lines in the list, how much is here, and whether it stands out
   if (r.doing) return [r.doing];
-  if (!r.hunt?.offer && toConvert(r)) return ['Convert to AIFF', short(r.note)];
+  if (!r.hunt?.offer && r.note && (r.broken ? !r.hunt : toConvert(r))) return ['Not converted', short(r.note)];
+  if (!r.hunt?.offer && toConvert(r)) return ['Convert to AIFF'];
   if (!r.hunt?.offer && r.became) return [r.became, short(r.note) || kind(r.claims), 0, true];
   return r.hunt && progress(r);
 }
@@ -443,7 +444,9 @@ function story(r) {                              // the same for the right side:
   const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s, convert = toConvert(r);
   if (t?.offer || t?.state === 'found' && !convert) return ['Better version', `${t.text}, passed the check.`, stop(t.note),
     t.offer && 'Close rekordbox before you replace the old track. The new one goes into the same playlists, in the same places, and the old one comes out.'];
-  if (convert) return ['Convert to AIFF', stop(r.note), 'As AIFF it plays there and sounds the same.'];
+  if (r.broken && !t) return ['Not converted', stop(r.note), 'Find better versions looks for another file now.'];
+  if (convert) return [r.note ? 'Not converted' : 'Convert to AIFF', stop(r.note), 'As AIFF it plays there and sounds the same.',
+    `${!here() ? 'It changes in all its playlists' : at.folder ? `It only changes in the playlists of ${at.name}` : `It only changes in ${at.name}`}. Close rekordbox first.`];
   if (r.became || t?.state === 'replaced') return [r.became || 'Replaced', stop(r.note),
     r.became === 'Converted' ? 'This is the converted track, in the same place.' : `This is the new track, ${r.claims}, in the same playlists.`,
     'Open rekordbox, select it and choose Analyze Track. If the playlist is on a USB stick, export it again.',
@@ -754,7 +757,7 @@ function offer() {                               // what happens to it, and what
 
 const chosen = () => picked.size ? ordered([...picked]) : rows;
 const ready = () => chosen().filter(r => offerOf(r) === 'replace');
-const change = () => at.folder ? 'Change these playlists' : here() ? 'Change this playlist' : 'Change all playlists';
+const change = n => picked.size ? `Change ${plural(n, 'track')}` : at.folder ? 'Change these playlists' : here() ? 'Change this playlist' : 'Change all playlists';
 
 function bar() {
   $('news').textContent = offered ? 'Your own tracks stay as they are' : news(); $('news').hidden = !!$('said').textContent;
@@ -774,8 +777,8 @@ function bar() {
   const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, [, size] = weigh(list);
   const n = ready().length, found = list.filter(r => r.hunt?.offer === 'replace').length;
   $('size').textContent = (picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`)
-    + (n ? ': ' + [found && `${found} found`, n > found && `${n - found} to convert`].filter(Boolean).join(', ') : '');
-  $('swap').hidden = !n; $('swap').textContent = change(); $('swap').disabled = replacing;
+    + (n ? ': ' + [found && `${found} found${here() ? ' for all playlists' : ''}`, n > found && `${n - found} to convert${here() && found ? ' here' : ''}`].filter(Boolean).join(', ') : '');
+  $('swap').hidden = !n; $('swap').textContent = change(n); $('swap').disabled = replacing;
   $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good' && !onlyRefused(r));
   $('save').hidden = !list.length;
   $('copy').hidden = !!making || found > 0 || !at.id || at.folder || !inside(at).some(converts)       // first the better versions, then a copy
@@ -1167,7 +1170,7 @@ const actions = {
   replace: async () => {
     const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
     if (stop && !n) return;
-    say(`${plural(n, 'track')} replaced` + (left && !stop ? `, ${left} need${left === 1 ? 's' : ''} a look` : '')
+    say(`${plural(n, 'track')} replaced` + (left && !stop ? `, ${left} need${left === 1 ? 's' : ''} a look. Click ${left === 1 ? 'it' : 'them'} to see why` : '')
       + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '') + (stop && `. ${stop}`));
   },
   account: () => login(''),
