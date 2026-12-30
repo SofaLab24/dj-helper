@@ -1,32 +1,53 @@
 ---
 name: ticket
-description: Create, update, follow and close tickets on this repo's task board, which is GitHub issues used like a Kanban board. Use it whenever work starts, changes, gets finished or gets postponed, when the user mentions an issue, ticket, todo, board or "what's left", asks for something bigger than a quick fix, or reports the result of a test, even if they don't say "ticket".
+description: Create, update, follow and close tickets on this repo's Kanban board, a GitHub project with the issues of this repo as its cards. Use it whenever work starts, changes, gets finished or gets postponed, when the user mentions an issue, ticket, todo, board or "what's left", asks for something bigger than a quick fix, or reports the result of a test, even if they don't say "ticket".
 ---
 
 # Tickets
 
-The board is how the user sees progress without reading code or chat, and how a new
-session finds out what is going on. A ticket that says something untrue is worse than
-no ticket, so update it in the same go as the work.
+The [board](https://github.com/users/SofaLab24/projects/2) is how the user sees progress without
+reading code or chat, and how a new session finds out what is going on. A card in the wrong
+column is worse than no card, so move it in the same go as the work.
+
+`board.sh`, next to this file, does that. In Git Bash:
+
+```bash
+board=.claude/skills/ticket/board.sh
+bash $board                          # what is open, column by column
+bash $board 9 Status "In progress"   # moves #9, and puts it on the board if it isn't there yet
+bash $board 9 Priority P1            # the same for Size
+```
 
 ## Columns
 
-Every ticket has exactly one of these labels, closed ones too.
+The column is the only place that says how far a ticket is. There are no labels for it.
 
-| Label | Means |
+| Column | Means |
 |---|---|
-| `todo` | Next, not started |
-| `in progress` | Being worked on now |
-| `needs testing` | Built, and the pull request is open. Only a test on the user's PC is left |
-| `to refine` | Not thought through yet. Leave it alone until the user brings it up, then plan it with `plan-feature` before it becomes `todo` |
-| `done` | Closed: finished |
-| `rejected` | Closed: not wanted anymore, or replaced before it was built |
+| **Backlog** | Not thought through yet, or on hold. Leave it alone until the user brings it up, then plan it with `plan-feature` before it becomes Ready |
+| **Ready** | Next. Nobody is working on it, even when a part of it is in the app already |
+| **In progress** | Being worked on now. One or two at most, and none when nobody works on it |
+| **In review** | Built, and the pull request is open. Only a test on the user's PC is left |
+| **Done** | Closed: finished, or not wanted anymore. GitHub says which of the two |
 
-GitHub's own issue statuses (the green "Backlog" button) are a preview and aren't used here.
+GitHub moves some cards by itself: a new ticket goes to Backlog, one that gets a linked pull
+request goes to In progress, and a closed one goes to Done. It also closes a ticket whose card is
+moved to Done. So look at the card again after opening or merging a pull request, above all
+when the ticket isn't finished with it.
+
+## Priority and size
+
+Every open ticket has both. The user can change them on the board, so never set them back.
+
+| Priority | Means | | Size | Means |
+|---|---|---|---|---|
+| **P0** | Before everything else. Only one | | **XS**, **S** | Part of an evening |
+| **P1** | Makes one of the two jobs in `CLAUDE.md` better for every gig | | **M** | One pull request |
+| **P2** | Good to have, or for later | | **L**, **XL** | Several pull requests |
 
 ## Kinds
 
-Every ticket also has exactly one of these:
+Every ticket has exactly one of these labels:
 
 | Label | Means |
 |---|---|
@@ -68,19 +89,22 @@ developer would jot it down, and check it with the `humanizer` skill. Put anythi
 starting with `@` in backticks, or GitHub notifies a stranger.
 
 ```bash
-gh issue create --title "..." --label "todo" --label "feature" --body-file body.md
+gh issue create --title "..." --label "feature" --body-file body.md
+bash $board 51 Status Ready && bash $board 51 Priority P1 && bash $board 51 Size M
 ```
 
 ## Following one
 
 1. **Starting:** check that "What you do" is there and still what the user asked for, then
-   switch the label to `in progress` and make a branch named after the issue. This command
+   move the card to In progress and make a branch named after the issue. This command
    starts it from the newest `main` and links it to the ticket, which GitHub can't do for a
    branch it already has:
    ```bash
-   gh issue edit 9 --remove-label todo --add-label "in progress"
+   bash $board 9 Status "In progress"
    gh issue develop 9 --name feature/wont-play-on-cdj --base main --checkout
    ```
+   A ticket that takes several pull requests gets plain branches (`git switch -c ... origin/main`),
+   because merging a linked one closes it.
 2. **Something is done:** tick its box only after checking that it works. Below it, add
    an indented line in italics with the result or what was decided:
    ```markdown
@@ -100,17 +124,17 @@ gh issue create --title "..." --label "todo" --label "feature" --body-file body.
    ```bash
    gh pr create --title "Mark tracks that won't play on your CDJ" --body-file pr.md
    ```
-   If hand tests are left, switch to `needs testing` and tell the user that the .exe in the
+   If hand tests are left, move the card to In review and tell the user that the .exe in the
    project folder is the one to try. Something that can only be tried after merging doesn't
    hold up the merge. Write `Part of #9` then, so the ticket stays open. The same goes for
-   all but the last pull request of a large ticket. The linked branch still
-   closes the ticket when it is merged, so open it again: `gh issue reopen 9`.
+   all but the last pull request of a large ticket. If its branch is linked, merging closes the
+   ticket anyway. Then open it again with `gh issue reopen 9`, and put its card back.
 6. **Look at the whole app again,** right after opening the pull request and once more before
    merging. Something else may have been merged since the branch began, and green tests only
    say that the branch works without it:
    ```bash
    git fetch && git log --oneline HEAD..origin/main
-   gh pr list && gh issue list --label "in progress"
+   gh pr list && bash $board
    ```
    If there is something new, read what it changed, bring it in with `git merge origin/main`, and go
    through "Fit it into the app" in `plan-feature` for both together. Run the tests and look at the
@@ -127,20 +151,19 @@ gh issue create --title "..." --label "todo" --label "feature" --body-file body.
    that it only checks its gaps. There is no third round: ask the owner about what is left. Add a line to the text of the pull
    request about what was looked at and what changed.
 7. **The user reports a test:** tick that box with what they saw. A failed test puts
-   the ticket back to `in progress`, with a new box for the problem. The fix goes on the
+   the card back to In progress, with a new box for the problem. The fix goes on the
    same branch.
 8. **Merging:** when the tests are green and no hand test is left. Merging closes the
-   ticket, so only its label has to follow:
+   ticket, and GitHub moves its card to Done:
    ```bash
    gh pr checks --watch && gh pr merge --squash --delete-branch
-   gh issue edit 9 --remove-label "needs testing" --remove-label "in progress" --add-label done
    ```
    The tests only run after a push that changes the code, and `gh pr checks` only looks at
    the last push. If it finds nothing, look at the last run of the branch, which has to be
    green: `gh run list --branch feature/wont-play-on-cdj --limit 1`. A pull request with
    nothing but docs has no run at all and can be merged.
 9. **Replaced or no longer wanted:** cross the item out and say why. For a whole
-   ticket, switch the label to `rejected` and close it with the reason or a link to its
+   ticket, close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
    Don't delete text silently.
 
@@ -157,5 +180,5 @@ gh issue edit 9 --body-file /tmp/9.md
 ## "What's left?"
 
 Read the board, then check it against the code before answering. Sort by who has to act:
-what needs the user, what can be done now, what waits. Leave out `to refine` unless they
-ask for everything.
+what needs the user, what can be done now, what waits, and inside that by priority. Leave out the
+Backlog unless they ask for everything.
