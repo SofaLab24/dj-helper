@@ -1,5 +1,5 @@
 aioslsk==1.7.4
-av==19.1.0
+vendor/av-19.1.0+audio-cp312-abi3-win_amd64.whl
 numpy==2.6.0
 pywebview==6.2.1
 sqlcipher3-wheels==0.5.7

@@ -25,7 +25,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `replace.py` - compares a new file with the old one and puts the new track into the same playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
 - `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
 - `docs/` - this guide. [How the window is designed](design.md) says where new things go and how they look
-- `.github/workflows/` - runs the tests when the code changes, and builds the releases
+- `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones
+- `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
 ## How it finds fakes
@@ -37,6 +38,15 @@ It only looks at the 30% of moments with the most treble. A real 320 also drops 
 ## Making a change
 
 Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own `feature/` branch and gets to `main` through a pull request with green tests. The page of this guide that it changes is part of the same pull request.
+
+## A new version of PyAV
+
+The PyAV that `pip` installs brings all of FFmpeg, and most of that is for video. Ours makes the .exe 26 MB smaller. To move to a newer one:
+
+1. Change the version and checksum of PyAV in `.github/workflows/audio-library.yml`, and of FFmpeg in `vendor/ffmpeg.sh`. It has to be the FFmpeg version that PyAV uses in its own builds.
+2. Open [Audio library](https://github.com/SofaLab24/dj-helper/actions/workflows/audio-library.yml), press **Run workflow** and choose your branch. It takes about 10 minutes.
+3. Download the result there. Put the `.whl` file in `vendor/` in place of the old one, and its name in `requirements.txt`.
+4. Check a real music folder with the old and the new version. Every track should get the same result.
 
 ## Making a release
 
