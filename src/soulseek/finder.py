@@ -1,34 +1,28 @@
-"""Finds better versions of tracks on Soulseek, and new tracks that the owner types in: search, download, check, and take
-the next one while it is a fake.
+"""Searches, downloads and checks. It goes slowly on purpose: the numbers up here and the waiting in Finder are what keeps Soulseek
+from banning the owner. Never make them shorter.
 
-There is no window here, api.py starts it and asks status(). It goes slowly on purpose, because Soulseek bans
-people who search or log in too often. The only files it ever deletes are its own unfinished downloads.
-"""
+The only files it ever deletes are its own unfinished downloads."""
 import asyncio
 import contextlib
 import ctypes
-import json
-import logging
 import os
 import re
 import shutil
-import socket
 import threading
 import time
-import unicodedata
 import uuid
-from collections import Counter, defaultdict, namedtuple
-from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from functools import partial
 
 import files
-import names
 import realquality as q
 
-TYPES = ('.mp3', '.wav', '.aiff', '.aif')
-LOSSLESS = ('.flac', '.wav', '.aiff', '.aif')
-SEARCH_GAP, LOGIN_GAP, DAY = 20, 60, 24 * 3600      # seconds
+from . import choosing
+from .login import load_login
+from .memory import DAY, Answers, Memory
+from .network import BadLogin, Lost, Network, Problem
+
+SEARCH_GAP, LOGIN_GAP = 20, 60      # seconds
 LISTEN = 12                 # how long answers to a search are collected
 NEXT, WAITING = 10, 10      # seconds until the next person is asked too, and how many may be asked at once
 GIVE_UP, NOBODY = 60, 160   # seconds without a start: after the last one was asked, and for the whole track
@@ -39,374 +33,14 @@ SOON = 10 * 60              # a connection that is lost within this time was los
 TRIES, ON_LOSSLESS = 5, 3   # downloads per track that really started, and how many may be lossless while there are MP3s
 DOWNLOADS, CHECKS = 5, 2    # tracks at once. More checks would get in the way of DJ software
 LINGER = 5 * 60             # stays connected after a search by hand, or the download would wait for the next login
-ROWS, TOGETHER = 30, 3      # versions on the screen, and how many seconds may be between two files of the same one
-MOST, KEPT = 2000, 20       # files of one search by hand, and how many of those searches are kept for the day
-VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
-    bootleg mashup flip dub vip'''.split())
-MIXES = set('original extended mix version feat ft featuring'.split())     # these say little: the length tells them apart
-SCENE = re.compile(r'-(?:WEB|VINYL|CD[RSM]?|PROMO)(?:-\w*)*$')
-SIDE = re.compile(r'^\s*[A-H]\d{1,2}(?:[.)]\s*|\s+-\s+(?=.*\s-\s))')           # of a record: "A1. Title"
+ROWS = 30                   # versions on the screen
+MOST = 2000                 # files of one search by hand
 WORKING = 'waiting', 'looking', 'downloading', 'checking'       # states of something that isn't finished
 UNFINISHED = 'DJ Helper unfinished'
 OURS = re.compile(r'djhelper-[0-9a-f]{32}\.\w+')        # what a download is called in there
 
-File = namedtuple('File', 'user path size kbps seconds free queue speed')     # one answer to a search
-Version = namedtuple('Version', 'name seconds files')
-
-
-class Lost(Exception):
-    """The connection is gone, or Soulseek says that we are banned."""
-
-
-class Problem(Exception):
-    """Something only the owner can solve, as a sentence for the screen."""
-
-
-class BadLogin(Problem):
-    """Solved by logging in again."""
-
-
-# ---------------------------------------------------------------- the login, in the Windows Credential Manager
-
-class _Credential(ctypes.Structure):
-    _fields_ = [('Flags', wintypes.DWORD), ('Type', wintypes.DWORD), ('TargetName', wintypes.LPWSTR),
-                ('Comment', wintypes.LPWSTR), ('LastWritten', wintypes.FILETIME), ('BlobSize', wintypes.DWORD),
-                ('Blob', ctypes.c_void_p), ('Persist', wintypes.DWORD), ('AttributeCount', wintypes.DWORD),
-                ('Attributes', ctypes.c_void_p), ('TargetAlias', wintypes.LPWSTR), ('UserName', wintypes.LPWSTR)]
-
-
-LOGIN = 'DJ Helper Soulseek'
-_windows = ctypes.WinDLL('advapi32', use_last_error=True)
-_windows.CredWriteW.argtypes = [ctypes.POINTER(_Credential), wintypes.DWORD]
-_windows.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                               ctypes.POINTER(ctypes.POINTER(_Credential))]
-_windows.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
-_windows.CredFree.argtypes = [ctypes.c_void_p]
 _kernel = ctypes.WinDLL('kernel32')
 _kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
-
-
-def save_login(name, password, target=LOGIN):
-    blob = password.encode('utf-16-le')
-    keep = ctypes.create_string_buffer(blob, len(blob))
-    c = _Credential(Type=1, TargetName=target, BlobSize=len(blob), Blob=ctypes.cast(keep, ctypes.c_void_p),
-                    Persist=2, UserName=name)           # a normal password, on this PC only
-    if not _windows.CredWriteW(c, 0):
-        raise ctypes.WinError(ctypes.get_last_error())
-
-
-def load_login(target=LOGIN):
-    """-> name, password, or None"""
-    found = ctypes.POINTER(_Credential)()
-    if not _windows.CredReadW(target, 1, 0, found):
-        return None
-    try:
-        c = found.contents
-        return c.UserName, ctypes.string_at(c.Blob, c.BlobSize).decode('utf-16-le')
-    finally:
-        _windows.CredFree(found)
-
-
-def forget_login(target=LOGIN):
-    _windows.CredDeleteW(target, 1, 0)
-
-
-# ---------------------------------------------------------------- choosing
-
-def _spaced(text):
-    """Punctuation turned into spaces. That also means that no word starts with a -, which would exclude it."""
-    return ' '.join(''.join(c if unicodedata.category(c)[0] in 'LNM' else ' '
-                            for c in unicodedata.normalize('NFC', text)).split())
-
-
-def _words(text):
-    """To compare: without accents, capitals and the apostrophe in "don't"."""
-    text = unicodedata.normalize('NFKD', re.sub("['’‘`´]", '', text)).casefold()
-    text = ''.join(c for c in text if unicodedata.category(c) != 'Mn')
-    return set(_spaced(text.translate(str.maketrans('øłđı', 'oldi'))).split())
-
-
-def shorter(line):
-    """Less to search for: without (brackets), feat. and "Original Mix". A (Somebody Remix) stays, it's another track."""
-    line = re.sub(r'\([^()]*\)|\[[^\[\]]*\]', lambda m: m[0] if _words(m[0]) & VERSIONS else ' ', line)
-    line = re.sub(r'(?<!\d\s)\b(?:feat|ft|featuring)\b[^()\[\]]*?(?=\s-\s|[(\[]|$)', ' ', line, flags=re.I)
-    line = re.sub(r'[\s-]*\b(?:original|extended)\s+(?:mix|version)\b', ' ', line, flags=re.I)
-    return re.sub(r'\s+', ' ', line).strip(' -')
-
-
-def _parts(path):
-    name = re.split(r'[\\/]', path)[-1]
-    return os.path.splitext(name)[0], os.path.splitext(name)[1].lower()
-
-
-def promises(file, limit, types):
-    """Whether it says that it's good enough. Only the check knows if that's true."""
-    ext = _parts(file.path)[1]
-    return ext in types and file.size > 0 and not (ext == '.mp3' and file.kbps and file.kbps < limit)
-
-
-def fits(file, line, whole, seconds, limit, types):
-    """line: what was searched for. whole: the full name of the track, which says if it should be a remix."""
-    stem = _parts(file.path)[0]
-    name, title = _words(stem), _words(re.split(r'\s[-–—]\s', line, maxsplit=1)[-1])
-    return (promises(file, limit, types)
-            and title <= name and _words(line) <= _words(file.path)
-            and not name & VERSIONS - _words(whole)
-            and not (seconds and file.seconds and abs(file.seconds - seconds) > 5))
-
-
-def is_lossless(file):
-    return _parts(file.path)[1] in LOSSLESS
-
-
-def order(file, seconds, mp3_first=False):
-    """The best version first, then who is likely to send it soon."""
-    away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return is_lossless(file) == mp3_first, not file.free, file.queue, away, -file.speed
-
-
-def kind(file):
-    ext = _parts(file.path)[1]
-    if ext == '.mp3':
-        return f'MP3 {min(file.kbps, 320)}' if file.kbps else 'MP3'
-    return 'AIFF' if ext == '.aif' else ext[1:].upper()
-
-
-def _readable(path):
-    """The name of a file without track numbers, underscores and what else people put around it."""
-    stem = _parts(path)[0]
-    stem = re.sub(SCENE.pattern, '', stem, flags=0 if ' ' in stem else re.I)       # not from "Artist - Spider-Web"
-    return names.search_name((SIDE.sub('', stem) or stem) + '.x')
-
-
-def _artist(typed, found):
-    """The words of the artist in what was typed. Only those may be missing in the name of a file, when a folder has them:
-    in "Artist - Title\\Artist - Other.mp3" it's the title, so that's another track. found: words of all names"""
-    parts = re.split(r'\s[-–—]\s', typed, maxsplit=1)
-    if len(parts) > 1:
-        return _words(parts[0])
-    searched = _words(typed)
-    first = Counter(frozenset(_words(name.split(' - ')[0]) & searched) for name, words in found if searched <= words and ' - ' in name)
-    return first.most_common(1)[0][0] if first else None
-
-
-def versions(files, typed):
-    """Sorts the answers to a search by hand: every Version is the same recording, from all who have it. Most people first.
-    Together are files of about the same length with the same words like "remix", unless their names say different things."""
-    searched, line = _words(typed), [w for part in _spaced(typed).split() for w in _words(part)]
-    found = [(f, name, _words(name)) for f in files for name in [_readable(f.path)]
-             if _parts(f.path)[1] in q.AUDIO and f.size]
-    artist = _artist(typed, [(name, words) for _, name, words in found])
-
-    def fitting(words):
-        missing = searched - words
-        return not missing or missing != searched and (missing <= artist if artist is not None else missing == set(line[:len(missing)]))
-
-    def extra(name):                                # "Joe" in "Title (Joe Remix)", without a label or a year in brackets
-        less = re.sub(r'\([^()]*\)|\[[^\[\]]*\]', lambda m: m[0] if _words(m[0]) & (VERSIONS | {'mix'}) else ' ', name)
-        return frozenset('remix' if w in ('rmx', 'remixed') else w for w in _words(less) - searched - MIXES)
-
-    facts = [(f, name, frozenset(words), extra(name)) for f, name, words in found if fitting(words)]
-    common = Counter((f.seconds, more) for f, _, _, more in facts)
-    groups, near, called = [], defaultdict(list), defaultdict(set)      # group: seconds, extra words, files, names
-    for f, name, words, more in sorted(facts, key=lambda x: (not x[0].seconds, -common[x[0].seconds, x[3]])):
-        kinds = more & VERSIONS                     # the most common ones come first, so the others can join them
-        if f.seconds:
-            near_by = [g for s in range(f.seconds - TOGETHER, f.seconds + TOGETHER + 1) for g in near[kinds, s]
-                       if more <= groups[g][1] or more >= groups[g][1]]
-            group = min(near_by, key=lambda g: abs(groups[g][0] - f.seconds), default=None)
-        else:                                       # without a length only the name is left, and it has to be clear
-            group = next(iter(called[words])) if len(called[words]) == 1 else near[words, 0][0] if near[words, 0] else None
-        if group is None:
-            group = len(groups)
-            groups.append((f.seconds, more, [], []))
-            near[kinds if f.seconds else words, f.seconds].append(group)
-        if f.seconds:
-            called[words].add(group)
-        groups[group][2].append(f)
-        groups[group][3].append(name)
-
-    def best(names):
-        same, exact = Counter(n.casefold() for n in names), Counter(names)
-        return max(exact, key=lambda n: (searched <= _words(n), same[n.casefold()], ' - ' in n, not (n.islower() or n.isupper()), len(extra(n)), exact[n], n))
-    return sorted((Version(best(names), seconds, files) for seconds, _, files, names in groups),
-                  key=lambda v: (-len({f.user for f in v.files}), v.name, v.seconds))
-
-
-def safe_name(path, longest=120):
-    """A name that Windows accepts, from a path that a stranger typed."""
-    stem, ext = _parts(path)
-    stem = ''.join('-' if c in '<>:"/\\|?*' else c for c in stem if unicodedata.category(c)[0] != 'C')
-    stem = stem.strip(' .')[:longest].strip(' .') or 'track'
-    if re.fullmatch(r'(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])\s*(\..*)?', stem, re.I):
-        stem = '_' + stem
-    return stem + ext
-
-
-# ---------------------------------------------------------------- the network
-
-def _free_port(usual):
-    """The usual port, or any other one when SoulseekQt already has it."""
-    for port in (usual, 0):
-        with contextlib.suppress(OSError), socket.socket() as s:
-            s.bind(('0.0.0.0', port))
-            return s.getsockname()[1]
-    return usual
-
-
-def _readers():
-    """Reads the shared folder. Only two at a time, apart from the downloads, and it stops at once."""
-    pool = ThreadPoolExecutor(2)
-    pool.shutdown = partial(pool.shutdown, wait=False, cancel_futures=True)
-    return pool
-
-
-class Network:
-    """The few things we need from aioslsk. It's only imported here, so nobody waits for it who doesn't use it."""
-
-    def __init__(self):
-        self._client, self._said = None, ''
-
-    @staticmethod
-    def settings(name, password, share, folder):
-        from aioslsk import settings as s
-        shared = [s.SharedDirectorySettingEntry(path=share)] if share and os.path.isdir(share) else []
-        return s.Settings.model_construct(      # without looking for settings in the environment
-            credentials=s.CredentialsSettings(username=name, password=password),
-            network=s.NetworkSettings(server=s.ServerSettings(reconnect=s.ReconnectSettings(auto=False)),
-                                      listening=s.ListeningSettings(port=_free_port(60000), obfuscated_port=0),
-                                      upnp=s.UpnpSettings(enabled=False)),
-            shares=s.SharesSettings(download=folder, directories=shared),
-            rooms=s.RoomsSettings(auto_join=False, private_room_invites=False))
-
-    async def open(self, name, password, share, folder):
-        from aioslsk import events
-        from aioslsk.client import SoulSeekClient
-        from aioslsk.exceptions import AuthenticationError
-        logging.getLogger('aioslsk').setLevel(logging.CRITICAL + 1)     # it would log names and passwords
-        self._client = c = SoulSeekClient(self.settings(name, password, share, folder), executor_factory=_readers)
-        c.events.register(events.KickedEvent, self._kicked)
-        c.events.register(events.AdminMessageEvent, self._announced)
-        c.events.register(events.PrivateMessageEvent, self._message)
-        try:
-            async with asyncio.timeout(60):
-                await c.start()
-                await c.login()
-        except AuthenticationError as e:
-            if e.reason == 'INVALIDPASS':
-                raise BadLogin('Soulseek says that the password is wrong.') from None
-            if e.reason == 'INVALIDUSERNAME':
-                raise BadLogin("Soulseek doesn't accept this name.") from None
-            raise Lost from None
-        except Exception:
-            raise Lost from None
-
-    def _kicked(self, event):
-        self._said = 'kicked'
-
-    def _announced(self, event):
-        if re.search(r'\bbann?ed\b', event.message, re.I):
-            self._said = self._said or 'lost'
-
-    def _message(self, event):
-        if event.message.is_server_message():       # anybody else can write that too
-            self._announced(event.message)
-
-    def trouble(self):
-        """-> '', 'kicked' or 'lost'"""
-        return self._said or ('' if self._client.session else 'lost')
-
-    async def close(self):
-        if self._client:
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(3):
-                    await self._client.stop()
-
-    async def search(self, text):
-        try:
-            return await self._client.searches.search(text)
-        except Exception:                           # it could not be sent
-            raise Lost from None
-
-    def answers(self, request):
-        from aioslsk.protocol.primitives import AttributeKey
-        self._client.searches.remove_request(request)
-        found = []
-        for r in request.results:
-            for f in r.shared_items:                # the locked ones are in another list
-                a = f.get_attribute_map()
-                found.append(File(r.username, f.filename, f.filesize, a.get(AttributeKey.BITRATE, 0),
-                                  a.get(AttributeKey.DURATION, 0), r.has_free_slots, r.queue_size, r.avg_speed))
-        return found
-
-    async def download(self, file, path):
-        """Not started until it knows where to save: by itself it would use the name that the other one sent."""
-        t = await self._client.transfers.download(file.user, file.path, paused=True)
-        t.local_path = path
-        await self._client.transfers.queue(t)
-        return t
-
-    def progress(self, transfer):
-        """-> 'done', 'failed' or 'running', and how many bytes are here"""
-        return ({'COMPLETE': 'done', 'FAILED': 'failed', 'ABORTED': 'failed'}.get(transfer.state.VALUE.name, 'running'),
-                transfer.bytes_transfered)
-
-    async def drop(self, transfer):
-        with contextlib.suppress(Exception):
-            # Cancelled while its file is being made, that file would only appear after we deleted it.
-            for _ in range(20):
-                if transfer.state.VALUE.name != 'DOWNLOADING' or os.path.exists(transfer.local_path):
-                    break
-                await asyncio.sleep(.05)
-            await self._client.transfers.remove(transfer)
-
-
-# ---------------------------------------------------------------- what it remembers
-
-class Memory(dict):
-    """The state file: when it last searched and logged in, what it searched for today, and what became of each track."""
-
-    def __init__(self, path, now):
-        super().__init__(search=0, login=0, pause=(0, 0), searches={}, tracks={})
-        self._path = path
-        try:
-            with files.patiently(lambda: open(path, encoding='utf-8')) as f:
-                self.update(json.load(f))
-        except FileNotFoundError:
-            pass
-        except (ValueError, TypeError):             # nobody knows how long ago it was, so be careful
-            self.update(search=now, login=now)
-
-    def save(self, **changes):
-        """Next to the old one first, so that there is always a whole file."""
-        self.update(changes)
-        files.write(self._path, json.dumps(self))
-
-
-class Answers(dict):
-    """What searches by hand found today: text -> when and files. Nobody may send them again for a day, so without this the
-    owner would wait until tomorrow after closing the app."""
-
-    def __init__(self, path, now):
-        super().__init__()
-        self._path = path
-        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):     # damaged: they are gone
-            self.update({text: dict(when=a['when'], files=[self._file(f) for f in a['files']])
-                         for text, a in files.read(path).items() if abs(now - a['when']) < DAY})
-
-    @staticmethod
-    def _file(f):
-        if not all(map(isinstance, f, (str, str, *[int] * 6))):
-            raise ValueError
-        return File(*f)
-
-    def keep(self, text, when, found):
-        self.pop(text, None)
-        self[text] = dict(when=when, files=found)
-        for old in [t for t, a in self.items() if abs(when - a['when']) >= DAY] + list(self)[:-KEPT]:
-            self.pop(old, None)
-        with contextlib.suppress(OSError):          # then they are only there until the app closes
-            files.write(self._path, json.dumps(self))
 
 
 class Clock:
@@ -414,8 +48,6 @@ class Clock:
     now = staticmethod(time.time)
     sleep = staticmethod(asyncio.sleep)
 
-
-# ---------------------------------------------------------------- the work
 
 def _no_use(refuse, r):
     """For a track that already sounds like a 320."""
@@ -429,7 +61,7 @@ class Finder:
     def __init__(self, state_file, login=load_login, network=Network, clock=Clock):
         self._file, self._login, self._network, self._clock = state_file, login, network, clock
         self._tracks, self._searched, self._finished, self._hunting = {}, set(), set(), False   # the better versions
-        self._typed, self._good_enough = {}, (320, TYPES)       # the searches by hand, the newest is the last one
+        self._typed, self._good_enough = {}, (320, choosing.TYPES)       # the searches by hand, the newest is the last one
         self._answers, self._checked = {}, {}       # kept while the app is open, so that you can stop and go on
         self._asking = ''                           # the text that is sent, until its answers are here
         self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
@@ -441,7 +73,7 @@ class Finder:
         self._ended.set()
         self._show('idle')
 
-    def start(self, wanted, limit, folder, types=TYPES, share='', refuse=None, mp3_first=False):
+    def start(self, wanted, limit, folder, types=choosing.TYPES, share='', refuse=None, mp3_first=False):
         """Looks for better versions. wanted: dicts with path, search and seconds, and lossless when nothing else helps.
         folder: where good files go. share: a folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
         mp3_first: for a playlist that has to be small"""
@@ -458,7 +90,7 @@ class Finder:
 
     def look(self, text, folder, share=''):
         """A search by hand. Again for the same text only shows what it found."""
-        key = _spaced(text).lower()
+        key = choosing.spaced(text).lower()
         with self._adding(folder, share):
             s = self._typed.get(key)
             if s and s['state'] in WORKING:
@@ -470,7 +102,7 @@ class Finder:
 
     def knows(self, text):
         """Whether it can show this without a search."""
-        s = self._typed.get(_spaced(text).lower())
+        s = self._typed.get(choosing.spaced(text).lower())
         return bool(s) and s['state'] == 'done'
 
     def good_enough(self, limit, types):
@@ -544,7 +176,7 @@ class Finder:
         for row, files in s['found']:
             good = self._best_first(row, files)
             if good or row['state']:
-                rows.append(dict(row, kind=kind((good or files)[0]), kbps=(good or files)[0].kbps, people=len({f.user for f in good or files})))
+                rows.append(dict(row, kind=choosing.kind((good or files)[0]), kbps=(good or files)[0].kbps, people=len({f.user for f in good or files})))
             else:
                 worse += 1
                 rest += files
@@ -553,15 +185,15 @@ class Finder:
             line = [t['key'] for t in self._waiting()]
             wait = max(self._left(self._memory['search'], SEARCH_GAP), 0 if self._net else self._left(self._memory['login'], LOGIN_GAP))
             wait = round(wait + SEARCH_GAP * (line.index(s['key']) if s['key'] in line else 0))
-        mp3 = [f for f in rest if _parts(f.path)[1] == '.mp3']      # of those only the best one is worth a word
-        kinds = sorted({kind(f) for f in rest if f not in mp3}) + [kind(f) for f in sorted(mp3, key=lambda f: -f.kbps)[:1]]
+        mp3 = [f for f in rest if choosing.parts(f.path)[1] == '.mp3']      # of those only the best one is worth a word
+        kinds = sorted({choosing.kind(f) for f in rest if f not in mp3}) + [choosing.kind(f) for f in sorted(mp3, key=lambda f: -f.kbps)[:1]]
         return dict(text=s['typed'], state=s['state'], note=s['text'] if s['state'] == 'again' else '', wait=wait, versions=rows, worse=worse, kinds=kinds)
 
     def _best_first(self, row, files):
         """Without those that aren't good enough."""
         limit, types = self._good_enough
-        return sorted((f for f in files if promises(f, limit, types)),
-                      key=lambda f: (not is_lossless(f), 0 if is_lossless(f) else -f.kbps, order(f, row['seconds'])))
+        return sorted((f for f in files if choosing.promises(f, limit, types)),
+                      key=lambda f: (not choosing.is_lossless(f), 0 if choosing.is_lossless(f) else -f.kbps, choosing.order(f, row['seconds'])))
 
     def _versions(self):
         return [v for s in list(self._typed.values()) for v in s['found']]
@@ -791,17 +423,17 @@ class Finder:
     async def _search_typed(self, s):
         key = s['key']
         try:
-            _, again = await self._look(s, key, _words(s['typed']), by_hand=True)
+            _, again = await self._look(s, key, choosing.words(s['typed']), by_hand=True)
         finally:                                    # also when it was stopped in the middle
             sent = self._memory['searches'].get(key)
             if sent and self._answers.get(key) and self._kept.get(key, {}).get('when') != sent['when']:
-                self._answers[key] = [f for f in self._answers[key] if _parts(f.path)[1] in q.AUDIO][:MOST]      # no pictures
+                self._answers[key] = [f for f in self._answers[key] if choosing.parts(f.path)[1] in q.AUDIO][:MOST]      # no pictures
                 self._kept.keep(key, sent['when'], self._answers[key])
         if again:
             s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
             return
         found = []
-        for v in versions(self._answers.get(key, []), s['typed']):
+        for v in choosing.versions(self._answers.get(key, []), s['typed']):
             row = dict(path=f'new: {key} / {v.seconds} / {v.name}', name=v.name, seconds=v.seconds, state='', text='', new='')
             old = self._memory['tracks'].get(row['path'], {})
             if old.get('state') == 'found' and os.path.isfile(old['new']):
@@ -818,20 +450,20 @@ class Finder:
                 return self._finish(track, **old)
             old = {}
         whole, seconds = track['search'], self._seconds[track['path']]
-        types = [t for t in self._types if t in LOSSLESS or track['path'] not in self._lossless]
+        types = [t for t in self._types if t in choosing.LOSSLESS or track['path'] not in self._lossless]
         texts = set()
-        for line in (whole, shorter(whole)):
-            text = _spaced(line).lower()
+        for line in (whole, choosing.shorter(whole)):
+            text = choosing.spaced(line).lower()
             if not text or text in texts:
                 continue
             texts.add(text)
-            files, again = await self._look(track, text, _words(line))
+            files, again = await self._look(track, text, choosing.words(line))
             if again:                               # nobody knows what it found, so don't guess
                 clock = time.strftime('%H:%M', time.localtime(again))
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
-            good = [f for f in files if fits(f, line, whole, seconds, self._limit, types)]
+            good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit, types)]
             if good:
-                return sorted(good, key=lambda f: order(f, seconds, self._mp3_first))
+                return sorted(good, key=lambda f: choosing.order(f, seconds, self._mp3_first))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words, by_hand=False):
@@ -860,7 +492,7 @@ class Finder:
             try:
                 await self._sleep(LISTEN)
             finally:                                # also when stopped: this search can't be repeated today
-                files = list({(f.user, f.path): f for f in self._net.answers(request) if words <= _words(f.path)}.values())
+                files = list({(f.user, f.path): f for f in self._net.answers(request) if words <= choosing.words(f.path)}.values())
                 if files:
                     self._answers[text] = files
         finally:
@@ -885,7 +517,7 @@ class Finder:
             skip, sizes = tries['failed'] | {(f.user, f.path) for f, _ in bad}, {f.size for f, _ in bad}
             left = [f for f in files if (f.user, f.path) not in skip]
             if tries['lossless'] >= ON_LOSSLESS:    # or a few fake WAVs would use up all tries
-                left = [f for f in left if not is_lossless(f)] or left
+                left = [f for f in left if not choosing.is_lossless(f)] or left
             if not left or tries['count'] >= TRIES or tries['waited'] >= NOBODY:
                 break
             # The same size may be the same fake, so those come last. All 320k MP3s of the same length have the same size.
@@ -928,7 +560,7 @@ class Finder:
                         await self._take_back(asked, [file])
                         due = now
                     elif got or state == 'done':
-                        tries.update(count=tries['count'] + 1, lossless=tries['lossless'] + is_lossless(file), waited=0)
+                        tries.update(count=tries['count'] + 1, lossless=tries['lossless'] + choosing.is_lossless(file), waited=0)
                         others = [f for f in asked if f != file]
                         tries['taken_back'].update(others)
                         await self._take_back(asked, others)
@@ -945,12 +577,12 @@ class Finder:
                     return None
                 if free and now >= due and len(asked) < WAITING:
                     file = free[0]
-                    if sum(map(is_lossless, seen)) >= PATIENT:      # or time runs out before anybody is asked for an MP3
-                        file = next((f for f in free if not is_lossless(f)), file)
+                    if sum(map(choosing.is_lossless, seen)) >= PATIENT:      # or time runs out before anybody is asked for an MP3
+                        file = next((f for f in free if not choosing.is_lossless(f)), file)
                     self._room(file.size)
                     seen.add(file)
                     self._busy.add(file.user)
-                    path = os.path.join(self._unfinished, f'djhelper-{uuid.uuid4().hex}{_parts(file.path)[1]}')
+                    path = os.path.join(self._unfinished, f'djhelper-{uuid.uuid4().hex}{choosing.parts(file.path)[1]}')
                     asked[file] = path, None
                     asked[file] = path, await self._net.download(file, path)
                     last, due = now, now + NEXT
@@ -1014,7 +646,7 @@ class Finder:
                 await asyncio.wait([work], timeout=10)
 
     def _keep(self, path, file):
-        stem, ext = os.path.splitext(safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))
+        stem, ext = os.path.splitext(choosing.safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))
         n = 1
         while True:
             new = os.path.join(self._folder, f'{stem} ({n}){ext}' if n > 1 else stem + ext)

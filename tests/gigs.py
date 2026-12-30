@@ -28,7 +28,7 @@ def goal(sound='320+', player=CDJ, into='copy'):
 
 
 class Finder:
-    """Pretends to be the one in soulseek.py. files: name of the track -> the files that people have for it."""
+    """Pretends to be the one in soulseek/. files: name of the track -> the files that people have for it."""
 
     def __init__(self, home):
         self.home, self.files, self.asked, self.tracks, self.state, self.text = home, {}, [], [], 'idle', ''

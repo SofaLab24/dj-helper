@@ -1,4 +1,5 @@
 """python -m unittest - a playlist gets ready for a gig as a copy, with a pretend finder and once with the real one."""
+import asyncio
 import os
 import shutil
 import unittest
@@ -11,8 +12,8 @@ import realquality as q
 import settings
 import soulseek
 from tests.gigs import DULL, NEW, Gig, goal
+from tests.soulseek.world import PretendNetwork, World, file
 from tests.test_one_playlist import CDJ, content
-from tests.test_soulseek import PretendNetwork, World, file
 
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
 
@@ -211,7 +212,7 @@ class Copy(Gig):
 
 
 class RealFinder(Gig):
-    """With the finder of soulseek.py, a pretend Soulseek and its clock."""
+    """With the real finder, a pretend Soulseek and its clock."""
 
     def test_from_the_search_to_the_copy(self):
         world = World()
@@ -224,7 +225,7 @@ class RealFinder(Gig):
                     shutil.copyfile(real[t['file'].user], t['path'])
                 return state, got
         world.answers['fake'] = [file('Fake.mp3', 'mp3', seconds=5), file('Fake.flac', 'fake', seconds=5, speed=9), file('Fake.flac', 'flac', seconds=5)]
-        with mock.patch.object(soulseek.asyncio, 'to_thread', world.to_thread):
+        with mock.patch.object(asyncio, 'to_thread', world.to_thread):
             for sound, first in (('320+', ['fake', 'flac']), ('MP3 320', ['mp3'])):
                 self.api._finder = finder = FINDER(os.path.join(self.tmp, sound, 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world)
                 self.api._kept = None

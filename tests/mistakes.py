@@ -1,7 +1,9 @@
 """python tests\\mistakes.py names [120-180] [--tests plan gig_copy] - which mistakes in src/names.py do the tests not notice?
 
+A file in a folder is soulseek/finder.
+
 It makes one small mistake at a time in a copy of the code, runs the tests, and lists the mistakes that got through.
-Without --tests it runs the test files named after it first, then the others that import it.
+Without --tests it runs the test files named after it first, then the ones in the folder of the same name, then the others that import it.
 
 The broken code can do anything, so it runs in a temporary folder that is also its home, and a guard stops Python from writing,
 deleting or connecting anywhere else. The guard can't see what FFmpeg, sqlcipher3 and calls through ctypes do: only the changed
@@ -23,7 +25,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from fast import MAIN
+from fast import MAIN, files_of, module
 
 # Runs at the start of every Python in there, also in the processes that the tests start
 GUARD = r'''
@@ -144,11 +146,14 @@ def copy_code(to):
         if not f.startswith('vendor/') and not f.endswith('.exe') and os.path.isfile(os.path.join(MAIN, f)):
             os.makedirs(os.path.dirname(os.path.join(to, f)), exist_ok=True)
             shutil.copyfile(os.path.join(MAIN, f), os.path.join(to, f))
-    path = os.path.join(to, 'src', 'soulseek.py')       # the Credential Manager has no other home, but the login can have another name
+    path = os.path.join(to, 'src', 'soulseek', 'login.py')       # the Credential Manager has no other home, but the login can have another name
     with open(path, 'rb') as f:
         code = f.read()
+    real = b"\nLOGIN = 'DJ Helper Soulseek'"
+    if code.count(real) != 1:
+        sys.exit('The name of the Soulseek login is not in src/soulseek/login.py as expected. Broken code could reach the real one, so nothing was tried')
     with open(path, 'wb') as f:
-        f.write(code.replace(b"LOGIN = 'DJ Helper Soulseek'", b"LOGIN = 'DJ Helper mistakes'"))
+        f.write(code.replace(real, b"\nLOGIN = 'DJ Helper mistakes'"))
 
 
 def run(work, code, args, limit=float('inf')):
@@ -177,14 +182,16 @@ def run(work, code, args, limit=float('inf')):
 
 def test_files(name, chosen):
     if chosen:
-        files = [f for c in chosen for f in sorted(glob.glob(f'test_{c}*.py', root_dir='tests')) or sys.exit(f'No file in tests starts with test_{c}')]
+        files = [f for c in chosen for f in files_of(c)]
     else:
-        files = sorted(glob.glob(f'test_{name}*.py', root_dir='tests'))
-        for f in sorted(glob.glob('test_*.py', root_dir='tests')):
-            with open(os.path.join('tests', f), encoding='utf-8') as t:
-                if re.search(rf'^\s*(from {name} import|import [^#\n]*\b{name}\b)', t.read(), re.M):
+        folder = name.rpartition('/')[0]
+        files = sorted(glob.glob(f'tests/{folder}/test_{os.path.basename(name)}*.py')) + (sorted(glob.glob(f'tests/{folder}/test_*.py')) if folder else [])
+        package = name.split('/')[0]
+        for f in sorted(glob.glob('tests/**/test_*.py', recursive=True)):
+            with open(f, encoding='utf-8') as t:
+                if re.search(rf'^\s*(from {package}\b|import [^#\n]*\b{package}\b)', t.read(), re.M):
                     files.append(f)
-    return ['tests.' + f[:-3] for f in dict.fromkeys(files)] or sys.exit(f'No test imports {name}')
+    return list(dict.fromkeys(map(module, files))) or sys.exit(f'No test imports {name}')
 
 
 def main(work, name, first, last, tests):
