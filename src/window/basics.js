@@ -1,7 +1,7 @@
 // What the window knows right now, small helpers, and what there is to know about a track
 
 const $ = id => document.getElementById(id);
-const LIBRARY = 'your rekordbox library';        // what app.py calls it. Anything else is the path of a folder
+const LIBRARY = 'your rekordbox library';        // what api.py calls it. Anything else is the path of a folder
 const MARKS = { good: 'Good', low: 'Real, but below 320', unsure: 'Not sure', fake: 'Fake', broken: 'Broken', raw: 'Not checked yet' };
 const WORTH = { 3: 'Lossless', 2: '320', up: '320 or better', 1: 'Below 320', q2: 'Not sure', q1: 'Not sure' };
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -82,7 +82,7 @@ function say(text, ms = 8000) {                  // for a moment
   clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, ms);
 }
 
-// ---------------------------------------------- what there is to know about a track. app.py says what it is
+// ---------------------------------------------- what there is to know about a track. api.py says what it is
 
 const alive = () => ['working', 'rekordbox', 'almost'].includes(run.state);
 const working = () => ['working', 'rekordbox'].includes(run.state);

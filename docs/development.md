@@ -16,7 +16,10 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 ## Where things are
 
 - `src/` - the app:
-  - `app.py` - starts the window, and does what its buttons ask for
+  - `app.py` - starts the window
+  - `api.py` - does what the buttons ask for, and knows what is in the list
+  - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again
+  - `settings.py` - where the settings are, and the folders for new files
   - `window/` - the window itself. [How the window is designed](design.md) says where new things go. `app.py` puts these files together into one page
     - `index.html` - the icons, the parts of the window and the dialogs. A new file has to be named in here
     - `look.css` - the colours, and how everything looks apart from the export window

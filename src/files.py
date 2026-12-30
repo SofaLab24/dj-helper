@@ -1,5 +1,6 @@
 """Small things around files that several parts need."""
 import contextlib
+import errno
 import json
 import os
 import stat
@@ -16,6 +17,10 @@ def stamp(path):
     except OSError:
         return None
     return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
+
+
+def size(stamp):
+    return stamp[0] if stamp else 0
 
 
 def patiently(do, *paths):
@@ -58,3 +63,16 @@ def save(path, **changes):
     """None takes one away. OSError when it can't, and then the file is as it was."""
     with _saving:
         write(path, json.dumps({k: v for k, v in {**_read(path), **changes}.items() if v is not None}))
+
+
+def went_wrong(e):
+    """Why a file could not be replaced, for the screen."""
+    if e.winerror in (32, 33):
+        return 'Another program uses it. Close the track there and try again'
+    if e.errno == errno.ENOSPC:
+        return 'The disk is full, so nothing was changed'
+    if isinstance(e, FileNotFoundError):
+        return f'This file is gone: {e.filename}'
+    if isinstance(e, PermissionError):
+        return "Windows doesn't let DJ Helper put a file into this folder"
+    return f'Nothing was changed: {e.strerror}'

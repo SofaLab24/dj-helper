@@ -1,6 +1,7 @@
 """python -m unittest - what is there when the app opens, and which tracks get checked again."""
 import json
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -8,8 +9,13 @@ from unittest import mock
 
 import numpy as np
 
-import app
+import api
+import checked
 import files
+import realquality as q
+import rekordbox
+import settings
+from api import Api
 from tests import library
 from tests.test_realquality import SR, write
 
@@ -19,10 +25,10 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp, self.music, self.library = tmp.name, os.path.join(tmp.name, 'Music'), os.path.join(tmp.name, 'master.db')
-        self.asked, self.verdict = [], app.q.OK         # which tracks were checked, and what comes out
-        for target, name, value in ((app, 'SETTINGS', os.path.join(tmp.name, 'app', 'settings.json')), (app.q, 'scan', self.scan),
-                                    (app.rekordbox, 'find', lambda: self.library if os.path.exists(self.library) else None),
-                                    (app.rekordbox, 'KEY', library.QUICK)):
+        self.asked, self.verdict = [], q.OK         # which tracks were checked, and what comes out
+        for target, name, value in ((settings, 'SETTINGS', os.path.join(tmp.name, 'app', 'settings.json')), (q, 'scan', self.scan),
+                                    (rekordbox, 'find', lambda: self.library if os.path.exists(self.library) else None),
+                                    (rekordbox, 'KEY', library.QUICK)):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -31,7 +37,7 @@ class Case(unittest.TestCase):
     def scan(self, paths, stop=None):
         for p in paths:
             self.asked.append(os.path.basename(p))
-            yield app.q.result(p, self.verdict)
+            yield q.result(p, self.verdict)
 
     def make_library(self):
         db = library.make(self.library)
@@ -43,8 +49,8 @@ class Case(unittest.TestCase):
 
     def check(self, api=None, work=None):
         """Checks the folder and waits for it. -> the tracks that were really checked"""
-        api, self.asked = api or app.Api(), []
-        with mock.patch.object(app.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+        api, self.asked = api or Api(), []
+        with mock.patch.object(threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
             (work or (lambda: api.scan(self.music)))()
         self.status = api.status(0)
         self.assertEqual((self.status['state'], self.status['error']), ('done', ''))
@@ -62,13 +68,13 @@ class CheckedBefore(Case):
         for _ in range(2):      # from the check, then from checked.json
             self.check()
             self.assertEqual([r['size'] for r in self.status['results']], [os.path.getsize(self.a), os.path.getsize(self.b)])
-        for _, r in files.load(app.beside('checked.json'))['tracks'].values():
+        for _, r in files.load(settings.beside('checked.json'))['tracks'].values():
             self.assertNotIn('size', r)
 
     def test_a_missing_file_has_no_size(self):
         self.make_library()
         os.remove(self.a)
-        api = app.Api()
+        api = Api()
         self.check(api, api.library)
         self.assertEqual({r['name']: r['size'] for r in self.status['results']}, {'a.wav': 0, 'b.wav': os.path.getsize(self.b)})
 
@@ -85,7 +91,7 @@ class CheckedBefore(Case):
         self.assertEqual(self.check(), ['a.wav'])
 
     def test_again_in_the_same_window(self):
-        api = app.Api()
+        api = Api()
         self.check(api)
         os.utime(self.a, (1, 1))
         self.assertEqual(self.check(api), ['a.wav'])
@@ -93,43 +99,43 @@ class CheckedBefore(Case):
     def test_folder_and_library_share_what_they_know(self):
         self.make_library()
         self.check()
-        api = app.Api()
+        api = Api()
         self.assertEqual(self.check(api, api.library), [])
         self.assertEqual([r['lists'] for r in self.status['results']], [['1'], ['1']])
         self.assertNotIn('folder', self.status['results'][0], 'that is only for a folder')
 
     def test_another_version_checks_everything(self):
         self.check()
-        with mock.patch.object(app, 'judges', lambda: 'newer'):
+        with mock.patch.object(checked, 'judges', lambda: 'newer'):
             self.assertEqual(self.check(), ['a.wav', 'b.wav'])
             self.assertEqual(self.check(), [])
 
     def test_the_exe_and_the_code_are_the_version(self):
-        self.assertEqual(len(app.judges()), 3)
-        self.assertNotIn(None, app.judges())
-        with mock.patch.object(app.sys, 'frozen', True, create=True), mock.patch.object(app.sys, 'executable', self.a):
-            was = app.judges()
+        self.assertEqual(len(checked.judges()), 3)
+        self.assertNotIn(None, checked.judges())
+        with mock.patch.object(sys, 'frozen', True, create=True), mock.patch.object(sys, 'executable', self.a):
+            was = checked.judges()
             os.utime(self.a, (1, 1))
-            self.assertNotEqual(app.judges(), was)
+            self.assertNotEqual(checked.judges(), was)
 
     def test_unreadable_and_missing_tracks_are_tried_again(self):
-        self.verdict = app.q.ERROR
+        self.verdict = q.ERROR
         self.check()
         self.assertEqual(self.check(), ['a.wav', 'b.wav'])
-        self.verdict = app.q.OK
+        self.verdict = q.OK
         self.check()
         self.make_library()
         os.rename(self.a, self.a + 'x')
-        api = app.Api()
+        api = Api()
         self.check(api, api.library)
-        self.assertEqual({r['name']: r['verdict'] for r in self.status['results']}, {'a.wav': app.q.MISSING, 'b.wav': app.q.OK})
+        self.assertEqual({r['name']: r['verdict'] for r in self.status['results']}, {'a.wav': q.MISSING, 'b.wav': q.OK})
 
     def test_a_damaged_file_only_means_checking_again(self):
         self.check()
-        with open(app.beside('checked.json'), encoding='utf-8') as f:
+        with open(settings.beside('checked.json'), encoding='utf-8') as f:
             good = f.read()
         for bad in (good[:-40], '', '[]', '{}', '\0\0', json.dumps({**json.loads(good), 'tracks': 5})):
-            with open(app.beside('checked.json'), 'w', encoding='utf-8') as f:
+            with open(settings.beside('checked.json'), 'w', encoding='utf-8') as f:
                 f.write(bad)
             self.assertEqual(self.check(), ['a.wav', 'b.wav'], bad)
             self.assertEqual(self.check(), [])
@@ -146,30 +152,30 @@ class CheckedBefore(Case):
         os.remove(self.a)
         os.utime(self.b, (1, 1))
         self.check()
-        self.assertEqual(list(files.load(app.beside('checked.json'))['tracks']), [self.b])
+        self.assertEqual(list(files.load(settings.beside('checked.json'))['tracks']), [self.b])
 
     def test_a_stopped_check_keeps_what_it_finished(self):
         def one(paths, stop):
             yield next(self.scan(paths))
-        with mock.patch.object(app.q, 'scan', one):
+        with mock.patch.object(q, 'scan', one):
             first = self.check()
         self.assertEqual(sorted(first + self.check()), ['a.wav', 'b.wav'])
 
     def test_closing_the_window_in_the_middle_keeps_it_too(self):
-        api = app.Api()
+        api = Api()
 
         def closed(paths, stop):
             yield next(self.scan(paths))
             api._checked.save()
-            self.kept = list(files.load(app.beside('checked.json'))['tracks'])
-        with mock.patch.object(app.q, 'scan', closed):
+            self.kept = list(files.load(settings.beside('checked.json'))['tracks'])
+        with mock.patch.object(q, 'scan', closed):
             first = self.check(api)
         self.assertEqual([os.path.basename(p) for p in self.kept], first)
 
     def test_a_second_check_while_the_first_one_stops(self):
         """The first one still has a track in work when the second one starts, and ends after it."""
         other = library.sound(os.path.join(self.tmp, 'Other', 'c.wav'))
-        api, working, go_on, threads, start = app.Api(), threading.Event(), threading.Event(), [], threading.Thread
+        api, working, go_on, threads, start = Api(), threading.Event(), threading.Event(), [], threading.Thread
 
         def slow(paths, stop):
             if any(p == other for p in paths):
@@ -182,7 +188,7 @@ class CheckedBefore(Case):
         def thread(target, daemon):
             threads.append(start(target=target, daemon=daemon))
             return threads[-1]
-        with mock.patch.object(app.q, 'scan', slow), mock.patch.object(app.threading, 'Thread', thread):
+        with mock.patch.object(q, 'scan', slow), mock.patch.object(threading, 'Thread', thread):
             api.scan(self.music)
             self.assertTrue(working.wait(10))
             api.scan(os.path.dirname(other))
@@ -190,7 +196,7 @@ class CheckedBefore(Case):
             go_on.set()
             threads[0].join(10)
         self.assertEqual([r['name'] for r in api.status(0)['results']], ['c.wav'])
-        self.assertEqual({os.path.basename(p) for p in files.load(app.beside('checked.json'))['tracks']}, {'a.wav', 'b.wav', 'c.wav'})
+        self.assertEqual({os.path.basename(p) for p in files.load(settings.beside('checked.json'))['tracks']}, {'a.wav', 'b.wav', 'c.wav'})
         self.assertEqual(self.check(), [])
 
     def test_every_fact_is_the_same_as_from_a_full_check(self):
@@ -204,13 +210,13 @@ class CheckedBefore(Case):
         def scan(paths, stop):
             for p in paths:
                 self.asked.append(os.path.basename(p))
-                yield app.q.analyze(p)
-        with mock.patch.object(app.q, 'scan', scan):
+                yield q.analyze(p)
+        with mock.patch.object(q, 'scan', scan):
             self.assertEqual(len(self.check()), 8)
             full = {r['name']: r for r in self.status['results']}
             self.assertEqual(self.check(), ['broken.mp3'])
         again = {r['name']: r for r in self.status['results']}
-        self.assertEqual({n for n, r in full.items() if r['verdict'] == app.q.ERROR}, {'broken.mp3'})
+        self.assertEqual({n for n, r in full.items() if r['verdict'] == q.ERROR}, {'broken.mp3'})
         self.assertTrue(full['high.flac']['problems'])
         self.assertEqual(again, full)
         for name, r in full.items():
@@ -219,8 +225,8 @@ class CheckedBefore(Case):
 
 class Opening(Case):
     def open(self, *dropped):
-        api = app.Api()
-        with mock.patch.object(app.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+        api = Api()
+        with mock.patch.object(threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
             api._open(*dropped)
         return api.status(0)
 

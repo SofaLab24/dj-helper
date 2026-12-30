@@ -5,7 +5,9 @@ import json
 import os
 import shutil
 import struct
+import subprocess
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from unittest import mock
@@ -20,10 +22,14 @@ from mutagen.flac import Picture
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4Cover, MP4FreeForm
 
-import app
+import api
 import copies
 import files
+import players
 import realquality as q
+import rekordbox
+import settings
+from api import Api
 from players import PLAYERS
 from tests import library
 from tests.test_realquality import SR, write
@@ -55,7 +61,7 @@ def facts(path):
 def into(r, kind, player=''):
     """-> the ending of the converted file, or '' when it goes along as it is"""
     lossless, odd = r['claims'].endswith(' lossless'), r['claims'].split(' ')[0] in ('OGG', 'OPUS', 'WMA')
-    if r['verdict'] in (q.MISSING, q.ERROR) or not (lossless or odd if kind == copies.SMALL else app.refused(r, player, False)):
+    if r['verdict'] in (q.MISSING, q.ERROR) or not (lossless or odd if kind == copies.SMALL else players.refused(r, player, False)):
         return ''
     return '.mp3' if kind == copies.SMALL else '.aiff'
 
@@ -189,7 +195,7 @@ class ForAPlayer(Case):
             run = self.for_player(*sources, player=player)
             self.assertEqual((run.state, run.lost), ('done', {}), player)
             for path in self.listed(f'Friday ({player})'):
-                self.assertFalse(app.refused(q.analyze(os.path.join(self.tmp, path)), player, False), (player, path))
+                self.assertFalse(players.refused(q.analyze(os.path.join(self.tmp, path)), player, False), (player, path))
             self.copies.delete(f'Friday ({player})')
 
     def test_every_player_when_none_is_chosen(self):
@@ -726,13 +732,13 @@ class InTheLibrary(Case):
 
     def setUp(self):
         super().setUp()
-        self.patch(app, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json'))
-        self.patch(app, 'new_files', lambda: self.home)
-        self.patch(app, 'old_files', lambda: self.home)
-        self.patch(app.rekordbox, 'KEY', library.QUICK)
+        self.patch(settings, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json'))
+        self.patch(settings, 'new_files', lambda: self.home)
+        self.patch(settings, 'old_files', lambda: self.home)
+        self.patch(rekordbox, 'KEY', library.QUICK)
         self.library = os.path.join(self.tmp, 'master.db')
-        self.patch(app.rekordbox, 'find', lambda: self.library)
-        self.patch(app, 'threading', mock.Mock(wraps=app.threading, Thread=lambda target, daemon: mock.Mock(start=target)))
+        self.patch(rekordbox, 'find', lambda: self.library)
+        self.patch(api, 'threading', mock.Mock(wraps=threading, Thread=lambda target, daemon: mock.Mock(start=target)))
         self.patch(q, 'scan', lambda paths, stop=None: map(self.fine, paths))
         self.db = library.make(self.library)
         self.addCleanup(self.db.close)
@@ -743,7 +749,7 @@ class InTheLibrary(Case):
             library.track(self.db, i, p.replace('\\', '/'))
         for n, i in ((3, '10'), (1, '11'), (2, '12'), (4, '12')):          # not in the order they were added
             library.add(self.db, 'djmdSongPlaylist', ID=f'1-{n}', PlaylistID='1', ContentID=i, TrackNo=n)
-        self.api = app.Api()
+        self.api = Api()
 
     def fine(self, path):
         """The files are too short to judge them."""
@@ -848,7 +854,7 @@ class InTheLibrary(Case):
     def test_show_in_folder(self):
         self.look()
         self.copy()
-        with mock.patch.object(app.subprocess, 'Popen') as opened:
+        with mock.patch.object(subprocess, 'Popen') as opened:
             self.api.show_copy('Friday (MP3 320)')
             self.api.show_copy('..')
         opened.assert_called_once_with(f'explorer /select,"{self.folder("Friday (MP3 320).m3u8")}"')

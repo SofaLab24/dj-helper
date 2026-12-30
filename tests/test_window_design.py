@@ -3,10 +3,9 @@ import os
 import re
 import unittest
 
-import app
 from tests.window import GIG, MISSING, SIZES, Page, checked, playlists, some, track
 
-DESIGN = os.path.join(os.path.dirname(os.path.dirname(app.__file__)), 'docs', 'design.md')
+DESIGN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'design.md')
 full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track('G good.flac', claims='FLAC lossless', lists='1', kbps=900), *(dict(r, size=2 ** 28) for r in some), track('L low.mp3', claims='MP3 128', level=128, kbps=128, lists='1'),
         *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted')))]
 typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new) for n, k, b, st, t, new in (

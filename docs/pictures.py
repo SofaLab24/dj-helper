@@ -17,6 +17,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), 'src')
 sys.path.insert(0, SRC)
+import api
 import app
 import players
 import realquality as q
@@ -92,7 +93,7 @@ def scenes(drawing, found):
     path = {r['name'].split(' ')[0]: r['path'] for r in rows}
     lists = lambda rows: [dict(id=str(i), name=n, full=f'Gigs / {n}' if d else n, depth=d, folder=f, holds=list('0123') if f else [str(i)],
                                tracks=[] if f else [r['path'] for r in rows if str(i) in r['lists']]) for i, (n, d, f) in enumerate(PLAYLISTS)]
-    status = lambda rows: dict(state='done', total=len(rows), error='', folder=app.LIBRARY, stopped=False, results=rows, playlists=lists(rows))
+    status = lambda rows: dict(state='done', total=len(rows), error='', folder=api.LIBRARY, stopped=False, results=rows, playlists=lists(rows))
     job = lambda name, state, text='', ask='', new='': dict(path=path[name], do='find', state=state, text=text, ask=ask, new=new)
     run = lambda state, tracks, **more: dict(dict(state=state, text='', playlist='1', name='Friday', goal={}, folder='', file='', login=False,
                                                   done=sum(t['state'] == 'ready' for t in tracks), total=len(tracks), tracks=tracks), **more)
@@ -124,7 +125,7 @@ def main():
         html, fake = app.page(), tracks(tmp)
         found = q.analyze(fake)
         assert found['verdict'] == q.FAKE, found
-        drawing = 'data:image/png;base64,' + base64.b64encode(app.png(q.spectrogram(fake, 640, 336))).decode()
+        drawing = 'data:image/png;base64,' + base64.b64encode(api.png(q.spectrogram(fake, 640, 336))).decode()
 
         def draw(scene):
             name, (height, answers, steps) = scene
