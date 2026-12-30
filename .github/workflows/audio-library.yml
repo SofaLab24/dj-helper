@@ -4,9 +4,6 @@ name: Audio library
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/smaller-exe]
-    paths: [vendor/ffmpeg.sh, .github/workflows/audio-library.yml]
 
 permissions:
   contents: read
