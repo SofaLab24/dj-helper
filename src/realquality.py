@@ -374,9 +374,12 @@ def spectrogram(path, width, height):
     if not columns:
         raise ValueError('no audio')
     img = np.array(columns).T
-    rows = (np.linspace(22000, 0, height) / (sr / 2) * (len(img) - 1)).round().astype(int).clip(0, len(img) - 1)
+    hz = np.linspace(22000, 0, height)
+    rows = (hz / (sr / 2) * (len(img) - 1)).round().astype(int).clip(0, len(img) - 1)
     cols = np.linspace(0, img.shape[1] - 1, width).round().astype(int)
-    return (255 * (1 - ((img[rows][:, cols] + 115) / 80).clip(0, 1))).astype('u1')
+    img = img[rows][:, cols]
+    img[hz > sr / 2] = -np.inf          # a low sample rate has nothing up there
+    return (255 * (1 - ((img + 115) / 80).clip(0, 1))).astype('u1')
 
 
 def main():

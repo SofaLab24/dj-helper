@@ -137,6 +137,13 @@ class Verdicts(unittest.TestCase):
         self.assertEqual((r['verdict'], r['level'], r['reason']), (want['verdict'], want['level'], want['reason']))
         self.assertEqual(want['verdict'], q.OK)
 
+    def test_the_picture_is_empty_where_the_file_has_no_sound(self):
+        p = os.path.join(self.tmp.name, 'low.wav')
+        write(p, 'pcm_s16le', self.noise, sr=32000)         # so nothing above 16 of the 22 kHz
+        dark = (q.spectrogram(p, 300, 221) < 255).any(1)    # a row for each 100 Hz, from the top
+        self.assertFalse(dark[:60].any())
+        self.assertTrue(dark[62:].all())
+
 
 KINDS = (('flac', 'flac', 0, {}), ('wav', 'pcm_s16le', 0, {}), ('aiff', 'pcm_s16be', 0, {}), ('mp3', 'libmp3lame', 320, {}),
          ('m4a', 'aac', 256, dict(movflags='faststart')))
