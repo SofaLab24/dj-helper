@@ -86,7 +86,7 @@ files needs the owner's yes first.
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The app writes `settings.json`, `soulseek.json`, `replaced.json`, `checked.json` and
+- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json` and
   `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager, and new files in
   `Downloads\DJ Helper`. Nothing else, apart from `replace.py`.
 - Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.

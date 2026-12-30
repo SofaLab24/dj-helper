@@ -24,7 +24,7 @@ It reads MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus and WMA.
 
 - **Find a playlist** is the box above the playlists. Type part of a name, and press Enter to open the first match. The name of a folder shows everything in it.
 - The tabs split the tracks into **To fix**, **Not sure** and **Good**. [Fakes and quality](quality.md) says what they mean.
-- **Search tracks**, or Ctrl+F, looks in the file names of the playlist you're in.
+- **Search tracks**, or Ctrl+F, looks in the file names of the playlist you're in. If you don't have the track, [look for it on Soulseek](new-tracks.md).
 - Click **Track**, **Added** or **Problem** to sort. Click again to turn the order around. "Added" is the day the file was saved on this computer, which can differ from the date in rekordbox. While you look for better versions it's only there in a wide window.
 - Tick tracks to use the buttons at the bottom for only those. Hold Shift to tick everything in between. With nothing ticked, the buttons work with the whole list. They help you to [replace the tracks](replacing-tracks.md).
 - **Again** at the top left looks for new and changed tracks, for example after you added some in rekordbox.

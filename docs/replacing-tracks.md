@@ -44,7 +44,7 @@ A new file is never below the quality you chose. With **as good as it says**, it
 
 ### The shared folder and logging out
 
-Click your Soulseek name at the bottom left. There you can change the shared folder, stop sharing, or press **Log out**. That stops the search and removes your name and password from this PC. DJ Helper only connects to Soulseek while it looks for tracks.
+Click your Soulseek name at the bottom left. There you can change the shared folder, stop sharing, or press **Log out**. That stops the search and removes your name and password from this PC. DJ Helper only connects to Soulseek while it looks for tracks, and for five minutes after you [looked for a new one](new-tracks.md).
 
 ## Put the new track in place of the old one
 

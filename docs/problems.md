@@ -55,14 +55,16 @@ This can happen when Soulseek blocks you for a while, or when your internet is g
 
 ## The account was logged in somewhere else
 
-An account can only be logged in once at a time. Close the other program, like SoulseekQt, or use a second account: click your name at the bottom left, press **Log out**, then **Find better versions**.
+An account can only be logged in once at a time. Close the other program, like SoulseekQt, or use a second account: click your name at the bottom left, press **Log out**, then start again.
 
 ## Already searched for today
 
-DJ Helper sends the same search only once in 24 hours, and forgets the answers when you close it. If it was closed in the middle of a track, that one has to wait. Click the track to see until when.
+DJ Helper sends the same search only once in 24 hours. For better versions it forgets the answers when you close it. If it was closed in the middle of a track, that one has to wait. Click the track to see until when.
+
+For [new tracks](new-tracks.md) it keeps the answers, so you can type the same text again. You only see this if the answers got lost, for example because the PC went off in the middle of the search, or if it already sent the same text for a better version. Add or leave out a word, and it can search right away.
 
 ## Start over with the settings
 
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, the folder you share, and the library if you chose one by hand.
 
-`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again.
+`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again. `answers.json` holds what your last searches for new tracks found, and you can delete it. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again.

@@ -104,7 +104,7 @@ class Page(unittest.TestCase):
             settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
             status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
             find='', replace=dict(path=rows[1]['path'], file='D:/Music/new.wav', verdict=app.q.OK, level=320),
-            finding=dict(state='working', text='', total=2, done=1, found=1, folder='D:/', tracks=[
+            finding=dict(state='working', better=True, new=[], text='', total=2, done=1, found=1, folder='D:/', tracks=[
                 dict(found, path=rows[1]['path']), dict(path=rows[2]['path'], state='downloading', text='Downloading 45%', note='', offer='', new='')]))
         cls.said = run(answers, f"setTimeout(async () => {{ {STEPS.replace('COMBOS', data(cls.combos))} }}, 300);")
 
@@ -175,6 +175,122 @@ class Page(unittest.TestCase):
 
     def test_open_rekordbox_ends_the_whole_press(self):
         self.assertEqual(self.said['open'], [1, 'Close rekordbox first', False])
+
+
+def version(name, seconds=380, people=1, state='', text='', new=''):
+    return dict(path=f'new: {name}', name=name, seconds=seconds, kind='WAV', people=people, state=state, text=text, new=new)
+
+
+# "app" is what the app answers. Changing it and follow() is what happens every second
+NEW_STEPS = '''
+  const app = answers.finding, said = {}, wait = ms => new Promise(done => setTimeout(done, ms));
+  const seen = id => $(id).hidden ? '' : $(id).textContent;
+  const buttons = () => ['get', 'swap', 'better', 'save', 'halt'].map(seen).filter(Boolean).join(', ');
+  const type = text => { $('search').value = text; render(); };
+  const parts = () => [...$('rows').children].map(e => [...(e.classList.contains('lead') ? e.children : [e.children[1], e.children[4]])].map(e => e.textContent).filter(Boolean).join(' | '));
+  const press = async text => { type(text); answers.finding.new.unshift({ text, state: 'waiting', wait: 14, note: '', worse: 0, kinds: [], versions: [] }); $('more').lastChild.click(); await wait(50); };
+  said.before = [seen('more'), fresh.button.hidden];
+  type('kolm ninth'); said.typed = [names(rows), $('more').hidden, seen('typed')];
+  type('zzz'); said.nothing = [seen('empty'), $('more').hidden]; said.sent = asked_for.includes('look');
+  answers.look = 'short'; $('more').lastChild.click(); await wait(20); said.short = [seen('said'), at.name]; $('said').textContent = '';
+  answers.look = 'login'; type('kolm ninth'); $('more').lastChild.click(); await wait(20); said.login = [$('login').open, at.name];
+  answers.look = ''; app.new = [{ text: 'kolm ninth', state: 'waiting', wait: 14, note: '', worse: 0, kinds: [], versions: [] }];
+  $('user').value = $('password').value = 'x'; $('loginForm').onsubmit(new Event('submit')); await wait(50);
+  said.after = [$('login').open, at.name, parts(), $('search').value, [...looked]];
+  app.new[0].wait = 0; app.new[0].state = 'looking'; await follow(); said.looking = parts();
+  Object.assign(app.new[0], { state: 'done', worse: 2, kinds: ['FLAC', 'MP3 192'], versions: VERSIONS }); await follow();
+  said.found = [parts(), names(rows), seen('size'), buttons(), $('tabs').hidden, $('list').querySelector('img')];
+  click(rows[0]); click(rows[1]); said.picked = [seen('size'), buttons()];
+  $('get').click(); await wait(20); said.download = [looked.at(-1), picked.size];
+  Object.assign(app.new[0].versions[0], { state: 'downloading', text: 'Downloading 45%' }); app.new[0].versions[1].state = 'waiting'; await follow();
+  look(rows[0]); said.downloading = [parts(), seen('news'), $('wrongs').textContent, $('own').childElementCount];
+  Object.assign(app.new[0].versions[0], { state: 'found', text: 'WAV lossless', new: 'D:/new.wav' });
+  Object.assign(app.new[0].versions[1], { state: 'only fakes', text: '2 not good enough' }); await follow();
+  $('own').firstChild.click(); said.done = [parts(), $('own').textContent, played, fresh.button.lastChild.textContent, buttons()];
+  pickAll(true); said.ready = seen('get'); pickAll(false);
+  await press('next one'); said.next = parts();
+  go(whole, 'all'); said.away = [names(rows), $('tabs').hidden, fresh.button.hidden, seen('news'), buttons()]; go(fresh); said.back = parts().length;
+  app.new[0].state = 'done'; await follow(); said.nobody = parts()[0];
+  Object.assign(app.new[0], { worse: 1, kinds: ['MP3 192'] }); await follow(); said.worse = parts()[0];
+  app.new[0].state = 'again'; app.new[0].note = '14:05'; await follow(); said.again = parts()[0];
+  $('below').value = '192'; $('below').onchange(); await wait(20); said.enough = looked.at(-1);
+  folder = 'D:/Music'; type('kolm'); said.folder = $('more').hidden;
+  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
+'''
+
+
+class NewTracks(unittest.TestCase):
+    """The line under the list, and what is behind "New tracks"."""
+    @classmethod
+    def setUpClass(cls):
+        rows = [track('Kolm - Ninth Floor.mp3', app.q.FAKE, level=160, lists='1'), track('Oru - Copper.mp3')]
+        lists = [dict(id='1', name='Friday', full='Friday', depth=0, folder=False, holds=['1'])]
+        found = [version('Kolm - Ninth Floor (Extended Mix)', 402, 14), version('<img src=x> - Ninth Floor', 0), version('Kolm - Ninth Floor (Live)')]
+        answers = dict(settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False),
+                       account=dict(name='', share=''), log_in='', look='', download='', good_enough=None,
+                       status=dict(state='done', total=2, error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
+                       finding=dict(state='working', better=False, new=[], text='', total=0, done=0, found=0, folder='D:/', tracks=[]))
+        cls.said = run(answers, f'''
+          const looked = [], api = window.pywebview.api;
+          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (['look', 'download', 'good_enough'].includes(name)) looked.push(args); return api[name](...args); }} }});
+          const click = r => r.box.querySelector('.tick').click(), names = list => [...list].map(r => r.name[0]).join('');
+          setTimeout(async () => {{ {NEW_STEPS.replace('VERSIONS', data(found))} }}, 300);''')
+
+    def test_the_button_is_there_when_something_is_typed(self):
+        self.assertEqual(self.said['before'], ['', True])
+        self.assertEqual(self.said['typed'], ['K', False, 'Get "kolm ninth" as a new track'])
+        self.assertEqual(self.said['nothing'], ['No track matches "zzz".', False])
+        self.assertTrue(self.said['folder'], 'not while a folder is open')
+
+    def test_typing_sends_nothing(self):
+        self.assertFalse(self.said['sent'])
+
+    def test_too_short(self):
+        self.assertEqual(self.said['short'], ['Type at least 3 letters or digits.', 'Whole library'])
+
+    def test_login_first_and_then_it_goes_on(self):
+        self.assertEqual(self.said['login'], [True, 'Whole library'])
+        self.assertEqual(self.said['after'], [False, 'New tracks', ['kolm ninth | Starts in 14 seconds. Soulseek blocks people who search too quickly.'], '',
+                                              [['zzz', 320, '']] + [['kolm ninth', 320, '']] * 2])
+        self.assertEqual(self.said['looking'], ['kolm ninth | Searching. This takes 12 seconds.'])
+
+    def test_versions(self):
+        self.assertEqual(self.said['found'], [
+            ['kolm ninth | You already have Kolm - Ninth Floor (Friday) | 2 more versions are only there as FLAC and MP3 192.',
+             'Kolm - Ninth Floor (Extended Mix)', '<img src=x> - Ninth Floor', 'Kolm - Ninth Floor (Live)'],
+            'K<K', 'Tick the versions you want', 'Stop', True, None])
+
+    def test_download_only_what_is_ticked(self):
+        self.assertEqual(self.said['picked'], ['2 picked', 'Download 2, Stop'])
+        self.assertEqual(self.said['download'], [[['new: Kolm - Ninth Floor (Extended Mix)', 'new: <img src=x> - Ninth Floor'], 320, ''], 0])
+        self.assertEqual(self.said['ready'], 'Download 2', 'not the one that is here')
+
+    def test_progress(self):
+        rows, news, text, buttons = self.said['downloading']
+        self.assertEqual(rows[1:], ['Kolm - Ninth Floor (Extended Mix) | Downloading 45%', '<img src=x> - Ninth Floor | Waiting', 'Kolm - Ninth Floor (Live)'])
+        self.assertEqual((news, buttons), ('2 to go, 0 downloaded', 0))
+        self.assertIn('Downloading 45%', text)
+
+    def test_play_what_is_here(self):
+        rows, buttons, played, count, bottom = self.said['done']
+        self.assertEqual(rows[1:3], ['Kolm - Ninth Floor (Extended Mix) | WAV is herepassed the check', '<img src=x> - Ninth Floor | Only fakes2 tried'])
+        self.assertEqual((buttons, played, count, bottom), ('PlayShow in folder', ['D:/new.wav'], '1 new', 'Stop'), 'and no Replace')
+
+    def test_the_next_search_goes_on_top(self):
+        self.assertEqual([row.split(' | ')[0] for row in self.said['next']],
+                         ['next one', 'kolm ninth', 'Kolm - Ninth Floor (Extended Mix)', '<img src=x> - Ninth Floor'], 'what was not taken is gone')
+
+    def test_going_away_and_back(self):
+        self.assertEqual(self.said['away'], ['KO', False, False, 'Searching', 'Find better versions, Save list, Stop'])
+        self.assertEqual(self.said['back'], 4)
+
+    def test_nothing_good(self):
+        self.assertIn('Nobody has it right now', self.said['nobody'])
+        self.assertEqual(self.said['worse'], "next one | People only have it as MP3 192. If that's good enough, change the sentence at the top.")
+        self.assertEqual(self.said['again'], 'next one | Already searched for today. It can search again after 14:05.')
+
+    def test_another_quality_is_passed_on(self):
+        self.assertEqual(self.said['enough'], [192, ''])
 
 
 class Opening(unittest.TestCase):
