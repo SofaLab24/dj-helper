@@ -44,7 +44,26 @@ even if it sounds impossible. For each: the user's steps, what has to be built, 
 needs looking after later. Fewest steps for the user wins, unless it risks their music
 files or their rekordbox library.
 
-## 4. Pick it apart
+## 4. Fit it into the app
+
+A feature can be fine by itself and still make the app worse. "Won't play" and "Find better
+versions" were both planned with care, but nobody looked at them together. So the app
+searched Soulseek for a better version of a WAV that was only too good for the player.
+
+- **Go through what the app can do already:** the check, the sentence at the top, Soulseek,
+  **Replace** and **Undo**, copies, new tracks, lists and sizes. What does each of them do with
+  the tracks and files of the new feature, and is that what the user wants?
+- **Read the open tickets and pull requests** (`gh issue list`, `gh pr list`). If one of them wants
+  the same button, place or file, plan both together and say which comes first.
+- **Look for what it can replace.** Widen a button, a list or a word that is there before you
+  add one, and write down what goes away. If the window only gets fuller, plan it again.
+- **Do the same thing the same way:** the same word, place and **Undo** as its closest relative.
+- **Sketch the whole window at its fullest moment,** with a search running, tracks ticked and
+  the new feature in it. Would somebody who has never seen it know what to press?
+
+Do this again whenever the plan changes, also in the middle of building.
+
+## 5. Pick it apart
 
 - **On the screen:** which place in `docs/design.md` does it go to? If it needs a new tab, screen or
   setting, plan it again. Does anything technical show? Would a DJ know the word?
@@ -57,7 +76,7 @@ files or their rekordbox library.
   it isn't sure.
 - **Upkeep:** what breaks when rekordbox updates or a new player comes out?
 
-## 5. Second plan, and prove the risky part
+## 6. Second plan, and prove the risky part
 
 Fix what the review found. It should normally be smaller than the first.
 
@@ -65,19 +84,19 @@ Name the one assumption that would sink the plan if it were wrong, and try exact
 copy **before** building the rest. If only the user can try it, make it a two-minute test and
 ask for it now, not at the end.
 
-## 6. Tell the user, briefly
+## 7. Tell the user, briefly
 
 Start with what they will do, as numbered steps. Then what was wrong with the first plan in a
 line or two, the limits, and what couldn't be tested. Ask only about choices that are really
 theirs. If they only asked to investigate, stop here and recommend one option.
 
-## 7. Tickets
+## 8. Tickets
 
 Split it by what can be finished and tested on its own, in the order it has to be
 built. Often that is one ticket, rarely more than four. Write them with the `ticket`
 skill, including what was decided against and why.
 
-## 8. Start
+## 9. Start
 
 - Start with the smallest version that is useful by itself.
 - Give the building to the `builder` agent, one ticket at a time. Most of this app is in

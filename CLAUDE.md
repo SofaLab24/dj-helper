@@ -38,6 +38,9 @@ only list of what is left to do.
   page. Look for something that already exists before writing code.
 - **Think it through before building.** The owner wants to choose a folder and get an
   answer. Write down every click a change would need and find a way to drop each one.
+- **A feature has to fit the whole app.** Plan how it works together with everything that is
+  there. Do it again when the plan changes, and once more after opening the pull request,
+  because others may have been merged since. The `plan-feature` and `ticket` skills say how.
 - **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
   helps to decide what to do with a track. `docs/design.md` says where new things go in the
   window and how they look. Read it before you plan, draw or build anything on the screen, and
