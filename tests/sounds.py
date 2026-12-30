@@ -1,4 +1,4 @@
-"""What the tests of converting and copying share: files with noise in them, a folder for the copies, and threads in place of processes."""
+"""What the tests share that need sound: files with noise in them, a folder for the copies, and threads in place of processes."""
 import json
 import os
 import tempfile
@@ -14,9 +14,30 @@ import copies
 import players
 import realquality as q
 from tests import library
-from tests.test_realquality import SR, write
 
+SR = 44100
 NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')
+
+
+def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, layout='stereo', **tags):
+    with av.open(path, 'w', options=how or {}) as out:
+        out.metadata.update(tags)
+        s = out.add_stream(codec, rate=sr, layout=layout, options={'strict': 'experimental'} if codec == 'vorbis' else {})
+        if kbps:
+            s.codec_context.bit_rate = kbps * 1000
+        if codec == 'flac':
+            s.codec_context.format = flac
+        rs = av.AudioResampler(s.codec_context.format, layout, sr, frame_size=s.codec_context.frame_size or 1152)
+        f = av.AudioFrame.from_ndarray(audio, format='fltp', layout='stereo')
+        f.sample_rate = sr
+        for g in rs.resample(f) + rs.resample(None):
+            out.mux(s.encode(g))
+        out.mux(s.encode(None))
+
+
+def read(path):
+    with av.open(path) as c:
+        return np.ascontiguousarray(q._read(c, c.streams.audio[0], 999))
 
 
 class Threads(ThreadPoolExecutor):

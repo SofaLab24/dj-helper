@@ -12,7 +12,7 @@ import settings
 
 def judges():
     """What decides how tracks are judged. Different in every version of the app, without a number to keep up to date."""
-    here, names = os.path.dirname(os.path.abspath(__file__)), ('realquality.py', 'players.py', 'names.py')
+    here, names = os.path.dirname(os.path.abspath(__file__)), ('realquality.py', 'facts.py', 'players.py', 'names.py')
     return [files.stamp(p) for p in ([sys.executable] if hasattr(sys, 'frozen') else [os.path.join(here, n) for n in names])]
 
 

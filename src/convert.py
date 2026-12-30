@@ -15,6 +15,7 @@ from mutagen import id3
 from mutagen.aiff import AIFF
 from mutagen.mp3 import MP3
 
+import facts
 import files
 import players
 import realquality as q
@@ -48,7 +49,7 @@ def _begin(stop):
 def _about(path, container):
     """-> kind, ending, rate, bits (0 when it isn't lossless), and whether a WAV was saved oddly"""
     cc = container.streams.audio[0].codec_context
-    return q._facts(path, container.format.name, cc, cc.name.replace('float', ''))
+    return facts.kind(path, container.format.name, cc, cc.name.replace('float', ''))
 
 
 def rate_for(rate):

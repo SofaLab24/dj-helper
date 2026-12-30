@@ -7,6 +7,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
 .venv\Scripts\python tests\fast.py                                    the tests, side by side
+.venv\Scripts\python tests\mistakes.py names                          small mistakes in one file, and which of them no test notices
 .venv\Scripts\python src\realquality.py "D:\Music" --csv report.csv   check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
 ```
@@ -33,7 +34,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `gig.js` - the export window, from its settings to the finished copy
     - `new.js` - the search for new tracks and their downloads
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
-  - `realquality.py` - the analysis and command line
+  - `realquality.py` - listens to the sound and judges it, draws the picture of a track, and is the command line
+  - `facts.py` - what a file says about itself: tags, format and length. It also notices when the sound stops too early
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
   - `files.py` - saves the app's own files in one step, and other small things that several parts need
   - `players.py` - which files each CDJ and XDJ plays
@@ -44,7 +46,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
   - `gig.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
   - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
-- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share. `test_gig_*.py` get whole playlists ready, and share `gigs.py`. The tests of converting and copying share `sounds.py`
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share. `test_gig_*.py` get whole playlists ready, and share `gigs.py`. `sounds.py` writes the audio files, and has what the tests of converting and copying share
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`

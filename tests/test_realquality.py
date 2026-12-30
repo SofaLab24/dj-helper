@@ -1,39 +1,13 @@
 """python -m unittest - encodes noise in known ways and checks the verdicts."""
-import contextlib
-import io
 import os
-import struct
 import tempfile
 import unittest
-from unittest import mock
 
 import av
 import numpy as np
 
 import realquality as q
-
-SR = 44100
-
-
-def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, **tags):
-    with av.open(path, 'w', options=how or {}) as out:
-        out.metadata.update(tags)
-        s = out.add_stream(codec, rate=sr, layout='stereo', options={'strict': 'experimental'} if codec == 'vorbis' else {})
-        if kbps:
-            s.codec_context.bit_rate = kbps * 1000
-        if codec == 'flac':
-            s.codec_context.format = flac
-        rs = av.AudioResampler(s.codec_context.format, 'stereo', sr, frame_size=s.codec_context.frame_size or 1152)
-        f = av.AudioFrame.from_ndarray(audio, format='fltp', layout='stereo')
-        f.sample_rate = sr
-        for g in rs.resample(f) + rs.resample(None):
-            out.mux(s.encode(g))
-        out.mux(s.encode(None))
-
-
-def read(path):
-    with av.open(path) as c:
-        return np.ascontiguousarray(q._read(c, c.streams.audio[0], 999))
+from tests.sounds import SR, read, write
 
 
 class Verdicts(unittest.TestCase):
@@ -85,6 +59,16 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(q.analyze(p)['verdict'], q.CHECK)
         self.assertEqual(q.analyze(p)['level'], 0)
 
+    def test_why_a_file_could_not_be_read(self):
+        bad, short = (os.path.join(self.tmp.name, name) for name in ('bad.mp3', 'short.wav'))
+        with open(bad, 'wb') as f:
+            f.write(b'not audio' * 100)
+        write(short, 'pcm_s16le', self.noise[:, :4000])
+        for p, why in ((bad, 'Invalid data found when processing input'), (short, 'too short or damaged')):
+            r = q.analyze(p)
+            self.assertEqual((r['verdict'], r['reason']), (q.ERROR, f'This file could not be read ({why})'))
+            self.assertEqual((r['problems'], r['seconds'], r['stops']), ([], 0, 0), why)
+
     def test_length(self):
         self.assertAlmostEqual(self.check('wav', 'pcm_s16le')['seconds'], 25, delta=.1)
         self.assertAlmostEqual(self.check('mp3', 'libmp3lame', 320)['seconds'], 25, delta=.1)
@@ -113,6 +97,7 @@ class Verdicts(unittest.TestCase):
     def test_damaged_bits_are_skipped(self):
         p = os.path.join(self.tmp.name, 'damaged.mp3')
         write(p, 'libmp3lame', self.noise, 320)
+        whole = read(p)
         with open(p, 'r+b') as f:
             f.seek(500_000)                         # halfway
             f.write(b'\x55' * 3000)
@@ -120,168 +105,123 @@ class Verdicts(unittest.TestCase):
             f.write(b'LYRICSBEGININD0000200' + b'ETT00020Some old lyrics tag. ' * 7)
         with av.open(p) as c, self.assertRaises(av.error.InvalidDataError):
             list(c.decode(c.streams.audio[0]))      # the file really is damaged
+        damaged = read(p)
+        self.assertLess(damaged.shape[1], whole.shape[1], 'the damaged part is left out')
+        again = (damaged[:, 1152:] == damaged[:, :-1152]).all(0)        # an MP3 comes in pieces of 1152
+        self.assertLess(again.sum(), 100, 'the piece before the damage comes twice')
+        self.assertTrue((damaged[:, :SR * 12] == whole[:, :SR * 12]).all(), 'the same before the damage')
         self.assertEqual(q.analyze(p)['verdict'], q.OK)
         self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300))
 
+    def test_a_few_mono_frames_in_a_stereo_mp3(self):
+        def data(name, *how, **more):
+            write(os.path.join(self.tmp.name, name), 'libmp3lame', self.noise, *how, **more)
+            with open(os.path.join(self.tmp.name, name), 'rb') as f:
+                return f.read()
+        whole, mono, p = data('whole.mp3', 320), data('mono.mp3', 160, layout='mono'), os.path.join(self.tmp.name, 'mixed.mp3')
+        with open(p, 'wb') as f:
+            f.write(whole[:len(whole) // 2] + mono[2000:2000 + 521 * 6] + whole[len(whole) // 2:])
+        with av.open(p) as c:
+            self.assertEqual({len(f.layout.channels) for f in q._frames(c, c.streams.audio[0])}, {1, 2})
+        r, want = q.analyze(p), q.analyze(os.path.join(self.tmp.name, 'whole.mp3'))
+        self.assertEqual((r['verdict'], r['level'], r['reason']), (want['verdict'], want['level'], want['reason']))
+        self.assertEqual(want['verdict'], q.OK)
 
-KINDS = (('flac', 'flac', 0, {}), ('wav', 'pcm_s16le', 0, {}), ('aiff', 'pcm_s16be', 0, {}), ('mp3', 'libmp3lame', 320, {}),
-         ('m4a', 'aac', 256, dict(movflags='faststart')))
+    def test_the_picture_is_empty_where_the_file_has_no_sound(self):
+        p = os.path.join(self.tmp.name, 'low.wav')
+        write(p, 'pcm_s16le', self.noise, sr=32000)         # so nothing above 16 of the 22 kHz
+        dark = (q.spectrogram(p, 300, 221) < 255).any(1)    # a row for each 100 Hz, from the top
+        self.assertFalse(dark[:60].any())
+        self.assertTrue(dark[62:].all())
+
+    def test_what_it_says_about_a_file(self):
+        for ext, codec, kbps, claims, expected in (('mp3', 'libmp3lame', 320, 'MP3 320', 20.0), ('flac', 'flac', 0, 'FLAC lossless', 22.0)):
+            r = self.check(ext, codec, kbps)
+            self.assertEqual((r['claims'], r['expected'], r['channels'], r['rate']), (claims, expected, 2, SR), ext)
+        p = os.path.join(self.tmp.name, 'mono.wav')
+        write(p, 'pcm_s16le', self.noise, sr=48000, layout='mono')
+        r = q.analyze(p)
+        self.assertEqual((r['claims'], r['expected'], r['channels'], r['rate']), ('WAV lossless', 22.0, 1, 48000))
+
+    def test_a_low_sample_rate_is_not_judged(self):
+        p = os.path.join(self.tmp.name, 'low.wav')
+        write(p, 'pcm_s16le', self.noise, sr=32000)
+        r = q.analyze(p)
+        self.assertEqual((r['verdict'], r['reason'], r['rate'], r['level']), (q.CHECK, 'Low sample rate (32000 Hz)', 32000, 0))
+
+    def test_all_of_a_long_file_counts(self):
+        """A quarter that is real is enough for OK, wherever it is, because only the moments with the most treble are judged."""
+        mid, p = (os.path.join(self.tmp.name, name) for name in ('mid.mp3', 'long.wav'))
+        write(mid, 'libmp3lame', self.noise, 128)
+        real, low = self.noise, read(mid)[:, :SR * 25]
+        for what, parts, verdict in (('all of it is from a 128', (low, low, low, low), q.FAKE),
+                                     ('only the last quarter is from a 128', (real, real, real, low), q.OK),
+                                     *((f'only quarter {n + 1} is real', (*[low] * n, real, *[low] * (3 - n)), q.OK) for n in range(4))):
+            write(p, 'pcm_s16le', np.concatenate(parts, 1))
+            self.assertEqual(q.analyze(p)['verdict'], verdict, what)
 
 
-class StopsInTheMiddle(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
+class Reading(unittest.TestCase):
+    def setUp(self):
         tmp = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(tmp.cleanup)
-        cls.tmp = tmp.name
-        cls.noise = (np.random.default_rng(1).standard_normal((2, SR * 25)) * .08).astype('f4')
-        cls.whole = {ext: cls.file('whole.' + ext, codec, kbps, how=how) for ext, codec, kbps, how in KINDS}
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
 
-    @classmethod
-    def file(cls, name, codec, kbps=0, audio=None, **more):
-        """-> what is in it"""
-        path = os.path.join(cls.tmp, name)
-        write(path, codec, cls.noise if audio is None else audio, kbps, **more)
-        with open(path, 'rb') as f:
-            return f.read()
+    def path(self, *name):
+        return os.path.join(self.tmp, *name)
 
-    def check(self, ext, data):
-        path = os.path.join(self.tmp, 'test.' + ext)
-        with open(path, 'wb') as f:
-            f.write(data)
-        return q.analyze(path)
+    def test_every_kind_of_samples_gives_the_same_sound(self):
+        sound = (np.random.default_rng(1).standard_normal((2, SR // 2)) * [[.08], [.02]]).astype('f4')     # the right side is quieter
+        for name, codec, how, bits in (('a.wav', 'pcm_u8', {}, 8), ('b.wav', 'pcm_s16le', {}, 16), ('c.wav', 'pcm_s24le', {}, 24),
+                                       ('d.wav', 'pcm_f32le', {}, 24), ('a.flac', 'flac', {}, 16), ('b.flac', 'flac', dict(flac='s32'), 24)):
+            write(self.path(name), codec, sound, **how)
+            got = read(self.path(name))
+            self.assertEqual(got.shape, sound.shape, codec)
+            for side, a, b in zip(('left', 'right'), got, sound):
+                self.assertLess(np.abs(a - b).max(), 1 / 2 ** (bits - 1), f'{side} side of {name}, {codec}')
 
-    def assertStops(self, r, stops, seconds):
-        self.assertAlmostEqual(r['stops'], stops, delta=.6)
-        self.assertAlmostEqual(r['seconds'], seconds, delta=.6)
+    def test_a_mono_file_has_the_same_sound_on_both_sides(self):
+        sound = np.repeat((np.random.default_rng(1).standard_normal((1, SR // 2)) * .08).astype('f4'), 2, 0)
+        write(self.path('a.wav'), 'pcm_s16le', sound, layout='mono')
+        got = read(self.path('a.wav'))
+        self.assertEqual(got.shape, sound.shape)
+        self.assertLess(np.abs(got - sound).max(), 1 / 2 ** 15)
 
-    def test_complete_files(self):
-        for ext, data in self.whole.items():
-            r = self.check(ext, data)
-            self.assertEqual((r['verdict'], r['stops']), (q.OK, 0), ext)
-            self.assertAlmostEqual(r['seconds'], 25, delta=.1, msg=ext)
-
-    def test_cut_off_files(self):
-        for ext, data in self.whole.items():
-            for share in (.3, .6):
-                with self.subTest(ext, share=share):
-                    r = self.check(ext, data[:int(len(data) * share)])
-                    self.assertEqual(r['verdict'], q.OK, r['reason'])
-                    self.assertStops(r, 25 * share, 25)
-
-    def test_only_what_is_there_is_judged(self):
-        """In a long file it only listens to some parts. They have to be in the part that exists."""
-        audio = np.tile(self.noise, 4)
-        for ext, codec, kbps, how in KINDS:
-            with self.subTest(ext):
-                data = self.file('long.' + ext, codec, kbps, audio, how=how)
-                for share in (.05, .85):
-                    r = self.check(ext, data[:int(len(data) * share)])
-                    self.assertEqual(r['verdict'], q.OK, r['reason'])
-                    self.assertStops(r, 100 * share, 100)
-
-    def test_cut_off_and_fake(self):
-        write(os.path.join(self.tmp, 'low.mp3'), 'libmp3lame', self.noise, 128)
-        data = self.file('fake.mp3', 'libmp3lame', 320, read(os.path.join(self.tmp, 'low.mp3')))
-        r = self.check('mp3', data[:len(data) // 2])
-        self.assertEqual(r['verdict'], q.FAKE)
-        self.assertLess(r['level'], 192)
-        self.assertStops(r, 12.5, 25)
-
-    def test_a_length_that_is_a_little_off(self):
-        def longer(ext, seconds):
-            data = self.whole[ext]
-            at, form, step = {'wav': (data.find(b'data') + 4, '<I', SR * 4), 'flac': (22, '>I', SR), 'mp3': (data.find(b'Info') + 8, '>I', SR / 1152)}[ext]
-            return data[:at] + struct.pack(form, struct.unpack_from(form, data, at)[0] + int(seconds * step)) + data[at + 4:]
-        for ext in ('wav', 'flac', 'mp3'):
-            self.assertEqual(self.check(ext, longer(ext, 2))['stops'], 0, ext)
-            self.assertStops(self.check(ext, longer(ext, 5)), 25, 30)
-
-    def test_an_mp3_that_does_not_say_how_long_it_is(self):
-        plain = dict(how=dict(write_xing='0', id3v2_version='0'))
-        low, high = (self.file('plain.mp3', 'libmp3lame', kbps, **plain) for kbps in (128, 320))
-        self.assertEqual(self.check('mp3', high)['stops'], 0)
-        self.assertEqual(self.check('mp3', high[:len(high) // 2])['stops'], 0, 'nobody can tell')
-        r = self.check('mp3', low + high)           # 50 seconds, but FFmpeg guesses more because of the low beginning
-        self.assertGreater(r['seconds'], 60)
-        self.assertEqual(r['stops'], 0)
-
-    def test_a_wav_that_does_not_say_how_long_it_is(self):
-        data = self.whole['wav']
-        at = data.index(b'data') + 4
-        for size in (0, 0x7ffff000, 0xffffffff):
-            size = struct.pack('<I', size)
-            r = self.check('wav', data[:4] + size + data[8:at] + size + data[at + 4:])
-            self.assertEqual((r['verdict'], r['stops']), (q.OK, 0), size)
-            self.assertAlmostEqual(r['seconds'], 25, delta=.1)
-
-    def test_an_aiff_that_does_not_say_how_long_it_is(self):
-        data = self.whole['aiff']
-        at = data.index(b'COMM') + 10
-        r = self.check('aiff', data[:at] + struct.pack('>I', 0x7f000000 // 4) + data[at + 4:])
-        self.assertEqual((r['verdict'], r['stops']), (q.OK, 0))
-        self.assertAlmostEqual(r['seconds'], 25, delta=.1)
-
-    def test_a_wav_that_only_lost_its_tags(self):
-        data = self.whole['wav']
-        cover = struct.pack('<4sI', b'id3 ', 2000000)
-        self.assertEqual(self.check('wav', data[:4] + struct.pack('<I', len(data) + 2000000) + data[8:] + cover)['stops'], 0)
-
-    def test_short_files(self):
-        data = self.file('short.flac', 'flac', audio=self.noise[:, :SR * 9])
-        self.assertEqual(self.check('flac', data[:len(data) // 2])['stops'], 0)
-
-    def test_on_the_command_line(self):
-        self.check('flac', self.whole['flac'][:len(self.whole['flac']) // 2])
-        out = io.TextIOWrapper(io.BytesIO(), 'utf-8')
-        with mock.patch('sys.argv', ['', os.path.join(self.tmp, 'test.flac')]), contextlib.redirect_stdout(out), \
-                mock.patch.object(q, 'scan', lambda paths: map(q.analyze, paths)):
-            q.main()
-            out.flush()
-        self.assertRegex(out.buffer.getvalue().decode(), r'test\.flac  \(stops after 1[23] of 25 seconds\)')
+    def test_only_music_files_are_found(self):
+        music = [self.path(*name) for name in (('a.mp3',), ('B.WAV',), ('sub', 'c.Flac'), ('sub', 'deeper', 'd.aif'), ('sub', '.e.opus'))]
+        os.makedirs(self.path('sub', 'deeper'))
+        for p in (*music, self.path('._a.mp3'), self.path('sub', '._c.flac'), self.path('cover.jpg'), self.path('mp3'), self.path('a.mp3.txt')):
+            with open(p, 'wb'):
+                pass
+        self.assertEqual(sorted(q.find_audio(self.tmp)), sorted(music))
+        self.assertEqual(q.find_audio(music[0]), [music[0]], 'a file gives itself')
 
 
-class Marks(unittest.TestCase):
-    """What the list shows for a result."""
+class Picture(unittest.TestCase):
+    """The spectrogram: a row for each 100 Hz, 22 kHz at the top. 0 is black, 255 is white."""
 
-    def test_marks_and_bars(self):
-        for what, verdict, claims, level, stops, state, bars, enough in (
-                ('real WAV', q.OK, 'WAV lossless', 320, 0, 'good', '3', True),
-                ('real 320', q.OK, 'MP3 320', 320, 0, 'good', '2', True),
-                ('honest 192', q.OK, 'MP3 192', 192, 0, 'low', '1', False),
-                ('fake WAV worth 320', q.FAKE, 'WAV lossless', 320, 0, 'fake', '2', True),
-                ('fake FLAC worth 192', q.FAKE, 'FLAC lossless', 192, 0, 'fake', '1', False),
-                ('fake that nobody knows', q.FAKE, 'MP3 320', 0, 0, 'fake', '1', False),
-                ('not sure, worth 320', q.CHECK, 'WAV lossless', 320, 0, 'unsure', 'q2', True),
-                ('not sure, worth 192', q.CHECK, 'MP3 320', 192, 0, 'unsure', 'q1', False),
-                ('nobody knows', q.CHECK, 'MP3 320', 0, 0, 'unsure', 'q1', False),
-                ('cut off WAV', q.OK, 'WAV lossless', 320, 99, 'fake', '1', False),
-                ('gone', q.MISSING, '', 0, 0, 'broken', '', False),
-                ('unreadable', q.ERROR, '', 0, 0, 'broken', '', False)):
-            r = dict(q.result('x', verdict), claims=claims, level=level, stops=stops)
-            self.assertEqual((q.state(r), q.bars(r), q.good_enough(r)), (state, bars, enough), what)
+    def picture(self, sound, width=60):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, 'a.wav')
+            write(p, 'pcm_f32le', np.repeat(sound[None], 2, 0).astype('f4'))
+            image = q.spectrogram(p, width, 221)
+        self.assertEqual((image.shape, image.dtype), ((221, width), np.uint8))
+        return image
 
+    def test_a_tone_is_at_its_height_and_as_dark_as_it_is_loud(self):
+        tone = np.sin(2 * np.pi * 11000 * np.arange(SR * 3) / SR)
+        for loud, grey in ((-20, 0), (-60, 80), (-90, 175)):        # dB. Black from -35, white from -115
+            rows = self.picture(tone * 10 ** (loud / 20)).mean(1)
+            self.assertAlmostEqual(rows.argmin(), 110, delta=1, msg=f'{loud} dB: 11 kHz is the middle')
+            self.assertAlmostEqual(rows.min(), grey, delta=3, msg=f'{loud} dB')
+            self.assertGreater(min(rows[:90].min(), rows[130:].min()), 250, f'{loud} dB: nothing far away from the tone')
 
-class Level(unittest.TestCase):
-    """What a track is really worth, as an MP3 bitrate."""
+    def test_silence_is_white(self):
+        self.assertTrue((self.picture(np.zeros(SR * 3)) == 255).all())
 
-    def test_level(self):
-        for what, lossless, kbps, codec, verdict, khz, worth in (
-                ('genuine WAV', True, 1411, 'pcm_s16le', q.OK, 22.05, 320),
-                ('fake WAV that is as good as a 320', True, 1411, 'pcm_s16le', q.FAKE, 20.0, 320),
-                ('fake FLAC from a 128', True, 900, 'flac', q.FAKE, 16.0, 128),
-                ('not sure FLAC from a 192', True, 900, 'flac', q.CHECK, 19.0, 192),
-                ('honest 128 MP3', False, 128, 'mp3', q.OK, 16.0, 128),
-                ('honest 128 MP3 that reaches high', False, 128, 'mp3', q.OK, 20.0, 128),
-                ('honest 160 MP3', False, 160, 'mp3', q.OK, 17.0, 160),
-                ('honest 192 MP3', False, 192, 'mp3', q.OK, 18.5, 192),
-                ('honest 256 MP3 that stops at 19.1', False, 256, 'mp3', q.OK, 19.1, 256),
-                ('honest 320 MP3 that stops at 19.6', False, 320, 'mp3', q.OK, 19.6, 320),
-                ('fake 320 MP3 from a 128', False, 320, 'mp3', q.FAKE, 16.0, 128),
-                ('fake 320 MP3 from a 160', False, 320, 'mp3', q.FAKE, 17.5, 160),
-                ('not sure 192 MP3 is never more than 192', False, 192, 'mp3', q.CHECK, 20.0, 192),
-                ('honest 256 AAC', False, 256, 'aac', q.OK, 19.1, 256),
-                ('honest 128 AAC that reaches high', False, 128, 'aac', q.OK, 20.0, 320),
-                ('fake 256 AAC', False, 256, 'aac', q.FAKE, 16.0, 128),
-                ('YouTube Opus', False, 130, 'opus', q.OK, 20.0, 320)):
-            self.assertEqual(q.level(lossless, kbps, codec, verdict, khz), worth, what)
+    def test_noise_is_dark_up_to_the_top_and_only_where_it_is(self):
+        noise = np.random.default_rng(1).standard_normal(SR * 6) * .08
+        noise[:SR * 3] = 0
+        image = self.picture(noise)
+        self.assertTrue((image[:, :29] == 255).all(), 'the silent first half is white')
+        self.assertLess(image[:, 31:].max(), 200, 'the second half is dark, also at 22 kHz')

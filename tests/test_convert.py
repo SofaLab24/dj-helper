@@ -16,8 +16,7 @@ import copies
 import players
 import realquality as q
 from players import PLAYERS
-from tests.sounds import Case, facts
-from tests.test_realquality import SR
+from tests.sounds import SR, Case, facts
 
 PNG = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\2\0\0\0' + b'x' * 300
 

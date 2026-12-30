@@ -5,11 +5,13 @@ import struct
 import tempfile
 import unittest
 
+import av
 import numpy as np
 
+import facts
 import realquality as q
-from players import PLAYERS, problems
-from tests.test_realquality import write
+from players import PLAYERS, problems, refused
+from tests.sounds import write
 
 NAMES = list(PLAYERS)
 UP_TO_96 = {'CDJ-3000X', 'CDJ-3000', 'CDJ-2000NXS2', 'OPUS-QUAD', 'XDJ-AZ'}
@@ -34,7 +36,7 @@ class Formats(unittest.TestCase):
 
     def test_plays_everywhere(self):
         for facts in (('MP3', 'mp3', 44100), ('MP3', 'mp3', 48000), ('AAC', 'm4a', 44100), ('AAC', 'aac', 48000), ('AAC', 'mp4', 44100),
-                      ('WAV', 'wav', 44100, 16), ('WAV', 'wav', 48000, 24), ('AIFF', 'aif', 44100, 24), ('AIFF', 'aiff', 48000, 16)):
+                      ('WAV', 'wav', 44100, 16), ('WAV', 'wav', 48000, 24), ('AIFF', 'aif', 44100, 24), ('AIFF', 'aiff', 48000, 16), ('WAV', 'wav', 44100)):
             self.check(facts)
 
     def test_flac_and_apple_lossless(self):
@@ -53,12 +55,18 @@ class Formats(unittest.TestCase):
         self.check(('WAV', 'wav', 32000, 16), wont={'32 kHz is too low for {}': ALL})
         self.check(('WAV', 'wav', 64000, 16), wont={'64 kHz is too high for {}': ALL - UP_TO_96, "64 kHz doesn't play on {}": UP_TO_96})
         self.check(('AAC', 'm4a', 96000), wont={'96 kHz is too high for {}': ALL})
+        self.check(('MP3', 'mp3', 48001), wont={'48.001 kHz is too high for {}': ALL})
 
     def test_mp3_and_aac_with_a_low_sample_rate(self):
         some = {'CDJ-3000X', 'CDJ-3000', 'CDJ-1500X', 'OPUS-QUAD', 'OMNIS-DUO', 'XDJ-AZ'}
         for kind, ending in (('MP3', 'mp3'), ('AAC', 'm4a')):
             self.check((kind, ending, 32000), wont={'32 kHz is too low for {}': some})
             self.check((kind, ending, 22050), might={'22.05 kHz might not play on {}': ALL})
+
+    def test_odd_sample_rates_around_32_khz(self):
+        for kind, ending in (('MP3', 'mp3'), ('AAC', 'm4a')):
+            self.check((kind, ending, 31999), might={'31.999 kHz might not play on {}': ALL})
+            self.check((kind, ending, 32001), wont={"32.001 kHz doesn't play on {}": ALL})
 
     def test_bit_depth(self):
         for bits in (8, 32, 64):
@@ -78,6 +86,26 @@ class Formats(unittest.TestCase):
         self.check(('FLAC', 'flac', 96000, 24), wont={"FLAC doesn't play on {}": ALL - FLAC, '96 kHz is too high for {}': FLAC - UP_TO_96})
         self.check(('WAV', 'wav', 96000, 24, True), wont={'96 kHz is too high for {}': ALL - UP_TO_96},
                    might={'Some players refuse the way this WAV was saved': UP_TO_96})
+
+
+class Refused(unittest.TestCase):
+    def test_refused(self):
+        def problem(sure, *players):
+            return dict(sure=sure, players=[NAMES.index(p) for p in players])
+        wont, might = problem(True, 'CDJ-3000', 'XDJ-RR'), problem(False, 'CDJ-3000', 'XDJ-RR')
+        for what, found, player, for_sure, perhaps in (
+                ('no problem', [], 'CDJ-3000', False, False),
+                ('no problem, any player', [], '', False, False),
+                ("won't play on it", [wont], 'CDJ-3000', True, True),
+                ("won't play on another one", [wont], 'CDJ-350', False, False),
+                ("won't play on some player", [wont], '', True, True),
+                ('might not play on it', [might], 'CDJ-3000', False, True),
+                ('might not play on another one', [might], 'CDJ-350', False, False),
+                ('might not play on some player', [might], '', False, True),
+                ("might not play on it, and won't on another one", [might, problem(True, 'CDJ-350')], 'CDJ-3000', False, True),
+                ('the second problem is the one', [problem(True, 'CDJ-350'), wont], 'CDJ-3000', True, True)):
+            r = dict(problems=found)
+            self.assertEqual((refused(r, player), refused(r, player, False)), (for_sure, perhaps), what)
 
 
 class RealFiles(unittest.TestCase):
@@ -129,8 +157,8 @@ class RealFiles(unittest.TestCase):
             path = os.path.join(self.tmp, name)
             with open(path, 'wb') as f:
                 f.write(data)
-            self.assertFalse(q._extensible(path), name)
-        self.assertFalse(q._extensible(os.path.join(self.tmp, 'gone.wav')))
+            self.assertFalse(facts._extensible(path), name)
+        self.assertFalse(facts._extensible(os.path.join(self.tmp, 'gone.wav')))
 
     def test_lossless_types(self):
         self.assertEqual(self.encoded('a.flac', 'flac'), ["FLAC doesn't play on {}"])
@@ -145,6 +173,26 @@ class RealFiles(unittest.TestCase):
         self.assertEqual(self.encoded('a.ogg', 'vorbis'), ["OGG doesn't play on {}"])
         self.assertEqual(self.encoded('a.opus', 'libopus', sr=48000), ["Opus doesn't play on {}"])
         self.assertEqual(self.encoded('a.wma', 'wmav2', kbps=192), ["WMA doesn't play on {}"])
+
+    def test_a_wav_with_a_law_sound(self):
+        self.assertEqual(self.encoded('a.wav', 'pcm_alaw'), ["8-bit WAV doesn't play on {}"])
+
+    def test_flac_in_an_ogg_file(self):
+        self.encoded('a.flac', 'flac')
+        with av.open(os.path.join(self.tmp, 'a.flac')) as c, av.open(os.path.join(self.tmp, 'a.ogg'), 'w') as out:
+            stream = out.add_stream_from_template(c.streams.audio[0])
+            for p in c.demux():
+                if p.size:
+                    p.stream = stream
+                    out.mux(p)
+        self.assertEqual(self.texts('a.ogg'), ["OGG doesn't play on {}"])
+
+    def test_bits_are_only_known_for_lossless_files(self):
+        for name, codec, more, bits in (('a.mp3', 'libmp3lame', dict(kbps=320), 0), ('a.ogg', 'vorbis', {}, 0), ('a.wma', 'wmav2', dict(kbps=192), 0),
+                                        ('a.m4a', 'aac', dict(kbps=256), 0), ('a.wav', 'pcm_s16le', {}, 16), ('b.wav', 'pcm_f32le', {}, 32),
+                                        ('a.flac', 'flac', dict(flac='s32'), 24)):
+            self.encoded(name, codec, **more)
+            self.assertEqual(q.analyze(os.path.join(self.tmp, name))['bits'], bits, codec)
 
     def test_wrong_ending(self):
         self.encoded('a.mp3', 'libmp3lame', kbps=320)

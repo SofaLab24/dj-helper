@@ -31,6 +31,8 @@ place that says how far it is.
   texts too. Build a ticket on `feature/<issue-name>`, like `feature/wont-play-on-cdj`, and
   keep the branch short-lived. Split a large ticket into several pull requests that each
   work by themselves. There are no release branches.
+- **The tests run before the merge, not again on `main`.** So bring the branch up to date with `main` first, and
+  merge only when GitHub is green for its last commit that changes the code.
 - **GitHub doesn't enforce that**, because protecting a branch of a private repo needs a paid
   plan. The hook in `.githooks` stops pushes to `main`, but a red pull request can still be
   merged by hand. Never do that, and never get around the hook with `--no-verify`.
@@ -96,6 +98,9 @@ files needs the owner's yes first.
 - `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds. With `window_gig` behind it, only
   that part runs. `python -m unittest` runs the same ones one after the other, and that's what GitHub does. The tests make
   their own audio and their own rekordbox library, so nothing of the owner's goes into the repo.
+- **The tests are there so that a cheaper model can change the app safely.** So a test has to fail when its code is wrong,
+  and say what is wrong. Try new ones with `.venv\Scripts\python tests\mistakes.py plan 23-40 --tests plan`: it breaks those
+  lines on purpose, in a copy, and lists what no test noticed. Look at each of them, because not all of them matter.
 - Tests and checks never open the owner's real library with SQLite. Try things on a copy in a
   temporary folder, and also give the app other places for its settings and downloads.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
