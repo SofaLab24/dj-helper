@@ -39,10 +39,12 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
   - `soulseek.py` - searches, downloads and checks files on Soulseek, for upgrades and new tracks, with [aioslsk](https://github.com/JurgenR/aioslsk)
-  - `copies.py` - converts tracks and makes the copy of a playlist, with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes such a copy again. `_remove` in there is the only code that deletes finished music files
-  - `gig.py` - decides what each track of a playlist needs before a gig, and has the others do it. An upgrade of single tracks runs through it too
+  - `convert.py` - turns tracks into MP3 320 or AIFF, with PyAV and [mutagen](https://github.com/quodlibet/mutagen)
+  - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files
+  - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
+  - `gig.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
   - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
-- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share. `test_gig_*.py` get whole playlists ready, and share `gigs.py`. The tests of converting and copying share `sounds.py`
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
