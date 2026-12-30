@@ -22,8 +22,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
   - `soulseek.py` - looks for better versions and new tracks on Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
-  - `copies.py` - converts a playlist for one export with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes it again. `_remove` in there is the only code that deletes finished music files
-  - `replace.py` - compares a new file with the old one and puts the new track into the same playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
+  - `copies.py` - converts single tracks, or a playlist for one export, with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes such a copy again. `_remove` in there is the only code that deletes finished music files
+  - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
 - `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
 - `docs/` - this guide. [How the window is designed](design.md) says where new things go and how they look
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe

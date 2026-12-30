@@ -1,9 +1,10 @@
 """Puts a new track into the playlists of an old one. This is the only code that changes the rekordbox library,
-and only when the owner presses Replace or Undo while rekordbox is closed.
+and only when the owner presses the button for it, or Undo, while rekordbox is closed.
 
 Before that it makes a copy of the library. A change happens in one transaction, so completely or not at all.
-Music files are only read, apart from moving the new one, which DJ Helper downloaded itself.
+Music files are only read, apart from moving the new one, which DJ Helper downloaded or converted itself.
 """
+import collections
 import contextlib
 import ctypes
 import datetime
@@ -45,11 +46,11 @@ FRESH = dict(rb_data_status=0, rb_local_data_status=0, rb_local_deleted=0, rb_lo
 
 
 class Stop(Exception):
-    """Nothing can be replaced right now, not this track and no other one. {} in the text is the button to press again."""
+    """Nothing can be replaced right now, not this track and no other one."""
 
 
 class NotThere(Exception):
-    """The track isn't in the library."""
+    """The track isn't in the library, or what the text says."""
 
 
 class _Different(Exception):
@@ -176,7 +177,7 @@ def _programs():
 def _closed():
     programs = _programs()
     if 'rekordbox.exe' in programs or not programs:     # none: Windows didn't say, so be careful
-        raise Stop('Close rekordbox first, then press {} again')
+        raise Stop('Close rekordbox first, then try again')
 
 
 @contextlib.contextmanager
@@ -186,7 +187,7 @@ def _open(library):
         raise NotThere
     _closed()
     if os.path.exists(library + '-wal') and os.path.getsize(library + '-wal'):      # it crashed, or something has it open
-        raise Stop("rekordbox didn't close properly. Open it, close it, then press {} again")
+        raise Stop("rekordbox didn't close properly. Open it, close it, then try again")
 
     db = sqlite.connect(library, timeout=WAIT, isolation_level=None)
     try:
@@ -197,7 +198,7 @@ def _open(library):
         _closed()
         db.execute('COMMIT')
     except (sqlite.Error, _Different, LookupError) as e:
-        raise Stop('Another program uses your rekordbox library. Open rekordbox, close it, then press {} again' if 'locked' in str(e)
+        raise Stop('Another program uses your rekordbox library. Open rekordbox, close it, then try again' if 'locked' in str(e)
                    else 'Your rekordbox library looks different than expected, so nothing was changed') from e
     finally:
         db.close()                                  # without the COMMIT this takes everything back
@@ -276,28 +277,72 @@ def _add(db, old, path):
     return new
 
 
-def _exchange(db, old, new):
-    """new, an ID, gets every place in a playlist that one of the old IDs has."""
-    marks = ', '.join('?' * len(old))
+def _places(db):
+    """Every place in every playlist, by its ID."""
+    return {i: tuple(more) for i, *more in db.execute('SELECT ID, PlaylistID, ContentID, rb_local_deleted FROM djmdSongPlaylist')}
 
-    def lists(*ids):
-        return {p for i in ids for p, in db.execute('SELECT PlaylistID FROM djmdSongPlaylist WHERE ContentID = ? AND rb_local_deleted = 0', (i,))}
 
-    def total():
-        return db.execute('SELECT count(*) FROM djmdSongPlaylist').fetchall()[0][0]
-    wanted, already, before, gone = lists(*old, new), lists(new), total(), 0
-    # from the end, so that closing a gap doesn't move a place that is still to come
-    for place, playlist, number in db.execute(f'SELECT ID, PlaylistID, TrackNo FROM djmdSongPlaylist WHERE ContentID IN ({marks})'
-                                              ' AND rb_local_deleted = 0 ORDER BY TrackNo DESC', old).fetchall():
-        db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (place,))
-        if playlist not in already:
-            _insert(db, 'djmdSongPlaylist', dict(ID=str(uuid.uuid4()), PlaylistID=playlist, ContentID=new, TrackNo=number))
-            continue
-        gone += 1
-        for later, in db.execute('SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ? AND TrackNo > ? ORDER BY TrackNo', (playlist, number)).fetchall():
-            db.execute('UPDATE djmdSongPlaylist SET TrackNo = TrackNo - 1, rb_local_usn = ?, updated_at = ? WHERE ID = ?', (_count(db), _now(), later))
-    if lists(*old) or lists(new) != wanted or total() != before - gone:
+def _place(db, playlist, track, number):
+    """-> what _places() has to say about it"""
+    _insert(db, 'djmdSongPlaylist', dict(ID=str(uuid.uuid4()), PlaylistID=playlist, ContentID=track, TrackNo=number))
+    return playlist, track, 0
+
+
+def _renumber(db, playlist, number, by):
+    """Everything from this number on moves by one."""
+    for later, in db.execute('SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ? AND TrackNo >= ? ORDER BY TrackNo', (playlist, number)).fetchall():
+        db.execute('UPDATE djmdSongPlaylist SET TrackNo = TrackNo + ?, rb_local_usn = ?, updated_at = ? WHERE ID = ?', (by, _count(db), _now(), later))
+
+
+def _only(db, stay, new):
+    """Makes sure that nothing else is different: these places are the same as before, and these are new."""
+    now = _places(db)
+    if {i: now.pop(i, None) for i in stay} != stay or collections.Counter(now.values()) != collections.Counter(new):
         raise _Different('places')
+
+
+def _exchange(db, old, new, playlists):
+    """new, an ID, gets the places that the old IDs have in these playlists, or in all of them when it's None.
+    -> the places for _give_back(): playlist, number, which old ID it was, and False when new was in that playlist already"""
+    stay, added, places = _places(db), [], []
+    already = {p for p, track, deleted in stay.values() if track == new and not deleted}
+    # from the end, so that closing a gap doesn't move a place that is still to come
+    for place, playlist, was, number in db.execute(
+            f"SELECT ID, PlaylistID, ContentID, TrackNo FROM djmdSongPlaylist WHERE ContentID IN ({', '.join('?' * len(old))})"
+            ' AND rb_local_deleted = 0 ORDER BY TrackNo DESC', old).fetchall():
+        if playlists is not None and playlist not in playlists:
+            continue
+        db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (place,))
+        del stay[place]
+        if playlist in already:
+            _renumber(db, playlist, number + 1, -1)
+        else:
+            added.append(_place(db, playlist, new, number))
+        places.append((playlist, number, was, playlist not in already))
+    _only(db, stay, added)
+    return places
+
+
+def _give_back(db, new, places):
+    """Takes _exchange() back. new: the IDs of the new track. Where the owner took it out in the meantime, nothing comes back."""
+    stay, added = _places(db), []
+    for playlist, number, was, taken in reversed(places):
+        here = db.execute(f"SELECT ID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID IN ({', '.join('?' * len(new))})"
+                          ' AND rb_local_deleted = 0 ORDER BY abs(TrackNo - ?) LIMIT 1', (playlist, *new, number)).fetchall()
+        if not here:
+            continue
+        if not db.execute('SELECT 1 FROM djmdContent WHERE ID = ? AND rb_local_deleted = 0', (was,)).fetchall():
+            raise NotThere('The old track is not in your rekordbox library anymore')
+        if taken:
+            (place, number), = here
+            db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (place,))
+            del stay[place]
+        else:
+            last, = db.execute('SELECT count(*) FROM djmdSongPlaylist WHERE PlaylistID = ? AND rb_local_deleted = 0', (playlist,)).fetchall()[0]
+            number = min(number, last + 1)
+            _renumber(db, playlist, number, 1)
+        added.append(_place(db, playlist, was, number))
+    _only(db, stay, added)
 
 
 def _untouched(db, track):
@@ -347,30 +392,29 @@ def _changed(library, copies, path):
     _covered[library] = _looks(library)
 
 
-def put(library, old, new, copies):
-    """The new file goes into the folder of the old one, and takes its places in all playlists. copies: a folder for copies of the library.
-    -> where the new file is now, and whether it was added to the collection. It may have been there already"""
+def put(library, old, new, copies, playlists=None):
+    """The new file goes into the folder of the old one, and takes its places in these playlists, or in all of them.
+    copies: a folder for copies of the library. -> where the new file is now, whether it was added to the collection, because it may
+    have been there already, and its places for take_back()"""
     with _changed(library, copies, old) as (db, tracks, move):
         there, folder = _find(db, new), os.path.dirname(old)
-        if there:
-            _exchange(db, tracks, there[0])         # and the file stays, because rekordbox knows where it is
-        else:
+        if not there:                               # otherwise the file stays, because rekordbox knows where it is
             new = move(new, folder) if os.path.isdir(folder) else new
-            _exchange(db, tracks, _add(db, tracks[0], new))
-    return new, not there
+        places = _exchange(db, tracks, there[0] if there else _add(db, tracks[0], new), playlists)
+        if playlists is not None and not places:
+            raise NotThere("It isn't in this playlist anymore. Press Again at the top left")
+    return new, not there, places
 
 
-def take_back(library, old, new, added, home, copies):
-    """The old track gets its places back. If we added the new one and rekordbox did nothing with it, it leaves the collection,
-    and its file goes to home. -> where the new file is now"""
+def take_back(library, new, places, added, home, copies):
+    """The old track gets these places back. If we added the new one, it isn't used anywhere else and rekordbox did nothing with it,
+    it leaves the collection, and its file goes to home. -> where the new file is now, and whether it left"""
     with _changed(library, copies, new) as (db, tracks, move):
-        was = _find(db, old)
-        if not was:
-            raise NotThere
-        _exchange(db, tracks, was[0])
-        if added and _untouched(db, tracks[0]):
+        _give_back(db, tracks, places)
+        left = added and _untouched(db, tracks[0])
+        if left:
             db.execute('DELETE FROM djmdContent WHERE ID = ?', (tracks[0],))
             if os.path.isfile(new):
                 os.makedirs(home, exist_ok=True)
                 new = move(new, home)
-    return new
+    return new, left

@@ -55,7 +55,7 @@ STEPS = '''
   const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...more }));
   const names = list => [...list].map(r => r.name[0]).join('');
   const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['swap', 'better', 'save', 'halt'].map(seen).filter(Boolean).join(', ');
+  const buttons = () => ['swap', 'better', 'halt'].map(seen).filter(Boolean).join(', ');
   const choose = (id, value) => { $(id).value = value; $(id).onchange(); };
   const said = {};
   said.sorted = COMBOS.map(([r, b, p]) => { below = b; player = p; const { state, text, more } = judge(r); return [state, text, more ?? '']; });
@@ -76,12 +76,12 @@ STEPS = '''
   go(whole, 'fix'); await search(); await new Promise(done => setTimeout(done, 50));
   said.searching = [buttons(), seen('news'), names(all.filter(r => r.hunt)), batch.button.hidden, rows.map(r => [...r.box.lastChild.children].map(e => e.textContent).join(' ').trim())];
   go(batch); said.batch = [names(rows), tab];
-  go(whole); look(all[1]); finding.state = 'done'; answers.finding.state = 'done'; answers.finding.tracks[0] = { ...answers.finding.tracks[0], state: 'replaced', offer: 'undo', new: 'D:/Music/new.wav' };
+  go(whole); look(all[1]); const new_ = () => all.find(r => r.path === 'D:/Music/new.wav'); finding.state = 'done'; answers.finding.state = 'done'; answers.finding.tracks[0] = { ...answers.finding.tracks[0], state: 'replaced', offer: '', path: 'D:/Music/new.wav', new: 'D:/Music/new.wav' };
   const before = names(rows); await actions.replace(); render();     // as when typing in the search
   $('own').children[0].click(); await new Promise(done => setTimeout(done, 400));
-  said.file = [played, drawn.at(-1), rows.find(r => r === all[1]).box.children[1].title];
-  said.replaced = [before === names(rows), all[1].now.state, whole.counts.fix, $('offers').textContent, calls.at(-1), seen('said')];
-  answers.replace = 'Close rekordbox first'; answers.finding.tracks = [1, 3].map(i => ({ ...answers.finding.tracks[0], path: all[i].path, state: 'found', offer: 'replace' }));
+  said.file = [played, drawn.at(-1), rows.find(r => r === new_()).box.children[1].title];
+  said.replaced = [before === names(rows), new_().now.state, whole.counts.fix, $('offers').textContent, calls.at(-1), seen('said'), cur === new_()];
+  answers.replace = 'Close rekordbox first'; answers.finding.tracks = ['C', 'D'].map(n => ({ ...answers.finding.tracks[0], path: all.find(r => r.name[0] === n).path, state: 'found', offer: 'replace' }));
   await follow(); calls.length = 0; go(whole, 'all'); await actions.replace(); said.open = [calls.length, seen('said'), $('swap').disabled];
   said.cut = ['OK', 'FAKE'].map(verdict => { cur = { ...rows[0], verdict, level: verdict === 'OK' ? 320 : 160, claims: 'MP3 320', reason: '', stops: 201.3, seconds: 287.7 }; cur.now = judge(cur); wrongs(); return [...$('wrongs').children].map(p => p.textContent); });
   go(whole, 'fix'); said.left = names(rows); said.remembered = remembered.slice(0, 2);
@@ -93,7 +93,7 @@ class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         rows = [track('A gone.mp3', app.q.MISSING, '', 0, lists='1'), track('B fake.mp3', app.q.FAKE, level=160, lists='12'),
-                track('C <b>flac</b>.flac', claims='FLAC lossless', problems=FLAC), track('D maybe.mp3', app.q.CHECK, level=192, lists='2'),
+                track('C <b>flac</b>.flac', claims='WMA 320', problems=FLAC), track('D maybe.mp3', app.q.CHECK, level=192, lists='2'),
                 track('E good.mp3'), track('F small.mp3', claims='MP3 192', level=192, lists='2')]
         lists = [dict(id=i, name=n, full=n, depth=0, folder=False, holds=[i]) for i, n in (('1', 'Friday'), ('2', 'New'))]
         kinds = [track('x.mp3', v, c, level, p) for (v, c), level, p in itertools.product(
@@ -105,7 +105,7 @@ class Page(unittest.TestCase):
         answers = dict(
             settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
             status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            find='', replace=dict(path=rows[1]['path'], file='D:/Music/new.wav', verdict=app.q.OK, level=320),
+            find='', replace=[dict(rows[1], away=True, lists=[]), dict(rows[1], path='D:/Music/new.wav', verdict=app.q.OK, level=320, became='Replaced', undo=[['1', '2']])],
             finding=dict(state='working', better=True, new=[], text='', total=2, done=1, found=1, folder='D:/', tracks=[
                 dict(found, path=rows[1]['path']), dict(path=rows[2]['path'], state='downloading', text='Downloading 45%', note='', offer='', new='')]))
         cls.said = run(answers, f"setTimeout(async () => {{ {STEPS.replace('COMBOS', data(cls.combos))} }}, 300);")
@@ -151,7 +151,7 @@ class Page(unittest.TestCase):
             self.assertEqual(app.not_good(r, below, player), state != 'good', (r, below, player))
 
     def test_worst_first(self):
-        self.assertEqual(self.said['first'], ['fix', 'ACBF', '4 to fix', [4, 1, 1, 6], 'Find better versions, Save list', '4 tracks, 0 MB'])
+        self.assertEqual(self.said['first'], ['fix', 'ACBF', '4 to fix', [4, 1, 1, 6], 'Find better versions', '4 tracks, 0 MB'])
 
     def test_ticks(self):
         self.assertEqual([self.said[k] for k in ('one', 'range', 'all', 'none', 'ctrlA')], [['A', '1 picked, 0 MB'], 'ACB', 'ACBF', '', 'CABF'])
@@ -172,14 +172,14 @@ class Page(unittest.TestCase):
         self.assertEqual(self.said['empty'], 'No track matches "zzz".')
 
     def test_search_in_the_rows(self):
-        self.assertEqual(self.said['searching'], ['Replace 1, Save list, Stop', '1 of 2 done, 1 found', 'BC', False,
+        self.assertEqual(self.said['searching'], ['Change all playlists, Stop', '1 of 2 done, 1 found', 'BC', False,
                                                   ['', 'Downloading 45%', 'MP3 320 found ready to replace', '']])
         self.assertEqual(self.said['batch'], ['CB', 'all'])
 
     def test_a_replaced_track_stays_until_another_list(self):
         self.assertEqual(self.said['replaced'][:3], [True, 'good', 3])
-        self.assertEqual(self.said['replaced'][3:], ['Undo', [r'D:\Music\B fake.mp3', False],
-                                                     '1 track replaced. In rekordbox, choose Analyze Track for it'])
+        self.assertEqual(self.said['replaced'][3:], ['Undo', [r'D:\Music\B fake.mp3', False, 320, '', None],
+                                                     '1 track replaced. In rekordbox, choose Analyze Track for it', True])
         self.assertEqual(self.said['left'], 'ACF')
 
     def test_a_replaced_track_plays_and_shows_the_new_file(self):
@@ -203,7 +203,7 @@ SIZE_STEPS = '''
   await follow(); go(playlists[1], 'all'); look(named('Both'));
   const now = () => [top(), bottom(), $('about').textContent.includes('50 MB')];
   await swap([named('Both')]); said.replaced = now();
-  answers.finding.tracks[0].offer = 'undo'; await follow(); await swap([named('Both')]); said.undone = now();
+  await swap([named('Both')], true); said.undone = now();
   go(batch); said.batch = [top(), bottom()];
   go(fresh); said.fresh = [top(), bottom()];
   document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
@@ -218,11 +218,11 @@ class Sizes(unittest.TestCase):
                 track('Gone.mp3', app.q.MISSING, '', 0, lists='3'), track('Twice.mp3', lists='4', size=5 * MB), track('TWICE.mp3', lists='4', size=5 * MB)]
         lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h))
                  for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Saturday', '3'), ('4', 'Twice', '4'), ('5', 'Empty', '5'))]
-        both = dict(path=rows[0]['path'], verdict=app.q.OK, level=320)
+        new = dict(rows[0], path='D:/Music/Both.wav', verdict=app.q.OK, level=320, size=50 * MB, became='Replaced', undo=[['2', '3']])
         answers = dict(
             settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
             status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            replace=dict(both, file='D:/Music/Both.wav', size=50 * MB), undo=dict(both, file='', size=10 * MB),
+            replace=[dict(rows[0], away=True, lists=[]), new], undo=[dict(new, away=True, lists=[]), rows[0]],
             finding=dict(state='done', better=True, new=[], text='', total=1, done=1, found=1, folder='D:/', tracks=[
                 dict(path=rows[0]['path'], state='found', text='WAV lossless', note='', offer='replace', new='D:/new.wav')]))
         cls.said = run(answers, f"setTimeout(async () => {{ {SIZE_STEPS.replace('SIZES', data(SIZES))} }}, 300);")
@@ -254,10 +254,10 @@ class Sizes(unittest.TestCase):
 
     def test_replace_and_undo(self):
         self.assertEqual(self.said['replaced'], ['2 tracks, 70 MB', '2 tracks, 70 MB', True])
-        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB', False])
+        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB: 1 found', False])
 
     def test_better_versions_and_new_tracks(self):
-        self.assertEqual(self.said['batch'], ['1 track, 10 MB', '1 track, 10 MB'])
+        self.assertEqual(self.said['batch'], ['1 track, 10 MB', '1 track, 10 MB: 1 found'])
         self.assertEqual(self.said['fresh'], ['', ''])
 
 
@@ -269,7 +269,7 @@ def version(name, seconds=380, people=1, state='', text='', new=''):
 NEW_STEPS = '''
   const app = answers.finding, said = {}, wait = ms => new Promise(done => setTimeout(done, ms));
   const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['get', 'swap', 'better', 'save', 'halt'].map(seen).filter(Boolean).join(', ');
+  const buttons = () => ['get', 'swap', 'better', 'halt'].map(seen).filter(Boolean).join(', ');
   const type = text => { $('search').value = text; render(); };
   const parts = () => [...$('rows').children].map(e => [...(e.classList.contains('lead') ? e.children : [e.children[1], e.children[4]])].map(e => e.textContent).filter(Boolean).join(' | '));
   const press = async text => { type(text); answers.finding.new.unshift({ text, state: 'waiting', wait: 14, note: '', worse: 0, kinds: [], versions: [] }); $('more').lastChild.click(); await wait(50); };
@@ -365,7 +365,7 @@ class NewTracks(unittest.TestCase):
                          ['next one', 'kolm ninth', 'Kolm - Ninth Floor (Extended Mix)', '<img src=x> - Ninth Floor'], 'what was not taken is gone')
 
     def test_going_away_and_back(self):
-        self.assertEqual(self.said['away'], ['KO', False, False, 'Searching', 'Find better versions, Save list, Stop'])
+        self.assertEqual(self.said['away'], ['KO', False, False, 'Searching', 'Find better versions, Stop'])
         self.assertEqual(self.said['back'], 4)
 
     def test_nothing_good(self):
@@ -381,7 +381,7 @@ class NewTracks(unittest.TestCase):
 COPY_STEPS = '''
   const said = {}, wait = ms => new Promise(done => setTimeout(done, ms)), make = answers.copying;
   const seen = id => $(id).hidden ? '' : $(id).textContent;
-  const buttons = () => ['swap', 'better', 'save', 'copy', 'halt'].map(seen).filter(Boolean).join(', ');
+  const buttons = () => ['swap', 'better', 'copy', 'halt'].map(seen).filter(Boolean).join(', ');
   const kinds = () => [...$('kinds').children].map(b => b.textContent);
   const list = () => [...$('piles').children].map(e => [...e.querySelectorAll('h2, p, .name, small, button')].map(e => e.textContent));
   const key = key => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -438,25 +438,25 @@ class Copies(unittest.TestCase):
 
     def test_the_button_is_only_there_for_a_playlist_that_has_something_to_convert(self):
         self.assertEqual(self.said['where'], [False, False, True, False, True, True])
-        self.assertEqual(self.said['start'], ['Find better versions, Save list, Make a copy', True])
+        self.assertEqual(self.said['start'], ['Find better versions, Make a copy', True])
 
     def test_the_kinds_are_in_the_same_bar(self):
         self.assertEqual(self.said['kinds'], ['A copy of all 2 tracks for one export, not only the ticked ones', 'Your own tracks stay as they are',
                                               ['Small, as MP3 320: 264 MB', 'For the CDJ-2000: 1.1 GB', 'Back'], '', False, 'Small, as MP3 320: 264 MB', ['copy_choices', '2', '']])
 
     def test_the_way_back(self):
-        self.assertEqual(self.said['back'], [True, 'Find better versions, Save list, Make a copy', 'copy', 1])
+        self.assertEqual(self.said['back'], [True, 'Find better versions, Make a copy', 'copy', 1])
         self.assertEqual((self.said['left'], self.said['other']), (True, True), 'another playlist or player')
 
     def test_why_it_does_not_start(self):
         self.assertEqual(self.said['not'], ['Not checked', True])
-        self.assertEqual(self.said['full'], ['Not enough space. The copy needs 3.0 GB, and the drive with your Downloads has 1.0 GB left.', 'Find better versions, Save list, Make a copy'])
+        self.assertEqual(self.said['full'], ['Not enough space. The copy needs 3.0 GB, and the drive with your Downloads has 1.0 GB left.', 'Find better versions, Make a copy'])
 
     def test_progress_and_stop(self):
-        self.assertEqual(self.said['converting'], [['copy', '2', 'MP3 320', ''], 'Converting 3 of 12', 'Find better versions, Save list, Stop', True])
-        self.assertEqual(self.said['both'], ['Converting 3 of 12', 'Save list, Stop'])
+        self.assertEqual(self.said['converting'], [['copy', '2', 'MP3 320', ''], 'Converting 3 of 12', 'Find better versions, Stop', True])
+        self.assertEqual(self.said['both'], ['Converting 3 of 12', 'Stop'])
         self.assertEqual(self.said['stopping'], [True, False], 'the search on Soulseek goes on')
-        self.assertEqual(self.said['stopped'], ['Stopped. What was converted is deleted again', 'Friday', 'Find better versions, Save list, Make a copy'])
+        self.assertEqual(self.said['stopped'], ['Stopped. What was converted is deleted again', 'Friday', 'Find better versions, Make a copy'])
 
     def test_what_to_do_when_it_is_ready(self):
         name, (lead, first, second), *rest = self.said['ready']
@@ -484,6 +484,99 @@ class Copies(unittest.TestCase):
         self.assertIn('Delete the playlist <i>Old</i>', lead[2])
         self.assertIn('Display All Missing Files', lead[4])
         self.assertEqual(self.said['gone'], [['There are no copies.']])
+
+
+# "changed" is what the app answers to the button
+CONVERT_STEPS = '''
+  const said = {}, wait = ms => new Promise(done => setTimeout(done, ms));
+  const buttons = () => ['swap', 'better', 'copy', 'halt'].filter(id => !$(id).hidden).map(id => $(id).textContent);
+  const list = () => rows.map(r => `${r.name} | ${r.box.children[3].firstChild.textContent} | ${[...r.box.lastChild.children].map(e => e.textContent).filter(Boolean).join(', ')}`);
+  const right = () => [$('new').hidden ? '' : $('becomes').textContent, $('news2').textContent, [...$('offers').children].map(b => b.textContent)];
+  const track = name => { const r = rows.find(r => r.name === name); look(r); return r; }, change = $('swap');
+  said.same = COMBOS.map(([r, b, p]) => { below = b; player = p; return onlyRefused(r); }); below = 320; player = 'CDJ-2000';
+  said.places = [whole, ...playlists].map(p => { go(p, 'fix'); return [change.hidden ? '' : change.textContent, $('size').textContent]; });
+  go(playlists[1], 'fix'); said.before = [list(), buttons(), $('list').classList.contains('finds')];
+  track('Song.wav'); said.right = right();
+  answers.replace = [{ ...all.find(r => r.name === 'Song.wav'), box: null, homes: null, hunt: null, now: null, kept: null, note: 'Has 2 cues, and they stay with the old track', offer: 'anyway' }];
+  pick(cur); await actions.replace(); said.cues = [list(), right(), $('said').textContent, buttons()];
+  answers.replace = CHANGED; const r = cur; await swap([r]);
+  said.sent = calls.at(-1); said.changed = [list(), right(), names([...picked]), playlists.map(p => p.counts.fix), whole.counts.all, cur.path];
+  go(playlists[2], 'fix'); said.other = [list(), playlists[2].counts]; go(whole, 'all'); said.whole = [list().length, $('takes').textContent];
+  go(playlists[1], 'all'); track('Song.aiff'); said.undo = right()[2]; go(playlists[2], 'all'); go(playlists[1], 'all'); track('Song.aiff');
+  answers.undo = BACK; await swap([cur], true); said.undone = [list(), undone.at(-1), cur.path, whole.counts.all];
+  answers.finding = { state: 'working', better: false, total: 0, done: 0, found: 0, tracks: [], new: [] }; await follow(); said.busy = buttons();
+  answers.finding = { state: 'idle' }; finding = { state: 'idle' };
+  choose('player', 'CDJ-3000'); said.another = list(); choose('player', 'CDJ-2000');
+  go(whole, 'all'); await actions.better(); said.looked = looked.at(-1);
+  folder = 'D:/Music'; for (const r of all) paint(r); render(); said.folder = [list(), buttons()];
+  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
+'''
+
+
+class Converting(unittest.TestCase):
+    """A good track that the player doesn't take, in one playlist or in all of them."""
+    @classmethod
+    def setUpClass(cls):
+        bits = problems('WAV', 'wav', 96000, 24)
+        song = track('Song.wav', claims='WAV lossless', problems=bits, lists='23', size=30 * MB)
+        rows = [song, track('Bad.mp3', app.q.FAKE, level=160, lists='2'), track('Good.mp3', lists='23')]
+        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h)) for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Saturday', '3'))]
+        new = dict(track('Song.aiff', claims='AIFF lossless', lists='2', size=20 * MB), became='Converted', undo=[['2']])
+        cls.combos = [(track('x', v, c, level, p), below, player) for v, c, level, p, below, player in itertools.product(
+            (app.q.OK, app.q.FAKE, app.q.CHECK, app.q.ERROR, app.q.MISSING), ('WAV lossless', 'OGG 320'), (0, 192, 320), ([], FLAC, ODD, bits), (0, 192, 320), ('', 'CDJ-2000', 'CDJ-3000'))]
+        cls.combos += [(dict(r, stops=5), *more) for r, *more in cls.combos]
+        answers = dict(
+            settings=dict(below=320, player='CDJ-2000'), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
+            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists), find='', finding=dict(state='idle'))
+        steps = (CONVERT_STEPS.replace('COMBOS', data(cls.combos)).replace('CHANGED', data([dict(song, lists=['3'], note='', offer='replace'), new]))
+                 .replace('BACK', data([dict(new, lists=[], away=True), song])))
+        cls.said = run(answers, f'''
+          const undone = [], looked = [], api = window.pywebview.api, names = list => [...list].map(r => r.name).join(', ');
+          const choose = (id, value) => {{ $(id).value = value; $(id).onchange(); }};
+          window.pywebview.api = new Proxy({{}}, {{ get: (_, name) => (...args) => {{ if (name === 'undo') undone.push(args); if (name === 'find') looked.push(args); return api[name](...args); }} }});
+          setTimeout(async () => {{ {steps} }}, 300);''')
+
+    def test_the_same_rule_as_the_search(self):
+        for (r, below, player), said in zip(self.combos, self.said['same']):
+            self.assertEqual(app.to_convert(r, below, player), said, (r, below, player))
+        self.assertIn(True, self.said['same'])
+
+    def test_what_the_button_changes(self):
+        self.assertEqual([name for name, _ in self.said['places']], ['Change all playlists', 'Change these playlists', 'Change this playlist', 'Change this playlist'])
+        self.assertEqual(self.said['places'][2][1], '2 tracks, 30 MB: 1 to convert')
+
+    def test_before(self):
+        self.assertEqual(self.said['before'], [["Song.wav | Won't play | Convert to AIFF", 'Bad.mp3 | Sounds like 160k | '],
+                                               ['Change this playlist', 'Find better versions', 'Make a copy'], True])
+        self.assertEqual(self.said['right'], ['Convert to AIFF', 'As AIFF it plays there and sounds the same.', ['Replace']])
+
+    def test_cues(self):
+        rows, right, text, buttons = self.said['cues']
+        self.assertEqual((rows[0], right[2], text), ("Song.wav | Won't play | Convert to AIFF, Has 2 cues", ['Replace anyway'], '0 tracks replaced, 1 needs a look'))
+        self.assertNotIn('Change this playlist', buttons)
+
+    def test_the_new_one_is_in_its_place_and_the_old_one_in_the_other_playlist(self):
+        self.assertEqual(self.said['sent'], [r'D:\Music\Song.wav', True, 320, 'CDJ-2000', ['2']])
+        rows, right, picked, counts, all_, cur = self.said['changed']
+        self.assertEqual((rows[0], right[0], right[2]), ('Song.aiff | AIFF | Converted, AIFF', 'Converted', ['Undo']))
+        self.assertEqual((picked, counts, all_, cur), ('Song.aiff', [2, 1, 1], 4, r'D:\Music\Song.aiff'))
+        self.assertEqual(self.said['other'], [["Song.wav | Won't play | Convert to AIFF"], dict(fix=1, unsure=0, good=1, all=2)])
+        self.assertEqual(self.said['whole'], [4, '4 tracks, 50 MB'])
+
+    def test_undo(self):
+        rows, sent, cur, count = self.said['undone']
+        self.assertEqual((self.said['undo'], sent, cur, count), (['Undo'], [r'D:\Music\Song.aiff', ['2']], r'D:\Music\Song.wav', 3))
+        self.assertIn("Song.wav | Won't play | Convert to AIFF", rows)
+
+    def test_three_buttons_at_most(self):
+        self.assertEqual(self.said['busy'], ['Change this playlist', 'Find better versions', 'Stop'])
+
+    def test_a_player_that_takes_it(self):
+        self.assertIn('Song.wav | WAV | ', self.said['another'])
+
+    def test_a_folder_only_says_what_is_wrong(self):
+        self.assertEqual(self.said['folder'][1], ['Find better versions'])
+        self.assertIn("Song.wav | Won't play | ", self.said['folder'][0])
 
 
 class Opening(unittest.TestCase):

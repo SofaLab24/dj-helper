@@ -17,8 +17,10 @@ Read this before you change the window or plan a feature that shows up in it. It
 ## Where a new feature goes
 
 - **Something that can be wrong with a track** is a new text in **Problem**. It makes the track **To fix** or **Not sure**.
-- **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most. **Make a copy** is only there for a playlist, always takes all of it, and leaves its place to **Replace**: the better versions come first.
+- **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most. **Change this playlist** does everything that is ready: better versions that were found, and tracks to convert. It's called **Change these playlists** in a folder and **Change all playlists** in **Whole library**. **Make a copy** is only there for a playlist and always takes all of it. It isn't there while better versions are ready, because those come first, or when there are three other buttons.
 - **A choice that a button needs** takes the place of the buttons, in the same bar, with **Back** and Esc as the way out. Each choice says what comes out, and one that changes nothing isn't there.
+- **What happens to a track** is a short text in the column **What happens**: how far the search is, or **Convert to AIFF**. The column is only there when there is something in it.
+- **Something that has nothing to do with fixing tracks**, like **Save list**, is a link in the line with the tabs.
 - **Something to know about one track** is a new part on the right.
 - **Another place to look for tracks**, like a USB stick, is a new line on the left.
 - **A track that isn't there yet** starts in **Search tracks**. The line with **Look on Soulseek** is under the list, and stays at the bottom when the list is long. The versions are in **New tracks**.
@@ -84,17 +86,17 @@ Everything is set in Bahnschrift, which is part of Windows. It has a narrow cut,
 ## Words
 
 - Plain words that a DJ knows. "Sounds like 160k", and not "cutoff at 16.8 kHz". The numbers are on the right side.
-- A button says what happens: **Replace 3**, **Find better versions**. A text says what is going on, and what to do if something went wrong.
+- A button says what happens: **Change this playlist**, **Find better versions**. A text says what is going on, and what to do if something went wrong.
 - Names of files and tracks come from strangers. They go in as text, never as HTML.
 
 ## How it behaves
 
 - Clicking a track shows it on the right. The list never jumps or opens up.
 - Ticking picks tracks for the buttons: one by one, a range with Shift, or all of them. Going to another list or tab takes the ticks away, and so does another quality or player. Searching keeps them, so you can search for one track, tick it, and search for the next.
-- After replacing, a track stays in its row until you go somewhere else or change the sentence at the top, so that **Undo** is still there. The counts change right away.
+- Each file is a row of its own, with the playlists it's in. After replacing, the new track takes the row of the old one until you go somewhere else or change the sentence at the top, so that **Undo** is still there. The counts change right away.
 - The app answers in small letters at the bottom, like "3 tracks replaced". Nothing pops up over the list.
 - Up and Down go through the list, Space ticks, Enter shows the track on the right in a small window, Ctrl+A ticks all, Ctrl+F searches, Esc closes what is open.
-- The day a track was added makes room for **Better version** when the list is narrow.
+- The day a track was added makes room for **What happens** when the list is narrow.
 - Below 1100 pixels the right side lies over the list and can be closed. The smallest window is 860 by 560, and everything has to work there.
 - Things only move when they show progress.
 

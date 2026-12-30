@@ -740,7 +740,7 @@ class InTheLibrary(Case):
     def test_a_replaced_track_is_converted_from_the_new_file(self):
         self.look()
         new = self.wav('new.wav')
-        self.api._now_is(self.a, {**q.analyze(new), 'path': self.a, 'file': new})
+        self.api._now_is(self.api._results, self.a, q.analyze(new), True, [('1', 3, '10', True)], 'Replaced')
         self.api.copy('1', copies.SMALL, '')
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['b.mp3', 'c.mp3', 'new.mp3', 'c.mp3'])
 
