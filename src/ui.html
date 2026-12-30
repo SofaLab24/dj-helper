@@ -193,7 +193,8 @@
   .both label { font-size: 14px; color: var(--grey); }
   .both .field { margin-top: 4px; padding: 9px 10px; }
   .both input { font-size: 16px; }
-  #enter { width: 100%; margin-top: 20px; }
+  #login .fresh.two { margin-top: 20px; }
+  #enter { flex: 1; }
 
   /* get gig-ready: over the tracks, so the playlists on the left stay visible */
   #gig { --w: min(720px, 97vw - 200px); width: var(--w); max-height: calc(100vh - 28px); margin-left: calc(206px + (100vw - 206px - var(--w)) / 2); }
@@ -360,7 +361,7 @@
     <div class="two">
       <button type="button" class="big" id="pickShare">Choose folder</button><button type="button" class="big" id="unshare">Share nothing</button>
       <button type="button" class="big" id="logout">Log out</button></div>
-    <button class="big caps go fresh" id="enter">Log in</button>
+    <div class="two fresh"><button class="big caps go" id="enter">Log in</button><button type="button" class="big caps" id="skip">Skip</button></div>
   </form>
 </dialog>
 
@@ -382,7 +383,7 @@ let run = { state: 'idle' }, tally = 0, closed = '';    // the upgrade or the gi
 let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    // new tracks, and the playlist they were searched for
 let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one
 let again = null, refused = '';                  // what needed a login, to go on with it after that, and what Soulseek said about the last one
-let undoing = false;
+let undoing = false, past = false;              // past: the library is different since the last gig
 let choice = { players: [], rekordbox: false };  // what the export window can offer
 let made = [], lines = [];                       // the copies as the app lists them, and as places on the left
 let gig = null, ghost = null;                    // what the export window shows, and the dashed line of a copy that isn't there yet
@@ -486,6 +487,7 @@ function verdict(r) {                            // the sentence on the right si
 // ---------------------------------------------- the check
 
 function begin(stay) {                           // stay: the playlist to go back to
+  past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
   scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
@@ -855,10 +857,10 @@ async function upgrade(tracks) {
   if (!was) begun();
   await follow();
 }
-function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; }       // it may be over before the first look at it
-async function answer(r, what) {
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
+async function answer(r, what, alone = false) {   // alone: without Soulseek
   again = () => answer(r, what);
-  if (await pywebview.api.answer(r.path, what) === 'login') return login('');
+  if (await pywebview.api.answer(r.path, what, alone) === 'login') return login('', () => answer(r, what, true));
   if (!working()) begun(run);
   await follow();
 }
@@ -927,9 +929,10 @@ const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 
 const called = path => title({ name: path.split('\\').at(-1) });
 const known = path => all.find(r => r.path === path);
 
+const changed = p => mine(p) && !p.copy && run.state === 'done' && run.goal.into === 'here' && !past;       // its last steps are still to do
 function gigButton() {                           // what it says depends on the last run
   const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? shares().get(run.folder && lines.find(c => c.copy === run.folder) || from(run)) : null;
-  const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
+  const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state || changed(at) ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
   b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at);
   $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null;
   const shows = what.join();
@@ -938,7 +941,7 @@ function gigButton() {                           // what it says depends on the 
   b.className = `big caps ${what[0]}`; b.replaceChildren(share != null ? el('span', 'spin') : what[0] === 'warn' ? '' : icon(what[0] === 'ready' ? 'check' : 'deck'), what[1]);
 }
 $('toGig').onclick = async () => {
-  if (mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
+  if (changed(at) || mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
   if (!at.copy || at.state) return choose(at.copy ? from(at) : at);
   if (!at.tracks) await load(at);
   if (at.copy) openGig({ view: 'old', c: at });
@@ -971,16 +974,17 @@ async function choose(p, change = null) {        // the settings. change: what w
   drawGig(); haunt();
   if (first) $('gigBody').querySelector('.start').focus({ preventScroll: true });
 }
-async function start(p, plan) {
+async function start(p, plan, alone = false) {
+  const skip = () => start(p, plan, true);
   again = () => start(p, plan);
-  if (refused && plan.tracks.some(t => t.do === 'find')) return login(refused);
+  if (!alone && refused && plan.tracks.some(t => t.do === 'find')) return login(refused, skip);
   const open = gig?.view === 'set' && gig;
   if (open) { open.starts = true; drawGig(); }
-  const why = await pywebview.api.get_ready(p.id, plan.goal);
+  const why = await pywebview.api.get_ready(p.id, plan.goal, alone);
   if (open) open.starts = false;
   if (why) {
     if (open && gig === open) { gig.why = why === 'login' ? '' : why; drawGig(); } else if (why !== 'login') say(why);
-    return why === 'login' ? login('') : undefined;
+    return why === 'login' ? login('', skip) : undefined;
   }
   begun({ playlist: p.id, name: p.name, goal: plan.goal, folder: plan.goal.into === 'copy' ? plan.copy : '', tracks: [], done: 0, total: 0 });
   if (open && gig === open) openGig({ view: 'run' });
@@ -989,7 +993,7 @@ async function start(p, plan) {
 function gigOver() {
   if (at.copy && at.copy === run.folder) load(at);
   const open = gig?.view === 'run';
-  if (run.login) { const p = from(run), { goal, folder, tracks } = run; refused = run.text; again = () => p && start(p, { goal, copy: folder, tracks }); return login(refused); }
+  if (run.login) { const p = from(run), { goal, folder, tracks } = run, plan = { goal, copy: folder, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
   else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears: press Almost`);
 }
@@ -1030,12 +1034,12 @@ function drawSettings() {
     tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here')), result)), what, wrong, go];
 }
 
+const redo = () => { const p = from(run); gig = null; choose(p); };
 function drawRun() {
   const name = run.folder || run.name || '', asked = run.tracks?.filter(t => t.ask || working() && gig.asked.has(t.path) && t.state !== 'ready') || [];
   const news = working() && run.text ? [el('p', `now${run.state === 'rekordbox' ? ' warn' : ''}`, run.text)] : [];
   if (run.state === 'failed') {
-    const p = from(run), retry = button('big caps go', 'again', 'Try again', () => { gig = null; choose(p); });
-    return [name, el('p', 'wrong', run.text), ...p ? [node('div', 'two', retry)] : []];
+    return [name, el('p', 'wrong', run.text), ...from(run) ? [node('div', 'two', button('big caps go', 'again', 'Try again', redo))] : []];
   }
   if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
   if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.path)?.state, called(t.path), t.text]));
@@ -1069,6 +1073,7 @@ function drawReady(copy, into, left) {           // the stamp, what is left to d
   first.append(el('b', '', 1), 'Open rekordbox');
   return [copy || run.name, el('span', 'stamp caps', 'Gig-ready'), node('div', 'steps', choice.rekordbox ? first : step(1, 'Open rekordbox'),
     into === 'copy' ? step(2, 'File > Import > Import Playlist', button('pill', 'folder', 'Show the file', () => pywebview.api.show_copy(copy))) : step(2, 'select the new tracks, analyze'), step(3, 'export to your stick')),
+    ...into === 'here' && from(run) ? [node('div', 'two', button('pill', 'again', 'Start again', redo))] : [],
     ...left.length ? [node('div', 'many', ...left.map(([state, name, text]) => { const line = el('span', 'cut', name), why = el('span', 'sm cut', text); line.title = name; why.title = text; return node('div', 'none', state ? mark(state) : '', line, why); }))] : []];
 }
 
@@ -1104,7 +1109,8 @@ async function takeBack(tracks) {                   // one by one, until somethi
       if (why) break;
     }
   } finally { undoing = false; }
-  bar();
+  if (n) past = true;
+  bar(); gigButton();
   say([n && (n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }
 
@@ -1245,11 +1251,12 @@ async function quit() {                          // everything on Soulseek
 
 // ---------------------------------------------- the login
 
-async function login(wrong) {                    // the same window for logging in, and for what is there after that
+async function login(wrong, skip = null) {       // the same window for logging in, and for what is there after that. skip: goes on without it
   const share = await account(), inside = name && !wrong;
   $('loginTitle').textContent = inside ? name : 'Log in to Soulseek';
   $('wrong').textContent = wrong; $('wrong').hidden = !wrong;
   document.querySelectorAll('#login .fresh').forEach(e => e.hidden = inside);
+  $('skip').hidden = !skip; $('skip').onclick = () => { $('login').close(); skip(); };
   $('user').value = name; $('password').value = '';
   shared(share); $('later').hidden = !looking() && !working(); $('logout').hidden = !inside;
   if (!$('login').open) $('login').showModal();

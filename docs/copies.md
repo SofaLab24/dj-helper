@@ -19,6 +19,8 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
 
 You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
 
+If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The same happens when Soulseek is down. The next **Start** looks for them again.
+
 With **Change it**, rekordbox has to be closed at the end. If it's open, DJ Helper says so, waits, and goes on by itself. **Undo** also waits until the playlist is ready.
 
 Each playlist remembers what you chose. Press **Start** again later, and it only does what is new.
@@ -30,6 +32,8 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 - **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one.
 - **Use it** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
 
+A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.
+
 ## Gig-ready
 
 ![Gig-ready: the three steps in rekordbox, and one track that nobody has better](pictures/copy.png)
@@ -37,6 +41,8 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 1. Press **Open rekordbox**.
 2. For a copy, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. If you changed the playlist itself, select the new tracks and choose **Analyze Track**.
 3. Export the playlist to your USB stick as usual.
+
+After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more.
 
 Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. A track whose file is gone and that nobody has isn't in a copy.
 

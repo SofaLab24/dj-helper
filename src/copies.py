@@ -302,7 +302,7 @@ class Copies:
         ending = '.mp3' if c.get('kind') == SMALL else ('.aiff', '.mp3')
         when = c.get('when')
         return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
-                    when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')),
+                    when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')), asks=bool(c.get('asks')),
                     files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
@@ -399,9 +399,16 @@ class Copies:
         for c in self._read():
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (_stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
-                state = 'working' if c['plan'] else '' if os.path.isfile(self._list(c)) else 'unfinished'
+                state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
                 found.append(dict(folder=c['folder'], playlist=c['playlist'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
         return sorted(found, key=lambda c: -c['when'])
+
+    def asks(self, folder, yes):
+        """Writes down whether tracks in it still wait for the owner."""
+        with _one_at_a_time:
+            copy = next((c for c in self._read() if c['folder'] == folder), None)
+            if copy and copy['asks'] != yes:
+                self._keep({**copy, 'asks': yes})
 
     def place(self, folder):
         """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
@@ -417,6 +424,9 @@ class Copies:
         places = {os.path.normcase(os.path.normpath(self._folder(c))): c for c in copies}
         known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
         hidden = {p['id'] for p in playlists if any(known[t] and p['name'].startswith(known[t]['folder']) for t in p['tracks'])}
+        names = {p['name'] for p in playlists}      # nothing in a copy has to be converted, so its name tells too
+        inside = {c['folder']: {os.path.normcase(t) for t, _ in self.tracks(c['folder'])} for c in copies if c['folder'] in names}
+        hidden |= {p['id'] for p in playlists if any(os.path.normcase(t) in inside.get(p['name'], ()) for t in p['tracks'])}
         still = {c['folder'] for c in known.values() if c}
         if any(c['deleted'] and c['folder'] not in still for c in copies):      # rekordbox forgot them, so we can too
             with _one_at_a_time, contextlib.suppress(OSError):
@@ -497,7 +507,7 @@ class Copies:
         if not copy:
             stem, end, taken = _clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = _free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
-            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, files={}, plan={})
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, files={}, plan={})
         return copy
 
     def _plan(self, playlist, name, kind, tracks, into):

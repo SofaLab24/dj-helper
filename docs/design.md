@@ -77,9 +77,9 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 |---|---|
 | **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
-| **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps |
+| **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again or you undo something |
 | **MP3 320**, **320+**, **New copy**, **Change it** | the choices for a gig: small or as good as possible, a second playlist or this one |
-| **Open rekordbox**, **Try again** | the first of the last steps, and after something went wrong |
+| **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this |
@@ -92,6 +92,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
 | **Stop**, **Stopping**, **Close** | end the work and keep what is finished. **Close** only puts something away |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
+| **Skip** | get gig-ready without Soulseek. It's next to **Log in** |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |
 
 ## How it behaves

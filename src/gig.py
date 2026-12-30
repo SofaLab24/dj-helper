@@ -172,9 +172,11 @@ class _Track:
 class Run:
     """One playlist, or an upgrade of some tracks. For that one, playlist is only the place where the owner pressed the button.
     state: 'working', 'rekordbox' while it waits until that is closed, 'almost' while only the owner is left to decide something,
-    'done', 'stopped' or 'failed'. api: the Api of app.py, which has the library, the finder and the copies."""
+    'done', 'stopped' or 'failed'. api: the Api of app.py, which has the library, the finder and the copies.
+    alone: this time without Soulseek"""
 
-    def __init__(self, api, playlist, tracks, goal):
+    def __init__(self, api, playlist, tracks, goal, alone=False):
+        self.alone = alone
         self._api, self._id, self._goal, self.name = api, playlist['id'], goal, playlist['name']
         self._order, self._tracks = [os.path.normcase(r['path']) for r in tracks], {}
         for r in tracks:
@@ -317,7 +319,7 @@ class Run:
         left = {t.path: t for t in self._missing()}
         if not left or self._stop.is_set():
             return
-        if not self._api._logged_in():
+        if self.alone or not self._api._logged_in():
             for t in left.values():
                 t.none = t.text = 'Log in to Soulseek to look for a better one'
             return
@@ -353,9 +355,13 @@ class Run:
         self.state, self.text = 'working', ''
         if s['state'] == 'stopped' and s['done'] < s['total']:      # by somebody else, like logging out
             self._stop.set()
-        elif s['done'] < s['total']:
+        elif s['done'] < s['total'] and (s['state'] == 'login' or self.upgrades()):
             self.login = s['state'] == 'login'
             raise _Failed(s['text'])
+        elif s['done'] < s['total']:                # a gig gets ready anyway, and the next Start looks for them again
+            for t in left.values():
+                t.none = t.text = s['text'] or 'Nobody has a better one'
+                t.state = 'waiting'
         else:
             for t in left.values():                 # searched for today already, and nobody knows anymore what was there
                 t.none, t.state = t.text or 'Nobody has a better one', 'waiting'
@@ -426,6 +432,8 @@ class Run:
             elif why == 'used':
                 t.text = 'Another program uses the converted file, so the copy still has the one from before'
         self._making = None
+        with contextlib.suppress(OSError):          # so that it doesn't look ready after the app was closed
+            self._api._copies().asks(self.folder, self._again or any(t.ask for t in self._all()))
 
     def _broke(self, t):
         """Only another file helps, if there is one."""

@@ -646,6 +646,13 @@ class Deleting(Case):
         self.assertEqual(self.delete(), {})
         self.assertIn('mine.wav', self.there())
 
+    def test_the_memory_of_an_older_version(self):
+        old = self.remembered()[0]
+        del old['asks']
+        with open(self.memory, 'w', encoding='utf-8') as f:
+            json.dump(dict(copies=[old]), f)
+        self.assertEqual([c['state'] for c in self.copies.rows()], [''])
+
     def test_a_damaged_memory(self):
         for text in ('', '{', '[]', '5', '{"copies": 5}', '{"copies": [5, null, {}]}', '{"copies": [{"folder": "Friday (MP3 320)", "files": {"a.mp3": 5, "b.mp3": [1, 2, 3]}}]}'):
             with open(self.memory, 'w') as f:
@@ -744,6 +751,21 @@ class InTheLibrary(Case):
         self.assertEqual([p['tracks'] for p in self.api._playlists][-1], [self.a, self.b])
         self.assertEqual(self.copy('3'), '')
         self.assertEqual(self.api.getting_ready()['state'], 'done')
+
+    def test_an_imported_copy_with_nothing_converted(self):
+        def add(i, name, *tracks):
+            library.add(self.db, 'djmdPlaylist', ID=i, Name=name, ParentID='root', Attribute=0, Seq=int(i))
+            for n, t in enumerate(tracks):
+                library.add(self.db, 'djmdSongPlaylist', ID=f'{i}-{n}', PlaylistID=i, ContentID=t, TrackNo=n + 1)
+        add('4', 'Loud', '11')
+        self.look()
+        self.assertEqual(self.copy('4'), '')
+        self.assertEqual([c['folder'] for c in self.api.copies()], ['Loud (MP3 320)'])
+        add('5', 'Loud (MP3 320)', '11')            # imported
+        add('6', 'Loud (MP3 320)', '10')            # of the owner, with the same name
+        add('7', 'Loud too', '11')                  # and with the same tracks
+        self.assertEqual(self.look(), (['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday', 'Loud', 'Loud (MP3 320)', 'Loud too']))
+        self.assertEqual([p['id'] for p in self.api._playlists][-3:], ['4', '6', '7'])
 
     def test_a_replaced_track_is_converted_from_the_new_file(self):
         self.look()

@@ -167,7 +167,7 @@ CONVERTED = r'''
   answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
 '''
 LOGIN = r'''
-  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade it'); await wait(); said.asked = [$('login').open, take(), last('B')];
+  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade it'); await wait(); said.asked = [$('login').open, take(), last('B')]; said.skip = text('skip');
   $('user').value = 'me'; $('password').value = 'secret'; answers.upgrade = ''; answers.getting_ready = { state: 'working', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'looking', text: '', ask: '', new: '' }] };
   $('enter').click(); await wait(); said.goes_on = [$('login').open, take(), last('B')];
   answers.getting_ready = { state: 'failed', text: 'Wrong name or password', login: true, tracks: [] }; await wait(1200); said.wrong = [$('login').open, $('wrong').textContent, $('password').value]; take();
@@ -226,11 +226,12 @@ SETTINGS = GIG + r'''
   const select = $('gig').querySelector('select'); select.value = 'CDJ-3000'; select.dispatchEvent(new Event('change')); await wait(); said.player = take()[0][2].player;
   answers.plan = 'Only checked in part'; press('New copy', $('gig')); await wait(); said.cannot = [$('gig').querySelector('.what').textContent, $('gig').querySelector('.start').disabled, left()]; $('gigClose').click(); await wait();
   plan(['find']); await open(); answers.get_ready = 'DJ Helper is upgrading tracks'; take(); $('gig').querySelector('.start').click(); await wait(); said.why = [$('gig').querySelector('.wrong').textContent, $('gig').querySelector('.start').disabled]; take();
-  answers.get_ready = 'login'; $('gig').querySelector('.start').click(); await wait(); said.login = [$('login').open, $('gig').open, take()];
+  answers.get_ready = 'login'; answers.account.name = ''; $('gig').querySelector('.start').click(); await wait(); said.login = [$('login').open, $('gig').open, take(), text('skip')];
   key('Escape'); $('cancel').click(); said.top = [$('login').open, $('gig').open]; $('gig').querySelector('.start').click(); await wait(); take();
-  answers.get_ready = ''; works('working', [job(path('B'), 'looking')]); $('user').value = 'me'; $('password').value = 'x'; $('enter').click(); await wait(); said.goes_on = [take(), $('login').open, box()];
+  answers.get_ready = ''; answers.account.name = 'me'; works('working', [job(path('B'), 'looking')]); $('user').value = 'me'; $('password').value = 'x'; $('enter').click(); await wait(); said.goes_on = [take(), $('login').open, box()];
   works('failed', [job(path('B'), 'waiting')], { login: true, text: 'Wrong name or password' }); await wait(1200); said.refused = [$('login').open, $('wrong').textContent]; $('cancel').click();
-  press('Try again'); await wait(); said.again = [box()[0], (take(), 0)]; $('gig').querySelector('.start').click(); await wait(); said.once = [take(), $('login').open]; $('cancel').click(); $('gigClose').click(); await wait(); said.closed = [box(), left()];
+  press('Try again'); await wait(); said.again = [box()[0], (take(), 0)]; $('gig').querySelector('.start').click(); await wait(); said.once = [take(), $('login').open];
+  works('working', [job(path('B'), 'waiting')]); $('skip').click(); await wait(); said.skip = [take(), $('login').open, box()[0]]; works('stopped', []); await follow(); $('gigClose').click(); await wait(); said.closed = [box(), left()];
 '''
 WORKING = GIG + r'''
   list('Friday').click(); plan(['find']); await open(); const before = [names(), ...all.map(r => r.box.lastChild.textContent)].join('|');
@@ -242,17 +243,21 @@ WORKING = GIG + r'''
   const asks_ = [job(path('B'), 'ready'), job(path('D'), 'ask', 'Nobody knows', 'sound'), job(path('F'), 'ask', 'May be another version', 'new', 'D:\\DJ\\f.wav')];
   works('almost', asks_); await wait(1200); said.ears = [text('said'), text('toGig'), kinds(), left()]; await open(); said.almost = [box(), [...$('gigBody').querySelectorAll('.none')].map(e => [...e.querySelectorAll('button')].map(b => b.textContent || b.title))]; take();
   line(0).querySelector('.play').click(); press('Old', line(1)); press('New', line(1)); said.played = take();
-  works('working', [asks_[0], job(path('D'), 'downloading', 'Downloading 45%'), asks_[2]]); press('Fake', line(0)); await wait(); said.fake = [take(), [...$('gigBody').querySelectorAll('.none')].map(e => e.textContent)];
+  works('working', [asks_[0], job(path('D'), 'downloading', 'Downloading 45%'), asks_[2]]); answers.answer = 'login'; answers.account.name = ''; press('Fake', line(0)); await wait(); said.skip = [$('login').open, text('skip')]; answers.answer = ''; answers.account.name = 'me'; $('skip').click(); await wait(); said.fake = [take(), [...$('gigBody').querySelectorAll('.none')].map(e => e.textContent)];
   works('working', [asks_[0], job(path('D'), 'ready'), job(path('F'), 'converting')]); press('Keep old', line(1)); await wait(); said.keep = [take(), box()[1]];
   answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready')]); await wait(1200);
   said.done = [box(), line(0).firstChild.className, $('gigBody').querySelectorAll('.none').length, left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
   works('almost', [asks_[2]], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await open(); works('working', [job(path('F'), 'converting')], { goal: goal({ into: 'here' }), folder: '' }); press('Use it', line(0)); await wait(); said.use = [take(), left()];
   works('done', [], { goal: goal({ into: 'here' }), folder: '' }); choice.rekordbox = false; await wait(1200); said.changed = [box(), $('gigBody').querySelectorAll('button').length]; $('gigClose').click(); await wait();
-  const begin_ = async () => { works('working', some); await open(); $('gig').querySelector('.start').click(); await wait(); take(); };
+  const begin_ = async () => { past = true; works('working', some); await open(); $('gig').querySelector('.start').click(); await wait(); take(); };
   await begin_(); press('Stop', $('gig')); said.stopping = $('gigBody').textContent.includes('Stopping'); works('stopped', some); await wait(1200); said.stopped = [take(), box(), text('said')];
   await begin_(); works('failed', some, { text: 'The disk is full' }); await wait(1200); said.failed = box(); press('Try again'); await wait(); said.retry = box()[0]; $('gigClose').click(); await wait();
   await begin_(); $('gigClose').click(); await wait(); works('done', []); await wait(1200); said.toast = text('said');
   works('working', [job(path('G'), 'ask', 'May be another', 'new', 'x')], { goal: { sound: 'upgrade' }, folder: '' }); await follow(); list('<i>Odd</i>').click(); answers.getting_ready.state = 'almost'; await wait(1200); said.elsewhere = text('said');
+  const here_ = async () => { begun({}); works('done', [], { goal: goal({ into: 'here' }), folder: '' }); await follow(); };
+  list('Friday').click(); await here_(); said.stays = [text('toGig')]; await open(); said.stays.push(box()[1].includes('Open rekordbox')); press('Start again'); await wait(); said.stays.push(box()[0]); $('gigClose').click(); await wait(); said.stays.push(text('toGig'));
+  answers.undo = 'rekordbox is open'; await takeBack([row('B')]); said.stays.push(text('toGig')); answers.undo = [answers.status.results[0]]; await takeBack([row('B')]); said.undone = text('toGig');
+  await here_(); said.checked = [text('toGig')]; await lookAgain(); await wait(100); list('Friday').click(); said.checked.push(text('toGig'));
 '''
 COPIES = GIG + r'''
   await wait(); said.left = left(); said.steps = lines.map(c => parseFloat(c.button.style.paddingLeft) - (from(c) ? parseFloat(from(c).button.style.paddingLeft) : 8) > 0);
@@ -300,13 +305,14 @@ FULL = GIG + r'''
   await show('stopping', () => { stopping = true; bar(); banner(); }); works('idle', []); await follow(); go(at);
   await show('new tracks', () => { $('toNew').click(); return follow(); }); $('done').click();
   await show('account', () => login('')); $('cancel').click();
-  await show('login', () => login('Wrong name or password')); $('cancel').click();
+  await show('login', () => login('Wrong name or password', () => 0)); $('cancel').click();
   plan(['find', 'mp3', 'aiff', 'ask', '', 'find']); await show('choices', open);
   answers.plan = 'This playlist was only checked in part. Press Look again in the settings first.'; await show('no choices', () => choose(at, {})); shutGig();
   works('working', [job(path('B'), 'downloading', 'Downloading 45%')]); await follow(); await show('gig', open); $('gigClose').click();
   await show('gig without its window', () => 0);
   works('almost', ask); await follow(); await show('almost', open); shutGig(); await show('almost without its window', () => 0);
   works('failed', ask, { text: 'The disk is full. Make some space, then start again.' }); gig = null; openGig({ view: 'run' }); await follow(); await show('failed', () => 0); shutGig();
+  works('done', [job(path('L'), 'ready', 'Nobody has a better one')], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await show('a changed playlist', open); shutGig();
   answers.copies = [made_(COPY, '1')]; works('done', [job(path('L'), 'ready', 'Nobody has a better one')]); await follow(); await copies(); await show('copy', () => copy(COPY).button.click());
   await show('gig-ready', open); shutGig(); works('idle', []); answers.copies = []; await follow(); await copies();
   await show('checking', () => { answers.status.state = 'scanning'; answers.status.total = 1300; begin(); return wait(100); });
@@ -488,7 +494,7 @@ class Window(unittest.TestCase):
         self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look under Not sure.', False,
                                    ['All 6', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Upgraded 1']],
                   doubt=['DF', 'Use itKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use it', 'Keep old'],
-                  played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use']],
+                  played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
                   used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
     def test_undo(self):
@@ -502,7 +508,7 @@ class Window(unittest.TestCase):
         self.says('converted', shown=['HI', 'was WAVUndo'], first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
 
     def test_login_first_and_then_it_goes_on(self):
-        self.says('login', asked=[True, [['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Upgrade'],
+        self.says('login', asked=[True, [['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Upgrade'], skip='',
                   goes_on=[False, [['log_in', 'me', 'secret'], ['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Searching'])
 
     def test_a_refused_login_is_not_tried_again(self):
@@ -533,8 +539,12 @@ class Window(unittest.TestCase):
         self.says('settings', cannot=['Only checked in part', True, self.LEFT], why=['DJ Helper is upgrading tracks', False])
 
     def test_a_gig_that_needs_a_login_starts_after_it(self):
-        self.says('settings', login=[True, True, [['get_ready', '1', self.GOAL]]], goes_on=[[['log_in', 'me', 'x'], ['get_ready', '1', self.GOAL]], False, ['Friday (CDJ-2000)', '0of 1Finding a better oneB fakeStop']],
+        self.says('settings', login=[True, True, [['get_ready', '1', self.GOAL, False]], 'Skip'], goes_on=[[['log_in', 'me', 'x'], ['get_ready', '1', self.GOAL, False]], False, ['Friday (CDJ-2000)', '0of 1Finding a better oneB fakeStop']],
                   refused=[True, 'Wrong name or password'], again=['Get Friday gig-ready', 0], once=[[], True])
+
+    def test_a_gig_without_soulseek(self):
+        self.says('settings', skip=[[['get_ready', '1', self.GOAL, True]], False, 'Friday (CDJ-2000)'])
+        self.says('working', skip=[True, 'Skip'])
 
     def test_only_the_top_window_closes(self):
         self.says('settings', escape=[True, True], top=[False, True], closed=['closed', self.LEFT])
@@ -554,9 +564,9 @@ class Window(unittest.TestCase):
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
     def test_the_answers(self):
-        self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake']], ['?D maybe45%', '?F smallMay be another versionOldNewUse itKeep old']],
-                  keep=[[['answer', r'D:\Music\F small.mp3', 'keep']], '2of 3ConvertingF smallStop'],
-                  use=[[['answer', r'D:\Music\F small.mp3', 'use']], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'Friday (CDJ-2000)', '<i>Odd</i>']])
+        self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake', False], ['answer', r'D:\Music\D maybe.mp3', 'fake', True]], ['?D maybe45%', '?F smallMay be another versionOldNewUse itKeep old']],
+                  keep=[[['answer', r'D:\Music\F small.mp3', 'keep', False]], '2of 3ConvertingF smallStop'],
+                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'Friday (CDJ-2000)', '<i>Odd</i>']])
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'
@@ -564,7 +574,8 @@ class Window(unittest.TestCase):
                   steps=[['open_rekordbox'], ['show_copy', 'Friday (CDJ-2000)']], after='Get gig-ready')
 
     def test_a_changed_playlist_is_ready(self):
-        self.says('working', changed=[['Friday', 'Gig-ready1Open rekordbox2select the new tracks, analyze3export to your stick'], 0])
+        self.says('working', changed=[['Friday', 'Gig-ready1Open rekordbox2select the new tracks, analyze3export to your stickStart again'], 1])
+        self.says('working', stays=['Gig-ready', True, 'Get Friday gig-ready', 'Gig-ready', 'Gig-ready'], undone='Get gig-ready', checked=['Gig-ready', 'Get gig-ready'])
 
     def test_stopped_and_failed(self):
         self.says('working', stopping=True, stopped=[[['stop_getting_ready']], 'closed', 'Stopped. Start again to go on'],

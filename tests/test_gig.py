@@ -241,6 +241,13 @@ class Gig(Case):
         self.api = app.Api()
         self.api.library()
 
+    def unsure(self):
+        """A file with a rate that is too low to judge it."""
+        path = self.add('Unsure.wav', 'pcm_s16le', '3', sr=22050)
+        self.api.library()
+        self.assertEqual(self.api._rows[path]['verdict'], q.CHECK)
+        return path
+
     def halves(self):
         return [f for _, _, files in os.walk(self.tmp) for f in files if f.endswith(('.part', '.new'))]
 
@@ -287,6 +294,12 @@ class Planning(Gig):
         self.assertEqual(self.api.get_ready('1', goal()), 'login')
         self.assertEqual(self.api.getting_ready(), dict(state='idle'))
         self.assertEqual(self.ready('3')['state'], 'done', 'nothing has to be found')
+
+    def test_skip_the_login(self):
+        self.login = None
+        self.assertEqual(self.api.get_ready('1', goal(), True), '')
+        self.assertEqual((self.api.getting_ready()['state'], self.names(), self.finder.asked), ('done', ['Good.wav', 'Song.aiff', 'Fake.aiff'], []))
+        self.assertIn('Log in to Soulseek', self.row(self.fake)['text'])
 
     def test_a_check_that_was_stopped(self):
         del self.api._rows[self.good]
@@ -387,13 +400,6 @@ class Copy(Gig):
         self.cues('11')
         self.assertEqual(self.ready()['state'], 'done')
 
-    def unsure(self):
-        """A file with a rate that is too low to judge it."""
-        path = self.add('Unsure.wav', 'pcm_s16le', '3', sr=22050)
-        self.api.library()
-        self.assertEqual(self.api._rows[path]['verdict'], q.CHECK)
-        return path
-
     def test_not_sure(self):
         path, of = self.unsure(), f'Sunday ({CDJ})'
         self.assertEqual((self.ready('3')['state'], self.waits(), self.names(of=of)), ('almost', {'Unsure.wav': 'sound'}, ['Good.wav', 'Song.aiff', 'Unsure.wav']))
@@ -409,6 +415,22 @@ class Copy(Gig):
         self.login = ('me', 'x')
         self.assertEqual(self.api.answer(path, 'fake'), '')
         self.assertEqual((self.finder.asked, self.names(of=f'Sunday ({CDJ})')), (['Unsure.wav'], ['Good.wav', 'Song.aiff', 'Sure.wav']))
+
+    def test_fake_without_a_login(self):
+        path = self.unsure()
+        self.login = None
+        self.ready('3')
+        self.assertEqual((self.api.answer(path, 'fake'), self.waits()), ('login', {'Unsure.wav': 'sound'}))
+        self.assertEqual(self.api.answer(path, 'fake', True), '')
+        self.assertEqual((self.api.getting_ready()['state'], self.finder.asked), ('done', []))
+        self.assertIn('Log in to Soulseek', self.row(path)['text'])
+
+    def test_fake_after_skipping_the_login(self):
+        self.add('Dull.flac', 'flac', '3', sound=DULL)
+        path = self.unsure()
+        self.login = None
+        self.assertEqual(self.api.get_ready('3', goal(), True), '')
+        self.assertEqual((self.api.answer(path, 'fake'), self.api.getting_ready()['state']), ('', 'done'))
 
     def test_an_answer_while_it_works(self):
         path = self.unsure()
@@ -756,6 +778,31 @@ class Stopping(Gig):
         self.api.answer(self.fake, 'use')
         self.assertEqual(self.names()[-1], 'Fake.flac')
 
+    def test_almost_is_never_ready(self):
+        self.other = True
+        state = lambda: [c['state'] for c in self.api.copies()]
+        self.assertEqual((self.ready()['state'], state()), ('almost', ['unfinished']))
+        self.reopened()
+        self.assertEqual(state(), ['unfinished'], 'the app was closed')
+        self.assertEqual((self.ready()['state'], self.waits()), ('almost', {'Fake.flac': 'new'}))
+        self.api.answer(self.fake, 'use')
+        self.assertEqual((self.api.getting_ready()['state'], state()), ('done', ['']))
+
+    def test_stopped_after_an_answer_that_is_not_in_the_copy_yet(self):
+        path, real = self.unsure(), copies.convert
+
+        def convert(*job):
+            self.api.answer(path, 'fake')
+            return real(*job)
+        self.finder.meanwhile = self.api.stop_getting_ready
+        with mock.patch.object(copies, 'convert', convert):
+            self.assertEqual(self.ready('3')['state'], 'stopped')
+        self.assertEqual([c['state'] for c in self.api.copies()], ['unfinished'])
+
+    def test_questions_that_can_not_be_written_down(self):
+        with mock.patch.object(copies.Copies, 'asks', side_effect=OSError):
+            self.assertEqual(self.ready()['state'], 'done')
+
     def test_a_full_disk(self):
         for into in ('copy', 'here'):
             with mock.patch.object(copies, '_tags', side_effect=OSError(28, 'No space')):
@@ -773,6 +820,19 @@ class Stopping(Gig):
         self.finder.meanwhile = meanwhile
         s = self.ready()
         self.assertEqual((s['state'], s['text'], self.listed()), ('failed', 'Soulseek says that the password is wrong.', None))
+        self.assertEqual(self.api.get_ready('1', goal(), True), '')
+        self.assertEqual((self.api.getting_ready()['state'], self.names()[-1]), ('done', 'Fake.aiff'))
+
+    def test_soulseek_is_down(self):
+        def meanwhile():
+            self.finder.state, self.finder.text = 'problem', 'No connection to Soulseek.'
+        self.finder.meanwhile = meanwhile
+        s = self.ready()
+        self.assertEqual((s['state'], self.row(self.fake)['text'], self.names()), ('done', 'No connection to Soulseek.', ['Good.wav', 'Song.aiff', 'Fake.aiff']))
+        self.finder.meanwhile, self.finder.text = lambda: None, ''
+        self.assertEqual((self.ready()['state'], self.finder.asked.count('Fake.flac'), self.names()[-1]), ('done', 2, 'Better.aiff'))
+        self.finder.meanwhile = meanwhile
+        self.assertEqual((self.ready(into='here')['state'], self.order('1')[1]), ('done', 'Song.aiff'))
 
 
 class Together(Gig):
@@ -997,6 +1057,13 @@ class Upgrade(Gig):
         self.finder.meanwhile = meanwhile
         s = self.up()
         self.assertEqual((s['state'], s['login'], s['text']), ('failed', True, 'Soulseek says that the password is wrong.'))
+
+    def test_soulseek_is_down(self):
+        def meanwhile():
+            self.finder.state, self.finder.text = 'problem', 'No connection to Soulseek.'
+        self.finder.meanwhile = meanwhile
+        s = self.up()
+        self.assertEqual((s['state'], s['login'], s['text']), ('failed', False, 'No connection to Soulseek.'))
 
     def test_rekordbox_is_open(self):
         self.flac()

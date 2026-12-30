@@ -427,8 +427,8 @@ class Api:
         known = new and self._checked.tracks().get(new)
         return {**known[1], 'size': size(known[0])} if known and known[0] == stamp(new) else None
 
-    def get_ready(self, playlist, goal=None):
-        """Starts. -> '', 'login' when that is needed first, or why it can't as text"""
+    def get_ready(self, playlist, goal=None, alone=False):
+        """Starts. alone: without Soulseek. -> '', 'login' when that is needed first, or why it can't as text"""
         import gig
         if not self._replacing.acquire(blocking=False):
             return 'DJ Helper is busy with your library. Try again in a moment'
@@ -437,8 +437,8 @@ class Api:
                 return why
             p, tracks = self._whole(playlist)
             goal = gig.goal(load_settings(), playlist, goal)
-            run = gig.Run(self, p, tracks, goal)
-            if run.searches() and not self._logged_in():
+            run = gig.Run(self, p, tracks, goal, alone)
+            if run.searches() and not alone and not self._logged_in():
                 return 'login'
             goals = load_settings().get('goals')
             save_settings(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
@@ -458,12 +458,13 @@ class Api:
         if self._gig:
             self._gig.stop()
 
-    def answer(self, path, what):
+    def answer(self, path, what, alone=False):
         """For a track that waits for the owner: 'good' or 'fake', 'use' or 'keep'. -> the same as get_ready()"""
         with self._replacing:
             if not self._gig or not self._gig.asks(path, what):
                 return ''
-            if what == 'fake' and not self._logged_in():
+            self._gig.alone = self._gig.alone or alone
+            if what == 'fake' and not self._gig.alone and not self._logged_in():
                 return 'login'
             goes_on = self._gig.answer(path, what)
         if goes_on:
