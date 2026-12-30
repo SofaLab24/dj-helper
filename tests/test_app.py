@@ -366,6 +366,7 @@ class Replacing(unittest.TestCase):
         db.close()
         self.api = app.Api()
         self.api._finder = mock.Mock(status=lambda: dict(state='done', new=[], tracks=[dict(t) for t in self.tracks]))
+        self.api._playlists = [dict(id='1', name='Friday', tracks=[])]
         self.path, self.better = self.found('Song')
 
     def compare(self, work, old, new):
@@ -391,10 +392,20 @@ class Replacing(unittest.TestCase):
             library.add(db, 'djmdCue', ID=f'{name}{n}', ContentID=name)
         db.commit()
         db.close()
-        self.api._results.append({**list(self.check([path]))[0], 'lists': ['1'], 'name': name, 'date': 5})
+        self.api._results.append({**list(self.check([path]))[0], 'lists': ['1'], 'name': name, 'date': 5, 'size': os.path.getsize(path)})
+        self.api._playlists[0]['tracks'].append(path)
         self.api._paths.add(path)
         self.tracks.append(dict(path=path, search=name, state=state, text='WAV lossless', new=better if state == 'found' else ''))
         return path, better
+
+    def put(self, path, anyway):
+        """-> the new track, or whatever else the app says"""
+        fresh = self.api.replace(path, anyway, 320, '', None)
+        return fresh[-1] if isinstance(fresh, list) else fresh
+
+    def undo(self):
+        fresh = self.api.undo(os.path.join(self.music, 'Song better.wav'), None)
+        return fresh[-1] if isinstance(fresh, list) else fresh
 
     def row(self, path=None):
         return next(t for t in self.api.finding()['tracks'] if t['path'] == (path or self.path))
@@ -418,126 +429,124 @@ class Replacing(unittest.TestCase):
 
     def test_replace(self):
         self.assertEqual(self.row()['offer'], 'replace')
-        fresh, there = self.api.replace(self.path, False), os.path.join(self.music, 'Song better.wav')
-        self.assertEqual((fresh['path'], fresh['file'], fresh['verdict'], fresh['level']), (self.path, there, app.q.OK, 320))
+        fresh, there = self.put(self.path, False), os.path.join(self.music, 'Song better.wav')
+        self.assertEqual((fresh['path'], fresh['verdict'], fresh['level'], fresh['became']), (there, app.q.OK, 320, 'Replaced'))
         self.assertEqual((self.friday(), os.path.isfile(self.path), os.path.isfile(there)), ({'Song better.wav'}, True, True))
-        self.assertEqual({k: self.row()[k] for k in ('state', 'new', 'offer', 'text')},
-                         dict(state='replaced', new=there, offer='undo', text='WAV lossless'))
-        r = self.api._results[0]
-        self.assertEqual((r['verdict'], r['level'], r['lists'], r['name'], r['date']), (app.q.OK, 320, ['1'], 'Song', 5))
+        self.assertEqual({k: self.row(there)[k] for k in ('state', 'new', 'offer', 'text')},
+                         dict(state='replaced', new=there, offer='', text='WAV lossless'))
+        r, = self.api._results
+        self.assertEqual((r['path'], r['lists'], r['name'], r['undo']), (there, ['1'], 'Song better.wav', [['1']]))
         self.assertEqual(len(os.listdir(os.path.join(self.tmp, 'app', 'Library copies'))), 1)
 
     def test_undo(self):
-        self.api.replace(self.path, False)
-        fresh = self.api.undo(self.path)
-        self.assertEqual((fresh['verdict'], fresh['level'], fresh['file']), (app.q.FAKE, 128, ''))
+        self.put(self.path, False)
+        fresh = self.undo()
+        self.assertEqual((fresh['verdict'], fresh['level'], fresh['path']), (app.q.FAKE, 128, self.path))
         self.assertEqual((self.friday(), os.path.isfile(self.better)), ({'Song.mp3'}, True))
-        self.assertEqual(self.api._results[0]['verdict'], app.q.FAKE)
+        self.assertEqual([r['verdict'] for r in self.api._results], [app.q.FAKE])
         self.assertEqual((self.row()['state'], self.row()['offer']), ('found', 'anyway'), 'not again with the button at the bottom')
-        self.assertTrue(self.api.replace(self.path, True))
+        self.assertTrue(self.put(self.path, True))
         self.assertEqual(self.friday(), {'Song better.wav'})
 
     def test_the_size_goes_along(self):
         library.sound(self.better, 5)
-        there = self.api.replace(self.path, False)
-        self.assertEqual((there['size'], self.api._results[0]['size']), (os.path.getsize(there['file']),) * 2)
+        there = self.put(self.path, False)
+        self.assertEqual((there['size'], self.api._results[0]['size']), (os.path.getsize(there['path']),) * 2)
         old = os.path.getsize(self.path)
         self.assertNotEqual(there['size'], old)
-        self.assertEqual((self.api.undo(self.path)['size'], self.api._results[0]['size']), (old, old))
+        self.assertEqual((self.undo()['size'], self.api._results[0]['size']), (old, old))
 
     def test_undo_after_rekordbox_analyzed_it(self):
-        there = self.api.replace(self.path, False)['file']
+        there = self.put(self.path, False)['path']
         db = library.connect(self.library)
         db.execute("UPDATE djmdContent SET Analysed = 105 WHERE FileNameL = 'Song better.wav'")
         db.commit()
         db.close()
-        self.api.undo(self.path)
+        self.undo()
         self.assertEqual((self.friday(), self.row()['new'], self.row()['offer']), ({'Song.mp3'}, there, 'anyway'))
-        self.assertTrue(self.api.replace(self.path, True))
+        self.assertTrue(self.put(self.path, True))
         self.assertEqual(self.friday(), {'Song better.wav'})
 
     def test_twice_is_the_same_as_once(self):
-        self.api.replace(self.path, False)
-        self.assertIsNone(self.api.replace(self.path, True))
-        self.api.undo(self.path)
-        self.assertIsNone(self.api.undo(self.path))
+        self.put(self.path, False)
+        self.assertIsNone(self.put(self.path, True))
+        self.undo()
+        self.assertIsNone(self.undo())
         self.assertEqual(self.friday(), {'Song.mp3'})
 
     def test_only_what_was_found(self):
         other, _ = self.found('Other', state='not found')
         for path in (other, self.better, 'C:/Windows/notepad.exe', '', None):
-            self.assertIsNone(self.api.replace(path, True))
-            self.assertIsNone(self.api.undo(path))
+            self.assertIsNone(self.put(path, True))
+            self.assertIsNone(self.api.undo(path, None))
         self.assertEqual((self.friday(), self.row(other)['offer']), ({'Song.mp3', 'Other.mp3'}, ''))
-        self.assertIsNone(app.Api().replace(self.path, True), 'nothing was looked for')
+        self.assertIsNone(app.Api().replace(self.path, True, 320, '', None), 'nothing was looked for')
 
     def test_another_start_is_fine(self):
         self.shift = -1200.0
-        self.assertTrue(self.api.replace(self.path, False))
+        self.assertTrue(self.put(self.path, False))
 
     def test_another_version_or_unreadable_has_to_be_wanted(self):
         for self.shift in (None, ValueError('damaged')):
-            self.assertIsNone(self.api.replace(self.path, False))
+            self.assertIsNone(self.put(self.path, False))
             self.stays(self.path, 'May be another version', 'anyway')
-        self.assertTrue(self.api.replace(self.path, True))
-        self.assertEqual(self.row()['note'], '')
+        self.assertNotIn('note', self.put(self.path, True))
 
     def test_cues_have_to_be_wanted(self):
         for name, cues, text in (('One', 1, 'Has 1 cue, and it stays with the old track'), ('Three', 3, 'Has 3 cues, and they stay with the old track')):
             path, _ = self.found(name, cues=cues)
-            self.assertIsNone(self.api.replace(path, False))
+            self.assertIsNone(self.put(path, False))
             self.stays(path, text, 'anyway')
             self.assertNotIn('another version', self.row(path)['note'])
-            self.assertTrue(self.api.replace(path, True))
+            self.assertTrue(self.put(path, True))
 
     def test_cues_and_another_version(self):
         self.shift = None
         path, _ = self.found('Both', cues=2)
-        self.api.replace(path, False)
+        self.put(path, False)
         self.stays(path, 'Has 2 cues, and they stay with the old track. May be another version', 'anyway')
 
     def test_the_old_file_is_gone(self):
         os.remove(self.path)
         self.stays(self.path, 'Your old file is gone, so there is nothing to compare', 'anyway')
-        self.assertTrue(self.api.replace(self.path, True))
+        self.assertTrue(self.put(self.path, True))
         self.assertEqual((self.friday(), self.compared), ({'Song better.wav'}, []))
-        self.assertTrue(self.api.undo(self.path))
+        self.assertTrue(self.undo())
         self.assertEqual(self.friday(), {'Song.mp3'})
 
     def test_the_new_file_is_gone(self):
         os.remove(self.better)
-        self.assertIsNone(self.api.replace(self.path, True))
+        self.assertIsNone(self.put(self.path, True))
         self.stays(self.path, 'The new file is gone', '')
 
     def test_not_in_the_library(self):
         path, _ = self.found('Loose', known=False)
-        self.assertIsNone(self.api.replace(path, False))
+        self.assertIsNone(self.put(path, False))
         self.assertEqual((self.row(path)['note'], self.row(path)['offer']), ("It isn't in your rekordbox library", ''))
         with mock.patch.object(app.rekordbox, 'find', lambda: None):
-            self.assertIsNone(self.api.replace(self.path, False))
+            self.assertIsNone(self.put(self.path, False))
         self.assertIn("isn't in your rekordbox library", self.row()['note'])
 
     def test_rekordbox_is_open(self):
         self.running.add('rekordbox.exe')
-        self.assertEqual(self.api.replace(self.path, False), 'Close rekordbox first, then press Replace again')
-        self.assertEqual(self.api.replace(self.path, True), 'Close rekordbox first, then press Replace again')
+        self.assertEqual(self.put(self.path, False), 'Close rekordbox first, then try again')
+        self.assertEqual(self.put(self.path, True), 'Close rekordbox first, then try again')
         self.assertEqual((self.row()['note'], self.row()['offer'], self.compared), ('', 'replace', []))
         self.running.remove('rekordbox.exe')
-        self.assertTrue(self.api.replace(self.path, False))
+        self.assertTrue(self.put(self.path, False))
         self.running.add('rekordbox.exe')
-        self.assertEqual(self.api.undo(self.path), 'Close rekordbox first, then press Undo again')
-        self.assertEqual((self.friday(), self.row()['offer']), ({'Song better.wav'}, 'undo'))
+        self.assertEqual(self.undo(), 'Close rekordbox first, then try again')
+        self.assertEqual((self.friday(), self.api._results[0]['undo']), ({'Song better.wav'}, [['1']]))
 
     def test_new_file_is_open_in_another_program(self):
         with open(self.better):
-            self.assertIsNone(self.api.replace(self.path, False))
+            self.assertIsNone(self.put(self.path, False))
         self.stays(self.path, 'Another program uses it', 'replace')
-        self.assertTrue(self.api.replace(self.path, False), 'it can be tried again')
-        self.assertEqual(self.row()['note'], '')
+        self.assertTrue(self.put(self.path, False), 'it can be tried again')
 
     def test_the_old_one_does_not_come_back(self):
         self.found('Other')
-        self.api.replace(self.path, False)
+        self.put(self.path, False)
         self.assertEqual(self.checked(), {'Song better.wav', 'Other.mp3'})
         db = library.connect(self.library)
         library.add(db, 'djmdSongPlaylist', ID='again', PlaylistID='1', ContentID='Song', TrackNo=9)
@@ -550,24 +559,25 @@ class Replacing(unittest.TestCase):
         self.assertEqual(self.checked(), {'Song.mp3', 'Other.mp3'}, 'the new one was deleted')
 
     def test_after_undo_the_old_one_is_there(self):
-        self.api.replace(self.path, False)
-        self.api.undo(self.path)
+        self.put(self.path, False)
+        self.undo()
         self.assertEqual(self.checked(), {'Song.mp3'})
         self.assertEqual(app.load(app.beside('replaced.json')), {})
 
     def test_play_and_show_the_new_file(self):
-        there = self.api.replace(self.path, False)['file']
+        there = self.put(self.path, False)['path']
         self.assertTrue(self.api._known(there))
         self.assertIn(there, self.api._paths, 'for the picture')
         self.assertFalse(self.api._known(self.better))
 
     def test_a_new_search_is_about_the_new_track(self):
-        there = self.api.replace(self.path, False)['file']
+        there = self.put(self.path, False)['path']
         with mock.patch.object(soulseek, 'load_login', lambda: ('me', 'x')):
             self.api._results[0].update(level=192)
-            self.assertEqual(self.api.find([self.path], 320, ''), '')
+            self.assertEqual(self.api.find([there], 320, ''), '')
         self.assertEqual(self.api._finder.start.call_args.args[0][0]['path'], there)
-        self.assertEqual((self.api._replaced, self.api._results[0]['path']), ({}, there))
+        self.assertEqual(self.api._replaced, {})
+        self.assertTrue(self.undo(), 'and Undo is still there')
 
     def test_what_the_screen_says(self):
         for e, text in ((OSError(28, 'No space left on device'), 'The disk is full'), (OSError(0, '', 'x', 5), 'into this folder'),

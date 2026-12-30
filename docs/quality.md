@@ -19,7 +19,7 @@ With **as good as it says**, only tracks that claim too much need fixing. The se
 
 | Tab | What is in it | What to do |
 |---|---|---|
-| **To fix** | Worse than you want, stops in the middle, won't play on your player, gone, or can't be read | [Replace it](replacing-tracks.md), or see below |
+| **To fix** | Worse than you want, stops in the middle, won't play on your player, gone, or can't be read | [Replace or convert it](replacing-tracks.md), or see below |
 | **Not sure** | May be worse than you want, or might not play | Look at the picture and listen |
 | **Good** | Everything else | Play it |
 

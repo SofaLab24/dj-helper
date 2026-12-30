@@ -159,6 +159,23 @@ def convert(source, target, small):
         return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken'
 
 
+def one(source, home, apart):
+    """A single track as AIFF, directly in home. apart: runs convert() in a process of its own.
+    -> the new file, and what went wrong like in convert()"""
+    os.makedirs(home, exist_ok=True)
+    stem = _clean(os.path.splitext(os.path.basename(source))[0], max(20, 220 - len(home))) or 'Track'
+    new = os.path.join(home, _free(stem, '.aiff', lambda n: any(os.path.lexists(os.path.join(home, n + end)) for end in ('', '.part'))))
+    try:
+        why = apart(convert, source, new, False)
+    except BrokenProcessPool:                       # a damaged file crashed it, so nobody cleaned up
+        why = 'broken'
+        with contextlib.suppress(OSError):
+            os.remove(new + '.part')
+    if not why:
+        _patiently(os.rename, new + '.part', new)
+    return new, why
+
+
 # ---------------------------------------------------------------- what is planned
 
 def wanted(r, kind, refuse):

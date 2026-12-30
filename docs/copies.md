@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md)
 
-Sometimes a playlist needs another form for one gig. The club may have an older CDJ that doesn't play FLAC, or the WAVs don't fit on your stick. DJ Helper can make a copy of the playlist for that export, and delete it when you're done. Your own tracks and the original playlist stay as they are.
+Sometimes a playlist needs another form for one gig. The club may have an older CDJ that doesn't play FLAC, or the WAVs don't fit on your stick. DJ Helper can make a copy of the playlist for that export, and delete it when you're done. Your own tracks and the original playlist stay as they are. If you always play on that CDJ, [change the playlist itself](wont-play.md#what-to-do-about-it) instead.
 
 ## Make a copy
 
@@ -14,7 +14,7 @@ Sometimes a playlist needs another form for one gig. The club may have an older 
 4. In rekordbox, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. With **Auto Analysis** on, rekordbox starts to analyze the new tracks by itself.
 5. Export the playlist to your USB stick as usual.
 
-You only see the choices that would change something. If there is nothing to convert, the button isn't there. It also makes room for **Replace** when better versions are ready, so put those in first, or your copy has the old ones.
+You only see the choices that would change something. If there is nothing to convert, the button isn't there. It also isn't there while better versions are ready, so put those in first with **Change this playlist**, or your copy has the old ones. If something is being searched, it can be hidden until that ends.
 
 ![The list Copies, with a copy that is ready, how to import it, and the buttons Show in folder and Delete](pictures/copies.png)
 

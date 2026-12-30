@@ -46,19 +46,23 @@ This comes from the manuals. For the CDJ-2000, XDJ-700 and XDJ-1000MK2 it comes 
 
 ## What to do about it
 
-For one gig, [make a copy of the playlist](copies.md) for that player. DJ Helper converts what won't play, and you delete the copy after the export.
+A WAV, AIFF, FLAC or Apple Lossless track that is good enough and complete only has to be converted. DJ Helper doesn't look for a better version of it. Its row says **Convert to AIFF**.
 
-To fix a track for good, do it yourself:
+1. Click the playlist, and tick the tracks if you don't want all of them.
+2. Choose at the bottom:
+   - **Change this playlist** puts the converted tracks in place of the old ones, only in this playlist. Close rekordbox first. [Replacing tracks](replacing-tracks.md#put-the-new-track-in-place-of-the-old-one) says more about it.
+   - [**Make a copy**](copies.md) leaves this playlist alone and makes a second one, which you can delete after the export.
+3. Open rekordbox, select the new tracks and choose **Analyze Track**.
 
-| The app says | What helps |
-|---|---|
-| FLAC or Apple Lossless doesn't play | Convert it to AIFF. It sounds the same, and AIFF can hold the artist and title |
-| 32-bit WAV doesn't play | Convert it to 24 bit |
-| 96 kHz is too high | Convert it to 48 or 44.1 kHz |
-| Some players refuse the way this WAV was saved | Convert it to AIFF. Some CDJs show error E-8305 for these |
-| MP3 called .wav | The file has the wrong ending. Rename it to what it really is |
-| OGG, Opus or WMA doesn't play | Look for another version. Converting it makes it a little worse |
+As AIFF a track plays on all of these players and sounds the same. 24 bits stay 24, 32 bits become 24, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist and cover come along. Cues don't.
 
-rekordbox sees a converted or renamed file as a new track, so set your cue points after that.
+When you checked a folder there is no playlist to change, so the row only says what is wrong.
+
+Two kinds of files need something else:
+
+- **OGG, Opus or WMA:** look for [a better version](replacing-tracks.md#find-better-versions). Converting it makes it a little worse.
+- **MP3 called .wav:** the file has the wrong ending. Rename it to what it really is.
+
+rekordbox sees a converted or renamed file as a new track, so set your cue points after that. Some CDJs show error E-8305 for a WAV that was saved oddly. As AIFF it plays.
 
 A track can also fail because of the USB stick, for example how it was formatted or exported. The app can't see that.

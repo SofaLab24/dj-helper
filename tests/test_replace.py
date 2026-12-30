@@ -149,11 +149,12 @@ class Changing(unittest.TestCase):
         return [(n, os.path.basename(p)) for n, p in self.ask(
             f"SELECT s.TrackNo, FolderPath FROM djmdSongPlaylist s JOIN djmdContent c ON c.ID = ContentID WHERE PlaylistID = '{playlist}' ORDER BY s.TrackNo")]
 
-    def put(self):
-        return replace.put(self.library, self.old, self.new, self.copies)
+    def put(self, playlists=None):
+        where, added, self.places = replace.put(self.library, self.old, self.new, self.copies, playlists)
+        return where, added
 
     def undo(self, where, added=True):
-        return replace.take_back(self.library, self.old, where, added, self.home, self.copies)
+        return replace.take_back(self.library, where, self.places, added, self.home, self.copies)[0]
 
     def refused(self, error, text='', do=None):
         """Nothing is different after it."""
@@ -192,6 +193,28 @@ class Playlists(Changing):
         self.assertEqual(self.ask("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'"), [(103,)])
         self.assertEqual(self.ask('SELECT rb_local_usn FROM djmdSongPlaylist WHERE rb_local_usn NOT NULL UNION SELECT rb_local_usn FROM djmdContent'
                                   ' WHERE rb_local_usn NOT NULL'), [(101,), (102,), (103,)])
+
+    def test_only_in_one_playlist(self):
+        before = self.everything()
+        self.assertEqual(self.put(['A', 'C'])[1], True)
+        after = self.everything()
+        self.assertEqual({t: (len(set(before[t]) - set(after[t])), len(set(after[t]) - set(before[t]))) for t in before},
+                         dict(djmdContent=(0, 1), djmdSongPlaylist=(1, 1), djmdCue=(0, 0), djmdPlaylist=(0, 0), agentRegistry=(1, 1)))
+        self.assertEqual([self.order(p)[1] for p in 'AB'], [(2, 'New Žąsis.wav'), (2, 'Šokiai.wav')])
+
+    def test_in_none_of_these_playlists(self):
+        self.refused(replace.NotThere, "isn't in this playlist anymore", lambda: self.put(['C']))
+
+    def test_another_playlist_changes_by_mistake(self):
+        """Every place is compared before it counts, also those that nobody chose."""
+        insert = replace._insert
+
+        def wrong(db, table, row):
+            insert(db, table, row)
+            if table == 'djmdSongPlaylist':
+                db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'B-2'")
+        with mock.patch.object(replace, '_insert', wrong):
+            self.refused(replace.Stop, 'looks different', lambda: self.put(['A']))
 
     def test_mp3_and_an_old_file_that_is_gone(self):
         os.remove(self.old)
@@ -258,6 +281,19 @@ class Undo(Changing):
                 self.assertEqual(len(self.ask("SELECT 1 FROM djmdContent WHERE FileNameL LIKE 'New%'")), 1)
                 self.change("DELETE FROM djmdContent WHERE FileNameL LIKE 'New%'", 'DELETE FROM djmdSongHistory')
                 os.rename(where, self.new)
+
+    def test_where_the_new_one_was_taken_out_nothing_comes_back(self):
+        where, _ = self.put()
+        self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID = 'A' AND TrackNo = 2")
+        self.undo(where)
+        self.assertEqual((self.order('A'), self.order('B')[1]), ([(1, 'first.mp3'), (3, 'last.mp3')], (2, 'Šokiai.wav')))
+
+    def test_the_old_track_left_the_collection(self):
+        where, _ = self.put()
+        self.change("DELETE FROM djmdContent WHERE ID = '2'")
+        with self.assertRaisesRegex(replace.NotThere, 'not in your rekordbox library anymore'):
+            self.undo(where)
+        self.assertEqual(self.order('A')[1], (2, 'New Žąsis.wav'))
 
     def test_not_while_rekordbox_is_open(self):
         where, _ = self.put()

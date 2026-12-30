@@ -92,7 +92,9 @@
   .tab[aria-selected=true] { background: var(--toner); color: var(--paper); }
   .tab:focus-visible { outline-offset: -4px; }
   .tab[aria-selected=true]:focus-visible { outline-color: var(--paper); }
-  #search { flex: 1; min-width: 60px; max-width: 180px; margin-left: auto; padding: 7px 0 6px; }
+  #save { margin-left: auto; padding: 7px 0 6px; font-size: 13px; white-space: nowrap; }
+  #search { flex: 1; min-width: 60px; max-width: 180px; padding: 7px 0 6px; }
+  #save[hidden] + #search { margin-left: auto; }
 
   #list { grid-area: list; overflow-y: auto; container-type: inline-size; }
   .row { --columns: 16px minmax(0, 1fr) 80px 186px; display: grid; grid-template-columns: var(--columns); gap: 14px; align-items: center;
@@ -187,7 +189,7 @@
   <p>Finds tracks that claim better quality than they really have.</p>
   <button class="btn main" data-do="library">Check my rekordbox library</button>
   <button class="btn" data-do="choose">Choose a folder</button>
-  <p id="startNote">Your music files are never changed, and your rekordbox library only when you press Replace.</p>
+  <p id="startNote">Your music files are never changed, and your rekordbox library only when you replace a track.</p>
   <button id="other" class="link" data-do="other"></button>
 </section>
 
@@ -225,6 +227,7 @@
       <span><select id="player" aria-label="Player"><option value="">every CDJ and XDJ</option></select></span></p>
     <nav>
       <div role="tablist" id="tabs"></div>
+      <button id="save" class="link" data-do="export">Save list</button>
       <input id="search" type="search" placeholder="Search tracks" aria-label="Search tracks" spellcheck="false" autocomplete="off">
     </nav>
   </header>
@@ -235,7 +238,7 @@
       <button class="sort" data-sort="name">Track</button>
       <button class="sort date" data-sort="date" title="The day the file was saved on this computer">Added</button>
       <button class="sort" data-sort="problem">Problem</button>
-      <span class="better">Better version</span>
+      <span class="better">What happens</span>
     </div>
     <div id="piles" hidden></div>
     <div id="rows" role="listbox" aria-multiselectable="true" aria-label="Tracks" tabindex="0"></div>
@@ -248,7 +251,6 @@
     <button id="swap" class="btn main" data-do="replace"></button>
     <button id="get" class="btn main" data-do="get"></button>
     <button id="better" class="btn" data-do="better">Find better versions</button>
-    <button id="save" class="btn" data-do="export">Save list</button>
     <button id="copy" class="btn" data-do="copy">Make a copy</button>
     <span id="kinds" class="two"></span>
     <button id="halt" class="btn" data-do="halt">Stop</button>
@@ -265,7 +267,7 @@
       <div id="own" class="two"></div>
     </section>
     <section id="new">
-      <h2 class="caps">Better version</h2>
+      <h2 id="becomes" class="caps"></h2>
       <div id="news2"></div>
       <div id="offers" class="two"></div>
     </section>
@@ -318,6 +320,7 @@ let cur = null;                                  // the one on the right
 let finding = { state: 'idle' }, asked = [[]];   // the search on Soulseek, and what it was asked to look for
 let again = () => {};                            // what needed a login, to go on with it after that
 let old = false;                                 // whether another list was chosen after it ended
+let holders = {};                                // playlist -> itself and the folders it is in
 let replacing = false;                           // one at a time, so pressing twice does nothing twice
 const busy = () => ['connecting', 'working', 'pausing'].includes(finding.state);
 const hunting = () => busy() && finding.better;  // for better versions. Otherwise it's busy with new tracks
@@ -342,7 +345,7 @@ function space(bytes) {                          // counted like in Windows Expl
   return mb >= .05 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
 function weigh(tracks) {                         // -> how many files, and their size. One that the library has twice counts once
-  const files = new Map(tracks.map(r => [current(r).toLowerCase(), r.size]));
+  const files = new Map(tracks.map(r => [r.path.toLowerCase(), r.size]));
   return [files.size, space([...files.values()].reduce((sum, size) => sum + size, 0))];
 }
 const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
@@ -376,6 +379,11 @@ function judge(r) {
   return is('good', 7, kind(r.claims), { FAKE: `sounds like ${r.level}k`, CHECK: `maybe ${r.level}k` }[r.verdict]);
 }
 
+// It's fine, and only the player doesn't take it: nobody can have a better one. to_convert() in app.py goes by the same rules
+const onlyRefused = r => lossless(r) && !r.stops && !r.broken && !['MISSING', 'ERROR'].includes(r.verdict)
+  && (below ? r.level >= below : r.verdict === 'OK') && refusals(r).length > 0;
+const toConvert = r => folder === LIBRARY && !r.version && onlyRefused(r);     // in a folder there is no playlist to change
+
 function where(problems) {                       // like "FLAC on 11 players"
   const on = [...new Set(problems.flatMap(p => p.players))];
   return `${problems[0].short} on ` + (player ? `the ${player}` : on.length === 1 ? `the ${players[on[0]]}`
@@ -397,12 +405,25 @@ function sound(r) {
   return r.stops && !r.reason ? '' : `${r.reason || 'The sound is as good as the file says'}.`;
 }
 
-// ---------------------------------------------- what became of the search for a track
+// ---------------------------------------------- what happens to a track
 
-function progress(r) {                           // -> the two lines in the list, how much is here, and whether it stands out
-  const t = r.hunt, { state, text, note } = t, again = /after (\d+:\d+)/.exec(text), digits = /^\d+ [^,]+/.exec(text);
-  const short = note.split(/[,:.] /)[0], more = again ? `again after ${again[1]}` : '';
+const short = note => (note || '').split(/[,:.] /)[0];
+const here = () => at === whole || at === batch ? null : at.holds;      // the playlists that a converted track goes into. null: all
+const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
+// The button for it: replace, anyway, or '' when there is none. What was found comes before converting
+const offerOf = r => r.hunt?.offer || (toConvert(r) ? r.offer ?? 'replace' : '');
+
+function happens(r) {                            // the two lines in the list, how much is here, and whether it stands out
   if (r.doing) return [r.doing];
+  if (!r.hunt?.offer && r.note && (r.broken ? !r.hunt : toConvert(r))) return ['Not converted', short(r.note)];
+  if (!r.hunt?.offer && toConvert(r)) return ['Convert to AIFF'];
+  if (!r.hunt?.offer && r.became) return [r.became, short(r.note) || kind(r.claims), 0, true];
+  return r.hunt && progress(r);
+}
+
+function progress(r) {                           // the same for the search on Soulseek
+  const t = r.hunt, { state, text, note } = t, again = /after (\d+:\d+)/.exec(text), digits = /^\d+ [^,]+/.exec(text);
+  const more = again ? `again after ${again[1]}` : '';
   if (state === 'waiting') return more ? ['Already searched', more] : hunting() ? ['Waiting'] : null;
   if (state === 'looking') return ['Searching'];
   if (state === 'checking') return ['Checking'];
@@ -410,8 +431,8 @@ function progress(r) {                           // -> the two lines in the list
     const share = /(\d+)%/.exec(text), people = /Asked (\d+)/.exec(text);
     return share ? [text, '', +share[1]] : [`Asked ${people ? `${people[1]} people` : '1 person'}`];
   }
-  if (state === 'found') return [`${kind(text)} found`, t.offer === 'replace' && !note ? 'ready to replace' : short, 0, true];
-  if (state === 'replaced') return ['Replaced', short || kind(text), 0, true];
+  if (state === 'found') return [`${kind(text)} found`, t.offer === 'replace' && !note ? 'ready to replace' : short(note), 0, true];
+  if (state === 'replaced') return ['Replaced', kind(text), 0, true];
   if (state === 'only fakes') {
     const tried = [...text.matchAll(/(\d+) (?:not good|won't)/g)].reduce((sum, m) => sum + +m[1], 0);
     return ['Only fakes', more || (tried ? `${tried} tried` : '')];
@@ -419,16 +440,22 @@ function progress(r) {                           // -> the two lines in the list
   return ['Not found', more || digits?.[0]];
 }
 
-function story(r) {                              // the same for the right side, in sentences
-  const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s;
-  if (t.state === 'found') return [`${t.text}, passed the check.`, stop(t.note),
+function story(r) {                              // the same for the right side: a heading and sentences
+  const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s, convert = toConvert(r);
+  if (t?.offer || t?.state === 'found' && !convert) return ['Better version', `${t.text}, passed the check.`, stop(t.note),
     t.offer && 'Close rekordbox before you replace the old track. The new one goes into the same playlists, in the same places, and the old one comes out.'];
-  if (t.state === 'replaced') return [stop(t.note), `The new track is ${t.text}, and it's in the same playlists now.`,
+  if (r.broken && !t) return ['Not converted', stop(r.note), 'Press Find better versions to look for another file.'];
+  if (convert) return [r.note ? 'Not converted' : 'Convert to AIFF', stop(r.note), 'As AIFF it plays there and sounds the same.',
+    `${!here() ? 'It changes in all its playlists' : at.folder ? `It only changes in the playlists of ${at.name}` : `It only changes in ${at.name}`}. Close rekordbox first.`];
+  if (r.became || t?.state === 'replaced') return [r.became || 'Replaced', stop(r.note),
+    r.became === 'Converted' ? 'This is the converted track, in the same place.' : `This is the new track, ${r.claims}, in the same playlists.`,
     'Open rekordbox, select it and choose Analyze Track. If the playlist is on a USB stick, export it again.',
-    "The old track stays in the collection, only not in playlists. DJ Helper didn't touch its file."];
-  const [head, more] = progress(r) || [];
-  if (t.state === 'only fakes') return [`There were files, but none were good enough: ${stop(t.text)}`];
-  return [stop(t.text || head || '')];
+    r.became === 'Converted' ? "The old track stays in the collection, and in any other playlists it's in. DJ Helper didn't touch its file."
+      : "The old track stays in the collection, only not in playlists. DJ Helper didn't touch its file."];
+  if (!t) return [];
+  const [head] = progress(r) || [];
+  if (t.state === 'only fakes') return ['Better version', `There were files, but none were good enough: ${stop(t.text)}`];
+  return ['Better version', stop(t.text || head || '')];
 }
 
 // ---------------------------------------------- the check
@@ -476,9 +503,9 @@ function finish(s) {
 
 function sidebar() {
   $('find').value = ''; $('find').hidden = !playlists.length;
-  const holders = {};                            // which playlist and folders a track is in, each of them once
+  holders = {};
   for (const p of playlists) for (const i of p.holds) (holders[i] ??= []).push(p);
-  for (const r of all) r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i]))];
+  for (const r of all) settle(r);
   $('lists').replaceChildren(...[whole, batch, fresh, stash, ...playlists].map(p => {
     const b = el('button', 'list' + (p.folder ? ' folder' : ''));
     b.append(el('span', 'cut', p.name), el('b'));
@@ -492,6 +519,7 @@ function sidebar() {
   $('lists').scrollTop = 0;
 }
 
+function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i]))]; }      // each of them once
 const inside = p => all.filter(p === batch ? r => r.hunt : r => r.homes.includes(p));
 
 function numbers() {                             // needed after every change of a track, the quality or the player
@@ -543,7 +571,7 @@ function narrow() {                              // the folders around a match s
 
 // ---------------------------------------------- middle: the tracks
 
-const seen = r => r.kept || r.now;               // a replaced track stays where it was for a while
+const seen = r => r.kept || r.now;               // a new track stays in the place of the old one for a while
 const fits = (r, v) => v === 'all' || seen(r).state === v;
 
 function found() {
@@ -593,7 +621,7 @@ function tabs(hits = found()) {
 
 function item(r) {
   const box = el('div', 'row item'), tick = el('span', 'tick'), what = el('div'), sub = homes(r).map(p => p.name).join(', ');
-  box.id = 't' + all.indexOf(r); box.setAttribute('role', 'option');
+  box.id = 't' + (item.count = (item.count || 0) + 1); box.setAttribute('role', 'option');
   tick.append(el('i'));
   what.append(el('div', 'name', title(r)), el('small', '', r.lists ? sub || 'Not in a playlist' : r.folder));
   what.title = r.path;
@@ -606,19 +634,18 @@ function item(r) {
   };
   return box;
 }
-const current = r => r.file || r.path;             // after replacing it's the new file, and path is still the name of the row
 const title = r => r.name.replace(/\.\w{2,4}$/, '');
 const homes = r => (r.lists || []).map(i => playlists.find(p => p.id === i));
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const news = r.hunt && progress(r), shows = JSON.stringify([r.now, news]);
+  const news = happens(r), shows = JSON.stringify([r.now, news]);
   if (shows === r.shows) return;
   r.shows = shows;
   const [, , , problem, better] = r.box.children, { state, text, more } = r.now;
   problem.replaceChildren(state === 'fix' ? el('mark', '', text) : el('span', state === 'unsure' ? 'maybe' : 'grey', text), el('small', '', more));
   problem.title = [text, more].filter(Boolean).join('\n');
-  outcome(better, news, news && [r.hunt.text, r.hunt.note].filter(Boolean).join('. '));
+  outcome(better, news, [r.hunt?.text, r.hunt?.note, r.note].filter(Boolean).join('. '));
 }
 
 function outcome(box, news, whole) {             // how far a download is
@@ -676,19 +703,18 @@ function info() {
   clearTimeout(info.t); $('info').scrollTop = 0; offer();
   if (!r) return;
   if (r.version) return about(r);
-  $('name').textContent = title(r); $('name').title = current(r);
+  $('name').textContent = title(r); $('name').title = r.path;
   $('about').textContent = (r.date ? `Added ${day.format(r.date * 1000)}. ` : '') + (r.size ? `${space(r.size)}. ` : '') + (r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}.` : 'Not in a playlist.') : r.folder ? `In ${r.folder}.` : '');
   wrongs();
   const file = !['MISSING', 'ERROR'].includes(r.verdict);
   $('own').dataset.shows = '';
-  $('own').replaceChildren(...r.verdict === 'MISSING' ? [] : plays(current(r), 'Play', 'Show in folder'));
+  $('own').replaceChildren(...r.verdict === 'MISSING' ? [] : plays(r.path, 'Play', 'Show in folder'));
   $('spec').hidden = !file;
   if (!file) return;
   if (r.image) return drawing(r);
   $('spec').replaceChildren(el('p', '', 'Drawing the track'));
   info.t = setTimeout(async () => {              // not for every track while going through the list with the keys
-    const path = current(r), src = await pywebview.api.spectrogram(path);
-    if (path !== current(r)) return;               // it was replaced in the meantime
+    const src = await pywebview.api.spectrogram(r.path);
     if (src) r.image = src;
     if (cur !== r) return;
     if (src) drawing(r); else $('spec').replaceChildren(el('p', '', "This track can't be drawn."));
@@ -712,24 +738,26 @@ function drawing(r) {
 
 const plays = (path, play, show) => [btn(play, () => pywebview.api.play(path)), btn(show, () => pywebview.api.reveal(path))];
 
-function offer() {                               // the better version, and what can be done with it
-  const t = cur?.hunt, shows = t ? JSON.stringify([cur.path, story(cur), t.offer, t.new, cur.doing, replacing]) : '';
-  const hidden = !t || !story(cur)[0] && t.state !== 'replaced';
+function offer() {                               // what happens to it, and what can be done
+  const r = cur, [head, ...text] = r && !r.version ? story(r) : [], told = text.filter(Boolean), hidden = !told.length;
+  const shows = hidden ? '' : JSON.stringify([r.path, head, told, offerOf(r), canUndo(r), r.hunt?.new, r.doing, replacing]);
   $('new').hidden = hidden;
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (hidden) return;
-  $('news2').replaceChildren(...(cur.doing ? [`${cur.doing}...`] : story(cur).filter(Boolean)).map(s => el('p', '', s)));
-  const name = { replace: 'Replace', anyway: 'Replace anyway', undo: 'Undo' }[t.offer], r = cur;
-  const act = name ? [btn(name, () => swap([r]), t.offer === 'undo' ? '' : 'main')] : [];
+  $('becomes').textContent = head;
+  $('news2').replaceChildren(...(r.doing ? [`${r.doing}...`] : told).map(s => el('p', '', s)));
+  const name = { replace: 'Replace', anyway: 'Replace anyway' }[offerOf(r)];
+  const act = [...name ? [btn(name, () => swap([r]), 'main')] : [], ...canUndo(r) ? [btn('Undo', () => swap([r], true))] : []];
   act.forEach(b => b.disabled = replacing);
-  $('offers').replaceChildren(...act, ...t.new && t.state !== 'replaced' ? plays(t.new, 'Play new one', 'Show new one') : []);
+  $('offers').replaceChildren(...act, ...r.hunt?.new && r.hunt.state !== 'replaced' ? plays(r.hunt.new, 'Play new one', 'Show new one') : []);
 }
 
 // ---------------------------------------------- bottom: what you can do
 
 const chosen = () => picked.size ? ordered([...picked]) : rows;
-const ready = () => chosen().filter(r => r.hunt?.offer === 'replace');
+const ready = () => chosen().filter(r => offerOf(r) === 'replace');
+const change = n => picked.size ? `Change ${plural(n, 'track')}` : at.folder ? 'Change these playlists' : here() ? 'Change this playlist' : 'Change all playlists';
 
 function bar() {
   $('news').textContent = offered ? 'Your own tracks stay as they are' : news(); $('news').hidden = !!$('said').textContent;
@@ -746,13 +774,16 @@ function bar() {
     return $('list').classList.toggle('finds', rows.some(v => v.state));
   }
   $('get').hidden = true;
-  const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, n = ready().length, [, size] = weigh(list);
-  $('size').textContent = picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`;
-  $('swap').hidden = !n; $('swap').textContent = `Replace ${n}`; $('swap').disabled = replacing;
-  $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good');
-  $('save').hidden = !list.length || making && n > 0 && !$('better').hidden;       // three buttons at most
-  $('copy').hidden = !!making || n > 0 || !at.id || at.folder || !inside(at).some(converts);      // first the better versions, then a copy
-  $('list').classList.toggle('finds', rows.some(r => r.hunt && progress(r)));
+  const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, [, size] = weigh(list);
+  const n = ready().length, found = list.filter(r => r.hunt?.offer === 'replace').length;
+  $('size').textContent = (picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`)
+    + (n ? ': ' + [found && `${found} found${here() ? ' for all playlists' : ''}`, n > found && `${n - found} to convert${here() && found ? ' here' : ''}`].filter(Boolean).join(', ') : '');
+  $('swap').hidden = !n; $('swap').textContent = change(n); $('swap').disabled = replacing;
+  $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good' && !onlyRefused(r));
+  $('save').hidden = !list.length;
+  $('copy').hidden = !!making || found > 0 || !at.id || at.folder || !inside(at).some(converts)       // first the better versions, then a copy
+    || ['swap', 'better', 'halt'].every(id => !$(id).hidden);                                         // three buttons at most
+  $('list').classList.toggle('finds', rows.some(happens));
 }
 
 function news() {                                // what Soulseek is doing. New tracks only where nothing is said about better versions
@@ -1014,39 +1045,57 @@ async function search() {
   const [tracks, ...good] = asked, problem = await pywebview.api.find(tracks.map(r => r.path), ...good);
   if (problem === 'nothing') return say('These tracks are good already.');
   if (problem === 'login') return login('');
-  for (const r of all) { r.path = current(r); r.file = ''; }      // app.py does the same
   finding = { ...finding, state: 'connecting', text: '', better: true }; old = false;
   await follow();
 }
 
-async function swap(tracks) {                    // replaces them one by one, or takes one back. -> how many, and why it can't go on
+async function swap(tracks, back) {              // replaces them one by one, or takes one back. -> how many, and why it can't go on
   if (replacing) return [0, ''];
-  const list = all;
+  const list = all, lists = here();              // also when another playlist is opened in the meantime
   let n = 0, stop = '';
   replacing = true;
   try {
     for (const r of tracks) {
-      if (all !== list) break;                   // another check was started
-      const { offer: what } = r.hunt || {};
-      if (!what) continue;
-      r.doing = what === 'undo' ? 'Putting back' : 'Replacing';
+      const what = offerOf(r);
+      if (!what && !back) continue;
+      r.doing = back ? 'Putting back' : r.hunt?.offer ? 'Replacing' : 'Converting';
       paint(r); bar(); offer();
-      const fresh = what === 'undo' ? await pywebview.api.undo(r.path) : await pywebview.api.replace(r.path, what === 'anyway');
+      const fresh = back ? await pywebview.api.undo(r.path, lists) : await pywebview.api.replace(r.path, what === 'anyway', below, player, lists);
       r.doing = '';
-      if (typeof fresh === 'string') stop = fresh; else if (fresh) { n++; renew(r, fresh); }
-      await follow();
+      if (all !== list) break;                   // another check was started
+      if (typeof fresh === 'string') stop = fresh; else if (fresh) { if (!fresh.some(f => f.note)) n++; renew(r, fresh); }
+      paint(r); await follow();
       if (stop) { say(stop); break; }
     }
   } finally { replacing = false; bar(); offer(); }
   return [n, stop];
 }
 
-function renew(r, fresh) {                       // the row says what the file is now, and stays where it is
-  r.kept ||= r.now;
-  Object.assign(r, fresh, { image: '' });
-  r.now = judge(r); paint(r); r.box.children[1].title = current(r);
+function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list
+  const was = seen(r), shown = rows.includes(r), others = [];
+  for (const f of fresh) {
+    let x = all.find(x => x.path === f.path);
+    if (!x) all.push(x = {});
+    Object.assign(x, f, { box: null });
+    x.now = judge(x); settle(x);
+    if (f.away) all.splice(all.indexOf(x), 1);
+    if (x === r) continue;
+    others.push(x);
+    if (shown && !rows.includes(x)) x.kept = was;
+    if (r.hunt) x.hunt ??= { ...r.hunt, offer: '' };         // until the app says more, so that it stays in "Better versions"
+  }
+  if (shown) {
+    const stay = new Set(inside(at)), top = $('list').scrollTop;
+    rows = rows.flatMap(x => x === r ? [r, ...others.filter(o => !rows.includes(o))] : [x]).filter(x => stay.has(x));
+    const next = rows.includes(r) ? r : others.find(x => rows.includes(x));
+    if (picked.delete(r) && next) picked.add(next);
+    if (anchor === r) anchor = next;
+    if (cur === r) cur = next;
+    $('rows').replaceChildren(...rows.map(r => r.box ??= item(r))); $('list').scrollTop = top;
+    marks();
+  }
   numbers(); tabs();
-  if (r === cur) info();
+  if ([r, ...others].includes(cur)) info();
 }
 
 // ---------------------------------------------- the login
@@ -1121,8 +1170,8 @@ const actions = {
   replace: async () => {
     const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
     if (stop && !n) return;
-    say(`${plural(n, 'track')} replaced` + (left && !stop ? `, ${left} need${left === 1 ? 's' : ''} a look` : '')
-      + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '') + (stop && `. ${stop}`));
+    say(`${plural(n, 'track')} replaced` + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '')
+      + (left && !stop ? `. ${left} need${left === 1 ? 's' : ''} a look: click ${left === 1 ? 'the row' : 'a row'} to see why` : '') + (stop && `. ${stop}`));
   },
   account: () => login(''),
   library: async () => { await pywebview.api.library(); begin(); },
