@@ -73,7 +73,8 @@ class Checked:
 
     def said(self, path):
         """-> 'good', 'fake', or '' when there is no answer, or only one about an older version of the file"""
-        was, now = self._said().get(os.path.normcase(path)), files.stamp(path)
+        was = self._said().get(os.path.normcase(path))
+        now = was and files.stamp(path)
         return next((what for what in ('good', 'fake') if now and was == [now, what]), '')
 
     def say(self, path, what):
