@@ -76,12 +76,21 @@ def file_name(name):
 
 
 def new_files():
-    """Where found tracks go: in the Downloads folder of Windows, which can be anywhere."""
+    """Where found and converted tracks go: in the Music folder of Windows, which can be anywhere."""
+    return _in_windows('My Music', 'Music')
+
+
+def old_files():
+    """Where they went before. Copies that were made then are still there."""
+    return _in_windows('{374DE290-123F-4565-9164-39C4925E467B}', 'Downloads')
+
+
+def _in_windows(key_name, usual):
     folder = ''
     with contextlib.suppress(OSError), winreg.OpenKey(
             winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as key:
-        folder = os.path.expandvars(winreg.QueryValueEx(key, '{374DE290-123F-4565-9164-39C4925E467B}')[0])
-    return os.path.join(folder if os.path.isdir(folder) else os.path.expanduser(r'~\Downloads'), 'DJ Helper')
+        folder = os.path.expandvars(winreg.QueryValueEx(key, key_name)[0])
+    return os.path.join(folder if os.path.isdir(folder) else os.path.join(os.path.expanduser('~'), usual), 'DJ Helper')
 
 
 def stamp(path):
@@ -351,7 +360,7 @@ class Api:
     # a copy of a playlist for one export. The page calls a copy by the name of its folder
 
     def _copies(self):
-        return copies.Copies(beside('copies.json'), new_files())
+        return copies.Copies(beside('copies.json'), new_files(), old_files())
 
     def _whole(self, playlist):
         """-> the playlist, and what is known about its tracks now, in their order"""
@@ -478,7 +487,7 @@ class Api:
 
     def upgrade(self, paths, place):
         """Finds better versions of these, and puts them into every playlist that has the old one. Outside of the library they only
-        go to the downloads. More of them can join while it works. place: the playlist where the button was, or None
+        go to the new files. More of them can join while it works. place: the playlist where the button was, or None
         -> the same as get_ready()"""
         import gig
         while self._gig and self._gig.upgrades() and self._gig.stopping():

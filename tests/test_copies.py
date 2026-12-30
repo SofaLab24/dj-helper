@@ -671,6 +671,55 @@ class Deleting(Case):
         self.assertEqual(len(self.there()), 3)
 
 
+class Moved(Case):
+    """New copies are in the Music folder. One from before stays in the downloads until it's deleted."""
+
+    def setUp(self):
+        super().setUp()
+        self.a, self.b = self.wav('a.wav'), self.encoded('b.mp3', 'libmp3lame', kbps=320)
+        self.make(self.a, self.b)
+        copy = self.remembered()[0]
+        del copy['music']
+        with open(self.memory, 'w', encoding='utf-8') as f:
+            json.dump(dict(copies=[copy]), f)
+        self.old, self.home = self.home, os.path.join(self.tmp, 'Music', 'DJ Helper')
+        self.copies = copies.Copies(self.memory, self.home, self.old)
+        self.name = 'Friday (MP3 320)'
+
+    def in_old(self):
+        folder = os.path.join(self.old, self.name)
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else None
+
+    def test_it_works_where_it_is(self):
+        both = ['Friday (MP3 320).m3u8', 'a.mp3']
+        self.assertEqual([(c['folder'], c['tracks'], c['state']) for c in self.copies.rows()], [(self.name, 1, '')])
+        self.assertEqual(self.copies.tracks(self.name), [(os.path.join(self.old, self.name, 'a.mp3'), self.a), (self.b, '')])
+        c = self.wav('c.wav')
+        run = self.make(self.a, self.b, c)
+        self.assertEqual((run.state, run.total, self.in_old(), self.there()), ('done', 1, [*both, 'c.mp3'], None), 'rekordbox may know the old path')
+
+    def test_the_next_one_after_deleting_it_is_in_the_music(self):
+        self.assertEqual((self.copies.delete(self.name), self.in_old(), os.path.exists(self.a)), ({}, None, True))
+        self.assertEqual(self.make(self.a, self.b).state, 'done')
+        self.assertEqual((self.in_old(), self.there(), len(self.remembered())), (None, ['Friday (MP3 320).m3u8', 'a.mp3'], 1))
+        self.assertEqual((self.copies.delete(self.name), self.there(), os.path.exists(self.a)), ({}, None, True))
+
+    def test_somebody_removed_the_old_folder(self):
+        shutil.rmtree(os.path.join(self.old, self.name))
+        self.assertEqual(self.make(self.a, self.b).state, 'done')
+        self.assertEqual((self.in_old(), self.there()), (None, ['Friday (MP3 320).m3u8', 'a.mp3']))
+
+    def test_rekordbox_still_has_the_old_one(self):
+        self.copies.delete(self.name)
+        self.make(self.a, self.b)
+        old, new = (os.path.join(home, self.name, 'a.mp3') for home in (self.old, self.home))
+        tracks = {self.a: ['1'], self.b: ['1', '2', '3'], old: ['2'], new: ['3']}
+        playlists = [dict(id=i, name=name, holds=[i], tracks=t) for i, name, t in
+                     (('1', 'Friday', [self.a, self.b]), ('2', self.name, [old, self.b]), ('3', self.name, [new, self.b]))]
+        tracks, playlists = self.copies.without(tracks, playlists)
+        self.assertEqual((tracks, [p['name'] for p in playlists]), ({self.a: ['1'], self.b: ['1']}, ['Friday']))
+
+
 class InTheLibrary(Case):
     """A copy that was imported into rekordbox."""
 
@@ -678,6 +727,7 @@ class InTheLibrary(Case):
         super().setUp()
         self.patch(app, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json'))
         self.patch(app, 'new_files', lambda: self.home)
+        self.patch(app, 'old_files', lambda: self.home)
         self.patch(app.rekordbox, 'KEY', library.QUICK)
         self.library = os.path.join(self.tmp, 'master.db')
         self.patch(app.rekordbox, 'find', lambda: self.library)
