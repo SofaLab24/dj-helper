@@ -20,7 +20,7 @@ After that, the button starts right away.
 
 ### While it looks
 
-It takes one track after the other and skips the ones that are fine already. For each one it searches, downloads the best file that fits and checks it. If that's a fake, it deletes the download and tries the next one, up to five times.
+It takes one track after the other and skips the ones that are fine already. For each one it searches, downloads the best file that fits and checks it. If that's a fake, it deletes the download and tries the next one, up to five times. If a download hasn't started after 10 seconds, it asks the next person too and takes the file from whoever starts first. If nobody starts, it gives up on that track after 3 minutes at most.
 
 You can keep using the app, and the PC doesn't go to sleep. **Stop** ends it, and **Find better versions** goes on later. If you close the app it stops too. Tracks it was still working on may then have to wait until the next day, because it never sends the same search twice in 24 hours.
 

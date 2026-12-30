@@ -155,6 +155,7 @@ class World:
         self.freeze, self.freeze_after, self.frozen = '', 1, threading.Event()
         self.waiting, self.checking = {}, 0
         self.slow, self.breaks_off, self.left_behind = {}, set(), []         # slow: seconds that a download takes
+        self.late, self.refuses = {}, set()         # late: seconds until somebody starts to send
         self.check_takes, self.checks, self.most_checks = 0, 0, 0
 
     # the clock. It only moves on when nobody has anything else to do
@@ -240,15 +241,18 @@ class PretendNetwork:
         return dict(file=file, path=path, begun=self.world.time)
 
     def progress(self, t):
-        name, age = t['file'].user, self.world.time - t['begun']
-        if name in self.world.nobody_sends:
+        name = t['file'].user
+        age = self.world.time - t['begun'] - self.world.late.get(name, 0)
+        if name in self.world.refuses:
+            return 'failed', 0
+        if name in self.world.nobody_sends or age < 0:
             return 'running', 0
         with open(t['path'], 'w') as f:
             f.write(name)
         if name in self.world.stalls:
             return 'running', 50
         if name in self.world.breaks_off:
-            return 'failed', 50
+            return 'running' if age < 2 else 'failed', 50
         takes = self.world.slow.get(name, 3)
         return ('done', 100) if age > takes else ('running', int(age / takes * 99))
 
@@ -293,6 +297,17 @@ class Finding(unittest.TestCase):
     def saved(self):
         with open(self.state, encoding='utf-8') as f:
             return json.load(f)
+
+    def most_at_once(self):
+        now, most = [], []
+        for phase, _, user in self.world.log:
+            if phase == 'download':
+                self.assertNotIn(user, now, 'two from the same person')
+                now.append(user)
+                most = max(most, list(now), key=len)
+            elif phase == 'drop':
+                now.remove(user)
+        return len(most)
 
 
 class Tracks(Finding):
@@ -350,16 +365,6 @@ class Tracks(Finding):
         with open(os.path.join(self.folder, 'Artist - Song.mp3')) as f:
             self.assertEqual(f.read(), 'mine')
 
-    def test_download_that_does_not_start_or_stands_still(self):
-        self.has('silent', 'stalls', 'good')
-        self.world.nobody_sends, self.world.stalls = {'silent'}, {'stalls'}
-        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
-        a, b, c = self.world.when('download')
-        self.assertAlmostEqual(b - a, 120, delta=2)
-        self.assertAlmostEqual(c - b, 120, delta=2)
-        self.assertEqual(self.world.what('drop'), ['silent', 'stalls', 'good'], 'nobody keeps sending')
-        self.assertEqual(self.files(), ['Artist - Song.mp3'])
-
     def test_second_search_only_when_nothing_fits(self):
         self.has('a')
         s = self.run_all('Artist - Song (Original Mix)', 'Artist - Other')
@@ -375,6 +380,211 @@ class Tracks(Finding):
         with mock.patch.object(soulseek.shutil, 'disk_usage', return_value=mock.Mock(free=1000)):
             s = self.run_all('Artist - Song')
         self.assertEqual((s['state'], s['text']), ('problem', 'The disk is almost full.'))
+
+
+class AskingSeveral(Finding):
+    """Many people have a queue, so more and more of them are asked until one starts to send."""
+
+    def asked(self):
+        """Who was asked, and how many seconds after the first one."""
+        times = self.world.when('download')
+        return [(user, t - times[0]) for user, t in zip(self.world.what('download'), times)]
+
+    def texts(self, *lines):
+        """Runs, and -> all the texts that the first row had"""
+        seen, real = [], PretendNetwork.progress
+
+        def progress(net, t):
+            text = self.finder.status()['tracks'][0]['text']
+            if text not in seen:
+                seen.append(text)
+            return real(net, t)
+        with mock.patch.object(PretendNetwork, 'progress', progress):
+            self.run_all(*lines)
+        return seen
+
+    def test_next_one_after_ten_seconds_and_the_first_stays_in_line(self):
+        self.has('silent', 'silent 2', 'good')
+        self.world.nobody_sends = {'silent', 'silent 2'}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.asked(), [('silent', 0), ('silent 2', 10), ('good', 20)])
+        self.assertGreater(min(self.world.when('drop')), self.world.when('download')[2])
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+
+    def test_one_who_starts_in_time_is_the_only_one_asked(self):
+        self.has('a', 'b')
+        self.world.late, self.world.slow = {'a': 9}, {'a': 60}
+        self.run_all('Artist - Song')
+        self.assertEqual(self.world.what('download'), ['a'])
+
+    def test_whoever_starts_first_wins_also_the_first_one_asked(self):
+        self.has('a', 'b', 'c')
+        for late, winner in (({'a': 25, 'b': 99, 'c': 99}, 'a'), ({'a': 99, 'b': 13, 'c': 99}, 'b')):
+            self.world.late = late
+            self.world.log.clear()
+            t = self.run_all('Artist - Song')['tracks'][0]
+            self.assertEqual(self.world.what('download'), ['a', 'b', 'c'])
+            self.assertEqual(self.world.what('drop')[-1], winner)
+            with open(t['new']) as f:
+                self.assertEqual(f.read(), winner)
+            os.remove(t['new'])
+
+    def test_the_others_are_taken_back_at_once(self):
+        self.has('a', 'b', 'c')
+        self.world.late, self.world.slow = {'a': 25, 'b': 99, 'c': 99}, {'a': 60}
+        self.run_all('Artist - Song')
+        drops = dict(zip(self.world.what('drop'), self.world.when('drop')))
+        begun = self.world.when('download')[0]
+        self.assertEqual({u: round(t - begun) for u, t in drops.items() if u != 'a'}, dict(b=26, c=26))
+        self.assertGreaterEqual(drops['a'] - begun, 25 + 60)
+
+    def test_two_start_in_the_same_moment(self):
+        self.has('a', 'b')
+        self.world.late = dict(a=15, b=5)
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('drop'), ['b', 'a'])
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+
+    def test_refusal_asks_the_next_one_right_away(self):
+        self.has('no', 'no 2', 'good')
+        self.world.refuses = {'no', 'no 2'}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.asked(), [('no', 0), ('no 2', .5), ('good', 1)])
+
+    def test_one_who_was_taken_back_is_asked_again_after_a_fake(self):
+        self.has('late', 'fake', 'silent')
+        self.world.late, self.world.nobody_sends = {'late': 15}, {'silent'}
+        self.world.bad = dict(fake=('FAKE', 128))
+        t = self.run_all('Artist - Song')['tracks'][0]
+        self.assertEqual((t['state'], self.files()), ('found', ['Artist - Song.mp3']))
+        self.assertEqual(self.world.what('download'), ['late', 'fake', 'silent', 'late'], 'first those who were not asked yet')
+
+    def test_also_after_one_that_breaks_off(self):
+        self.has('late', 'breaks off')
+        self.world.late, self.world.breaks_off = {'late': 15}, {'breaks off'}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('download'), ['late', 'breaks off', 'late'])
+
+    def test_nobody_sends(self):
+        for people, seconds, text in ((1, 60, '1 did not arrive'), (7, 120, '7 did not arrive'), (30, 160, '11 did not arrive')):
+            users = [f'user {i}' for i in range(people)]
+            self.has(*users, line=f'artist song {people}', name=f'Artist - Song {people}.mp3')
+            self.world.nobody_sends = set(users)
+            self.world.log.clear()
+            t = self.run_all(f'Artist - Song {people}')['tracks'][0]
+            self.assertEqual((t['state'], t['text']), ('not found', text))
+            self.assertEqual(self.world.when('close')[0] - self.world.when('download')[0], seconds)
+            self.assertLessEqual(self.most_at_once(), 10)
+
+    def test_refusals_do_not_make_it_longer(self):
+        users = [f'user {i}' for i in range(40)]
+        self.has(*users)
+        self.world.nobody_sends = set(users)
+        real = PretendNetwork.progress
+        with mock.patch.object(PretendNetwork, 'progress',
+                               lambda net, t: ('failed', 0) if self.world.time - t['begun'] > 50 else real(net, t)):
+            self.run_all('Artist - Song')
+        self.assertLessEqual(self.world.when('close')[0] - self.world.when('download')[0], 160)
+
+    def test_who_does_not_start_uses_up_no_try(self):
+        silent, fakes = [f'silent {i}' for i in range(6)], [f'fake {i}' for i in range(4)]
+        self.has(*silent, *fakes, 'good', 'too many')
+        self.world.nobody_sends, self.world.bad = set(silent), {u: ('FAKE', 128) for u in fakes}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertIn('good', self.world.what('download'))
+        self.assertNotIn('too many', self.world.what('download'))
+
+    def test_stands_still_for_half_a_minute(self):
+        self.has('stalls', 'good')
+        self.world.stalls = {'stalls'}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        (_, _), (user, seconds) = self.asked()
+        self.assertEqual(user, 'good')
+        self.assertAlmostEqual(seconds, 30, delta=1)
+
+    def test_same_person_is_never_asked_twice_at_once(self):
+        names = ('Artist - Song.mp3', 'Artist - Song.wav')
+        self.world.answers = {'artist song': [file(n, u) for u in ('anna', 'ben') for n in names],
+                              'artist song b': [file('Artist - Song b.mp3', u) for u in ('anna', 'ben', 'carl')]}
+        self.world.nobody_sends, self.world.late = {'anna'}, {'ben': 45, 'carl': 5}
+        s = self.run_all('Artist - Song', 'Artist - Song b')
+        self.assertEqual([t['state'] for t in s['tracks']], ['found', 'found'])
+        self.assertEqual(self.world.what('download')[:3], ['anna', 'ben', 'carl'], 'the second track skips who is asked already')
+        self.most_at_once()
+
+    def test_waits_for_somebody_who_is_still_sending_another_track(self):
+        self.world.answers = {'artist song': [file('Artist - Song.mp3', 'anna')],
+                              'artist song b': [file('Artist - Song b.mp3', u) for u in ('anna', 'ben')]}
+        self.world.slow, self.world.nobody_sends = {'anna': 300}, {'ben'}
+        s = self.run_all('Artist - Song', 'Artist - Song b')
+        self.assertEqual([t['state'] for t in s['tracks']], ['found', 'found'])
+        self.assertEqual(self.world.what('download'), ['anna', 'ben', 'anna'])
+        self.most_at_once()
+
+    def test_texts(self):
+        self.has('a', 'b', 'c')
+        self.world.nobody_sends = {'a', 'b'}
+        texts = self.texts('Artist - Song')
+        self.assertEqual(texts[:3], ['Waiting for the download to start', 'Asked 2 people, waiting for the first to start',
+                                     'Asked 3 people, waiting for the first to start'])
+        self.assertRegex(texts[3], r'^Downloading \d+%$')
+
+    def test_lost_connection_while_several_wait(self):
+        self.has('a', 'b', 'c')
+        self.world.late, self.world.lose = dict(a=99, b=99, c=13), [12 + 25]
+        s = self.run_all('Artist - Song')
+        self.assertEqual((s['state'], s['tracks'][0]['state'], self.files()), ('done', 'found', ['Artist - Song.mp3']))
+        self.assertEqual(self.world.what('download'), ['a', 'b', 'c'] * 2)
+        self.assertEqual((self.world.left_behind, len(self.world.what('login'))), ([[], []], 2))
+
+    def stop_when(self, phase, count):
+        self.world.freeze, self.world.freeze_after = phase, count
+        self.begin('Artist - Song')
+        self.assertTrue(self.world.frozen.wait(10))
+        self.finder.stop()
+        self.assertEqual((self.finder.status()['state'], self.world.left_behind), ('stopped', [[]]))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))
+        self.assertEqual((self.files(), self.finder._busy, self.finder._needed), ([], set(), {}))
+
+    def test_stop_while_several_wait(self):
+        self.has('a', 'b', 'c')
+        self.world.nobody_sends = {'a', 'b', 'c'}
+        self.stop_when('download', 3)
+
+    def stop_while_taking_back(self, count):
+        async def drop(net, t):
+            self.world.at('drop', t['file'].user)
+            await asyncio.sleep(.1)
+            net.busy.remove(t['path'])
+        with mock.patch.object(PretendNetwork, 'drop', drop):
+            self.stop_when('drop', count)
+
+    def test_stop_while_the_others_are_taken_back(self):
+        self.has('a', 'b', 'c')
+        self.world.nobody_sends = {'a', 'b'}
+        self.stop_while_taking_back(2)
+
+    def test_stop_in_the_moment_a_download_is_done(self):
+        self.has('a')
+        self.stop_while_taking_back(1)
+
+
+class TakingBack(unittest.TestCase):
+    def test_waits_for_a_file_that_is_just_being_made(self):
+        """Otherwise it would appear after we deleted it."""
+        with tempfile.TemporaryDirectory() as folder:
+            path, there = os.path.join(folder, 'x'), []
+            t = mock.Mock(local_path=path)
+            t.state.VALUE.name = 'DOWNLOADING'
+            net = soulseek.Network()
+            net._client = mock.Mock()
+            net._client.transfers.remove = mock.AsyncMock(side_effect=lambda t: there.append(os.path.exists(path)))
+
+            async def both():
+                asyncio.get_running_loop().call_later(.1, lambda: open(path, 'w').close())
+                await net.drop(t)
+            asyncio.run(both())
+        self.assertEqual(there, [True])
 
 
 class Pace(Finding):
@@ -523,17 +733,6 @@ class SideBySide(Finding):
         for i, song in enumerate(self.SONGS):       # everybody has one of them
             self.has(f'user {i}', line=soulseek._spaced(song).lower(), name=f'{song}.mp3')
 
-    def most_at_once(self):
-        now, most = [], []
-        for phase, _, user in self.world.log:
-            if phase == 'download':
-                self.assertNotIn(user, now, 'two from the same person')
-                now.append(user)
-                most = max(most, list(now), key=len)
-            elif phase == 'drop':
-                now.remove(user)
-        return len(most)
-
     def test_searches_go_on_while_downloads_stand_still(self):
         self.world.nobody_sends = {f'user {i}' for i in range(8)}
         self.run_all(*self.SONGS)
@@ -549,7 +748,8 @@ class SideBySide(Finding):
             s = self.finder.status()
             seen.append((s['downloading'], [t['text'] for t in s['tracks']].count('Waiting for a free download place')))
             return real(net, t)
-        with mock.patch.object(PretendNetwork, 'progress', progress), mock.patch.object(soulseek, 'SEARCH_GAP', 13):
+        with mock.patch.object(PretendNetwork, 'progress', progress), \
+                mock.patch.multiple(soulseek, SEARCH_GAP=13, GIVE_UP=150):
             s = self.run_all(*self.SONGS)
         self.assertEqual(self.most_at_once(), 5)
         self.assertEqual(max(seen), (5, 3))
@@ -614,10 +814,23 @@ class SideBySide(Finding):
     def test_disk_has_to_fit_what_is_still_coming(self):
         for i, song in enumerate(self.SONGS):
             self.has(f'user {i}', line=soulseek._spaced(song).lower(), name=f'{song}.mp3', size=10 ** 9)
-        self.world.nobody_sends = {f'user {i}' for i in range(8)}
+        self.world.slow = {f'user {i}': 500 for i in range(8)}
         with mock.patch.object(soulseek.shutil, 'disk_usage', return_value=mock.Mock(free=2.6e9)):
             s = self.run_all(*self.SONGS)
         self.assertEqual((s['text'], len(self.world.what('download'))), ('The disk is almost full.', 2))
+
+    def two_large_ones(self, slow):
+        for i, song in enumerate(self.SONGS[:2]):
+            self.has(f'user {i}', line=soulseek._spaced(song).lower(), name=f'{song}.mp3', size=10 ** 9)
+        self.world.late, self.world.slow = {'user 0': 40}, slow
+        with mock.patch.object(soulseek.shutil, 'disk_usage', return_value=mock.Mock(free=1.6e9)):
+            return self.run_all(*self.SONGS[:2])['text']
+
+    def test_waiting_in_line_needs_no_room_on_the_disk(self):
+        self.assertEqual(self.two_large_ones({}), '')
+
+    def test_disk_is_checked_again_when_it_starts(self):
+        self.assertEqual(self.two_large_ones({'user 1': 99}), 'The disk is almost full.')
 
 
 class StayingAwake(Finding):
