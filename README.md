@@ -2,12 +2,12 @@
 
 A small Windows app for DJs who use rekordbox. It helps with two things:
 
-- **Getting ready for a gig.** It finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and tracks that won't play on your CDJ or XDJ. It can look for better versions on Soulseek and put them into the same playlists, in the place of the bad ones. A good track that your player doesn't take gets converted. For older players or a small USB stick, it [makes a copy of a playlist](docs/copies.md) that you delete after the export.
-- **Finding new tracks.** You search Soulseek in the app and choose a version. It downloads the file and checks that it's as good as it says.
+- **Get a playlist ready for a gig.** It finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and looks for better ones on Soulseek. It also converts what your CDJ or XDJ doesn't play. One button does this for a whole playlist, in the playlist itself or in [a copy for that gig](docs/copies.md).
+- **Find new tracks.** You search Soulseek in the app and choose a version. It downloads the file and checks that it's as good as it says.
 
-It never changes or deletes your own music files. It only changes your rekordbox library when you press **Replace**, **Undo** or a button like **Change this playlist**, and makes a copy of it first.
+It never changes or deletes your own music files. It only changes your rekordbox library when you press **Upgrade**, **Use it** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
 
-![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](docs/pictures/window.png)
+![The window: the playlists on the left, and the tracks of one playlist with their marks, quality, format and bit rate](docs/pictures/window.png)
 
 ## Use it
 
@@ -16,7 +16,7 @@ It never changes or deletes your own music files. It only changes your rekordbox
 
 You need Windows 11, and rekordbox 6 or 7 for the playlists.
 
-**[Read the guide](docs/README.md)** to learn what the results mean, which files your player plays, and how to replace the bad ones.
+**[Read the guide](docs/README.md)** to learn what the marks mean, which files your player plays, and how to get your first playlist ready.
 
 ## Work on it
 

@@ -50,8 +50,8 @@ A feature can be fine by itself and still make the app worse. "Won't play" and "
 versions" were both planned with care, but nobody looked at them together. So the app
 searched Soulseek for a better version of a WAV that was only too good for the player.
 
-- **Go through what the app can do already:** the check, the sentence at the top, Soulseek,
-  **Replace** and **Undo**, copies, new tracks, lists and sizes. What does each of them do with
+- **Go through what the app can do already:** the check, **Get gig-ready**, Soulseek,
+  **Upgrade** and **Undo**, copies, new tracks, lists and sizes. What does each of them do with
   the tracks and files of the new feature, and is that what the user wants?
 - **Read the open tickets and pull requests** (`gh issue list`, `gh pr list`). If one of them wants
   the same button, place or file, plan both together and say which comes first.
@@ -60,7 +60,7 @@ searched Soulseek for a better version of a WAV that was only too good for the p
 - **Do the same thing the same way:** the same word, place and **Undo** as its closest relative.
 - **Which of the two jobs does it serve?** They are at the top of `CLAUDE.md`. If it's neither,
   don't build it.
-- **Sketch the whole window at its fullest moment,** with a search running, tracks ticked and
+- **Sketch the whole window at its fullest moment,** with a search running, a track open and
   the new feature in it. If the window changes a lot, give pictures of the sketch to the
   `fresh-eyes` agent before you show it to the owner. It says what somebody thinks who has never
   seen it, and that costs less now than after building.
@@ -115,9 +115,9 @@ skill, including what was decided against and why.
   Leave out the code itself, or you write everything twice. The agent knows the general rules.
 - Keep a run to about 20 steps and three files, and split what is larger. The guide and its
   pictures are a run of their own, because they need hardly any code.
-- Start it with `effort: low` when the brief leaves nothing open. Leave it at medium for the rekordbox
-  library, for deleting files and for Soulseek. It stays on Opus: one round that goes wrong costs
-  more than a smaller model saves.
+- Leave the effort at medium, and the model on Opus. In tests of Opus 5.6, low effort was only 3%
+  ([Zapier](https://zapier.com/benchmarks/claude-opus5_6-report)) to 11% cheaper per task, and one
+  round that goes wrong costs more than that. Reading little and few steps save far more.
 - Check the result yourself before ticking boxes: run the tests, look at the real window,
   read the changes. Then compare the steps that are really needed with the ones in the
   ticket. If there are more, it isn't finished.

@@ -55,6 +55,10 @@ class Verdicts(unittest.TestCase):
         write(p, codec, audio, kbps)
         return q.analyze(p)
 
+    def test_the_bit_rate_of_the_file(self):
+        self.assertEqual(self.check('mp3', 'libmp3lame', 192)['kbps'], 192)
+        self.assertEqual(self.check('wav', 'pcm_s16le')['kbps'], 1411)
+
     def test_genuine(self):
         self.assertEqual(self.verdict('flac', 'flac'), q.OK)
         for kbps in (128, 192, 320):
@@ -235,6 +239,27 @@ class StopsInTheMiddle(unittest.TestCase):
             q.main()
             out.flush()
         self.assertRegex(out.buffer.getvalue().decode(), r'test\.flac  \(stops after 1[23] of 25 seconds\)')
+
+
+class Marks(unittest.TestCase):
+    """What the list shows for a result."""
+
+    def test_marks_and_bars(self):
+        for what, verdict, claims, level, stops, state, bars, enough in (
+                ('real WAV', q.OK, 'WAV lossless', 320, 0, 'good', '3', True),
+                ('real 320', q.OK, 'MP3 320', 320, 0, 'good', '2', True),
+                ('honest 192', q.OK, 'MP3 192', 192, 0, 'low', '1', False),
+                ('fake WAV worth 320', q.FAKE, 'WAV lossless', 320, 0, 'fake', '2', True),
+                ('fake FLAC worth 192', q.FAKE, 'FLAC lossless', 192, 0, 'fake', '1', False),
+                ('fake that nobody knows', q.FAKE, 'MP3 320', 0, 0, 'fake', '1', False),
+                ('not sure, worth 320', q.CHECK, 'WAV lossless', 320, 0, 'unsure', 'q2', True),
+                ('not sure, worth 192', q.CHECK, 'MP3 320', 192, 0, 'unsure', 'q1', False),
+                ('nobody knows', q.CHECK, 'MP3 320', 0, 0, 'unsure', 'q1', False),
+                ('cut off WAV', q.OK, 'WAV lossless', 320, 99, 'fake', '1', False),
+                ('gone', q.MISSING, '', 0, 0, 'broken', '', False),
+                ('unreadable', q.ERROR, '', 0, 0, 'broken', '', False)):
+            r = dict(q.result('x', verdict), claims=claims, level=level, stops=stops)
+            self.assertEqual((q.state(r), q.bars(r), q.good_enough(r)), (state, bars, enough), what)
 
 
 class Level(unittest.TestCase):

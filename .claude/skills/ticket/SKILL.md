@@ -85,7 +85,7 @@ gh issue create --title "..." --label "todo" --label "feature" --body-file body.
    an indented line in italics with the result or what was decided:
    ```markdown
    - [x] A track can be fake and unplayable at the same time
-     *It shows up in both tabs.*
+     *It keeps the red cross, and its format is red too.*
    ```
 3. **Plans change:** go through "Fit it into the app" in `plan-feature` again before you build
    on. Then edit the ticket so that it is true again. If the change also

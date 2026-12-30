@@ -16,17 +16,18 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 ## Where things are
 
 - `src/` - the app:
-  - `app.py`, `ui.html` - the window
+  - `app.py` - starts the window, and does what its buttons ask for
+  - `ui.html` - the window itself. [How the window is designed](design.md) says where new things go
   - `realquality.py` - the analysis and command line
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
-  - `soulseek.py` - looks for better versions and new tracks on Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
-  - `copies.py` - converts single tracks, or a playlist for one export, with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes such a copy again. `_remove` in there is the only code that deletes finished music files
-  - `gig.py` - decides what each track of a playlist needs before a gig, and has the others do it. Nothing in the window uses it yet ([#45](https://github.com/SofaLab24/dj-helper/issues/45))
+  - `soulseek.py` - searches, downloads and checks files on Soulseek, for upgrades and new tracks, with [aioslsk](https://github.com/JurgenR/aioslsk)
+  - `copies.py` - converts tracks and makes the copy of a playlist, with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes such a copy again. `_remove` in there is the only code that deletes finished music files
+  - `gig.py` - decides what each track of a playlist needs before a gig, and has the others do it. An upgrade of single tracks runs through it too
   - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
 - `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
-- `docs/` - this guide. [How the window is designed](design.md) says where new things go and how they look
+- `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
 - `CLAUDE.md` and `.claude/` - instructions for Claude

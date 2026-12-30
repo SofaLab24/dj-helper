@@ -454,6 +454,11 @@ class Clock:
 
 # ---------------------------------------------------------------- the work
 
+def _no_use(refuse, r):
+    """For a track that already sounds like a 320."""
+    return q.bars(r) != '3' or refuse and refuse(r)
+
+
 class Finder:
     """Three kinds of work share one connection: better versions of tracks, searches by hand, and downloads of what those
     found. All of it can be added while it runs."""
@@ -474,8 +479,8 @@ class Finder:
         self._show('idle')
 
     def start(self, wanted, limit, folder, types=TYPES, share='', refuse=None, mp3_first=False):
-        """Looks for better versions. wanted: dicts with path, search and seconds. folder: where good files go. share: a
-        folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
+        """Looks for better versions. wanted: dicts with path, search and seconds, and lossless when nothing else helps.
+        folder: where good files go. share: a folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
         mp3_first: for a playlist that has to be small"""
         with self._adding(folder, share):
             if self._looking_for_better():
@@ -484,8 +489,9 @@ class Finder:
             self._seconds = {w['path']: w.get('seconds') or 0 for w in wanted}
             self._limit, self._types, self._mp3_first = limit, types, mp3_first
             self._searched, self._finished, self._hunting = set(), set(), True      # paths
+            self._lossless = {w['path'] for w in wanted if w.get('lossless')}
             for path in self._tracks:
-                self._begin(path, limit, refuse)
+                self._begin(path, limit, partial(_no_use, refuse) if path in self._lossless else refuse)
 
     def look(self, text, folder, share=''):
         """A search by hand. Again for the same text only shows what it found."""
@@ -575,7 +581,7 @@ class Finder:
         for row, files in s['found']:
             good = self._best_first(row, files)
             if good or row['state']:
-                rows.append(dict(row, kind=kind((good or files)[0]), people=len({f.user for f in good or files})))
+                rows.append(dict(row, kind=kind((good or files)[0]), kbps=(good or files)[0].kbps, people=len({f.user for f in good or files})))
             else:
                 worse += 1
                 rest += files
@@ -847,6 +853,7 @@ class Finder:
                 return self._finish(track, **old)
             old = {}
         whole, seconds = track['search'], self._seconds[track['path']]
+        types = [t for t in self._types if t in LOSSLESS or track['path'] not in self._lossless]
         texts = set()
         for line in (whole, shorter(whole)):
             text = _spaced(line).lower()
@@ -857,7 +864,7 @@ class Finder:
             if again:                               # nobody knows what it found, so don't guess
                 clock = time.strftime('%H:%M', time.localtime(again))
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
-            good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
+            good = [f for f in files if fits(f, line, whole, seconds, self._limit, types)]
             if good:
                 return sorted(good, key=lambda f: order(f, seconds, self._mp3_first))
         self._result(track, 'not found', 'Nobody has a file that fits')

@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 import rekordbox
 from tests import library
@@ -26,6 +27,17 @@ class Library(unittest.TestCase):
     def read(self):
         self.db.commit()
         return rekordbox.read(self.path)
+
+    def test_the_newest_program(self):
+        old, new = (os.path.join(self.tmp.name, v, 'rekordbox.exe') for v in ('6.8.6', '7.2.19'))
+        for exe in (old, new):
+            os.makedirs(os.path.dirname(exe))
+            open(exe, 'w').close()
+        found = {new: '7.2.19.0342', old: '6.8.6.0307', os.path.join(self.tmp.name, 'gone', 'rekordbox.exe'): '8.0', self.path: '9.0'}
+        with mock.patch.object(rekordbox, '_installed', lambda: found):
+            self.assertEqual(rekordbox.program(), new)
+        with mock.patch.object(rekordbox, '_installed', dict):
+            self.assertEqual(rekordbox.program(), '')
 
     def test_playlists_keep_order_and_folders(self):
         self.playlist('2', 'Last', seq=2)

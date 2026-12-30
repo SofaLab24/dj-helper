@@ -1,23 +1,23 @@
 # DJ Helper guide
 
-DJ Helper is for the evening before a gig, and for when you look for new music.
+DJ Helper does two things with your rekordbox playlists.
 
-**Before a gig** it finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them into the same playlists, in the place of the bad ones. It converts good tracks that your player doesn't take. It can also make a smaller copy of a playlist for one export.
+**Get gig-ready** gets a playlist ready for a gig. It looks for better versions of the bad tracks and converts what your player doesn't take. It can also make the playlist small enough for your USB stick.
 
-**For new music** you search Soulseek in the app, choose a version, and get a file that passed the check.
+**Find new tracks** searches Soulseek for music you don't have yet, and checks each file it downloads.
 
-It never changes or deletes your own music files. It only changes your rekordbox library when you press **Replace**, **Undo** or a button like **Change this playlist**, and makes a copy of it first.
+It never changes or deletes your own music files. It only changes your rekordbox library when you press **Upgrade**, **Use it** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
 
-- [First check](first-check.md): get the app and check your library or a folder
-- [Fakes and quality](quality.md): choose what is good enough, what the results mean, and when not to trust them
-- [Won't play](wont-play.md): which files each CDJ and XDJ plays, and how to convert the others
-- [Copying a playlist for one export](copies.md): smaller, or for an older player, and how to throw it away afterwards
-- [Replacing bad tracks](replacing-tracks.md): let it find better versions and put them in all the same playlists, or make a list to search for
-- [Finding new tracks](new-tracks.md): look for a track on Soulseek, choose a version and get a file that passed the check
+![The window: the playlists on the left, and the tracks of one playlist with their marks, quality, format and bit rate](pictures/window.png)
+
+*The tracks in these pictures are made up.*
+
+- [First check](first-check.md): from opening the app to your first gig-ready playlist
+- [Get a playlist ready for a gig](copies.md): the choices, the steps in rekordbox, and how to delete a copy afterwards
+- [Upgrade bad tracks](replacing-tracks.md): get better versions into your playlists without preparing a gig
+- [Find new tracks](new-tracks.md): search Soulseek and download a version
+- [Fakes and quality](quality.md): what the marks and bars mean, and when not to trust them
+- [What the players play](wont-play.md): the files each CDJ and XDJ takes
 - [When something doesn't work](problems.md)
 
 Working on the app itself? See [For developers](development.md).
-
-![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](pictures/window.png)
-
-*The tracks in these pictures are made up.*

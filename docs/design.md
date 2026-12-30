@@ -2,105 +2,108 @@
 
 [Back to the guide](README.md) | [For developers](development.md)
 
-Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again.
-
-This is the window as it is now. [#44](https://github.com/SofaLab24/dj-helper/issues/44) plans a new one, made around the two things that DJ Helper is for, with icons and pictures in the place of sentences. This page changes together with it.
+Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again. `tests/test_window.py` reads the limits and the words from this page, and fails when the window breaks them.
 
 ## Every part has one job
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** the whole library, a playlist, a folder, the tracks it found better versions for, **New tracks**, which are your own searches on Soulseek, or **Copies** of playlists for an export. What you set up once is at the bottom |
-| Top | **What is good enough:** the quality and the player, in one sentence. Then how many tracks there are, how much space they take, and how many need fixing |
-| Middle | **The tracks:** one problem each, and what is happening to it |
-| Right | **One track:** everything about the one you clicked |
-| Bottom | **What you can do** with the ticked tracks, or with the whole list when nothing is ticked. **Download** needs ticks, because nobody wants all versions |
+| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
+| Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
+| Above the list | **Which tracks you see:** one chip for each mark that there is, and the search |
+| List | **The tracks.** At the end of a row is what you can do with that track, or what is happening to it |
+| Right | **One track:** everything about the one you clicked. It lies over the list |
+| Bar at the top | **What you have to do,** like closing rekordbox, or why it waits. Most of the time it isn't there |
+
+The window of **Get gig-ready** is the only one over the page, apart from the login. The playlists stay visible next to it, because that's where the copy shows up.
 
 ## Where a new feature goes
 
-- **Something that can be wrong with a track** is a new text in **Problem**. It makes the track **To fix** or **Not sure**.
-- **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most. **Change this playlist** does everything that is ready: better versions that were found, and tracks to convert. It's called **Change these playlists** in a folder, **Change all playlists** in **Whole library**, and **Change 2 tracks** when some are ticked. **Make a copy** is only there for a playlist and always takes all of it. It isn't there while better versions are ready, because those come first, or when there are three other buttons.
-- **A choice that a button needs** takes the place of the buttons, in the same bar, with **Back** and Esc as the way out. Each choice says what comes out, and one that changes nothing isn't there.
-- **What happens to a track** is a short text in the column **What happens**: how far the search is, or **Convert to AIFF**. The column is only there when there is something in it.
-- **Something that has nothing to do with fixing tracks**, like **Save list**, is a link in the line with the tabs.
-- **Something to know about one track** is a new part on the right.
-- **Another place to look for tracks**, like a USB stick, is a new line on the left.
-- **A track that isn't there yet** starts in **Search tracks**. The line with **Look on Soulseek** is under the list, and stays at the bottom when the list is long. The versions are in **New tracks**.
-- **Something that takes long** shows its progress in the row of each track and in a few words at the bottom. The rest keeps working, and there is a **Stop**. When two things run at once, it stops the one that the bar talks about.
-- **A choice** belongs in the sentence at the top if it changes what is good enough. If it's made only once, it goes to the bottom left.
+- **Something that is wrong with a track** gets one of the five marks, and a sentence on the right. A new mark is the last way out.
+- **Something you can do with a track** is the button at the end of its row, and on the right. For many tracks it's the same button in the line with the headings.
+- **Something for a gig** is a choice in the window of **Get gig-ready**, as a picture with a word. It has to fit into the three tiles.
+- **Something to know about a track** goes to the right side. A new column needs a very good reason.
+- **Another place with tracks**, like a USB stick, is a line on the left.
+- **Something that takes long** shows its progress in the row and on the left, and can be stopped.
+- **Something you set once** goes into **Settings**.
 
-If a feature fits nowhere here, think about the feature again before you add a place. There are no new tabs, no screens on top of the list, no settings page and no window that asks "Are you sure?". Offer **Undo** instead.
+If a feature fits nowhere here, think about the feature again before you add a place. There are no tabs, no settings page and no window that asks "Are you sure?".
 
-## To fix, Not sure, Good
+## Limits
 
-Every track is in exactly one of them. The sentence at the top decides.
+| What | At most |
+|---|---|
+| Large buttons in the header | 2 |
+| Chips above the list | 7 |
+| Buttons at the end of a row | 1 |
+| Buttons at the end of a row with a question | 2 |
+| Sizes of letters | 40, 28, 20, 16, 14 |
 
-- **To fix:** worse than you want, stops in the middle, won't play on the player, gone, or can't be read.
-- **Not sure:** it may be worse than you want, or it might not play.
-- **Good:** everything else. A WAV that is really worth 320k is good when you asked for 320k. The right side still says that it isn't lossless.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. A heading has one line of text under it. Only a search for new tracks can have a second one, when you have the track already. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
 
-A track with several problems shows the worst one in its row: gone, can't be read, stops in the middle, won't play, quality, might not play. The right side shows all of them.
+## Marks, bars and colours
 
-## New tracks
+Green is good or starts something, orange needs your ears, red is bad, and everything normal is white (black in light mode). Each one also has its own shape, for people who can't tell red from green.
 
-- Each search is a part of the list, with what was typed as its heading. The newest one is at the top. A grey line under the heading says what is going on, why there is nothing, or that you already have the track.
-- A row is one version: name, length, best file and how many people have it, then how far the download is.
-- When another search starts, the older ones only keep what was downloaded. Until then no row goes away.
-- There are no tabs, no pink and no **Replace** in here, because nothing is to fix.
-
-## Copies
-
-- The line on the left is only there while there is a copy, with the space that all of them take.
-- A row is one copy, with its own **Show in folder** and **Delete**. They are in the row because there are few copies, and picking one first would be a click more.
-- Above the rows it says what to do next: how to import a copy that is ready, and what to clean up in rekordbox after deleting. It stays there until you go somewhere else.
-- **Delete** has no **Undo**, because the copy can be made again.
-
-## The look
-
-It's a photocopied rave flyer: black on white, with one fluorescent ink.
-
-- **The ink is a highlighter.** It only marks what is **To fix**: the problem in a row, the counts, the place in the picture where the sound stops (black on white if the track isn't to fix). Never use it for buttons, links, the mouse or decoration. The text on it is always black.
-- **Everything else is black, white and grey.** **Not sure** has a dotted line under it. Good tracks have nothing.
-- **Black blocks** show where you are: the chosen playlist, the chosen tab, the bar at the bottom.
-- **Dots,** like in a coarse print, stand for sound that is missing.
-- No round corners, shadows, gradients, icons, emoji or cards. Lines separate things. A thick black line is between two parts of the window, a thin grey one between two rows.
-- **Light and dark** follow Windows. Dark is the negative: white on black with the same ink.
+| Mark | Shape | Bars | Shape |
+|---|---|---|---|
+| Good | check in a green ring | Lossless | three, green |
+| Real, but below 320 | check in a grey ring | 320 | two, white |
+| Not sure | **?** in an orange square | Below 320 | one, red |
+| Fake | x in a red disc | Not sure | hollow, orange |
+| Broken | **!** in a red frame | Not checked yet | grey, with an empty ring as the mark |
 
 | Name in `ui.html` | Light | Dark | For |
 |---|---|---|---|
-| `--paper` | `#f6f6f6` | `#121212` | behind everything |
-| `--toner` | `#111` | `#f3f3f3` | text, thick lines, black blocks |
-| `--grey` | `#646464` | `#a0a0a0` | text that matters less |
-| `--line` | `#c9c9c9` | `#3b3b3b` | thin lines |
-| `--hover` | `#e9e9e9` | `#222` | under the mouse, and the row you clicked |
-| `--ink` | `#ff4fa0` | `#ff4fa0` | to fix, and nothing else |
+| `--bg` | `#f4f4f1` | `#151618` | behind the list |
+| `--side` | `#e9e9e5` | `#1b1c1f` | the left |
+| `--panel` | `#fff` | `#222428` | buttons, the right side, what is chosen |
+| `--hover` | `#eaeae6` | `#25272b` | under the mouse |
+| `--text` | `#17181a` | `#f3f3ef` | text |
+| `--grey` | `#5f6268` | `#a0a3a9` | text that matters less |
+| `--off` | `#cbcbc6` | `#44474d` | bars that are off, thin rings |
+| `--good` | `#12915a` | `#3ddc84` | good |
+| `--bad` | `#d83a2c` | `#ff5c4d` | fake, broken, below 320 |
+| `--ear` | `#b96d00` | `#ffae35` | not sure |
+| `--go`, `--warn` | `#3ddc84`, `#ffae35` | the same | the button that starts something, and what waits for you. The text on them is `--ink`, `#111` |
 
-## Letters
+Everything is set in Bahnschrift, which is part of Windows. Its narrow bold capitals are for headings and large buttons. Names of tracks are never in capitals. Light and dark follow Windows, and things only move when they show progress.
 
-Everything is set in Bahnschrift, which is part of Windows. It has a narrow cut, so there is no second font.
+## Words on buttons
 
-- **Narrow, bold capitals** (`font-stretch: 75%`) for names of playlists, tabs, buttons and headings.
-- **Normal letters** for tracks and sentences. Names of tracks and files are never in capitals, because the owner has to recognize them.
-- Sizes: 46 for the playlist, 23 for a heading, 16 for tracks and buttons, 15 for text, 13 for the second line. No others.
-- The number of tracks and their size are at 13 next to the name of the playlist. A long name gets cut off, they don't.
-- Long names end in `...` and show all of it under the mouse. In **New tracks** they have two lines, because the end says which version it is.
+A button says what happens, in words that a DJ knows. The same thing has the same word everywhere. A new word goes into this list first.
 
-## Words
-
-- Plain words that a DJ knows. "Sounds like 160k", and not "cutoff at 16.8 kHz". The numbers are on the right side.
-- A button says what happens: **Change this playlist**, **Find better versions**. A text says what is going on, and what to do if something went wrong.
-- Names of files and tracks come from strangers. They go in as text, never as HTML.
+| Words | What they mean |
+|---|---|
+| **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
+| **Get gig-ready**, **Start** | open the choices for a gig, and begin |
+| **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again or you undo something |
+| **MP3 320**, **320+**, **New copy**, **Change it** | the choices for a gig: small or as good as possible, a second playlist or this one |
+| **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
+| **Delete this copy** | delete what was converted for it |
+| **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
+| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this |
+| **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
+| **Download**, **Download it**, **Download all** | get the file, without a playlist |
+| **Undo**, **Undo all**, **Undo, put the old one back** | the old track goes back into its playlists |
+| **Use it**, **Keep old** | take the new one, or stay with yours |
+| **Good**, **Fake** | your answer for a gig when the app isn't sure |
+| **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
+| **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
+| **Stop**, **Stopping**, **Close** | end the work and keep what is finished. **Close** only puts something away |
+| **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
+| **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
+| **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |
 
 ## How it behaves
 
-- Clicking a track shows it on the right. The list never jumps or opens up.
-- Ticking picks tracks for the buttons: one by one, a range with Shift, or all of them. Going to another list or tab takes the ticks away, and so does another quality or player. Searching keeps them, so you can search for one track, tick it, and search for the next.
-- Each file is a row of its own, with the playlists it's in. After replacing, the new track takes the row of the old one until you go somewhere else or change the sentence at the top, so that **Undo** is still there. The counts change right away.
-- The app answers in small letters at the bottom, like "3 tracks replaced". Nothing pops up over the list.
-- Up and Down go through the list, Space ticks, Enter shows the track on the right in a small window, Ctrl+A ticks all, Ctrl+F searches, Esc closes what is open.
-- The day a track was added makes room for **What happens** when the list is narrow.
-- Below 1100 pixels the right side lies over the list and can be closed. The smallest window is 860 by 560, and everything has to work there.
-- Things only move when they show progress.
+- Closing something never stops the work. Only **Stop** does, and closing the app.
+- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again.
+- The list never jumps. A new track takes the row of the old one until you go to another list.
+- Up and Down go through a list, Enter opens or downloads, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
+- What the app has to say shows up at the bottom for a few seconds.
+- Names come from strangers. They go in as text, never as HTML.
+- The smallest window is 860 by 560, and everything has to work there.
 
 ## Before a change is finished
 

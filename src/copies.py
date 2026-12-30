@@ -28,7 +28,6 @@ import players
 import realquality as q
 
 SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
-NOWHERE = 'OGG', 'Opus', 'WMA', 'This file type'    # what no player plays, as players.py calls it
 SPARE = 20 * 2 ** 20        # bytes that stay free on the disk
 WRONG = 'TLEN', 'MLLT', 'TSIZ', 'TFLT', 'TSSE', 'ASPI', 'SEEK', 'AENC'      # tags about the old file, not about the track
 TAGS = dict(title=id3.TIT2, artist=id3.TPE1, album=id3.TALB, album_artist=id3.TPE2, genre=id3.TCON, track=id3.TRCK, disc=id3.TPOS,
@@ -159,23 +158,6 @@ def convert(source, target, small):
         return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken'
 
 
-def one(source, home, apart):
-    """A single track as AIFF, directly in home. apart: runs convert() in a process of its own.
-    -> the new file, and what went wrong like in convert()"""
-    os.makedirs(home, exist_ok=True)
-    stem = _clean(os.path.splitext(os.path.basename(source))[0], max(20, 220 - len(home))) or 'Track'
-    new = os.path.join(home, _free(stem, '.aiff', lambda n: any(os.path.lexists(os.path.join(home, n + end)) for end in ('', '.part'))))
-    try:
-        why = apart(convert, source, new, False)
-    except BrokenProcessPool:                       # a damaged file crashed it, so nobody cleaned up
-        why = 'broken'
-        with contextlib.suppress(OSError):
-            os.remove(new + '.part')
-    if not why:
-        _patiently(os.rename, new + '.part', new)
-    return new, why
-
-
 def _several(jobs, stop, heard):
     """jobs: {name: what convert() wants}. heard(name, what it says) comes as soon as one is finished. Those that were still in the
     middle after stop, or when the disk is full, aren't heard of."""
@@ -203,7 +185,7 @@ def _several(jobs, stop, heard):
 
 
 def many(sources, home, stop, heard):
-    """Like one(), side by side. sources: {path: whether it becomes an MP3 320, otherwise an AIFF}.
+    """Single tracks, side by side, directly in home. sources: {path: whether it becomes an MP3 320, otherwise an AIFF}.
     heard(path, the new file, what went wrong) comes as soon as one is ready"""
     os.makedirs(home, exist_ok=True)
     taken, jobs = {n.lower() for n in os.listdir(home)}, {}
@@ -244,30 +226,10 @@ def check_space(need, folder):
 
 # ---------------------------------------------------------------- what is planned
 
-def wanted(r, kind, refuse):
-    """Whether this kind of copy converts this track. refuse(r): the player won't play it, or might not"""
-    if r['verdict'] in (q.MISSING, q.ERROR):
-        return False
-    if kind == SMALL:       # MP3 and AAC stay: converting them again only makes them worse
-        return r['claims'].endswith(' lossless') or any(p['short'] in NOWHERE for p in r['problems'])
-    return refuse(r)
-
-
-def into(r, kind, refuse):
-    """-> the ending of the converted file, or '' when this kind of copy takes the track as it is"""
-    return ('.mp3' if kind == SMALL else '.aiff') if wanted(r, kind, refuse) else ''
-
-
 def will_take(r, small):
     """About how many bytes the converted track has."""
     a_second = 40000 if small else _rate(r['rate']) * min(2, r['channels']) * (3 if r['bits'] > 16 else 2)
     return int(r['seconds'] * a_second)
-
-
-def choice(tracks, kind, refuse):
-    """-> None when it would change nothing, otherwise how large all of it will be. A track that is in it twice counts once"""
-    files = {os.path.normcase(r['path']): (wanted(r, kind, refuse), r) for r in tracks}.values()
-    return sum(will_take(r, kind == SMALL) if new else r['size'] for new, r in files) if any(new for new, _ in files) else None
 
 
 def _clean(name, length=255):
@@ -340,7 +302,7 @@ class Copies:
         ending = '.mp3' if c.get('kind') == SMALL else ('.aiff', '.mp3')
         when = c.get('when')
         return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
-                    when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')),
+                    when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')), asks=bool(c.get('asks')),
                     files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
@@ -430,16 +392,23 @@ class Copies:
     # ------------------------------------------------ for the window
 
     def rows(self):
-        """The copies that are there, the newest first. state: 'working', 'unfinished' or ''"""
+        """The copies that are there, the newest first. state: 'working', 'unfinished' or ''. playlist: the one it was made from"""
         with contextlib.suppress(OSError):
             self._tidy()
         found = []
         for c in self._read():
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (_stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
-                state = 'working' if c['plan'] else '' if os.path.isfile(self._list(c)) else 'unfinished'
-                found.append(dict(folder=c['folder'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
+                state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
+                found.append(dict(folder=c['folder'], playlist=c['playlist'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
         return sorted(found, key=lambda c: -c['when'])
+
+    def asks(self, folder, yes):
+        """Writes down whether tracks in it still wait for the owner."""
+        with _one_at_a_time:
+            copy = next((c for c in self._read() if c['folder'] == folder), None)
+            if copy and copy['asks'] != yes:
+                self._keep({**copy, 'asks': yes})
 
     def place(self, folder):
         """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
@@ -455,6 +424,9 @@ class Copies:
         places = {os.path.normcase(os.path.normpath(self._folder(c))): c for c in copies}
         known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
         hidden = {p['id'] for p in playlists if any(known[t] and p['name'].startswith(known[t]['folder']) for t in p['tracks'])}
+        names = {p['name'] for p in playlists}      # nothing in a copy has to be converted, so its name tells too
+        inside = {c['folder']: {os.path.normcase(t) for t, _ in self.tracks(c['folder'])} for c in copies if c['folder'] in names}
+        hidden |= {p['id'] for p in playlists if any(os.path.normcase(t) in inside.get(p['name'], ()) for t in p['tracks'])}
         still = {c['folder'] for c in known.values() if c}
         if any(c['deleted'] and c['folder'] not in still for c in copies):      # rekordbox forgot them, so we can too
             with _one_at_a_time, contextlib.suppress(OSError):
@@ -512,16 +484,35 @@ class Copies:
                 alone.__exit__(None, None, None)
                 raise
 
-    def _plan(self, playlist, name, kind, tracks, into):
-        """-> the copy, and its tracks as (path, result, name of the converted file or '')"""
-        copies = self._read()
+    def called(self, playlist, name, kind):
+        """What the folder and the playlist of this copy are called, or will be."""
+        return self._one(self._read(), str(playlist), name, kind)['folder']
+
+    def tracks(self, folder):
+        """-> its tracks in their order, as the path and the original. That is '' for one that wasn't converted"""
+        c = next((c for c in self._read() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
+        try:
+            with open(self._list(c), encoding='utf-8', newline='') as f:
+                paths = [line for line in f.read().split('\r\n') if line and line[0] != '#']
+        except (OSError, ValueError, TypeError):        # it was deleted, or never finished
+            return []
+        made = {os.path.normcase(os.path.join(self._folder(c), n)): was[0] for n, was in c['files'].items()}
+        return [(p, made.get(os.path.normcase(p), '')) for p in paths]
+
+    def _one(self, copies, playlist, name, kind):
+        """-> this copy: the one from before, or a new one that isn't in the memory yet"""
         copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
         if copy and os.path.lexists(self._folder(copy)) and not self._ours(copy):
             copy = None
         if not copy:
             stem, end, taken = _clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = _free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
-            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, files={}, plan={})
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, files={}, plan={})
+        return copy
+
+    def _plan(self, playlist, name, kind, tracks, into):
+        """-> the copy, and its tracks as (path, result, name of the converted file or '')"""
+        copy = self._one(self._read(), playlist, name, kind)
         folder = self._folder(copy)
         there = {n.lower() for n in os.listdir(folder)} if os.path.isdir(folder) else set()
         names = {}                                  # original -> ending -> the converted file from before

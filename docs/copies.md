@@ -1,40 +1,67 @@
-# Copying a playlist for one export
+# Get a playlist ready for a gig
 
 [Back to the guide](README.md)
 
-Sometimes a playlist needs another form for one gig. The club may have an older CDJ that doesn't play FLAC, or the WAVs don't fit on your stick. DJ Helper can make a copy of the playlist for that export, and delete it when you're done. Your own tracks and the original playlist stay as they are. If you always play on that CDJ, [change the playlist itself](wont-play.md#what-to-do-about-it) instead.
+Click a playlist and press **Get gig-ready**. It gets better versions of the bad tracks and converts what your player doesn't take.
 
-## Make a copy
+![The window of Get gig-ready with the player, the sound, the playlist, and what will happen to the tracks](pictures/gig-ready.png)
 
-1. Click the playlist and press **Make a copy** at the bottom. It takes the whole playlist, also when some tracks are ticked.
-2. Choose which copy you want. The size is what the whole playlist will take on the stick.
-   - **Small, as MP3 320** converts everything lossless, and OGG, Opus and WMA. MP3 and AAC stay as they are, because converting them again only makes them worse. The converted tracks play on every CDJ and XDJ.
-   - **For the CDJ-2000**, or whichever player you chose at the top, converts only what won't or might not play there. It makes AIFF files. 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Nothing else is lost.
-3. Wait until it's done. 24 lossless tracks took about half a minute as MP3. You can keep using DJ Helper. Only **Replace** and **Undo** wait until the copy is ready. **Stop** deletes what was converted so far. Closing the app does the same.
-4. In rekordbox, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. With **Auto Analysis** on, rekordbox starts to analyze the new tracks by itself.
-5. Export the playlist to your USB stick as usual.
+## Choose and start
 
-You only see the choices that would change something. If there is nothing to convert, the button isn't there. It also isn't there while better versions are ready, so put those in first with **Change this playlist**, or your copy has the old ones. If something is being searched, it can be hidden until that ends.
+1. **Player** is what you play on. Take **Every player** if you don't know.
+2. **Sound** is how the tracks should be:
+   - **MP3 320** turns everything lossless into an MP3. This is the smallest.
+   - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them.
+3. **Playlist** is where the result goes:
+   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`. Friday stays as it is.
+   - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one.
+4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 
-![The list Copies, with a copy that is ready, how to import it, and the buttons Show in folder and Delete](pictures/copies.png)
+You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
 
-The copy is in its own folder in `DJ Helper` in your Downloads, like `Friday (MP3 320)`. Only the converted tracks are in there, with the playlist file. For all other tracks, the playlist uses the files you have. The order is the same as in rekordbox.
+If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The next **Start** looks for them again. When Soulseek is down, the app waits until it can try again. **Skip** is there too, next to **Stop**, if you don't have the time.
 
-Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't: a converted track is new for rekordbox, so it starts without them, and it gets a new beat grid. A fake FLAC is still a fake after converting.
+With **Change it**, rekordbox has to be closed at the end. If it's open, DJ Helper says so, waits, and goes on by itself. **Undo** also waits until the playlist is ready.
 
-When the copy is ready, it also names the tracks that need a look:
+Each playlist remembers what you chose. Press **Start** again later, and it only does what is new.
 
-- A track that can't be converted is in the copy with its original file.
-- A track that stops in the middle is in the copy too. Your own file is cut off, so [replace it](replacing-tracks.md) and make the copy again.
-- A track whose file is gone isn't in the copy.
+## Almost
+
+**Almost** means that only the tracks with a question are left. Press it to answer them:
+
+- **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one.
+- **Use it** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
+
+A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.
+
+## Gig-ready
+
+![Gig-ready: the three steps in rekordbox, and one track that nobody has better](pictures/copy.png)
+
+1. Press **Open rekordbox**.
+2. For a copy, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. If you changed the playlist itself, select the new tracks and choose **Analyze Track**.
+3. Export the playlist to your USB stick as usual.
+
+After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more.
+
+Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. A track whose file is gone and that nobody has isn't in a copy.
+
+Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't, because a converted track is new for rekordbox. It also gets a new beat grid.
+
+## The copy
+
+The copy is on the left, under its playlist. Click it to see its tracks. **Gig-ready** shows the last steps again.
+
+On your PC it's a folder in `DJ Helper` in your Downloads. Only the converted tracks and the playlist file are in there. For all other tracks the copy uses the files you have, or the better versions, which are next to that folder.
+
+If you import the copy into rekordbox, DJ Helper doesn't show that as another playlist. If you put a converted track into a playlist of your own, DJ Helper leaves out that track. Deleting the copy deletes its file too.
 
 ## Delete it after the export
 
-1. Click **Copies** on the left. It's there while you have at least one copy, and shows how much space they take.
-2. Press **Delete** next to the copy. The converted files are gone for good, and not in the Recycle Bin. You can always make the copy again.
-3. In rekordbox, delete the playlist of the copy.
-4. Plug in all drives that have music on them.
-5. Choose **File > Display All Missing Files** in rekordbox and delete what's listed there.
+1. Click the copy on the left and press **Delete this copy**. The converted files are gone for good, and not in the Recycle Bin. You can always make the copy again.
+2. In rekordbox, delete the playlist of the copy.
+3. Plug in all drives that have music on them.
+4. Choose **File > Display All Missing Files** in rekordbox and delete what's listed there.
 
 > **Never select the whole copied playlist and remove its tracks from the collection.** Your own tracks that didn't need converting are in it too. They would leave the collection with their cues. **Display All Missing Files** only lists tracks whose file is gone.
 
@@ -44,12 +71,4 @@ If a drive isn't plugged in, its tracks are missing for rekordbox too. Don't del
 
 DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays.
 
-A file whose original is gone stays, because it may be the only one you have. It also stays when the original is on a drive that isn't plugged in. A file that another program is using stays too. Close it there and press **Delete** again.
-
-## Make the same copy again
-
-Press **Make a copy** in the same playlist and choose the same kind. It only converts tracks that are new or changed, and deletes the converted files of tracks that left the playlist. In rekordbox, delete the old playlist of the copy, then import the file again.
-
-## Copies in DJ Helper
-
-DJ Helper doesn't show a copy that you imported as another playlist, and doesn't check its tracks. If you put a converted track into a playlist of your own, DJ Helper leaves out that track and still shows the playlist. Deleting the copy deletes the file of that track too.
+A file whose original is gone stays, because it may be the only one you have. It also stays when the original is on a drive that isn't plugged in. A file that another program is using stays too. Close it there and press **Delete this copy** again.

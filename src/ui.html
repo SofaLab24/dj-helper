@@ -2,328 +2,391 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>DJ Helper</title>
-<!-- docs/design.md says where things go and how they look -->
 <style>
-  :root {
-    color-scheme: light;
-    --paper: #f6f6f6; --toner: #111; --grey: #646464; --line: #c9c9c9; --hover: #e9e9e9; --ink: #ff4fa0;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { color-scheme: dark; --paper: #121212; --toner: #f3f3f3; --grey: #a0a0a0; --line: #3b3b3b; --hover: #222; }
-    .spec img { filter: invert(1); }
-  }
-  * { box-sizing: border-box; border-radius: 0; }
-  ::-webkit-scrollbar { width: 10px; }
-  ::-webkit-scrollbar-thumb { background: var(--grey); border: solid var(--paper); border-width: 0 2px 0 1px; }
+  :root { color-scheme: light dark;
+    --bg: light-dark(#f4f4f1, #151618); --side: light-dark(#e9e9e5, #1b1c1f); --panel: light-dark(#fff, #222428); --hover: light-dark(#eaeae6, #25272b);
+    --text: light-dark(#17181a, #f3f3ef); --grey: light-dark(#5f6268, #a0a3a9); --off: light-dark(#cbcbc6, #44474d);
+    --good: light-dark(#12915a, #3ddc84); --bad: light-dark(#d83a2c, #ff5c4d); --ear: light-dark(#b96d00, #ffae35); --go: #3ddc84; --warn: #ffae35; --ink: #111; }
+  * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  ::selection { background: var(--toner); color: var(--paper); }
-  body { margin: 0; height: 100vh; overflow: hidden; background: var(--paper); color: var(--toner); user-select: none;
-         font: 15px/1.3 Bahnschrift, "DIN Alternate", sans-serif; font-stretch: 92%; font-variant-numeric: tabular-nums; }
-  h1, h2, h3, p { margin: 0; }
-  button, input, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
-  button, select { cursor: pointer; }
-  small { display: block; font-size: 13px; color: var(--grey); }
-  :focus-visible { outline: 2px solid var(--toner); outline-offset: 2px; }
-  .caps, .btn, h1, dialog h2 { font-stretch: 75%; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
-  .cut, .name, .row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .grey { color: var(--grey); }
-  /* the highlighter. Only for what is to fix */
-  mark { position: relative; padding: 0 5px; margin-left: -5px; background: none; color: #111; white-space: nowrap; isolation: isolate; }
-  mark::before { content: ''; position: absolute; inset: -2px 0 0; background: var(--ink); transform: skewX(-9deg); z-index: -1; }
-  .maybe { text-decoration: underline dotted 2px; text-underline-offset: 4px; }
-  .btn { border: 2px solid currentColor; padding: 6px 13px 5px; font-size: 16px; line-height: 1.3; white-space: nowrap; }
-  .btn:hover { background: var(--hover); }
-  .btn:disabled { opacity: .5; cursor: default; }
-  .main, .main:hover { background: var(--toner); color: var(--paper); border-color: var(--toner); }
-  .main:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .link { text-decoration: underline; text-underline-offset: 3px; text-align: left; }
-  .link:hover { text-decoration-thickness: 2px; }
-  .two { display: flex; flex-wrap: wrap; gap: 8px; }
-  .done { height: 4px; margin-top: 5px; background: var(--line); }
-  .done i { display: block; height: 100%; width: 0; background: var(--toner); }
+  body { height: 100vh; overflow: hidden; background: var(--bg); color: var(--text); user-select: none;
+         font: 16px/1.35 Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  svg { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .caps { font-stretch: 75%; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; }
+  .sm { font-size: 14px; color: var(--grey); }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .center { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
-  .center h1 { font-size: 46px; line-height: 1.1; }
-  .center p { max-width: 640px; color: var(--grey); }
-  .center .link { color: var(--grey); overflow-wrap: anywhere; text-align: center; }
-  .center .done { width: min(420px, 80vw); }
-
-  #window { height: 100%; display: grid; grid-template: "side top info" auto "side list info" minmax(0, 1fr) "side bar info" auto / 236px minmax(0, 1fr) 316px; }
-
-  aside { grid-area: side; display: flex; flex-direction: column; min-height: 0; border-right: 2px solid var(--toner); }
-  .brand { background: var(--toner); color: var(--paper); padding: 14px 16px 12px; font-size: 23px; line-height: 1; }
-  .source { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); }
-  .source div { flex: 1; min-width: 0; }
-  .source b { display: block; font-weight: 600; }
-  .source .link, .foot .link { font-size: 13px; }
-  #find { margin: 10px 16px 6px; padding: 4px 0; border-bottom: 1px solid var(--toner); }
-  input:focus-visible { outline: 0; box-shadow: 0 2px var(--toner); }
+  /* buttons */
+  .big { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 16px; border-radius: 8px; white-space: nowrap; background: var(--panel); }
+  .big:hover, .more:hover { filter: brightness(1.08); }
+  .go { background: var(--go); color: var(--ink); }
+  .big.warn { background: var(--warn); color: var(--ink); }
+  .big.ready { color: var(--good); }
+  .pill { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; background: var(--panel); color: var(--text); font-size: 14px; white-space: nowrap; }
+  .pill:hover { background: var(--text); color: var(--bg); }
+  .pill svg { width: 13px; height: 13px; stroke-width: 2.6; }
+  .pill .yes { color: var(--good); }
+  .set { display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px; border-radius: 6px; color: var(--grey); font-size: 14px; }
+  .set:hover { color: var(--text); background: var(--hover); }
+  .x { padding: 8px; }
+  .x svg { width: 20px; height: 20px; }
+  .field { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 7px; background: var(--bg); color: var(--grey); }
+  .field:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .field svg { width: 15px; height: 15px; }
+  .field input { flex: 1; min-width: 0; outline: 0; color: var(--text); font-size: 14px; }
   input::placeholder { color: var(--grey); opacity: 1; }
   input[type=search]::-webkit-search-cancel-button { filter: grayscale(1); }
-  #lists { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
-  #lists p { padding: 5px 16px; color: var(--grey); overflow-wrap: anywhere; }
-  .list { display: flex; width: 100%; gap: 12px; padding: 5px 16px; line-height: 1.35; text-align: left; color: var(--grey); }
-  .list span { flex: 1; }
-  .list.bad, #batch, #fresh, #stash { color: var(--toner); }
-  .list.folder { font-weight: 700; }
-  .list:hover { background: var(--hover); }
-  .list.list[aria-current=true], #batch[aria-current=true], #fresh[aria-current=true], #stash[aria-current=true] { background: var(--toner); color: var(--paper); }
-  .list:focus-visible { outline-offset: -2px; }
-  .list[aria-current=true]:focus-visible { outline-color: var(--paper); outline-offset: -4px; }
-  .foot { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line); }
-  .foot .link { max-width: 100%; }
 
-  header { grid-area: top; min-width: 0; }
-  .title { display: flex; align-items: center; gap: 18px; padding: 12px 24px 0; }
-  h1 { min-width: 0; font-size: 46px; line-height: 1.2; letter-spacing: -.005em; }     /* lower would cut the hook off a capital Š */
-  .title mark { flex: none; padding: 0 9px; margin: 0; font-size: 23px; }
-  .title .grey { font-size: 23px; white-space: nowrap; }
-  .title small { flex: none; }
-  .want { margin: 4px 24px 14px; color: var(--grey); }
-  .want span { position: relative; display: inline-block; color: var(--toner); }
-  .want span::after { content: '\25be'; position: absolute; right: 2px; bottom: 2px; font-size: 13px; pointer-events: none; }
-  select { appearance: none; field-sizing: content; padding: 0 17px 1px 0; border-bottom: 2px solid var(--toner); font-weight: 600; }
-  option { background: var(--paper); color: var(--toner); font-weight: 400; }
-  nav { display: flex; align-items: flex-end; gap: 14px; padding: 0 24px; border-bottom: 2px solid var(--toner); }
-  #tabs { display: flex; white-space: nowrap; }
-  .tab { padding: 7px 12px 6px; font-size: 16px; }
-  .tab i { display: inline-block; margin-left: 5px; font-style: normal; font-weight: 400; text-align: left; opacity: .7; }
-  .tab:hover { background: var(--hover); }
-  .tab[aria-selected=true] { background: var(--toner); color: var(--paper); }
-  .tab:focus-visible { outline-offset: -4px; }
-  .tab[aria-selected=true]:focus-visible { outline-color: var(--paper); }
-  #save { margin-left: auto; padding: 7px 0 6px; font-size: 13px; white-space: nowrap; }
-  #search { flex: 1; min-width: 60px; max-width: 180px; padding: 7px 0 6px; }
-  #save[hidden] + #search { margin-left: auto; }
+  /* marks */
+  .st { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; font-weight: 700; }
+  .st svg { width: 11px; height: 11px; stroke-width: 3; }
+  .st.good { color: var(--good); box-shadow: inset 0 0 0 1.6px currentColor; }
+  .st.low { color: var(--grey); box-shadow: inset 0 0 0 1.6px var(--off); }
+  .st.raw { box-shadow: inset 0 0 0 1.6px var(--off); }
+  .st.fake { background: var(--bad); color: var(--bg); }
+  .st.unsure { background: var(--ear); color: var(--bg); border-radius: 4px; font-size: 14px; line-height: 1; }
+  .st.broken { color: var(--bad); box-shadow: inset 0 0 0 1.6px currentColor; border-radius: 4px; font-size: 14px; line-height: 1; }
+  .bars { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 16px; flex: none; }
+  .bars i { width: 6px; height: 6px; border-radius: 1px; background: var(--off); }
+  .bars i:nth-child(2) { height: 11px; }
+  .bars i:nth-child(3) { height: 16px; }
+  .b3 i { background: var(--good); }
+  .b2 i:nth-child(-n+2), .bup i:nth-child(-n+2) { background: var(--text); }
+  .bup i:nth-child(3) { background: none; box-shadow: inset 0 0 0 1.4px var(--good); }
+  .b1 i:first-child { background: var(--bad); }
+  .bq1 i:first-child, .bq2 i:nth-child(-n+2) { background: none; box-shadow: inset 0 0 0 1.4px var(--ear); }
+  .raw.b3 i, .raw.b2 i:nth-child(-n+2), .raw.b1 i:first-child { background: var(--grey); }
+  .spin { flex: none; width: 16px; height: 16px; border: 2.5px solid var(--off); border-top-color: var(--good); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
 
-  #list { grid-area: list; overflow-y: auto; container-type: inline-size; }
-  .row { --columns: 16px minmax(0, 1fr) 80px 186px; display: grid; grid-template-columns: var(--columns); gap: 14px; align-items: center;
-         min-height: 54px; padding: 8px 24px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 54px; scroll-margin-top: 34px; }
-  .row > * { min-width: 0; }
-  .better { display: none; }
-  .finds .better { display: block; }
-  .finds .row { --columns: 16px minmax(0, 1fr) 172px 118px; }
-  .finds .date { display: none; }
-  @container (min-width: 780px) {
-    .finds .row { --columns: 16px minmax(0, 1fr) 80px 186px 150px; }
-    .finds .date { display: block; }
-  }
-  .shelf .row { --columns: 16px minmax(0, 1fr) 50px 92px; }
-  .shelf.finds .row { --columns: 16px minmax(0, 1fr) 50px 92px 118px; }
-  .shelf .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }     /* the end says which version it is */
-  .lead { padding: 14px 24px 11px; border-bottom: 1px solid var(--line); }
-  .row + .lead { margin-top: 18px; }
-  .lead:focus { outline: 0; }
-  #piles .lead p { user-select: text; overflow-wrap: anywhere; }
-  #piles .lead p:not(:has(b)) { margin-top: 9px; }
-  #piles .lead b { font-weight: 600; color: var(--toner); }
-  .pile { display: flex; align-items: center; gap: 14px; padding: 9px 24px; border-bottom: 1px solid var(--line); }
-  .pile div:first-child { flex: 1; min-width: 0; }
-  .lead h2 { font-size: 23px; line-height: 1.2; font-stretch: 75%; font-weight: 700; }
-  .lead p { margin-top: 3px; color: var(--grey); }
-  #more { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: -1px; padding: 9px 24px; background: var(--paper); border-block: 1px solid var(--line); }
-  #more span { min-width: 0; color: var(--grey); }
-  .head { position: sticky; top: 0; z-index: 1; min-height: 0; padding-block: 7px 6px; background: var(--paper); color: var(--grey); font-size: 13px; content-visibility: visible; }
-  .sort { justify-self: start; }
-  .sort:hover, .sort.on { color: var(--toner); }
-  .sort.on::after { content: ' \2191'; } .sort.on.down::after { content: ' \2193'; }
-  .tick { display: grid; place-items: center; align-self: stretch; margin: -8px -14px -8px -24px; padding-left: 10px; }     /* easy to hit */
-  .head .tick { margin-block: -7px -6px; }
-  .tick i { position: relative; width: 15px; height: 15px; border: 1.5px solid var(--toner); }
-  .picked .tick i { background: var(--toner); }
-  .picked .tick i::after { content: ''; position: absolute; left: 3.5px; top: 0; width: 4px; height: 8px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+  /* the start */
+  #start { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #start .bars { transform: scale(2.4); margin-bottom: 26px; }
+  #start h1 { margin-bottom: 10px; }
+  #start p { max-width: 560px; color: var(--grey); overflow-wrap: anywhere; }
+  h1 { font-size: 40px; line-height: 1.15; }
+
+  /* the window */
+  #window { height: 100%; display: flex; flex-direction: column; position: relative; }
+  #banner { display: flex; align-items: center; gap: 14px; padding: 9px 16px; background: var(--panel); }
+  #banner span { flex: 1; }
+  #banner.warn { background: var(--warn); color: var(--ink); font-weight: 600; }
+  #banner .pill { background: var(--bg); }
+  #banner .pill:hover { background: var(--text); }
+  .frame { flex: 1; min-height: 0; display: grid; grid-template-columns: 206px minmax(0, 1fr); }
+  aside { display: flex; flex-direction: column; min-height: 0; padding: 16px 8px 8px; background: var(--side); }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 0 8px 12px; font-size: 20px; }
+  #lists { flex: 1; min-height: 0; overflow: auto; margin-top: 8px; scrollbar-width: thin; }
+  #lists p { padding: 6px 8px; overflow-wrap: anywhere; }
+  .pl { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; text-align: left; }
+  .pl span { flex: 1; min-width: 0; }
+  .pl svg { width: 17px; height: 17px; }
+  .pl:hover { background: var(--hover); }
+  .pl[aria-current=true] { background: var(--panel); font-weight: 600; }
+  .pl b { font-size: 14px; color: var(--bad); }
+  .pl b:empty { display: none; }
+  .pl b.busy { color: var(--good); }
+  .pl:focus-visible { outline-offset: -2px; }
+  .ghost { outline: 1.5px dashed var(--good); outline-offset: -1.5px; }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; container-type: inline-size; }
+  .top { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 14px; }
+  .top > div { flex: 1; min-width: 0; }
+  .top h1 { margin: -3px 0 5px; }
+  .line { height: 4px; margin-top: 8px; border-radius: 2px; background: var(--off); }
+  .line i { display: block; width: 0; height: 100%; border-radius: 2px; background: var(--good); }
+  #chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 24px 8px 18px; }
+  #kinds { display: contents; }
+  .chip { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 15px; color: var(--grey); font-size: 14px; white-space: nowrap; }
+  .chip > svg { width: 16px; height: 16px; }
+  .chip:hover { background: var(--hover); }
+  .chip[aria-pressed=true] { background: var(--panel); color: var(--text); }
+  .end { display: flex; align-items: center; gap: 4px; min-height: 36px; margin-left: auto; }
+  .end .field { width: 176px; background: var(--panel); }
+  .big-field { margin: 0 24px 10px; padding: 12px 16px; border-radius: 9px; background: var(--panel); }
+  .big-field svg { width: 22px; height: 22px; }
+  .big-field input { font-size: 20px; }
+
+  .list { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; }
+  .r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 178px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
+       content-visibility: auto; contain-intrinsic-size: auto 41px; scroll-margin-top: 34px; font-size: 14px; }
+  .add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 150px; }
+  .r > * { min-width: 0; }
   .item:hover { background: var(--hover); }
-  .cur { background: var(--hover); box-shadow: inset 5px 0 0 var(--toner); }
-  .name { font-size: 16px; }
-  .date { color: var(--grey); font-size: 13px; white-space: nowrap; }
-  .better b { font-weight: 700; }
-  #rows:focus-visible:has(.cur) { outline: 0; }
-  #rows:focus-visible .cur { outline: 2px solid var(--toner); outline-offset: -2px; }
-  .empty { padding: 48px 24px; text-align: center; color: var(--grey); overflow-wrap: anywhere; }
-
-  footer { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 58px; padding: 11px 24px; background: var(--toner); color: var(--paper); }
-  footer div { flex: 1 1 200px; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; user-select: text; }
-  footer small { color: inherit; opacity: .75; }
-  footer .btn:hover { background: var(--paper); color: var(--toner); border-color: var(--paper); }
-  footer .btn:disabled { background: none; color: inherit; border-color: currentColor; }
-  footer .main, footer .main:disabled { background: var(--paper); color: var(--toner); border-color: var(--paper); }
-  footer :focus-visible { outline-color: var(--paper); }
-
-  #info { grid-area: info; min-height: 0; overflow-y: auto; border-left: 2px solid var(--toner); background: var(--paper); }
-  #info section { padding: 14px 18px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-  #info h2 { font-size: 23px; line-height: 1.1; font-stretch: 75%; font-weight: 700; user-select: text; }
-  #info p { margin-top: 8px; user-select: text; }
-  #info small { margin-top: 3px; user-select: text; }
-  #info .two { margin-top: 12px; }
-  #none { padding: 18px; color: var(--grey); }
-  #close { float: right; margin: 0 0 6px 12px; font-size: 13px; }
-  .spec { position: relative; height: 168px; margin-top: 12px; border: 1px solid var(--toner); overflow: hidden; }
-  .spec img { display: block; width: 100%; height: 100%; }
-  .spec p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0 !important; color: var(--grey); }
-  .gone { position: absolute; inset: 0 0 auto; background: radial-gradient(var(--toner) 1.1px, var(--paper) 1.4px) 0 0 / 6px 6px; border-bottom: 2px solid var(--toner); }
-  .stops { position: absolute; right: 8px; margin-top: 7px; font-size: 13px; }
-  span.stops { padding: 0 5px; background: var(--paper); }
-
-  @media (min-width: 1100px) { #close { display: none; } }
-  @media (max-width: 1099px) {
-    #window { grid-template-columns: 236px minmax(0, 1fr); grid-template-areas: "side top" "side list" "side bar"; }
-    #info { grid-area: list; justify-self: end; width: 316px; z-index: 2; }
-    #info:not(.open) { display: none; }
+  .item.open { background: var(--panel); }
+  .item:focus-visible { outline-offset: -2px; }
+  .head { position: sticky; top: 0; z-index: 1; height: 34px; background: var(--bg); color: var(--grey); border-radius: 0; content-visibility: visible; }
+  .head button { color: inherit; white-space: nowrap; text-align: left; }
+  .head button:hover, .head .on { color: var(--text); }
+  .head .on::after { content: ' \2191'; }
+  .head .on.down::after { content: ' \2193'; }
+  .head .pill { color: var(--text); }
+  .head .pill:hover { color: var(--bg); }
+  .play { display: block; opacity: .35; }
+  .play svg, .big .play { width: 15px; height: 15px; fill: currentColor; stroke: none; opacity: 1; }
+  .item:hover .play, .item:focus .play, .play:focus { opacity: 1; }
+  .name { display: flex; font-size: 16px; white-space: pre; }
+  .name span { overflow: hidden; text-overflow: ellipsis; }
+  .name span + span { flex: none; max-width: 65%; }
+  .time, .who { color: var(--grey); text-align: right; }
+  .rate, .head .right { text-align: right; }
+  .rate.fake { color: var(--bad); font-weight: 700; }
+  .who { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .who svg { width: 15px; height: 15px; }
+  .last { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+  .last > * { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+  .last .shy { opacity: 0; }
+  .item:hover .shy, .item:focus .shy, .shy:focus-within, .always .shy:not(.again) { opacity: 1; }
+  .item:hover .word, .item:focus .word, .item:focus-within .word { visibility: hidden; }
+  .more { display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); margin: 10px 12px; padding: 9px 14px; border-radius: 8px; background: var(--panel); }
+  .empty { padding: 40px 12px; text-align: center; color: var(--grey); overflow-wrap: anywhere; }
+  .lead { padding: 14px 12px 6px; }
+  .lead h2 { font-size: 20px; line-height: 1.2; }
+  .lead p { margin-top: 3px; color: var(--grey); font-size: 14px; }
+  @container (max-width: 780px) {
+    .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 140px; gap: 9px; padding: 0 8px; }
+    .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 44px 104px; gap: 8px; }
+    .add .last svg:has([href="#i-folder"]) { display: none; }
+    .last .was .st { display: none; }
+    .pill { padding-inline: 8px; }
   }
 
-  dialog { width: 460px; padding: 22px 24px; border: 2px solid var(--toner); background: var(--paper); color: var(--toner); }
-  dialog::backdrop { background: #0009; }
-  dialog h2 { font-size: 23px; line-height: 1.1; margin-bottom: 10px; }
-  dialog p { margin-bottom: 14px; color: var(--grey); overflow-wrap: anywhere; }
-  dialog h3 { font-size: 15px; margin: 18px 0 4px; }
-  dialog #wrong { color: var(--toner); font-weight: 700; }
-  .both { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .both input { display: block; width: 100%; padding: 4px 0; border-bottom: 2px solid var(--toner); }
-  dialog .two { align-items: center; gap: 8px 16px; }
-  #share { flex: 1 1 100%; overflow-wrap: anywhere; }
-  dialog .two + .two { margin-top: 22px; justify-content: flex-end; }
+  /* one track */
+  #draw { position: absolute; z-index: 2; inset: 0 0 0 auto; width: 290px; overflow: auto; padding: 20px 18px; background: var(--panel); box-shadow: -14px 0 34px #0004; scrollbar-width: thin; }
+  #draw h2 { padding-right: 30px; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; user-select: text; }
+  #draw .x { position: absolute; right: 10px; top: 12px; }
+  #draw .say { display: flex; align-items: center; gap: 9px; margin: 14px 0; }
+  #draw p { margin-top: 12px; overflow-wrap: anywhere; user-select: text; }
+  #draw .big, #draw .pill, .facts span, .spec { background: var(--bg); }
+  #draw .big { padding: 8px 12px; }
+  #draw .go { background: var(--go); }
+  #draw .pill:hover { background: var(--text); }
+  #draw .set { margin: 8px 0 0 -8px; }
+  .two { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .spec { position: relative; height: 120px; overflow: hidden; border-radius: 6px; }
+  .spec img { display: block; width: 100%; height: 100%; }
+  @media (prefers-color-scheme: dark) { .spec img { filter: invert(1); mix-blend-mode: screen; } }
+  @media (prefers-color-scheme: light) { .spec img { mix-blend-mode: multiply; } }
+  .spec p { display: grid; place-items: center; height: 100%; margin: 0 !important; }
+  .gone { position: absolute; inset: 0 0 auto; background: radial-gradient(var(--bad) 1.7px, transparent 2px) 0 0 / 7px 7px var(--bg); }
+  .gone.unsure { background-image: radial-gradient(var(--ear) 1.7px, transparent 2px); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+  .facts span { padding: 3px 8px; border-radius: 5px; font-size: 14px; }
+
+  #panel { position: absolute; z-index: 5; left: 8px; bottom: 46px; width: 260px; padding: 6px; border-radius: 8px; background: var(--panel); box-shadow: 0 8px 30px #0005; }
+  #panel p { padding: 6px 8px; }
+  #said { position: absolute; z-index: 6; left: 50%; bottom: 16px; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 8px 14px; border-radius: 7px; background: var(--text); color: var(--bg); overflow-wrap: anywhere; }
+
+  dialog { width: 480px; margin: auto; padding: 22px 24px 24px; border: 0; border-radius: 14px; background: var(--panel); color: var(--text); box-shadow: 0 24px 70px #0007; }
+  dialog::backdrop { background: color-mix(in srgb, var(--bg) 74%, transparent); }
+  dialog h2 { padding-right: 40px; font-size: 28px; line-height: 1.1; overflow-wrap: anywhere; }
+  dialog h3 { margin-top: 18px; font-size: 16px; }
+  dialog p { margin-top: 8px; overflow-wrap: anywhere; }
+  dialog > .x, dialog > form > .x { position: absolute; right: 16px; top: 14px; }
+  dialog .big { background: var(--bg); padding: 9px 14px; }
+  dialog .go { background: var(--go); }
+  #wrong, .wrong { color: var(--bad); font-weight: 700; }
+  .both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .both label { font-size: 14px; color: var(--grey); }
+  .both .field { margin-top: 4px; padding: 9px 10px; }
+  .both input { font-size: 16px; }
+  #login .fresh.two { margin-top: 20px; }
+  #enter { flex: 1; }
+
+  /* get gig-ready: over the tracks, so the playlists on the left stay visible */
+  #gig { --w: min(720px, 97vw - 200px); width: var(--w); max-height: calc(100vh - 28px); margin-left: calc(206px + (100vw - 206px - var(--w)) / 2); }
+  #gig[open], #gigBody { display: flex; flex-direction: column; }
+  #gig::backdrop { background: linear-gradient(90deg, transparent 206px, color-mix(in srgb, var(--bg) 74%, transparent) 206px); }
+  #gig h2 { flex: none; }
+  #gigBody { min-height: 0; }
+  #gigBody > * { flex: none; }
+  #gigBody > .many { flex: 0 1 auto; min-height: 92px; overflow: auto; scrollbar-width: thin; }
+  #gig .pill { background: var(--bg); }
+  #gig .pill:hover { background: var(--text); }
+  .tiles { display: grid; grid-template-columns: 140px minmax(0, 1fr) 210px; gap: 10px; margin: 18px 0; }
+  .tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 10px; border-radius: 10px; background: var(--bg); }
+  .tile > div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 86px; }
+  .tile .drawn { width: 66px; height: 84px; }
+  .tile select { width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .tile .sm { min-height: 19px; text-align: center; }
+  .tile .sm b { color: var(--text); }
+  .opt { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 86px; border-radius: 8px; color: var(--grey); font-size: 14px; font-stretch: 88%; white-space: nowrap; }
+  .opt:hover { background: var(--hover); }
+  .opt[aria-pressed=true] { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 2px var(--text); }
+  .opt .bars { transform: scale(1.35); }
+  .tree { display: flex; flex-direction: column; gap: 3px; width: 60px; }
+  .tree i { height: 7px; border-radius: 2px; background: var(--off); }
+  .tree .new { margin-left: 12px; background: var(--go); }
+  .tree .chg { background: var(--go); }
+  .what { display: flex; gap: 3px; min-height: 44px; overflow: hidden; border-radius: 9px; }
+  .what > * { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; background: var(--bg); font-size: 14px; white-space: nowrap; }
+  .what p { margin: 0; padding-block: 10px; white-space: normal; }
+  .what b { font-size: 16px; }
+  .what svg { width: 16px; height: 16px; }
+  .what .st svg { width: 11px; height: 11px; }
+  #gig .start { width: 100%; margin-top: 16px; padding: 15px; border-radius: 10px; font-size: 20px; gap: 14px; }
+  .start span { font-size: 16px; font-weight: 400; font-stretch: 100%; text-transform: none; }
+  .run { display: flex; align-items: center; gap: 28px; margin: 22px 0 6px; }
+  .run > div:last-child { flex: 1; min-width: 0; }
+  .run .cut { min-height: 27px; margin: 4px 0 14px; font-size: 20px; }
+  .ring { position: relative; display: grid; place-items: center; flex: none; width: 150px; height: 150px; text-align: center; }
+  .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 9; stroke-linecap: butt; }
+  .ring b { font-size: 40px; line-height: 1; }
+  .ring small { display: block; color: var(--grey); font-size: 16px; font-weight: 400; text-transform: none; }
+  .now { padding: 10px 14px; border-radius: 8px; background: var(--bg); }
+  .now.warn { background: var(--warn); color: var(--ink); font-weight: 600; }
+  .stamp { align-self: center; margin: 18px 0 24px; padding: 9px 18px 6px; border: 5px solid; border-radius: 8px; color: var(--good); font-size: 40px; line-height: 1; transform: rotate(-3deg); }
+  .stamp.ears { color: var(--ear); }
+  .steps { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; }
+  .steps > * { display: flex; align-items: center; gap: 10px; line-height: 1.15; }
+  .steps .big { justify-content: flex-start; padding: 13px 14px; }
+  .steps b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 14px; }
+  .steps .go b { background: var(--ink); color: var(--go); }
+  .steps .pill { margin-top: 7px; }
+  .many { margin-top: 16px; }
+  .none { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+  .none > .cut { flex: 1; }
+  .none > .sm { flex: none; max-width: 55%; text-align: right; }
+  .none > div { flex: 1; min-width: 0; }
+  .none > div .sm { line-height: 1.2; }
+  .none .doing { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .none .play { width: 15px; opacity: 1; }
+  .none .pill { flex: none; }
+  .none .gap { margin-left: 6px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 
-<section id="start" class="center" hidden>
-  <h1>DJ Helper</h1>
-  <p>Finds tracks that claim better quality than they really have.</p>
-  <button class="btn main" data-do="library">Check my rekordbox library</button>
-  <button class="btn" data-do="choose">Choose a folder</button>
-  <p id="startNote">Your music files are never changed, and your rekordbox library only when you replace a track.</p>
-  <button id="other" class="link" data-do="other"></button>
-</section>
+<svg hidden>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5 17 17"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5 8.2 15 16 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5 5 15"/></symbol>
+  <symbol id="i-back" viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3.5 8H12a4 4 0 0 1 0 8H8"/></symbol>
+  <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 17V4M4.5 9 10 3.5 15.5 9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 3v13M4.5 11 10 16.5 15.5 11"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 20 20"><path d="M4 7h11M12 4l3 3-3 3M16 13H5M8 10l-3 3 3 3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 20 20"><path d="M5 5h10v10H5z"/></symbol>
+  <symbol id="i-people" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="3"/><path d="M2 17c0-4 2-6 5.5-6S13 13 13 17M13 4.5a3 3 0 0 1 0 5M15 11.500c2 .8 3 2.600 3 5.500"/></symbol>
+  <symbol id="i-set" viewBox="0 0 20 20"><path d="M3 6h7M16 6h1M3 14h1M10 14h7"/><circle cx="13" cy="6" r="2.3"/><circle cx="7" cy="14" r="2.3"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 20 20"><path d="M4 3v14M8 3v14M12 3.5l4 13"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 5h5l2 2h7v9H3z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.5"/><path d="M3.5 17c0-4 2.5-6 6.500-6s6.5 2 6.5 6"/></symbol>
+  <symbol id="i-again" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-2-4.500L16 7M16 3v4h-4"/></symbol>
+  <symbol id="i-deck" viewBox="0 0 20 20"><rect x="3.5" y="2" width="13" height="16" rx="1.5"/><circle cx="10" cy="12" r="3.7"/><path d="M7 5.300h6"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 20 20"><path d="M4 6h12M8 6V3.500h4V6M5.500 6l.8 11h7.400l.8-11"/></symbol>
+  <symbol id="i-same" viewBox="0 0 20 20"><path d="M4 8h12M4 13h12"/></symbol>
+  <symbol id="i-player" viewBox="0 0 50 62"><rect x="2" y="2" width="46" height="58" rx="4"/><rect x="11" y="7" width="28" height="15" rx="1" fill="currentColor" stroke="none" opacity=".85"/><circle cx="28" cy="40" r="14"/><circle cx="28" cy="40" r="5"/><circle cx="8" cy="46" r="2.300" fill="#ffae35" stroke="none"/><circle cx="8" cy="53" r="2.300" fill="#3ddc84" stroke="none"/></symbol>
+</svg>
 
-<section id="scanning" class="center" hidden>
-  <h1 id="count">Looking for tracks</h1>
-  <p id="soFar">&nbsp;</p>
-  <div class="done"><i id="fill"></i></div>
-  <button class="btn" data-do="cancel">Stop</button>
+<section id="start" hidden>
+  <span class="bars b3"><i></i><i></i><i></i></span>
+  <h1 class="caps">DJ Helper</h1>
+  <button class="big caps go" id="open"></button>
+  <button class="big caps" id="pick"></button>
+  <p id="note" role="status">Your music files are never changed.</p>
+  <button class="set" id="other"></button>
 </section>
 
 <div id="window" hidden>
-  <aside aria-label="Where you look">
-    <div class="brand caps">DJ Helper</div>
-    <div class="source"><div><b id="source" class="cut"></b><small id="checked"></small></div><button class="link" data-do="again" title="Look for new and changed tracks">Again</button></div>
-    <input id="find" type="search" placeholder="Find a playlist" aria-label="Find a playlist" spellcheck="false" autocomplete="off">
-    <div id="lists"></div>
-    <div class="foot">
-      <button id="toFolder" class="link" data-do="choose"></button>
-      <button id="toLibrary" class="link" data-do="library">Back to my rekordbox library</button>
-      <button id="toOther" class="link" data-do="other"></button>
-      <button id="account" class="link cut" data-do="account"></button>
-    </div>
-  </aside>
-
-  <header>
-    <div class="title"><h1 id="headline" class="cut"></h1><small id="takes"></small><span id="toFix"></span></div>
-    <p class="want">A good track is
-      <span><select id="below" aria-label="Quality">
-        <option value="0">as good as it says</option>
-        <option value="320">320k or better</option>
-        <option value="256">256k or better</option>
-        <option value="192">192k or better</option>
-        <option value="160">160k or better</option>
-      </select></span> and plays on
-      <span><select id="player" aria-label="Player"><option value="">every CDJ and XDJ</option></select></span></p>
-    <nav>
-      <div role="tablist" id="tabs"></div>
-      <button id="save" class="link" data-do="export">Save list</button>
-      <input id="search" type="search" placeholder="Search tracks" aria-label="Search tracks" spellcheck="false" autocomplete="off">
-    </nav>
-  </header>
-
-  <div id="list">
-    <div class="row head" id="head">
-      <button class="tick" id="everything" role="checkbox" aria-label="All tracks"><i></i></button>
-      <button class="sort" data-sort="name">Track</button>
-      <button class="sort date" data-sort="date" title="The day the file was saved on this computer">Added</button>
-      <button class="sort" data-sort="problem">Problem</button>
-      <span class="better">What happens</span>
-    </div>
-    <div id="piles" hidden></div>
-    <div id="rows" role="listbox" aria-multiselectable="true" aria-label="Tracks" tabindex="0"></div>
-    <p id="empty" class="empty"></p>
-    <div id="more"><span id="typed" class="cut"></span><button class="btn" data-do="look">Look on Soulseek</button></div>
+  <div id="banner" role="alert" hidden><span></span><button class="pill"></button></div>
+  <div class="frame">
+    <aside aria-label="Playlists">
+      <div class="brand caps"><span class="bars b3"><i></i><i></i><i></i></span>DJ Helper</div>
+      <label class="field"><svg><use href="#i-search"/></svg><input id="find" type="search" placeholder="Playlists" aria-label="Search playlists" spellcheck="false" autocomplete="off"></label>
+      <div id="lists"></div>
+      <button class="set" id="settings" aria-expanded="false"><svg><use href="#i-set"/></svg>Settings</button>
+    </aside>
+    <main>
+      <div class="top">
+        <div><h1 id="title" class="caps cut"></h1><div id="about" class="sm"></div><div id="line" class="line"><i></i></div></div>
+        <button class="big caps" id="halt"><svg><use href="#i-stop"/></svg>Stop</button>
+        <button class="big caps" id="toNew"><svg><use href="#i-search"/></svg>Find new tracks</button>
+        <button class="big caps" id="toGig"></button>
+        <button class="big caps" id="toss"><svg><use href="#i-bin"/></svg>Delete this copy</button>
+        <button class="big caps" id="done"><svg><use href="#i-check"/></svg>Done</button>
+      </div>
+      <div id="chips">
+        <div id="kinds"></div>
+        <div class="end">
+          <button class="set" id="save">Save list</button>
+          <label class="field"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Tracks" aria-label="Search tracks" spellcheck="false" autocomplete="off"></label>
+        </div>
+      </div>
+      <div id="list" class="list">
+        <div role="grid" aria-label="Tracks">
+          <div class="r head" id="head" role="row"></div>
+          <div id="rows" role="rowgroup"></div>
+        </div>
+        <p id="empty" class="empty"></p>
+        <button id="more" class="more"><svg><use href="#i-search"/></svg><span class="cut"></span></button>
+      </div>
+      <form id="ask"><label class="field big-field"><svg><use href="#i-search"/></svg><input id="new" type="search" placeholder="Artist or title" aria-label="Artist or title" spellcheck="false" autocomplete="off"></label></form>
+      <div id="shelf" class="list add">
+        <div role="grid" aria-label="New tracks">
+          <div class="r head" id="shelfHead" role="row"></div>
+          <div id="versions" role="rowgroup"></div>
+        </div>
+      </div>
+      <section id="draw" aria-label="One track" hidden></section>
+    </main>
   </div>
-
-  <footer>
-    <div><span id="size"></span><small id="news"></small><small id="said" role="status"></small></div>
-    <button id="swap" class="btn main" data-do="replace"></button>
-    <button id="get" class="btn main" data-do="get"></button>
-    <button id="better" class="btn" data-do="better">Find better versions</button>
-    <button id="copy" class="btn" data-do="copy">Make a copy</button>
-    <span id="kinds" class="two"></span>
-    <button id="halt" class="btn" data-do="halt">Stop</button>
-  </footer>
-
-  <div id="info" aria-label="One track">
-    <p id="none"></p>
-    <section id="one">
-      <button id="close" class="link">Close</button>
-      <h2 id="name"></h2>
-      <small id="about"></small>
-      <div id="wrongs"></div>
-      <div id="spec" class="spec"></div>
-      <div id="own" class="two"></div>
-    </section>
-    <section id="new">
-      <h2 id="becomes" class="caps"></h2>
-      <div id="news2"></div>
-      <div id="offers" class="two"></div>
-    </section>
-  </div>
+  <div id="panel" role="group" aria-label="Settings" hidden></div>
+  <div id="said" role="status" hidden></div>
 </div>
+
+<dialog id="gig" aria-labelledby="gigTitle">
+  <button type="button" class="x" id="gigClose" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button>
+  <h2 id="gigTitle" class="caps"></h2>
+  <div id="gigBody"></div>
+</dialog>
 
 <dialog id="login" aria-labelledby="loginTitle">
   <form id="loginForm" autocomplete="off">
-    <h2 id="loginTitle"></h2>
+    <button type="button" class="x" id="cancel" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button>
+    <h2 id="loginTitle" class="caps"></h2>
     <p id="wrong" role="alert"></p>
-    <div class="new">
-      <p>Use a second account, because an account can only be logged in once at a time. A new name works too: Soulseek makes the account the first time you log in.</p>
+    <div class="fresh">
+      <p class="sm">Use a second account, because each one can only be logged in once. A new name and password work too.</p>
       <div class="both">
-        <label>Name <input id="user" required spellcheck="false" autocomplete="off"></label>
-        <label>Password <input id="password" type="password" required autocomplete="off"></label>
+        <label>Name <span class="field"><input id="user" required spellcheck="false" autocomplete="off"></span></label>
+        <label>Password <span class="field"><input id="password" type="password" required autocomplete="off"></span></label>
       </div>
     </div>
-    <h3>Folder to share</h3>
-    <p>Others can download what is in this folder, and nothing else. Many people refuse those who share nothing.<span id="later"> A change counts from the next start.</span></p>
-    <div class="two"><span id="share"></span>
-      <button type="button" class="btn" id="pickShare">Choose folder</button><button type="button" class="link" id="unshare">Share nothing</button></div>
-    <div class="two"><button type="button" class="btn" id="logout">Log out</button><button type="button" class="btn" id="cancel"></button>
-      <button class="btn main new" id="enter">Log in and start</button></div>
+    <h3>Shared folder</h3>
+    <p class="sm">Others can download what is in it, and nothing else. Many people refuse those who share nothing.<span id="later"> A change counts from the next search on.</span></p>
+    <p id="share"></p>
+    <div class="two">
+      <button type="button" class="big" id="pickShare">Choose folder</button><button type="button" class="big" id="unshare">Share nothing</button>
+      <button type="button" class="big" id="logout">Log out</button></div>
+    <div class="two fresh"><button class="big caps go" id="enter">Log in</button><button type="button" class="big caps" id="skip">Skip</button></div>
   </form>
 </dialog>
 
 <script>
 const $ = id => document.getElementById(id);
-const TABS = [['fix', 'To fix'], ['unsure', 'Not sure'], ['good', 'Good'], ['all', 'All']];
 const LIBRARY = 'your rekordbox library';        // what app.py calls it. Anything else is the path of a folder
+const MARKS = { good: 'Good', low: 'Real, but below 320', unsure: 'Not sure', fake: 'Fake', broken: 'Broken', raw: 'Not checked yet' };
+const WORTH = { 3: 'Lossless', 2: '320', up: '320 or better', 1: 'Below 320', q2: 'Not sure', q1: 'Not sure' };
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const byName = (a, b) => letters.compare(a.name.trim(), b.name.trim());
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
-let all = [], timer = 0, folder = '', library = {};
-let whole = {}, batch = { name: 'Better versions', full: 'Better versions' }, playlists = [];
-let fresh = { name: 'New tracks', full: 'New tracks', counts: { fix: 0, unsure: 0, good: 0, all: 0 } };     // the searches by hand
-let stash = { name: 'Copies', full: 'Copies', counts: fresh.counts };     // the copies of playlists for an export
-let copies = [], making = null, told = null;     // those, how far the next one is, and what to do after the last one
-let offered = false;                             // whether the bar shows the kinds of copies
-let versions = new Map(), shelves = '';          // what those found, and what is on the screen of it
-let folded = new Set();                          // searches that only show what was downloaded, since the next one
-let at = whole;                                  // the playlist, or one of these four, that is shown
-let tab = 'fix', before = 'fix';                 // before: the tab to go back to after "Better versions"
-let sort = 'problem', dir = 1;
-let below = 0, players = [], player = '';        // what is good enough. 0: as good as it says, '': on every player
-let rows = [];                                   // the tracks in the list, in their order
-let picked = new Set(), anchor = null;           // the ticked ones, and the last one, for a range with Shift
-let cur = null;                                  // the one on the right
-let finding = { state: 'idle' }, asked = [[]];   // the search on Soulseek, and what it was asked to look for
-let again = () => {};                            // what needed a login, to go on with it after that
-let old = false;                                 // whether another list was chosen after it ended
-let holders = {};                                // playlist -> itself and the folders it is in
-let replacing = false;                           // one at a time, so pressing twice does nothing twice
-const busy = () => ['connecting', 'working', 'pausing'].includes(finding.state);
-const hunting = () => busy() && finding.better;  // for better versions. Otherwise it's busy with new tracks
+let all = [], got = 0, seen = 0;                 // the tracks, and how many of the results and of the changes are in there already
+let folder = '', library = {}, name = '', checked = '';     // name: of the Soulseek account
+let scan = null, timer = 0;                      // the check that is running
+let whole = {}, playlists = [], holders = {};    // holders: playlist -> itself and the folders it is in
+let at = whole, chip = 'all', sort = '', dir = 1;       // what the list shows
+let rows = [], cur = null, opened = false;       // cur: the track with the keyboard on it. opened: whether it's on the right side
+let run = { state: 'idle' }, tally = 0, closed = '';    // the upgrade or the gig, how many tracks it changed, and the text that was closed
+let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    // new tracks, and the playlist they were searched for
+let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one
+let again = null, refused = '';                  // what needed a login, to go on with it after that, and what Soulseek said about the last one
+let undoing = false, past = false;              // past: the library is different since the last gig
+let choice = { players: [], rekordbox: false };  // what the export window can offer
+let made = [], lines = [];                       // the copies as the app lists them, and as places on the left
+let gig = null, ghost = null;                    // what the export window shows, and the dashed line of a copy that isn't there yet
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -331,913 +394,962 @@ function el(tag, cls, text) {                    // text only: file names are ne
   if (text != null) e.textContent = text;
   return e;
 }
-function btn(name, act, cls = '') { const b = el('button', 'btn ' + cls, name); b.onclick = act; return b; }
-const screen = id => ['start', 'scanning', 'window'].forEach(s => $(s).hidden = s !== id);
-let saved = Promise.resolve();                   // one at a time: two at once can break the settings file
-function remember(name, value) { const save = () => pywebview.api.remember(name, value); saved = saved.then(save, save); }
+function icon(id, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#i-' + id); s.setAttribute('aria-hidden', true); s.append(use);
+  if (cls) s.classList.add(cls);
+  return s;
+}
+function button(cls, id, text, act) {            // with an icon and a word
+  const b = el('button', cls);
+  b.type = 'button';
+  if (id) b.append(icon(id, id === 'up' || id === 'check' ? 'yes' : id === 'play' ? 'play' : ''));
+  b.append(text); b.onclick = e => { e.stopPropagation(); act(); };
+  return b;
+}
+function mark(state, title = MARKS[state]) {
+  const s = el('span', 'st ' + state, { unsure: '?', broken: '!' }[state]), shape = { good: 'check', low: 'check', fake: 'x' }[state];
+  if (shape) s.append(icon(shape));
+  s.title = title; s.setAttribute('role', 'img'); s.setAttribute('aria-label', title);
+  return s;
+}
+function bars(worth, cls = '') {
+  const s = el('span', `bars b${worth} ${cls}`), title = cls ? 'Not checked yet' : WORTH[worth];
+  s.append(el('i'), el('i'), el('i')); s.title = title; s.setAttribute('role', 'img'); s.setAttribute('aria-label', title);
+  return s;
+}
+const screen = id => ['start', 'window'].forEach(s => $(s).hidden = s !== id);
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
+const length = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
+const title = r => r.name.replace(/\.\w{2,4}$/, '');
+const format = name => /\.(\w{2,4})$/.exec(name)?.[1].toUpperCase() || '';
+const lossless = r => r.claims.endsWith(' lossless');
+const homes = r => (r.lists || []).map(i => playlists.find(p => p.id === i)).filter(Boolean);
 function space(bytes) {                          // counted like in Windows Explorer
   const mb = bytes / 2 ** 20;
   if (mb >= 1023.5) return `${(mb / 1024).toFixed(1)} GB`;
   if (!mb || mb >= .95) return `${Math.round(mb)} MB`;
   return mb >= .05 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
-function weigh(tracks) {                         // -> how many files, and their size. One that the library has twice counts once
-  const files = new Map(tracks.map(r => [r.path.toLowerCase(), r.size]));
-  return [files.size, space([...files.values()].reduce((sum, size) => sum + size, 0))];
+const files = tracks => [...new Map(tracks.map(r => [r.path.toLowerCase(), r])).values()];      // one that the library has twice counts once
+const bytes = tracks => files(tracks).reduce((sum, r) => sum + r.size, 0);
+const weigh = tracks => `${plural(files(tracks).length, 'track')}, ${space(bytes(tracks))}`;
+function fill(box, nodes) {                      // only moves what is in another place, so the focus and the scrolling stay
+  const stay = new Set(nodes);
+  for (const c of [...box.children]) if (!stay.has(c)) c.remove();
+  let next = box.firstChild;
+  for (const n of nodes) if (n === next) next = next.nextSibling; else box.insertBefore(n, next);
 }
-const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
-const solid = name => name.replaceAll('-', '\u2011');     // so a name isn't split over two lines
-const lossless = r => r.claims.endsWith(' lossless');
-const kind = claims => claims.replace(' lossless', '');
-
-function say(text) {                             // for a moment, in place of what the search is doing
-  $('said').textContent = text; bar();
-  clearTimeout(say.t); say.t = setTimeout(() => { $('said').textContent = ''; bar(); }, 8000);
-}
-
-// ---------------------------------------------- what is wrong with a track
-
-const refusals = r => player ? r.problems.filter(p => p.players.includes(players.indexOf(player))) : r.problems;
-
-// The only place that sorts the tracks. not_good() in app.py goes by the same rules.
-// rank: the worst first. text and more: the two lines in the list
-function judge(r) {
-  const is = (state, rank, text, more = '') => ({ state, text, more, rank: rank * 1000 + (r.level || 999) });
-  const says = r.claims && `says ${kind(r.claims)}`, no = refusals(r), never = no.filter(p => p.sure);
-  if (r.verdict === 'MISSING') return is('fix', 0, 'File is gone', `was in ${r.path.split('\\').at(-2)}`);
-  if (r.verdict === 'ERROR') return is('fix', 1, "Can't be read");
-  if (r.stops) return is('fix', 2, `Stops after ${length(r.stops)}`, `should be ${length(r.seconds)}`);
-  if (never.length) return is('fix', 3, "Won't play", where(never));
-  if (below ? r.level < below : r.verdict !== 'OK') {      // level 0: nobody knows
-    if (r.verdict === 'CHECK' || !r.level) return is('unsure', 5, r.level ? `Maybe ${r.level}k` : 'Hard to tell', says);
-    return r.verdict === 'FAKE' ? is('fix', 4, `Sounds like ${r.level}k`, says) : is('fix', 4, `Only ${r.level}k`, kind(r.claims));
-  }
-  if (no.length) return is('unsure', 6, 'Might not play', where(no));
-  return is('good', 7, kind(r.claims), { FAKE: `sounds like ${r.level}k`, CHECK: `maybe ${r.level}k` }[r.verdict]);
+function say(text, ms = 8000) {                  // for a moment
+  $('said').textContent = text; $('said').hidden = !text;
+  clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, ms);
 }
 
-// It's fine, and only the player doesn't take it: nobody can have a better one. to_convert() in app.py goes by the same rules
-const onlyRefused = r => lossless(r) && !r.stops && !r.broken && !['MISSING', 'ERROR'].includes(r.verdict)
-  && (below ? r.level >= below : r.verdict === 'OK') && refusals(r).length > 0;
-const toConvert = r => folder === LIBRARY && !r.version && onlyRefused(r);     // in a folder there is no playlist to change
+// ---------------------------------------------- what there is to know about a track. app.py says what it is
 
-function where(problems) {                       // like "FLAC on 11 players"
-  const on = [...new Set(problems.flatMap(p => p.players))];
-  return `${problems[0].short} on ` + (player ? `the ${player}` : on.length === 1 ? `the ${players[on[0]]}`
-    : on.length < players.length ? `${on.length} players` : problems[0].sure ? 'any player' : 'some players');
-}
-
-function why(p) {                                // the whole sentence, with all players
-  const names = (player ? [player] : p.players.map(i => players[i])).map(solid);
-  return p.text.replace('{}', names.length === players.length ? (p.sure ? 'any of these players' : 'every player') : `the ${and(names)}`) + '.';
-}
-
-function sound(r) {
-  if (r.verdict === 'MISSING' || r.verdict === 'ERROR') return r.reason;
-  const real = `A real ${kind(r.claims)} reaches about ${r.expected} kHz.`, stops = `stops at ${r.cutoff.toFixed(1)} kHz`;
-  if (r.verdict === 'FAKE') return `${real} This one ${stops}, like a ${r.looks.replace('~', '').replace(' / ', ' or ')} file.`
-    + (lossless(r) ? " So it isn't really lossless." : '') + (r.now.state === 'good' ? " It's still as good as you want." : '');
-  if (r.verdict === 'CHECK') return (r.cutoff ? `${real} This one mostly ${stops}. ` : '') + `${r.reason}. Listen before you replace it.`;
-  if (below && r.level < below) return `This really is ${r.claims}, but you want ${below}k or better.`;
-  return r.stops && !r.reason ? '' : `${r.reason || 'The sound is as good as the file says'}.`;
-}
-
-// ---------------------------------------------- what happens to a track
-
-const short = note => (note || '').split(/[,:.] /)[0];
-const here = () => at === whole || at === batch ? null : at.holds;      // the playlists that a converted track goes into. null: all
+const alive = () => ['working', 'rekordbox', 'almost'].includes(run.state);
+const working = () => ['working', 'rekordbox'].includes(run.state);
+const gigging = () => !!run.goal?.sound && run.goal.sound !== 'upgrade';     // run is an upgrade or a gig
+const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist === p.id);        // whether it belongs to this place
+const settled = r => r.job?.state === 'ready';
+const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
+const busy = r => !!r.job && !settled(r) && !asks(r);
+const here = () => at === whole ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
-// The button for it: replace, anyway, or '' when there is none. What was found comes before converting
-const offerOf = r => r.hunt?.offer || (toConvert(r) ? r.offer ?? 'replace' : '');
+const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
+const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
+const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
+  low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'],
+  up: ['Upgraded', r => r.became === 'Replaced' && canUndo(r)], conv: ['Converted', r => r.became === 'Converted' && canUndo(r)] };
 
-function happens(r) {                            // the two lines in the list, how much is here, and whether it stands out
-  if (r.doing) return [r.doing];
-  if (!r.hunt?.offer && r.note && (r.broken ? !r.hunt : toConvert(r))) return ['Not converted', short(r.note)];
-  if (!r.hunt?.offer && toConvert(r)) return ['Convert to AIFF'];
-  if (!r.hunt?.offer && r.became) return [r.became, short(r.note) || kind(r.claims), 0, true];
-  return r.hunt && progress(r);
+function word(t) {                               // how far it is
+  if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';
+  return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
 }
-
-function progress(r) {                           // the same for the search on Soulseek
-  const t = r.hunt, { state, text, note } = t, again = /after (\d+:\d+)/.exec(text), digits = /^\d+ [^,]+/.exec(text);
-  const more = again ? `again after ${again[1]}` : '';
-  if (state === 'waiting') return more ? ['Already searched', more] : hunting() ? ['Waiting'] : null;
-  if (state === 'looking') return ['Searching'];
-  if (state === 'checking') return ['Checking'];
-  if (state === 'downloading') {
-    const share = /(\d+)%/.exec(text), people = /Asked (\d+)/.exec(text);
-    return share ? [text, '', +share[1]] : [`Asked ${people ? `${people[1]} people` : '1 person'}`];
-  }
-  if (state === 'found') return [`${kind(text)} found`, t.offer === 'replace' && !note ? 'ready to replace' : short(note), 0, true];
-  if (state === 'replaced') return ['Replaced', kind(text), 0, true];
-  if (state === 'only fakes') {
-    const tried = [...text.matchAll(/(\d+) (?:not good|won't)/g)].reduce((sum, m) => sum + +m[1], 0);
-    return ['Only fakes', more || (tried ? `${tried} tried` : '')];
-  }
-  return ['Not found', more || digits?.[0]];
+function outcome(t) {                            // why there is no better one
+  return !t.text || /^You kept/.test(t.text) ? '' : /^Nobody/.test(t.text) ? 'No better one found' : /^Already/.test(t.text) ? 'Searched today' : 'Not upgraded';
 }
+const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
 
-function story(r) {                              // the same for the right side: a heading and sentences
-  const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s, convert = toConvert(r);
-  if (t?.offer || t?.state === 'found' && !convert) return ['Better version', `${t.text}, passed the check.`, stop(t.note),
-    t.offer && 'Close rekordbox before you replace the old track. The new one goes into the same playlists, in the same places, and the old one comes out.'];
-  if (r.broken && !t) return ['Not converted', stop(r.note), 'Press Find better versions to look for another file.'];
-  if (convert) return [r.note ? 'Not converted' : 'Convert to AIFF', stop(r.note), 'As AIFF it plays there and sounds the same.',
-    `${!here() ? 'It changes in all its playlists' : at.folder ? `It only changes in the playlists of ${at.name}` : `It only changes in ${at.name}`}. Close rekordbox first.`];
-  if (r.became || t?.state === 'replaced') return [r.became || 'Replaced', stop(r.note),
-    r.became === 'Converted' ? 'This is the converted track, in the same place.' : `This is the new track, ${r.claims}, in the same playlists.`,
-    'Open rekordbox, select it and choose Analyze Track. If the playlist is on a USB stick, export it again.',
-    r.became === 'Converted' ? "The old track stays in the collection, and in any other playlists it's in. DJ Helper didn't touch its file."
-      : "The old track stays in the collection, only not in playlists. DJ Helper didn't touch its file."];
-  if (!t) return [];
-  const [head] = progress(r) || [];
-  if (t.state === 'only fakes') return ['Better version', `There were files, but none were good enough: ${stop(t.text)}`];
-  return ['Better version', stop(t.text || head || '')];
+function verdict(r) {                            // the sentence on the right side, with the numbers in bold
+  const says = lossless(r) ? 'lossless' : r.kbps, b = text => el('b', '', text);
+  if (r.verdict === 'MISSING') return ['The file is gone'];
+  if (r.verdict === 'ERROR') return ["It can't be read"];
+  if (r.stops) return ['Stops at ', b(length(r.stops)), ', should be ', b(length(r.seconds))];
+  if (r.state === 'fake') return ['Says ', b(says), ', sounds like ', b(r.level)];
+  if (r.state === 'unsure') return r.level ? ['Says ', b(says), ', maybe only ', b(r.level)] : ['Hard to tell'];
+  return [r.state === 'low' ? 'Low, but honest' : lossless(r) ? 'Really lossless' : r.kbps >= 300 ? 'A real 320' : 'As good as a 320'];
 }
 
 // ---------------------------------------------- the check
 
-function begin() {
-  all = []; at = whole; cur = null; offered = false; $('said').textContent = ''; clearTimeout(timer);
-  $('count').textContent = 'Looking for tracks'; $('soFar').textContent = '\u00a0'; $('fill').style.width = 0;
-  screen('scanning'); poll();
+function begin(stay) {                           // stay: the playlist to go back to
+  past = run.state === 'done';
+  all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
+  scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
+  sidebar(); render(); screen('window'); poll();
 }
 
 async function poll() {
-  const s = await pywebview.api.status(all.length);
-  for (const r of s.results) { r.now = judge(r); all.push(r); }
-  folder = s.folder;
-  if (s.total) {
-    $('count').textContent = `${all.length} of ${s.total}`;
-    $('soFar').textContent = `${all.filter(r => r.now.state === 'fix').length} to fix so far`;
-    $('fill').style.width = all.length / s.total * 100 + '%';
-  }
-  if (s.state === 'done') finish(s); else timer = setTimeout(poll, 200);
+  const s = await pywebview.api.status(got);
+  if (!scan) return;
+  folder = s.folder; scan.total = s.total; scan.stopped = s.stopped; got += s.results.length;
+  whole.name = whole.full = folder === LIBRARY ? 'All tracks' : folder.split('\\').filter(Boolean).at(-1) || folder;
+  if (s.playlists.length && !playlists.length) { playlists = s.playlists; for (const r of s.results) settle(r); sidebar(); }
+  for (const r of s.results) { settle(r); all.push(r); }
+  if (s.state === 'done') return finish(s);
+  if (s.results.length) attach();
+  numbers(); render();
+  timer = setTimeout(poll, 300);
 }
 
 function finish(s) {
   if (!all.length) {
-    $('startNote').textContent = s.error ? s.error : s.stopped ? 'Check stopped.' : `No audio files in ${folder}`;
+    scan = null;
+    $('note').textContent = s.error ? s.error : s.stopped ? 'Stopped' : `No music in ${folder}`;
     return screen('start');
   }
-  const mine = folder === LIBRARY;
-  whole.name = mine ? 'Whole library' : 'Whole folder';
-  whole.full = mine ? 'Whole library' : folder.split('\\').filter(Boolean).at(-1);
-  $('source').textContent = mine ? 'rekordbox library' : whole.full;
-  $('source').title = mine ? library.path : folder;
-  $('checked').textContent = all.length < s.total ? `${all.length} of ${s.total} tracks, stopped ${clock.format(new Date())}`
-    : `${plural(all.length, 'track')}, checked ${clock.format(new Date())}`;
-  $('toFolder').textContent = mine ? 'Check a folder instead' : 'Check another folder';
-  $('toLibrary').hidden = mine || !library.path; $('toOther').hidden = !mine && !!library.path;
-  playlists = s.playlists; $('search').value = '';
-  sidebar(); attach(); numbers();
-  tab = ['fix', 'unsure'].find(v => whole.counts[v]) || 'good';
-  screen('window'); go(whole); stack();
+  checked = all.length < s.total ? `${all.length} of ${s.total} checked` : `Checked at ${clock.format(new Date())}`;
+  scan = null;
+  const stay = playlists.find(p => p.id === begin.stay);
+  sidebar(); numbers();
+  if (stay && at === whole && !cur) go(stay); else render();
   if (s.error) say(`The check ended early: ${s.error}`);
+  follow(); copies();
 }
 
-// ---------------------------------------------- left: where you look
+// ---------------------------------------------- left: the playlists
 
 function sidebar() {
-  $('find').value = ''; $('find').hidden = !playlists.length;
   holders = {};
-  for (const p of playlists) for (const i of p.holds) (holders[i] ??= []).push(p);
-  for (const r of all) settle(r);
-  $('lists').replaceChildren(...[whole, batch, fresh, stash, ...playlists].map(p => {
-    const b = el('button', 'list' + (p.folder ? ' folder' : ''));
-    b.append(el('span', 'cut', p.name), el('b'));
-    b.style.paddingLeft = 16 + 16 * (p.depth || 0) + 'px';
-    b.onclick = () => go(p);
-    p.button = b;
-    return b;
-  }));
-  batch.button.id = 'batch'; fresh.button.id = 'fresh'; fresh.button.title = 'What you looked for on Soulseek';
-  stash.button.id = 'stash'; stash.button.hidden = true; stash.button.title = 'Playlists that you copied for an export';
-  $('lists').scrollTop = 0;
-}
-
-function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i]))]; }      // each of them once
-const inside = p => all.filter(p === batch ? r => r.hunt : r => r.homes.includes(p));
-
-function numbers() {                             // needed after every change of a track, the quality or the player
-  const places = [whole, batch, ...playlists];
-  for (const p of places) p.counts = { fix: 0, unsure: 0, good: 0, all: 0 };
-  for (const r of all) for (const p of r.hunt ? [batch, ...r.homes] : r.homes) { p.counts[r.now.state]++; p.counts.all++; }
-  for (const p of places) {
-    const { fix, unsure, good, all } = p.counts;
-    p.button.title = `${p.full}\n${plural(all, 'track')}: ${fix} to fix, ${unsure} not sure, ${good} good`;
-    if (p === batch) continue;
-    p.button.lastChild.replaceWith(fix ? el('mark', '', fix) : el('b'));
-    p.button.classList.toggle('bad', fix > 0);
+  for (const p of playlists) {
+    for (const i of p.holds) (holders[i] ??= []).push(p);
+    p.order ??= new Map(p.tracks.map((path, n) => [path, n]));
   }
-  headline();
+  for (const r of all) settle(r);
+  for (const p of [whole, ...playlists]) {
+    const b = p.button = el('button', 'pl'), sign = p === whole ? (folder === LIBRARY || !folder ? 'lib' : 'folder') : p.folder ? 'folder' : '';
+    if (sign) b.append(icon(sign));
+    b.append(el('span', 'cut', p.name), el('b'));
+    b.style.paddingLeft = indent(p.depth);
+    b.onclick = () => go(p);
+  }
+  $('find').parentNode.hidden = !playlists.length;
+  place();
+}
+const indent = (depth, copy) => 8 + 18 * Math.min(depth || 0, 4) + (copy ? 9 : 0) + 'px';     // a copy only a little, or its name gets cut
+const from = c => playlists.find(p => p.id === c.playlist);     // the playlist that a copy was made of
+const places = () => [whole, ...playlists.flatMap(p => [p, ...lines.filter(c => c.playlist === p.id)]), ...lines.filter(c => !from(c))];
+function place() {
+  const nodes = places().map(p => p.button);
+  if (ghost) nodes.splice(nodes.indexOf(ghost.p.button) + 1, 0, ghost.line);
+  fill($('lists'), nodes); narrow(); current();
+}
+async function copies() {
+  const list = folder === LIBRARY && await pywebview.api.copies();
+  if (!list || scan) return;
+  made = list; lay(); numbers();
+}
+function lay() {                                 // a line for each copy, also for the one that is being made
+  const want = scan || folder !== LIBRARY ? [] : [...made];
+  if (!scan && gigging() && alive() && run.folder && !want.some(c => c.folder === run.folder)) want.unshift({ folder: run.folder, playlist: run.playlist, state: 'working' });
+  const shows = JSON.stringify(want);
+  if (shows === lay.shows) return;
+  lay.shows = shows;
+  lines = want.map(({ folder, playlist, state }) => {
+    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state }), p = from(c);
+    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut', folder), el('b')); c.button.onclick = () => go(c); }
+    c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
+    return c;
+  });
+  place();
+  if (at.copy && !lines.includes(at)) go(from(at) || whole); else if (at.copy) gigButton();
+}
+async function load(c) {
+  const rows = await pywebview.api.copy_tracks(c.copy) || [];
+  for (const r of rows) r.copy = true;
+  c.tracks = files(rows); c.order = new Map(c.tracks.map((r, n) => [r.path, n]));
+  if (at === c && !adding) { cur = null; opened = false; render(); }
+}
+function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i] || []))]; }      // each of them once
+const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r => r.homes.includes(p));
+
+function numbers() {                             // after every change of a track
+  const list = places(), share = shares();
+  for (const p of list) p.fakes = 0;
+  for (const r of all) if (r.state === 'fake') for (const p of r.homes) p.fakes++;
+  for (const p of list) {
+    const b = p.button.lastChild, pct = share.get(p);
+    b.textContent = pct != null ? pct + '%' : p.fakes || ''; b.classList.toggle('busy', pct != null);
+    p.button.title = p.full + (p.fakes ? `\n${plural(p.fakes, 'fake')}` : '');
+  }
+}
+function shares() {                              // playlist -> how far the work is that was started there
+  const found = new Map(), all = [...versions.values()].filter(v => v.active || v.state === 'found'), part = list => Math.floor(list.reduce((sum, t) => sum + portion(t), 0) / list.length * 100);
+  if (all.some(v => v.active)) found.set(addPlace, part(all));
+  const place = playlists.find(p => p.id === run.playlist) || whole;
+  if (working() && gigging()) found.set(lines.find(c => c.copy === run.folder) || place, Math.floor((run.done || 0) / (run.total || 1) * 100));      // like the ring
+  else if (working() && run.tracks?.length) found.set(place, part(run.tracks));
+  return found;
+}
+function current() {
+  for (const p of places()) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
 }
 
-function headline() {
-  const { fix, all } = at.counts, [n, size] = at === fresh || at === stash ? [] : weigh(inside(at));
-  $('headline').textContent = at === whole ? at.full : at.name;
-  $('headline').title = at.full; $('takes').textContent = at === stash ? heap() : size ? `${plural(n, 'track')}, ${size}` : '';
-  $('toFix').replaceChildren(fix ? el('mark', 'caps', `${fix} to fix`) : el('span', 'caps grey', all ? 'Nothing to fix' : ''));
-}
-
-function go(p, v) {                              // to another list, or tab. That is when the replaced ones leave, and the ticks
-  if (v) tab = v;
-  else if (p === batch && at !== batch) { before = tab; tab = 'all'; }
-  else if (at === batch && p !== batch) tab = before;
-  if (p !== at && !hunting()) old = true;
-  if (at === stash && p !== stash) told = null;
-  at = p; picked.clear(); anchor = cur = null; offered = false;
+function go(p, to = 'all') {                     // to another list. That is when the replaced ones leave
+  if (p.copy && p !== at) load(p);
+  at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
-  for (const p of [whole, batch, fresh, stash, ...playlists]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
-  headline(); render(); info();
+  current(); render(); $('list').scrollTop = 0;
 }
 
-function lookup() {                              // a folder's name finds everything in it
+function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies
   const named = finder($('find').value);
-  return playlists.filter(p => named(p.text ??= plain(p.full)));
+  return places().slice(1).filter(p => named(p.text ??= plain(p.full)));
 }
-
 function narrow() {                              // the folders around a match stay, to show where it is
-  const hits = lookup(), ids = new Set(hits.map(p => p.id));
+  const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.id));
+  whole.button.hidden = !!typed;
   for (const p of playlists) p.button.hidden = !p.holds.some(i => ids.has(i));
+  for (const c of lines) c.button.hidden = !hits.includes(c);
   $('nothing')?.remove();
-  if (!hits.length) { const p = el('p', '', `No playlist matches "${$('find').value.trim()}".`); p.id = 'nothing'; $('lists').append(p); }
-  $('lists').scrollTop = 0;
-  if (!$('find').value) at.button.scrollIntoView({ block: 'nearest' });
+  if (typed && !hits.length) { const p = el('p', 'sm', `No playlist called “${typed}”`); p.id = 'nothing'; $('lists').append(p); }
+  if (!typed) at.button.scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------------------------------------- middle: the tracks
 
-const seen = r => r.kept || r.now;               // a new track stays in the place of the old one for a while
-const fits = (r, v) => v === 'all' || seen(r).state === v;
+const seenAs = r => r.kept || r;                 // a new track stays in the place of the old one for a while
+const COLUMNS = [['', ''], ['mark', ''], ['name', 'Track'], ['time', 'Time', 1], ['bars', 'Quality'], ['format', 'Format'], ['rate', 'Bit rate', 1], ['', '']];
+const KEYS = { mark: r => ['broken', 'fake', 'unsure', 'low', 'good'].indexOf(r.state), time: r => r.seconds, bars: r => ({ '': 0, 1: 1, q1: 2, q2: 3, 2: 4, 3: 5 })[r.bars],
+  format: r => format(r.name), rate: r => r.kbps, name: () => 0 };
+const byName = (a, b) => letters.compare(seenAs(a).name.trim(), seenAs(b).name.trim());
 
-function found() {
-  const named = finder($('search').value);
-  return inside(at).filter(r => named(r.text ??= plain(`${r.folder || ''} ${r.name}`)));
+function ordered(tracks) {                       // without a heading that was clicked: like in rekordbox
+  const n = at.order && !at.folder ? r => at.order.get(seenAs(r).path) ?? 1e9 : () => 0, key = KEYS[sort];
+  return tracks.sort(key ? (a, b) => (KEYS[sort](seenAs(a)) - KEYS[sort](seenAs(b)) || (sort === 'format' ? letters.compare(key(seenAs(a)), key(seenAs(b))) : sort === 'name' ? byName(a, b) : 0)) * dir || byName(a, b)
+    : (a, b) => n(a) - n(b) || byName(a, b));
 }
 
-function ordered(tracks) {
-  const diff = { name: byName, date: (a, b) => a.date - b.date, problem: (a, b) => seen(a).rank - seen(b).rank }[sort];
-  return tracks.sort((a, b) => diff(a, b) * dir || byName(a, b));
+function render() {                              // the whole middle. paint() is for single rows
+  const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), fits = CHIPS[chip][1];
+  for (const id of ['chips', 'list']) $(id).hidden = adding;
+  for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
+  $('toNew').hidden = adding || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = !scan; $('line').hidden = !scan;
+  $('title').textContent = at.name || ''; $('title').title = at.full || '';
+  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+  $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
+  if (adding) return shelve(true);
+  rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
+  fill($('rows'), rows.map(r => r.box ??= item(r)));
+  for (const r of rows) if (r.undo?.length) paint(r);      // Undo depends on the list
+  chips(mine); bar();
+  $('empty').hidden = !!rows.length || !!scan;
+  $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
+  $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
+  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'low'].includes(chip));
+  settleCur(); info();
 }
 
-function render() {                              // another list. While it is the same one, paint() changes single rows
-  const typed = $('search').value.trim();
-  $('more').hidden = !typed || folder !== LIBRARY || at === stash;
-  $('typed').textContent = `Get "${typed}" as a new track`; $('typed').title = typed;
-  $('tabs').hidden = at === fresh || at === stash; $('search').hidden = at === stash; $('piles').hidden = at !== stash; $('list').classList.toggle('shelf', at === fresh);
-  $('none').textContent = at === fresh ? 'Click a version to see more about it.' : at === stash ? 'Deleting a copy never touches your own tracks.' : 'Click a track to see what is wrong with it.';
-  if (at === fresh) return shelve(true);
-  if (at === stash) return pile();
-  const hits = found();
-  rows = ordered(hits.filter(r => fits(r, tab)));
-  $('head').hidden = $('rows').hidden = !rows.length; $('empty').hidden = !!rows.length;
-  $('rows').replaceChildren(...rows.map(r => r.box ??= item(r)));
-  $('empty').textContent = !typed ? (tab === 'fix' && at.counts.all ? 'Nothing to fix here.' : 'No tracks here.')
-    : hits.length ? 'No matches here. Try the other tabs.' : `No track matches "${typed}".`;
-  document.querySelectorAll('.sort').forEach(b => {
-    b.classList.toggle('on', b.dataset.sort === sort); b.classList.toggle('down', dir < 0);
-  });
-  $('list').scrollTop = 0;
-  tabs(hits); marks(); bar();
-}
-
-function tabs(hits = found()) {
-  if (at === fresh) return;
-  const focus = document.activeElement?.dataset.tab;
-  $('tabs').replaceChildren(...TABS.map(([v, name]) => {
-    const b = el('button', 'tab caps', name), n = el('i', '', hits.filter(r => v === 'all' || r.now.state === v).length);
-    n.style.minWidth = `${at.counts[v]}`.length + 'ch';      // so nothing moves while typing
-    b.append(n); b.dataset.tab = v;
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', v === tab);
-    b.onclick = () => go(at, v);
+function chips(mine = inside(at)) {              // each with its number, and only when there are any
+  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), up: () => icon('up'), conv: () => icon('swap'), all: () => '' };
+  const list = Object.entries(CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+  const shows = JSON.stringify([list, chip]);
+  if (shows === chips.shows) return;
+  chips.shows = shows;
+  $('kinds').replaceChildren(...list.map(([k, text, n]) => {
+    const b = el('button', 'chip');
+    const sign = (signs[k] || (() => mark(k)))();
+    if (sign) sign.setAttribute('aria-hidden', true);
+    b.append(sign, `${text} ${n}`); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
+    b.onclick = () => go(at, k);
     return b;
   }));
-  if (focus) document.querySelector(`[data-tab=${focus}]`).focus();
+  if (focus) $('kinds').querySelector(`[data-chip=${focus}]`)?.focus();
+}
+
+const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
+
+function bar() {                                 // the headings, and what can be done with all of them
+  const n = todo().length, undo = chip === 'conv' ? rows.filter(canUndo).length : 0;
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : null;
+  const shows = JSON.stringify([sort, dir, what, undoing]);
+  $('save').hidden = chip !== 'fake' || !rows.length;
+  if (shows === bar.shows) return;
+  bar.shows = shows;
+  const focus = [...$('head').children].findIndex(c => c.contains(document.activeElement));
+  $('head').replaceChildren(...COLUMNS.map(([key, text, right], i) => {
+    const cell = el('span', right ? 'right' : i === 7 ? 'last' : '');
+    cell.setAttribute('role', 'columnheader');
+    if (key) {
+      const b = el('button', key === sort ? `on${dir < 0 ? ' down' : ''}` : '', text);
+      if (key === 'mark') { b.title = 'Good or fake'; b.setAttribute('aria-label', b.title); if (key !== sort) b.append(el('span', 'st raw')); }
+      b.onclick = () => { if (sort === key) dir = -dir; else { sort = key; dir = 1; } render(); $('list').scrollTop = 0; };
+      if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+      cell.append(b);
+    } else if (i === 7 && what) {
+      const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)) }[what[0]] || (() => upgrade(todo())));
+      b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b); cell.append(s);
+    }
+    return cell;
+  }));
+  if (focus >= 0) $('head').children[focus].querySelector('button')?.focus();
+}
+
+function cells(kind) {                           // a row without anything in it
+  const box = el('div', 'r item'), list = [el('span'), el('span'), el('span', 'name'), el('span', 'time'), el('span'), el('span'), el('span', 'rate'), ...kind ? [el('span', 'who')] : [], el('span', 'last')];
+  box.setAttribute('role', 'row'); box.tabIndex = -1;
+  for (const c of list) c.setAttribute('role', 'gridcell');
+  box.append(...list);
+  return box;
+}
+function player(path, name) {
+  const b = el('button', 'play');
+  b.append(icon('play')); b.title = 'Play'; b.setAttribute('aria-label', `Play ${name}`); b.onclick = e => { e.stopPropagation(); pywebview.api.play(path); };
+  return b;
 }
 
 function item(r) {
-  const box = el('div', 'row item'), tick = el('span', 'tick'), what = el('div'), sub = homes(r).map(p => p.name).join(', ');
-  box.id = 't' + (item.count = (item.count || 0) + 1); box.setAttribute('role', 'option');
-  tick.append(el('i'));
-  what.append(el('div', 'name', title(r)), el('small', '', r.lists ? sub || 'Not in a playlist' : r.folder));
-  what.title = r.path;
-  box.append(tick, what, el('div', 'date', r.date ? day.format(r.date * 1000) : ''), el('div'), el('div', 'better'));
-  r.box = box; r.shows = ''; paint(r);
-  box.onclick = e => {
-    $('rows').focus({ preventScroll: true });
-    if (e.shiftKey || tick.contains(e.target)) return pick(r, e.shiftKey);
-    look(r); open(true);
-  };
+  const box = cells(), [play, , name, time, , kind] = box.children;
+  if (r.verdict !== 'MISSING') play.append(player(r.path, title(r)));
+  name.append(el('span', '', title(r))); name.title = r.name; time.textContent = length(r.seconds); kind.textContent = format(r.name);
+  box.r = r; r.box = box; r.shows = ''; paint(r);
+  box.onclick = () => { const same = opened && cur === r; focusOn(r); opened = !same; info(); };
   return box;
 }
-const title = r => r.name.replace(/\.\w{2,4}$/, '');
-const homes = r => (r.lists || []).map(i => playlists.find(p => p.id === i));
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const news = happens(r), shows = JSON.stringify([r.now, news]);
+  const [kind, text, more] = lastOf(r), shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
   if (shows === r.shows) return;
   r.shows = shows;
-  const [, , , problem, better] = r.box.children, { state, text, more } = r.now;
-  problem.replaceChildren(state === 'fix' ? el('mark', '', text) : el('span', state === 'unsure' ? 'maybe' : 'grey', text), el('small', '', more));
-  problem.title = [text, more].filter(Boolean).join('\n');
-  outcome(better, news, [r.hunt?.text, r.hunt?.note, r.note].filter(Boolean).join('. '));
+  const c = r.box.children, last = c[7], doubt = asks(r);
+  c[1].replaceChildren(doubt ? mark('unsure', r.job.text) : mark(r.state, r.state === 'unsure' && r.reason || MARKS[r.state]));
+  c[4].replaceChildren(...r.bars ? [bars(r.bars)] : []);
+  c[6].textContent = r.kbps || ''; c[6].classList.toggle('fake', r.state === 'fake');
+  put(r, last, { ask: () => [group('', button('pill', '', 'Use it', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
+    busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
+    word: () => [group('word', el('span', '', text)), group('shy again', upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
+}
+function lastOf(r) {                             // what the last column shows: its kind, a text, and what is under the mouse
+  if (r.doing) return ['busy', r.doing, ''];
+  if (asks(r)) return ['ask', '', r.job.text];
+  if (busy(r)) return ['busy', word(r.job), r.job.text];
+  if (canUndo(r)) return ['undo', r.was?.name, ''];
+  if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
+  if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];
+  return [can(r) ? 'can' : '', '', ''];
+}
+const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };
+const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
+const upgrader = r => button('pill', ...UP(), () => upgrade([r]));
+function undoer(r) {
+  const g = group('was', button('pill', 'back', 'Undo', () => takeBack([r])));
+  if (['up', 'conv'].includes(chip) && r.was) g.prepend(el('span', 'sm', `was ${format(r.was.name)}`), ...r.was.state === 'fake' ? [mark('fake')] : []);
+  return g;
+}
+function put(r, last, nodes, more) {             // the focus stays in the row when its button goes away
+  const focus = last.contains(document.activeElement);
+  last.replaceChildren(...nodes); last.title = more || '';
+  for (const b of r.box.querySelectorAll('button')) b.tabIndex = r === tabbed ? 0 : -1;
+  if (focus) r.box.focus({ preventScroll: true });
 }
 
-function outcome(box, news, whole) {             // how far a download is
-  box.replaceChildren(); box.title = '';
-  if (!news) return;
-  const [head, sub, share, bold] = news;
-  box.append(el(bold ? 'b' : 'span', '', head), el('small', '', sub));
-  box.title = whole;
-  if (share) { const line = el('div', 'done'), i = el('i'); i.style.width = share + '%'; line.append(i); box.lastChild.replaceWith(line); }
+// the keyboard is on one row at a time: Tab goes through its buttons and then on, the arrows go to the next row
+let tabbed = null;
+const lineup = () => adding ? shelved : rows;
+function tab(r) {
+  const was = tabbed;
+  tabbed = r;
+  for (const x of [was, r]) if (x?.box) { x.box.tabIndex = x === r ? 0 : -1; for (const b of x.box.querySelectorAll('button')) b.tabIndex = x === r ? 0 : -1; }
 }
-
-function pick(r, range) {
-  if (range && rows.includes(anchor)) {
-    const [a, b] = [rows.indexOf(anchor), rows.indexOf(r)].sort((a, b) => a - b), on = picked.has(anchor);
-    for (const r of rows.slice(a, b + 1)) on ? picked.add(r) : picked.delete(r);
-  } else {
-    picked.delete(r) || picked.add(r);
-    anchor = r;
-  }
-  marks(); bar();
+function settleCur() {
+  const list = lineup();
+  if (!list.includes(cur)) { cur = null; if (!adding) opened = false; }
+  tab(cur || list[0]);
 }
-
-function pickAll(on) { for (const r of rows) on ? picked.add(r) : picked.delete(r); marks(); bar(); }
-const allPicked = () => rows.length > 0 && rows.every(r => picked.has(r));
-
-function marks() {                               // the ticks, and which one is on the right
-  for (const r of rows) {
-    r.box.classList.toggle('picked', picked.has(r)); r.box.classList.toggle('cur', r === cur);
-    r.box.setAttribute('aria-selected', picked.has(r));
-  }
-  $('head').classList.toggle('picked', allPicked());
-  $('everything').setAttribute('aria-checked', allPicked() || (picked.size ? 'mixed' : false));
-  if (rows.includes(cur)) $('rows').setAttribute('aria-activedescendant', cur.box.id); else $('rows').removeAttribute('aria-activedescendant');
-}
-
-function step(by) {                              // up or down
-  if (!rows.length) return;
-  const i = rows.indexOf(cur);
-  look(rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + by))]);
-  $('rows').focus({ preventScroll: true });
-  cur.box.scrollIntoView({ block: 'nearest' });
+function focusOn(r) { cur = r; tab(r); r.box.focus({ preventScroll: true }); }
+function step(by) {
+  const list = lineup(), i = list.indexOf(cur);
+  if (!list.length) return;
+  focusOn(list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + by))]);
+  cur.box.scrollIntoView({ block: 'nearest' }); info();
 }
 
 // ---------------------------------------------- right: one track
 
-function open(on) { $('info').classList.toggle('open', on && !!cur); }
-
-function look(r) { if (r !== cur) { cur = r; marks(); info(); } }
-
 function info() {
-  const r = cur;
-  $('spec').hidden = true;
-  $('none').hidden = !!r; $('one').hidden = !r;
-  if (!r) open(false);
-  clearTimeout(info.t); $('info').scrollTop = 0; offer();
-  if (!r) return;
-  if (r.version) return about(r);
-  $('name').textContent = title(r); $('name').title = r.path;
-  $('about').textContent = (r.date ? `Added ${day.format(r.date * 1000)}. ` : '') + (r.size ? `${space(r.size)}. ` : '') + (r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}.` : 'Not in a playlist.') : r.folder ? `In ${r.folder}.` : '');
-  wrongs();
-  const file = !['MISSING', 'ERROR'].includes(r.verdict);
-  $('own').dataset.shows = '';
-  $('own').replaceChildren(...r.verdict === 'MISSING' ? [] : plays(r.path, 'Play', 'Show in folder'));
-  $('spec').hidden = !file;
-  if (!file) return;
-  if (r.image) return drawing(r);
-  $('spec').replaceChildren(el('p', '', 'Drawing the track'));
+  const r = cur, box = $('draw');
+  if ($('rows').querySelector('.open') !== r?.box || !opened) $('rows').querySelector('.open')?.classList.remove('open');
+  if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = ''; clearTimeout(info.t); return; }
+  r.box?.classList.add('open'); box.hidden = false;
+  const [kind, text, more] = lastOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.lists, r.job?.new]);
+  if (shows === info.shows) return;
+  const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
+  info.shows = shows; info.path = r.path;
+  const close = el('button', 'x'), head = el('h2', '', title(r)), line = el('div', 'say'), sentence = el('span');
+  close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
+  sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
+  const listen = path => () => pywebview.api.play(path), there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
+  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : 'Play', listen(r.path)));
+  if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
+  if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
+  else if (kind === 'busy') act.append(progress(text));
+  else if (kind === 'can' || kind === 'word') act.append(button('big caps go', ...UP(), () => upgrade([r])));
+  const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
+  if (r.bars) parts.push(picture(r, same));
+  const facts = [format(r.name), r.kbps && `${r.kbps} kbps`, r.bits && `${r.bits}-bit`, r.rate && `${r.rate / 1000} kHz`, r.size && space(r.size), r.date && `Added ${day.format(r.date * 1000)}`].filter(Boolean);
+  if (there) { const f = el('div', 'facts'); f.append(...facts.map(text => el('span', '', text))); parts.push(f); }
+  if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
+  if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
+  parts.push(act);
+  if (canUndo(r)) {
+    const undo = button('pill', 'back', 'Undo, put the old one back', () => takeBack([r]));
+    undo.style.marginTop = '14px'; parts.push(undo, p('In rekordbox, select it and choose Analyze Track.'));
+  }
+  parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
+  if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
+  box.replaceChildren(...parts);
+  if (!same) box.scrollTop = 0;
+  if (focus !== false) ([...box.querySelectorAll('button')].find(b => b.textContent === focus) || close).focus({ preventScroll: true });
+}
+function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }
+
+function picture(r, same) {                      // the sound over the length of the track, high notes at the top
+  const box = el('div', 'spec');
+  const draw = () => {
+    const img = el('img'); img.src = r.image; img.alt = 'The sound of the track, high notes at the top';
+    box.replaceChildren(img);
+    if (!r.cutoff || !['FAKE', 'CHECK'].includes(r.verdict)) return;
+    const gone = el('div', 'gone' + (r.verdict === 'CHECK' ? ' unsure' : ''));     // dots where sound is missing
+    gone.style.height = (1 - Math.min(r.cutoff, 22) / 22) * 100 + '%';
+    box.title = `Stops at ${r.cutoff.toFixed(1)} kHz. A real one reaches ${r.expected}`; box.append(gone);
+  };
+  if (r.image) { draw(); return box; }
+  box.append(el('p', 'sm', 'Drawing'));
+  clearTimeout(info.t);
   info.t = setTimeout(async () => {              // not for every track while going through the list with the keys
     const src = await pywebview.api.spectrogram(r.path);
     if (src) r.image = src;
-    if (cur !== r) return;
-    if (src) drawing(r); else $('spec').replaceChildren(el('p', '', "This track can't be drawn."));
-  }, 150);
+    const now = cur === r && $('draw').querySelector('.spec');
+    if (now && src) { now.replaceWith(picture(r)); } else if (now) now.replaceChildren(el('p', 'sm', 'No picture'));
+  }, same ? 0 : 150);
+  return box;
 }
 
-function wrongs() {                              // everything that is wrong, the worst first
-  const no = refusals(cur), cut = cur.stops && `It stops after ${length(cur.stops)}, but should be ${length(cur.seconds)} long, so the file isn't complete.`;
-  $('wrongs').replaceChildren(...[cut, ...no.filter(p => p.sure).map(why), sound(cur), ...no.filter(p => !p.sure).map(why)].filter(Boolean).map(s => el('p', '', s)));
+// ---------------------------------------------- an upgrade: it's found, checked and put into the playlists with one press
+
+let stopping = false;
+async function upgrade(tracks) {
+  again = () => upgrade(tracks);
+  if (refused) return login(refused);
+  if (!tracks.length) return;
+  const was = working();
+  for (const r of tracks) { r.job = { state: 'waiting', text: '' }; paint(r); }
+  info();
+  const why = await pywebview.api.upgrade(tracks.map(r => r.path), at.id ?? null);
+  if (why) for (const r of tracks) { r.job = null; paint(r); }
+  if (why === 'login') { info(); return login(''); }
+  if (why) { info(); return say(why); }
+  if (!was) begun();
+  await follow();
+}
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
+async function answer(r, what, alone = false) {   // alone: without Soulseek
+  again = () => answer(r, what);
+  if (await pywebview.api.answer(r.path, what, alone) === 'login') return login('', () => answer(r, what, true));
+  if (!working()) begun(run);
+  await follow();
+}
+async function stop() {
+  stopping = true; bar(); banner(); drawGig();
+  await pywebview.api.stop_getting_ready();
+  await follow();
 }
 
-function drawing(r) {
-  const img = el('img'); img.src = r.image; img.alt = 'The sound over the length of the track, high notes at the top';
-  $('spec').replaceChildren(img);
-  if (!r.cutoff || r.verdict === 'OK') return;
-  const top = (1 - Math.min(r.cutoff, 22) / 22) * 100 + '%', gone = el('div', 'gone');
-  const stops = el(r.verdict === 'FAKE' && r.now.state === 'fix' ? 'mark' : 'span', 'stops', `${r.verdict === 'CHECK' ? 'mostly ' : ''}stops at ${r.cutoff.toFixed(1)} kHz`);
-  gone.style.height = stops.style.top = top;
-  $('spec').append(gone, stops);
+const looking = () => ['connecting', 'working', 'pausing'].includes(finding.state);
+async function follow() {                        // what happened since the last time. Every second while there is work
+  const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
+  const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
+  if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
+  const before = finding;
+  run = now; finding = found; made = copies || made;
+  if (!working()) stopping = false;
+  clearTimeout(follow.t);
+  if (working() || looking()) follow.t = setTimeout(follow, 1000);
+  seen += news.length; tally += news.length;
+  for (const n of news) renew(all.find(r => r.path === n.old), n.rows);
+  const left = all.filter(busy);
+  lay(); attach(); stock(); drawGig();
+  if (was && !working()) over(left);
+  else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
-
-const plays = (path, play, show) => [btn(play, () => pywebview.api.play(path)), btn(show, () => pywebview.api.reveal(path))];
-
-function offer() {                               // what happens to it, and what can be done
-  const r = cur, [head, ...text] = r && !r.version ? story(r) : [], told = text.filter(Boolean), hidden = !told.length;
-  const shows = hidden ? '' : JSON.stringify([r.path, head, told, offerOf(r), canUndo(r), r.hunt?.new, r.doing, replacing]);
-  $('new').hidden = hidden;
-  if (shows === offer.shows) return;
-  offer.shows = shows;
-  if (hidden) return;
-  $('becomes').textContent = head;
-  $('news2').replaceChildren(...(r.doing ? [`${r.doing}...`] : told).map(s => el('p', '', s)));
-  const name = { replace: 'Replace', anyway: 'Replace anyway' }[offerOf(r)];
-  const act = [...name ? [btn(name, () => swap([r]), 'main')] : [], ...canUndo(r) ? [btn('Undo', () => swap([r], true))] : []];
-  act.forEach(b => b.disabled = replacing);
-  $('offers').replaceChildren(...act, ...r.hunt?.new && r.hunt.state !== 'replaced' ? plays(r.hunt.new, 'Play new one', 'Show new one') : []);
-}
-
-// ---------------------------------------------- bottom: what you can do
-
-const chosen = () => picked.size ? ordered([...picked]) : rows;
-const ready = () => chosen().filter(r => offerOf(r) === 'replace');
-const change = n => picked.size ? `Change ${plural(n, 'track')}` : at.folder ? 'Change these playlists' : here() ? 'Change this playlist' : 'Change all playlists';
-
-function bar() {
-  $('news').textContent = offered ? 'Your own tracks stay as they are' : news(); $('news').hidden = !!$('said').textContent;
-  $('halt').hidden = offered || !busy() && !making; $('kinds').hidden = !offered;
-  if (offered || at === stash) {
-    $('size').textContent = !offered ? heap() : `A copy of all ${plural(at.counts.all, 'track')} for one export` + (picked.size ? ', not only the ticked ones' : '');
-    return ['swap', 'get', 'better', 'save', 'copy'].forEach(id => $(id).hidden = true);
+function attach() {                              // gives each track what the run says about it
+  const jobs = new Map((!gigging() && run.tracks || []).map(t => [t.path, t])), done = !alive();
+  let other = false;
+  for (const r of all) {
+    const t = jobs.get(r.path), had = asks(r);
+    if (t && !(done && t.state !== 'ready')) r.job = t; else if (!settled(r)) r.job = null;
+    if (r.back && r.job && settled(r) && !r.job.text) r.job = null;       // that was before the Undo
+    if (had !== asks(r)) { other = true; if (had && rows.includes(r)) r.kept ??= { ...r }; }     // it stays where it was decided
+    paint(r);
   }
-  if (at === fresh) {
-    const n = wanted().length;
-    $('size').textContent = picked.size ? `${picked.size} picked` : rows.length ? 'Tick the versions you want' : '';
-    $('get').hidden = !n; $('get').textContent = `Download ${n}`;
-    $('swap').hidden = $('better').hidden = $('save').hidden = $('copy').hidden = true;
-    return $('list').classList.toggle('finds', rows.some(v => v.state));
+  numbers(); banner(); gigButton();
+  if (adding) return;
+  if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
+}
+function over(left) {
+  if (gigging()) return gigOver();
+  const list = all.filter(asks), ears = list.length, away = ears && !list.some(r => inside(at).includes(r)) ? ' in All tracks' : '';
+  if (run.login) {
+    refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
+    return login(refused);
   }
-  $('get').hidden = true;
-  const list = chosen(), away = [...picked].filter(r => !rows.includes(r)).length, [, size] = weigh(list);
-  const n = ready().length, found = list.filter(r => r.hunt?.offer === 'replace').length;
-  $('size').textContent = (picked.size ? `${picked.size} picked, ${size}` + (away ? `, ${away} not in view` : '') : `${plural(rows.length, 'track')}, ${size}`)
-    + (n ? ': ' + [found && `${found} found${here() ? ' for all playlists' : ''}`, n > found && `${n - found} to convert${here() && found ? ' here' : ''}`].filter(Boolean).join(', ') : '');
-  $('swap').hidden = !n; $('swap').textContent = change(n); $('swap').disabled = replacing;
-  $('better').hidden = hunting() || !list.some(r => r.now.state !== 'good' && !onlyRefused(r));
-  $('save').hidden = !list.length;
-  $('copy').hidden = !!making || found > 0 || !at.id || at.folder || !inside(at).some(converts)       // first the better versions, then a copy
-    || ['swap', 'better', 'halt'].every(id => !$(id).hidden);                                         // three buttons at most
-  $('list').classList.toggle('finds', rows.some(happens));
+  const text = [tally && `${plural(tally, 'track')} upgraded. In rekordbox, select ${tally === 1 ? 'it' : 'them'} and choose Analyze Track.`, ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure${away}.`];
+  if (tally || ears) say(text.filter(Boolean).join(' '));
+}
+function banner() {                              // what the owner has to do, or why it waits
+  const pauses = ['pausing', 'problem'].includes(finding.state) && finding.text, open = run.state === 'rekordbox';
+  const there = gigging() && gig?.view === 'run';       // the export window says it already
+  const text = !there && (working() && run.text || run.state === 'failed' && !run.login && run.text) || pauses || '', works = working() || finding.state === 'pausing';
+  const [line, b] = $('banner').children;
+  $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', open);
+  if (line.textContent !== text) line.textContent = text;
+  b.textContent = !works ? 'Close' : stopping ? 'Stopping' : 'Stop'; b.disabled = works && stopping;
+  b.onclick = !works ? () => { closed = text; banner(); } : working() ? stop : quit;
 }
 
-function news() {                                // what Soulseek is doing. New tracks only where nothing is said about better versions
-  if (making) return `Converting ${making.done} of ${making.total}`;
-  const s = finding, all = [...versions.values()], n = all.filter(v => v.state === 'found').length;
-  const left = all.filter(v => v.active).length, looks = (s.new || []).some(s => ['waiting', 'looking'].includes(s.state));
-  const mine = at === fresh ? left || looks || !hunting() : !s.total || old && !hunting();
-  if (s.state === 'idle' || !busy() && old && at !== fresh) return '';
-  if (s.text) return s.text;
-  if (s.state === 'connecting') return 'Connecting to Soulseek';
-  if (mine) return left ? `${left} to go, ${n} downloaded` : looks ? 'Searching' : s.state === 'stopped' ? 'Stopped' : n ? `${n} downloaded` : '';
-  if (hunting()) return `${s.done} of ${s.total} done, ${s.found} found`;
-  return s.done < s.total ? `Stopped, ${s.found} found` : `${s.found} of ${s.total} found`;
+// ---------------------------------------------- get gig-ready: the export window. app.py decides what happens to each track
+
+const SOUNDS = [['MP3 320', '2'], ['320+', 'up']];
+const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 'to AIFF'], ['find', 'up', 'upgrade'], ['ask', '', 'for your ears']];
+const called = path => title({ name: path.split('\\').at(-1) });
+const known = path => all.find(r => r.path === path);
+
+const changed = p => mine(p) && !p.copy && run.state === 'done' && run.goal.into === 'here' && !past;       // its last steps are still to do
+function gigButton() {                           // what it says depends on the last run
+  const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? shares().get(run.folder && lines.find(c => c.copy === run.folder) || from(run)) : null;
+  const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state || changed(at) ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
+  b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at);
+  $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null;
+  const shows = what.join();
+  if (shows === gigButton.shows) return;
+  gigButton.shows = shows;
+  b.className = `big caps ${what[0]}`; b.replaceChildren(share != null ? el('span', 'spin') : what[0] === 'warn' ? '' : icon(what[0] === 'ready' ? 'check' : 'deck'), what[1]);
+}
+$('toGig').onclick = async () => {
+  if (changed(at) || mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
+  if (!at.copy || at.state) return choose(at.copy ? from(at) : at);
+  if (!at.tracks) await load(at);
+  if (at.copy) openGig({ view: 'old', c: at });
+};
+function openGig(what) {
+  gig = { asked: new Set(), ...what };
+  drawGig(true); banner();
+  if (!$('gig').open) $('gig').showModal();
+}
+function shutGig() { $('gig').close(); gone(); }
+$('gigClose').onclick = shutGig;
+$('gig').onclose = gone;                         // also after Esc. It comes late, so the window may be open again already
+function gone() { if (!$('gig').open) { gig = null; haunt(); banner(); } }
+
+function haunt() {                               // the dashed line where the new copy will be
+  const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';
+  if (name === (ghost?.name || '')) return;
+  ghost = name ? { name, p: gig.p, line: el('div', 'pl ghost') } : null;
+  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', name)); ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
+  place(); ghost?.line.scrollIntoView({ block: 'nearest' });
 }
 
-// ---------------------------------------------- a copy of a playlist for one export
-
-const converts = r => !['MISSING', 'ERROR'].includes(r.verdict) && (lossless(r) || refusals(r).length > 0);     // wanted() in copies.py goes by the same rules
-const heap = () => copies.length ? `${copies.length === 1 ? '1 copy' : `${copies.length} copies`}, ${space(copies.reduce((sum, c) => sum + c.size, 0))}` : '';
-
-async function kinds() {                         // what kinds of copies there are, in the bar
-  const list = at, found = await pywebview.api.copy_choices(at.id, player);
-  if (at !== list) return;
-  if (typeof found === 'string') return say(found);
-  $('said').textContent = '';
-  $('kinds').replaceChildren(...found.map(({ kind, size }) => {
-    const name = kind === 'MP3 320' ? 'Small, as MP3 320' : `For ${players.includes(kind) ? 'the ' : ''}${kind}`;
-    return btn(`${name}: ${space(size)}`, () => copy(list, kind));
-  }), btn('Back', back));
-  offered = true; bar(); $('kinds').firstChild.focus();
+async function choose(p, change = null) {        // the settings. change: what was clicked, the rest is like the last time
+  if (gig?.view !== 'set') openGig({ view: 'set', p, plan: null, why: '' });
+  const mineNow = gig, turn = gig.turn = (gig.turn || 0) + 1, goal = change && { ...gig.plan?.goal, ...change };
+  const plan = await pywebview.api.plan(p.id, goal);
+  if (gig !== mineNow || turn !== gig.turn) return;       // closed, or something else was clicked since
+  const first = !gig.plan && !gig.why;
+  gig.plan = typeof plan === 'string' ? null : plan; gig.why = ''; gig.none = typeof plan === 'string' ? plan : '';
+  drawGig(); haunt();
+  if (first) $('gigBody').querySelector('.start').focus({ preventScroll: true });
 }
-function back() { offered = false; bar(); $('copy').focus(); }
-
-async function copy(list, kind) {
-  offered = false; bar();
-  const problem = await pywebview.api.copy(list.id, kind, player);
-  if (problem) return say(typeof problem === 'string' ? problem
-    : `Not enough space. The copy needs ${space(problem.need)}, and the drive with your Downloads has ${space(problem.free)} left.`);
-  await keepUp(list); stack();
-}
-
-async function keepUp(list) {                    // until it's ready. Then its list says what to do next
-  const s = await pywebview.api.copying();
-  making = s.state === 'working' ? s : null;
-  if (making) { bar(); return void setTimeout(keepUp, 500, list); }
-  await stack(); bar();
-  if (s.state === 'stopped') return say('Stopped. What was converted is deleted again');
-  if (s.state === 'failed') return say(s.text);
-  told = [`${s.folder} is ready`, ['In rekordbox, choose File > Import > Import Playlist and open this file:', s.file],
-    ['Then export the playlist to your USB stick as usual. After that, press Delete here.'],
-    s.lost.broken && ["These couldn't be converted, so the copy has the original:", ...s.lost.broken],
-    s.lost.cut && ['Your files of these stop in the middle, so the copy does too:', ...s.lost.cut],
-    s.lost.missing && ["The file of these is gone, so they aren't in the copy:", ...s.lost.missing],
-    s.lost.used && ['Another program is using the converted file of these, so it is still the old one. Close it there and make the copy again:', ...s.lost.used]];
-  if ([list, stash].includes(at) && !picked.size) go(stash); else say(`${s.folder} is ready. Click Copies on the left`);
-}
-
-async function stack() {                         // asks which copies there are
-  copies = await pywebview.api.copies();
-  const { button } = stash;
-  button.hidden = !copies.length; button.lastChild.textContent = copies.some(c => c.size) ? space(copies.reduce((sum, c) => sum + c.size, 0)) : '';
-  empty();
-  if (at === stash) { headline(); render(); }
-}
-
-function pile() {                                // what to do next, and one row for each copy
-  rows = []; $('head').hidden = $('rows').hidden = $('empty').hidden = true;
-  const [title, ...parts] = told || ['', [copies.length ? 'To use a copy, choose File > Import > Import Playlist in rekordbox. Show in folder shows the file to open.' : 'There are no copies.']];
-  const lead = el('div', 'lead');
-  lead.tabIndex = -1;
-  if (title) lead.append(el('h2', '', title));
-  for (const [text, ...names] of parts.filter(Boolean)) {
-    lead.append(el('p', '', text), ...names.map(name => { const p = el('p'); p.append(el('b', '', name)); return p; }));
+async function start(p, plan, alone = false) {
+  const skip = () => start(p, plan, true);
+  again = () => start(p, plan);
+  if (!alone && refused && plan.tracks.some(t => t.do === 'find')) return login(refused, skip);
+  const open = gig?.view === 'set' && gig;
+  if (open) { open.starts = true; drawGig(); }
+  const why = await pywebview.api.get_ready(p.id, plan.goal, alone);
+  if (open) open.starts = false;
+  if (why) {
+    if (open && gig === open) { gig.why = why === 'login' ? '' : why; drawGig(); } else if (why !== 'login') say(why);
+    return why === 'login' ? login('', skip) : undefined;
   }
-  $('piles').replaceChildren(lead, ...copies.map(c => {
-    const box = el('div', 'pile'), what = el('div'), name = el('div', 'name', c.folder), act = el('div', 'two');
-    name.title = c.folder;
-    what.append(name, el('small', '', c.state === 'working' ? 'Being made'
-      : c.state ? "Isn't finished. Make it again from the playlist, or delete it" : `${day.format(c.when * 1000)}, ${plural(c.tracks, 'track')} converted, ${space(c.size)}`));
-    if (c.state !== 'working') act.append(btn('Show in folder', () => pywebview.api.show_copy(c.folder)), btn('Delete', e => discard(c, e.target)));
-    box.append(what, act);
-    return box;
-  }));
-  $('list').scrollTop = 0; bar();
+  begun({ playlist: p.id, name: p.name, goal: plan.goal, folder: plan.goal.into === 'copy' ? plan.copy : '', tracks: [], done: 0, total: 0 });
+  if (open && gig === open) openGig({ view: 'run' });
+  haunt(); await follow();
+}
+function gigOver() {
+  if (at.copy && at.copy === run.folder) load(at);
+  const open = gig?.view === 'run';
+  if (run.login) { const p = from(run), { goal, folder, tracks } = run, plan = { goal, copy: folder, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
+  if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
+  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears: press Almost`);
 }
 
-async function discard(c, button) {
-  button.disabled = true;
-  const stay = await pywebview.api.delete_copy(c.folder);
-  if (typeof stay === 'string') say(stay);
-  else if (stay) told = Object.keys(stay).length ? [`${c.folder} is only partly deleted`,
-    stay.original && ["These stay, because the original is gone or its drive isn't plugged in:", ...stay.original],
-    stay.used && ['Another program is using these. Close them there and press Delete again:', ...stay.used],
-    stay.odd && ["These stay, because they don't look like files from DJ Helper:", ...stay.odd]]
-    : [`${c.folder} is deleted`, ['If you imported it, clean up in rekordbox:'],
-      [`1. Delete the playlist ${c.folder}. Don't remove its tracks from the collection there, because your own tracks are in it too.`],
-      ["2. Plug in your other drives. Their tracks count as missing while they aren't there."],
-      ["3. Choose File > Display All Missing Files and delete what's listed there."]];
-  if (at === stash) { await stack(); $('piles').firstChild.focus(); } else { told = null; stack(); }
+function drawGig(anew) {                         // only when something is different, and the focus stays
+  if (!gig) return;
+  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'run' && run, stopping, gig.c?.copy]);
+  if (shows === gig.shows && !anew) return;
+  gig.shows = shows;
+  if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
+  const box = $('gigBody'), focus = box.contains(document.activeElement) && document.activeElement, top = box.querySelector('.many')?.scrollTop || 0;
+  const words = b => b.getAttribute('aria-label') || b.firstChild?.textContent || b.textContent;      // of Start without the minutes
+  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', gig.c.tracks.filter(r => ['fake', 'low', 'broken'].includes(r.state) && r.bars !== '2').map(r => [r.state, title(r), sounds(r)])) : drawRun();
+  $('gigTitle').textContent = heading; box.replaceChildren(...nodes);
+  if (box.querySelector('.many')) box.querySelector('.many').scrollTop = top;
+  if (focus) ([...box.querySelectorAll('button, select')].find(b => !b.disabled && words(b) === which) || $('gigClose')).focus({ preventScroll: true });
+}
+const node = (tag, cls, ...nodes) => { const e = el(tag, cls); e.append(...nodes); return e; };
+const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === 'broken' ? "can't be read" : r.stops ? `stops at ${length(r.stops)}` : `sounds like ${r.level}`;
+
+function drawSettings() {
+  const { p, plan, none, why, starts } = gig, goal = plan?.goal, tile = (name, inside, under) => node('div', 'tile', el('span', 'sm caps', name), inside, under);
+  const opt = (sign, text, key, value) => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
+  const tree = cls => { const t = node('span', 'tree', el('i'), el('i', cls), el('i')); t.setAttribute('aria-hidden', true); return t; };
+  const sign = worth => { const s = bars(worth); s.title = ''; s.setAttribute('aria-hidden', true); return s; };
+  const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : `${p.name} changes`);
+  select.append(...choice.players.map(name => new Option(name, name)), new Option('Every player', '')); select.value = goal ? goal.player : ''; select.disabled = !goal;
+  select.setAttribute('aria-label', 'Player'); select.onchange = () => choose(p, { player: select.value });
+  if (plan) sizes.append(`${space(bytes(inside(p)))} \u2192 `, el('b', '', space(plan.size)));
+  result.title = result.textContent;
+  const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
+    .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
+  const go = button('big caps go start', '', 'Start', () => start(p, plan));
+  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `about ${Math.round(plan.seconds / 60)} min`));
+  go.disabled = !plan?.tracks.length || !!starts;
+  const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
+  return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
+    tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here')), result)), what, wrong, go];
+}
+
+const redo = () => { const p = from(run); gig = null; choose(p); };
+function drawRun() {
+  const name = run.folder || run.name || '', asked = run.tracks?.filter(t => t.ask || working() && gig.asked.has(t.path) && t.state !== 'ready') || [];
+  const news = working() && run.text ? [el('p', `now${run.state === 'rekordbox' ? ' warn' : ''}`, run.text)] : [];
+  if (run.state === 'failed') {
+    return [name, el('p', 'wrong', run.text), ...from(run) ? [node('div', 'two', button('big caps go', 'again', 'Try again', redo))] : []];
+  }
+  if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
+  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.path)?.state, called(t.path), t.text]));
+  const now = ['converting', 'checking', 'downloading', 'looking'].map(state => run.tracks?.find(t => t.state === state)).find(Boolean), over = run.tracks?.length && run.tracks.every(t => portion(t) >= .95);
+  const ring = el('div', 'ring'), circle = colour => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 75, cy: 75, r: 68, stroke: `var(--${colour})`, pathLength: 100 })) c.setAttribute(k, v); return c; };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), part = circle('go');
+  part.setAttribute('stroke-dasharray', `${run.total ? run.done / run.total * 100 : 0} 100`); svg.setAttribute('viewBox', '0 0 150 150'); svg.setAttribute('aria-hidden', true); svg.append(circle('off'), part);
+  ring.append(svg); if (run.total) ring.append(node('b', '', String(run.done), el('small', '', `of ${run.total}`)));
+  const doing = now ? { converting: 'Converting', checking: 'Checking' }[now.state] || 'Finding a better one' : over ? 'Almost there' : 'Preparing';
+  const halt = button('big caps', 'stop', stopping ? 'Stopping' : 'Stop', stop), line = el('div', 'cut', now ? called(now.path) : '');
+  halt.disabled = stopping; line.title = line.textContent;
+  const skip = button('big caps', '', 'Skip', async () => { skip.disabled = true; await pywebview.api.skip_soulseek(); await follow(); });
+  return [name, node('div', 'run', ring, node('div', '', ...run.state === 'rekordbox' ? [] : [el('span', 'sm', doing), line], ...news, node('div', 'two', halt, ...run.state === 'working' && run.text && !stopping ? [skip] : [])))];        // it only says something then when Soulseek is down
+}
+function question(t) {                           // what only the owner can decide
+  const name = called(t.path), old = known(t.path), listen = (word, path) => { const b = button('pill', 'play', word, () => pywebview.api.play(path)); b.setAttribute('aria-label', `${word}: ${name}`); return b; };
+  const act = (id, word, what) => {
+    const b = button('pill', id, word, async () => { for (const x of row.querySelectorAll('button')) x.disabled = true; await answer(t, what); drawGig(true); });
+    b.setAttribute('aria-label', `${word}: ${name}`);
+    return b;
+  };
+  const text = node('div', '', el('div', 'cut', name), el('div', 'sm', t.ask ? t.text : '')), row = el('div', 'none'), there = old?.verdict !== 'MISSING';
+  text.firstChild.title = name;
+  const yes = act('check', 'Good', 'good'), no = act('x', 'Fake', 'fake'), use = act('', 'Use it', 'use');
+  use.classList.add('gap');
+  row.append(...t.ask === 'sound' ? [player(t.path, name), mark('unsure'), text, yes, no] : [el('span', 'play'), mark('unsure'), text, ...!t.ask ? [progress(word(t), 'doing')]
+    : [...there ? [listen('Old', t.path)] : [], listen('New', t.new), use, act('', 'Keep old', 'keep')]]);
+  return row;
+}
+function drawReady(copy, into, left) {           // the stamp, what is left to do in rekordbox, and the tracks that aren't as good as the others
+  const step = (n, ...nodes) => node('div', '', el('b', '', n), node('span', '', ...nodes)), first = button('big caps go', '', '', () => pywebview.api.open_rekordbox());
+  first.append(el('b', '', 1), 'Open rekordbox');
+  return [copy || run.name, el('span', 'stamp caps', 'Gig-ready'), node('div', 'steps', choice.rekordbox ? first : step(1, 'Open rekordbox'),
+    into === 'copy' ? step(2, 'File > Import > Import Playlist', button('pill', 'folder', 'Show the file', () => pywebview.api.show_copy(copy))) : step(2, 'select the new tracks, analyze'), step(3, 'export to your stick')),
+    ...into === 'here' && from(run) ? [node('div', 'two', button('pill', 'again', 'Start again', redo))] : [],
+    ...left.length ? [node('div', 'many', ...left.map(([state, name, text]) => { const line = el('span', 'cut', name), why = el('span', 'sm cut', text); line.title = name; why.title = text; return node('div', 'none', state ? mark(state) : '', line, why); }))] : []];
+}
+
+$('toss').onclick = async () => {
+  const c = at, p = from(c);
+  $('toss').disabled = true;
+  if (mine(c) && run.state === 'almost') { await pywebview.api.stop_getting_ready(); await follow(); }
+  const stay = await pywebview.api.delete_copy(c.copy);
+  $('toss').disabled = false;
+  if (typeof stay === 'string') return say(stay);
+  await copies();
+  if (at === c || at.copy === c.copy) go(p || whole);
+  if (!stay) return say('This copy is not there anymore');
+  const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.`, 20000);
+};
+
+// ---------------------------------------------- back to the old ones
+
+async function takeBack(tracks) {                   // one by one, until something is in the way
+  if (undoing) return;
+  const list = all, lists = here();              // also when another playlist is opened in the meantime
+  let n = 0, why = '';
+  undoing = true;
+  try {
+    for (let r of tracks) {
+      r.doing = 'Undoing'; paint(r); bar(); info();
+      const rows = await pywebview.api.undo(r.path, lists);
+      r.doing = '';
+      if (all !== list) return;
+      if (typeof rows === 'string') why = rows; else if (rows.length) { n++; renew(r, rows); }
+      paint(r); info();
+      if (why) break;
+    }
+  } finally { undoing = false; }
+  if (n) past = true;
+  bar(); gigButton();
+  say([n && (n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
+}
+
+function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list
+  const was = r && seenAs(r), shown = rows.includes(r), others = [], stays = cur === r && r?.box?.contains(document.activeElement);
+  const keep = was && { ...was, kept: null };
+  for (const f of fresh) {
+    let x = all.find(x => x.path === f.path);
+    if (!x) all.push(x = {});
+    x.box?.remove();
+    Object.assign(x, f, { box: null, text: null }); settle(x);
+    if (f.away) all.splice(all.indexOf(x), 1);
+    if (x === r) continue;
+    others.push(x); x.job = null;
+    for (const p of playlists) if (r && p.order.has(r.path) && !p.order.has(x.path)) p.order.set(x.path, p.order.get(r.path));
+    if (shown && !rows.includes(x)) x.kept = keep;
+  }
+  if (cur === r && r) cur = all.includes(r) && inside(at).includes(r) && !shown ? r : others[0] || r;
+  if (scan || adding) return;
+  const top = $('list').scrollTop;
+  numbers(); render(); $('list').scrollTop = top;
+  if (stays && cur?.box) focusOn(cur);
 }
 
 // ---------------------------------------------- new tracks: the versions that people have
 
-const length = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
-const wanted = () => rows.filter(v => picked.has(v) && !v.active && !(v.state === 'found' && v.new));
 const wordsOf = s => plain(s.replace(/['\u2019\u2018\u0060\u00b4]/g, '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+let shelved = [];
+
+function toNew(text) {
+  if (!adding) { adding = true; opened = false; cur = null; addPlace = at; }
+  render(); $('shelf').scrollTop = 0; $('new').value = text; $('new').focus(); $('new').select();
+  if (text) seek(text);
+}
+function back() { adding = false; cur = null; $('search').value = ''; render(); $('toNew').focus(); }
 
 function stock() {                               // takes over what the app says about them
   for (const s of finding.new || []) s.versions = s.versions.map(now => {
-    const v = versions.get(now.path) || { version: true };
+    const v = versions.get(now.path) || {};
     versions.set(now.path, Object.assign(v, now, { active: ['waiting', 'looking', 'downloading', 'checking'].includes(now.state) }));
     return v;
   });
-  const { button } = fresh, n = [...versions.values()].filter(v => v.state === 'found').length;
-  button.hidden = !finding.new?.length; button.lastChild.textContent = n ? `${n} new` : '';
   for (const v of versions.values()) tell(v);
-  if (at === fresh) shelve();
-  if (cur?.version) about(cur);
+  numbers();
+  if (adding) shelve();
 }
 
-function shelve(all) {                           // one part for each search, the newest one first. all: also when nothing is different
+function shelve(anew) {                          // one part for each search, the newest one first. anew: also when nothing is different
   const parts = (finding.new || []).map((s, i) => {
-    const asked = i && folded.has(s.text) ? s.versions.filter(v => v.state) : [];
-    return [s, asked.length ? asked : s.versions, s.state === 'done' ? owned(s.text) : '', message(s)];
+    const kept = i && folded.has(s.text) ? s.versions.filter(v => v.state) : [];
+    return [s, kept.length ? kept : s.versions, s.state === 'done' ? owned(s.text) : '', message(s)];
   });
-  const shows = JSON.stringify(parts.map(([s, list, ...lines]) => [s.text, list.map(v => v.path), lines]));
-  if (shows === shelves && !all) return bar();
-  shelves = shows; rows = parts.flatMap(([, list]) => list);
-  for (const v of picked) if (!rows.includes(v)) picked.delete(v);
-  $('head').hidden = true; $('rows').hidden = !parts.length; $('empty').hidden = !!parts.length;
-  $('empty').textContent = 'Type a track into the search above.';
-  $('rows').replaceChildren(...parts.flatMap(([s, list, ...lines]) => {
-    const lead = el('div', 'lead'), name = el('h2', 'cut', s.text);
-    name.title = s.text;
-    lead.append(name, ...lines.filter(Boolean).map(line => { const p = el('p', line === lines[0] ? 'cut' : '', line); p.title = line; return p; }));
+  const stops = looking() && ([...versions.values()].some(v => v.active) || parts.some(([s]) => ['waiting', 'looking'].includes(s.state)));
+  const shows = JSON.stringify([parts.map(([s, list, ...lines]) => [s.text, list.map(v => v.path), lines]), stops, quitting]);
+  if (shows === shelves && !anew) return;
+  shelves = shows; shelved = parts.flatMap(([, list]) => list);
+  $('shelfHead').replaceChildren(...['', '', 'Track', 'Time', 'Quality', 'Format', 'Bit rate', '', ''].map((text, i) => {
+    const c = el('span', [3, 6].includes(i) ? 'right' : i === 8 ? 'last' : '', text);
+    c.setAttribute('role', 'columnheader');
+    if (i === 8 && stops) { const b = button('pill', 'stop', quitting ? 'Stopping' : 'Stop', quit); b.disabled = quitting; c.append(group('', b)); }
+    return c;
+  }));
+  $('shelfHead').hidden = !parts.length;
+  fill($('versions'), parts.flatMap(([s, list, ...lines]) => {
+    const lead = el('div', 'lead'), h = el('h2', 'cut', s.text);
+    h.title = s.text;
+    lead.append(h, ...lines.filter(Boolean).map(line => { const p = el('p', line === lines[0] ? 'cut' : '', line); p.title = line; return p; }));
     return [lead, ...list.map(v => v.box ??= version(v))];
   }));
-  if (all) $('list').scrollTop = 0;
-  marks(); bar();
+  settleCur();
 }
 
 function owned(typed) {                          // the same track in the library
-  const words = wordsOf(typed), names = folder !== LIBRARY ? [] : inside(whole).filter(r => {
+  const words = wordsOf(typed), names = all.filter(r => {
     r.words ??= new Set(wordsOf(`${title(r)} ${r.search || ''}`));
-    return words.every(w => r.words.has(w));
-  }).map(r => `${title(r)} (${homes(r).map(p => p.name).join(', ') || 'not in a playlist'})`);
+    return words.length && words.every(w => r.words.has(w));
+  }).map(r => `${title(r)} (${homes(r).map(p => p.name).join(', ') || 'in no playlist'})`);
   return names.length ? `You already have ${names.length > 1 ? `${names.length} like this: ` : ''}${names.join(', ')}` : '';
 }
-
 function message(s) {
-  const kinds = and(s.kinds);
-  if (s.state === 'waiting') return finding.state === 'pausing' ? 'Waiting for Soulseek.'
-    : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment.';
+  if (s.state === 'waiting') return finding.state === 'pausing' ? 'Waiting for Soulseek' : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment';
   if (s.state === 'looking') return 'Searching. This takes 12 seconds.';
   if (s.state === 'again') return `Already searched for today. It can search again after ${s.note}.`;
-  if (s.state === 'stopped') return 'Stopped. Type it again to search for it.';
-  if (s.versions.length) return s.worse ? `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${kinds}.` : '';
-  return s.worse ? `People only have it as ${kinds}. If that's good enough, change the sentence at the top.` : 'Nobody has it right now. Check the spelling, or try fewer words.';
+  if (s.state === 'stopped') return 'Stopped. Search again to go on.';
+  if (s.versions.length) return s.worse ? `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${and(s.kinds)}.` : '';
+  return s.worse ? `People only have it as ${and(s.kinds)}.` : 'Nobody has it right now. Check the spelling, or try fewer words.';
 }
 
 function version(v) {
-  const box = el('div', 'row item'), tick = el('span', 'tick'), name = el('div', 'name', v.name), best = el('div');
-  box.id = 'v' + [...versions.keys()].indexOf(v.path); box.setAttribute('role', 'option');
-  tick.append(el('i')); name.title = v.name;
-  box.append(tick, name, el('div', 'grey', length(v.seconds)), best, el('div', 'better'));
-  v.box = box; v.shows = ''; tell(v);
-  box.onclick = e => {
-    $('rows').focus({ preventScroll: true });
-    if (e.shiftKey || tick.contains(e.target)) return pick(v, e.shiftKey);
-    look(v); open(true);
-  };
+  const box = cells(true), name = box.children[2], [, head, tail = ''] = /^(.+?)(\s*[([][^()[\]]*[)\]])?$/.exec(v.name) || ['', v.name];
+  name.append(el('span', '', head), el('span', '', tail)); name.title = v.name;      // the end says which version it is, so it stays
+  box.children[3].textContent = length(v.seconds);
+  box.r = v; v.box = box; v.shows = ''; tell(v);
+  box.onclick = () => focusOn(v);
   return box;
 }
-
-function fate(v) {                               // what became of the download: like progress()
-  if (!v.state) return null;
-  if (v.state === 'waiting') return ['Waiting'];
-  if (v.state === 'found') return v.new ? [`${kind(v.text)} is here`, 'passed the check', 0, true] : ['File is gone', 'moved or deleted'];
-  if (v.state === 'not found') return [/arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough', v.text.split(',')[0]];
-  return progress({ hunt: { ...v, note: '' } });
-}
+const ready = v => v.state === 'found' && !!v.new;
 
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const news = fate(v), shows = JSON.stringify([news, v.kind, v.people]);
+  const here = ready(v), kind = here ? v.text : v.kind, [type, rate] = kind.split(' '), real = ['WAV', 'AIFF', 'FLAC'].includes(type);
+  const failed = v.active || here || !v.state ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
+  const shows = JSON.stringify([kind, v.kbps, v.people, here, v.active && word(v), failed]);
   if (shows === v.shows) return;
   v.shows = shows;
-  v.box.children[3].replaceChildren(el('span', '', v.kind), el('small', '', v.people === 1 ? '1 person' : `${v.people} people`));
-  outcome(v.box.lastChild, news, v.text);
-}
-
-function about(v) {                              // the right side
-  const news = fate(v), here = v.state === 'found' && v.new;
-  const text = here ? [`${v.text}, passed the check. It's in the folder DJ Helper in your Downloads.`]
-    : v.state === 'found' ? ['The file was moved or deleted. Tick it and press Download to get it again.']
-    : v.active ? [`${news[0]}. If this file turns out to be a fake, it takes the next one.`]
-    : v.state ? [`${news[0]}: ${v.text}.`, 'Tick it and press Download to try again.']
-    : ['Tick it and press Download. It takes the best file first and checks it. If that one is a fake, it takes the next one.'];
-  $('name').textContent = $('name').title = v.name;
-  $('about').textContent = [length(v.seconds) || 'Length not known', v.kind, v.people === 1 ? '1 person has it' : `${v.people} people have it`].join(', ');
-  $('wrongs').replaceChildren(...text.map(s => el('p', '', s)));
-  const shows = here ? v.new : '';
-  if ($('own').dataset.shows === v.path + shows) return;     // so the focus stays on a button
-  $('own').replaceChildren(...shows ? plays(v.new, 'Play', 'Show in folder') : []); $('own').dataset.shows = v.path + shows;
+  const c = v.box.children, get = () => button('pill', 'down', 'Download', () => download(v));
+  c[0].replaceChildren(...here ? [player(v.new, v.name)] : []);
+  c[1].replaceChildren(mark(here ? 'good' : 'raw'));
+  c[4].replaceChildren(bars(real ? 3 : 2, here ? '' : 'raw'));
+  c[5].textContent = type; c[6].textContent = +rate || v.kbps || '';
+  c[7].replaceChildren(icon('people'), String(v.people)); c[7].title = v.people === 1 ? '1 person has it' : `${v.people} people have it`;
+  put(v, c[8], v.active ? [progress(word(v))] : here ? [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(v.new)))]
+    : failed ? [group('word', el('span', '', failed)), group('shy again', get())] : [group('', get())], here ? v.new : v.text);
 }
 
 async function seek(text) {
   again = () => seek(text);
-  const problem = await pywebview.api.look(text, below, player);
-  if (problem === 'short') return say('Type at least 3 letters or digits.');
-  if (problem === 'login') return login('');
-  if ($('search').value.trim() === text) $('search').value = '';
+  if (refused) return login(refused);
+  const why = await pywebview.api.look(text);
+  if (why === 'short') return say('Type at least 3 letters or digits.');
+  if (why === 'login') return login('');
+  if (why) return say(why);
   for (const s of finding.new || []) if (s.versions.some(v => v.state)) folded.add(s.text);
-  await follow();
-  if (at === fresh) render(); else go(fresh);
-  $('rows').focus({ preventScroll: true });
+  closed = ''; await follow(); $('shelf').scrollTop = 0;
 }
-
-async function get(list) {
-  again = () => get(list);
-  if (await pywebview.api.download(list.map(v => v.path), below, player) === 'login') return login('');
-  picked.clear(); marks();
-  await follow();
+async function download(v) {
+  again = () => download(v);
+  if (refused) return login(refused);
+  if (await pywebview.api.download([v.path]) === 'login') return login('');
+  closed = ''; await follow();
 }
-
-// ---------------------------------------------- the search on Soulseek
-
-async function follow() {
-  const was = busy(), turn = follow.turn = (follow.turn || 0) + 1;
-  const now = await pywebview.api.finding();
-  if (turn !== follow.turn) return;              // a newer answer is on its way
-  finding = now;
-  if (!$('window').hidden) attach();
-  if (was && finding.state === 'login') login(finding.text);
-  clearTimeout(follow.t);
-  if (busy()) follow.t = setTimeout(follow, 1000);
-}
-
-function empty() { $('lists').hidden = !playlists.length && [batch, fresh, stash].every(p => p.button.hidden); }
-
-function attach() {                              // gives each track what the search says about it
-  const news = new Map((finding.tracks || []).map(t => [t.path, t]));
-  let other = false;
-  for (const r of all) {
-    const t = news.get(r.path);
-    if (!t !== !r.hunt) other = true;            // another search, with other tracks
-    r.hunt = t; paint(r);
-  }
-  const { button } = batch;
-  button.hidden = !all.some(r => r.hunt); button.lastChild.textContent = `${finding.found || 0} found`;
-  stock();
-  empty();
-  if (other) numbers();
-  if (other && at === batch) render(); else bar();
-  offer();
-}
-
-async function search() {
-  const [tracks, ...good] = asked, problem = await pywebview.api.find(tracks.map(r => r.path), ...good);
-  if (problem === 'nothing') return say('These tracks are good already.');
-  if (problem === 'login') return login('');
-  finding = { ...finding, state: 'connecting', text: '', better: true }; old = false;
-  await follow();
-}
-
-async function swap(tracks, back) {              // replaces them one by one, or takes one back. -> how many, and why it can't go on
-  if (replacing) return [0, ''];
-  const list = all, lists = here();              // also when another playlist is opened in the meantime
-  let n = 0, stop = '';
-  replacing = true;
-  try {
-    for (const r of tracks) {
-      const what = offerOf(r);
-      if (!what && !back) continue;
-      r.doing = back ? 'Putting back' : r.hunt?.offer ? 'Replacing' : 'Converting';
-      paint(r); bar(); offer();
-      const fresh = back ? await pywebview.api.undo(r.path, lists) : await pywebview.api.replace(r.path, what === 'anyway', below, player, lists);
-      r.doing = '';
-      if (all !== list) break;                   // another check was started
-      if (typeof fresh === 'string') stop = fresh; else if (fresh) { if (!fresh.some(f => f.note)) n++; renew(r, fresh); }
-      paint(r); await follow();
-      if (stop) { say(stop); break; }
-    }
-  } finally { replacing = false; bar(); offer(); }
-  return [n, stop];
-}
-
-function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list
-  const was = seen(r), shown = rows.includes(r), others = [];
-  for (const f of fresh) {
-    let x = all.find(x => x.path === f.path);
-    if (!x) all.push(x = {});
-    Object.assign(x, f, { box: null });
-    x.now = judge(x); settle(x);
-    if (f.away) all.splice(all.indexOf(x), 1);
-    if (x === r) continue;
-    others.push(x);
-    if (shown && !rows.includes(x)) x.kept = was;
-    if (r.hunt) x.hunt ??= { ...r.hunt, offer: '' };         // until the app says more, so that it stays in "Better versions"
-  }
-  if (shown) {
-    const stay = new Set(inside(at)), top = $('list').scrollTop;
-    rows = rows.flatMap(x => x === r ? [r, ...others.filter(o => !rows.includes(o))] : [x]).filter(x => stay.has(x));
-    const next = rows.includes(r) ? r : others.find(x => rows.includes(x));
-    if (picked.delete(r) && next) picked.add(next);
-    if (anchor === r) anchor = next;
-    if (cur === r) cur = next;
-    $('rows').replaceChildren(...rows.map(r => r.box ??= item(r))); $('list').scrollTop = top;
-    marks();
-  }
-  numbers(); tabs();
-  if ([r, ...others].includes(cur)) info();
+let quitting = false;
+async function quit() {                          // everything on Soulseek
+  quitting = true; if (adding) shelve();
+  await pywebview.api.stop_finding();
+  quitting = false; shelves = ''; await follow();
 }
 
 // ---------------------------------------------- the login
 
-async function login(wrong) {                    // the same window for logging in, and for what is there after that
-  const { name, share } = await account(), inside = name && !wrong;
-  $('loginTitle').textContent = inside ? `Logged in as ${name}` : 'Log in to Soulseek';
+async function login(wrong, skip = null) {       // the same window for logging in, and for what is there after that. skip: goes on without it
+  const share = await account(), inside = name && !wrong;
+  $('loginTitle').textContent = inside ? name : 'Log in to Soulseek';
   $('wrong').textContent = wrong; $('wrong').hidden = !wrong;
-  document.querySelectorAll('#login .new').forEach(e => e.hidden = inside);
+  document.querySelectorAll('#login .fresh').forEach(e => e.hidden = inside);
+  $('skip').hidden = !skip; $('skip').onclick = () => { $('login').close(); skip(); };
   $('user').value = name; $('password').value = '';
-  $('share').textContent = share || 'Nothing is shared'; $('unshare').hidden = !share;
-  $('later').hidden = !busy(); $('logout').hidden = !inside; $('cancel').textContent = inside ? 'Close' : 'Cancel';
+  shared(share); $('later').hidden = !looking() && !working(); $('logout').hidden = !inside;
   if (!$('login').open) $('login').showModal();
   if (!inside) $(name ? 'password' : 'user').focus();
 }
-
 async function account() {
   const a = await pywebview.api.account();
-  $('account').textContent = $('account').title = `Soulseek: ${a.name}`; $('account').hidden = !a.name;
-  return a;
+  name = a.name;
+  return a.share;
 }
-
+function shared(share) { $('share').textContent = share || 'Nothing is shared'; $('unshare').hidden = !share; }
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
   const typed = $('password').value; $('password').value = '';
   const wrong = await pywebview.api.log_in($('user').value, typed);
   if (wrong) { $('wrong').textContent = wrong; $('wrong').hidden = false; return; }
-  $('login').close(); account(); again();
+  refused = ''; $('login').close(); await account(); again?.();
 };
 $('login').onclose = () => $('password').value = '';
 $('cancel').onclick = () => $('login').close();
 $('logout').onclick = async () => {
   $('logout').disabled = true;
   await pywebview.api.log_out();
-  $('logout').disabled = false; $('login').close(); account();
-  if (finding.total || finding.new?.length) follow();
+  $('logout').disabled = false; $('login').close(); await account(); follow();
 };
-async function sharing(change) {                 // what is typed stays
-  await change();
-  const { share } = await account();
-  $('share').textContent = share || 'Nothing is shared'; $('unshare').hidden = !share;
-}
+const sharing = async change => { await change(); shared(await account()); };      // what is typed stays
 $('pickShare').onclick = () => sharing(pywebview.api.choose_share);
 $('unshare').onclick = () => sharing(pywebview.api.share_nothing);
 
-// ---------------------------------------------- buttons and keys
+// ---------------------------------------------- settings
 
-const actions = {
-  better: () => {
-    asked = [chosen(), below, player]; again = search;
-    return finding.state === 'login' ? login(finding.text) : search();
-  },
-  look: () => {
-    const text = $('search').value.trim();
-    if (finding.state !== 'login') return seek(text);
-    again = () => seek(text); login(finding.text);
-  },
-  get: () => {
-    const list = wanted();
-    if (finding.state !== 'login') return get(list);
-    again = () => get(list); login(finding.text);
-  },
-  halt: async () => {
-    $('halt').disabled = true; $('halt').textContent = 'Stopping';
-    if (making) {                                // the bar says what it stops
-      await pywebview.api.stop_copying();
-      while (making) await new Promise(done => setTimeout(done, 100));
-    } else { await pywebview.api.stop_finding(); await follow(); }
-    $('halt').disabled = false; $('halt').textContent = 'Stop';
-  },
-  copy: kinds,
-  replace: async () => {
-    const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
-    if (stop && !n) return;
-    say(`${plural(n, 'track')} replaced` + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '')
-      + (left && !stop ? `. ${left} need${left === 1 ? 's' : ''} a look: click ${left === 1 ? 'the row' : 'a row'} to see why` : '') + (stop && `. ${stop}`));
-  },
-  account: () => login(''),
-  library: async () => { await pywebview.api.library(); begin(); },
-  again: async () => { if (folder === LIBRARY) return actions.library(); await pywebview.api.scan(folder); begin(); },
-  other: async () => {
-    const problem = await pywebview.api.choose_library();
-    if (problem) { $('startNote').textContent = problem; if (!$('window').hidden) say(problem); }
-    else if (problem === '') { await showLibrary(); actions.library(); }
-  },
-  choose: async () => { if (await pywebview.api.choose()) begin(); },
-  cancel: () => pywebview.api.cancel(),
-  export: async () => {                          // the picked ones or the whole list, in the order on the screen
-    const kind = picked.size ? ' picked' : tab === 'all' ? '' : ' ' + TABS.find(([v]) => v === tab)[1].toLowerCase();
-    const m = await pywebview.api.export(at.full + kind, chosen().map(r => r.path)); if (m) say(m);
-  },
-};
-document.querySelectorAll('[data-do]').forEach(b => b.onclick = actions[b.dataset.do]);
-document.querySelectorAll('.sort').forEach(b => b.onclick = () => {
-  if (sort === b.dataset.sort) dir = -dir; else { sort = b.dataset.sort; dir = sort === 'date' ? -1 : 1; }   // newest first
-  render();
-});
-function enough() {                              // something else is good enough now
-  for (const r of all) { r.now = judge(r); r.kept = null; paint(r); }
-  picked.clear(); offered = false; numbers(); render();
-  if (finding.new?.length) pywebview.api.good_enough(below, player).then(follow);
-  if (cur && !cur.version) { wrongs(); if (cur.image) drawing(cur); }
+function settings(on) {
+  $('panel').hidden = !on; $('settings').setAttribute('aria-expanded', on);
+  if (!on) return;
+  const mine = folder === LIBRARY, act = (id, text, act) => { const b = button('pl', id, '', () => { settings(false); act(); }); b.append(el('span', 'cut', text)); b.title = text; return b; };
+  const about = el('p', 'sm cut', `${mine ? 'rekordbox library' : whole.full}. ${scan ? 'Checking' : checked}`);
+  about.title = mine ? library.path : folder;
+  $('panel').replaceChildren(about, ...scan ? [] : [act('again', 'Look again', lookAgain)], ...!mine && library.path ? [act('lib', 'My rekordbox library', openLibrary)] : [],
+    act('lib', library.path ? 'Another library' : 'Find my rekordbox library', chooseLibrary), act('folder', mine ? 'Check a folder' : 'Check another folder', chooseFolder),
+    act('user', name ? `Soulseek: ${name}` : 'Soulseek', () => { again = null; login(''); }));
+  $('panel').querySelector('button').focus();
 }
-$('below').onchange = () => { below = +$('below').value; remember('below', below); enough(); };
-$('player').onchange = () => { player = $('player').value; remember('player', player); enough(); };
-$('everything').onclick = () => pickAll(!allPicked());
-$('close').onclick = () => { open(false); $('rows').focus({ preventScroll: true }); };
-$('search').oninput = render;
-$('find').oninput = narrow;
-
-addEventListener('keydown', e => {
-  if ($('window').hidden || $('login').open) return;
-  const t = e.target, typing = t.matches('input'), by = { ArrowDown: 1, ArrowUp: -1 }[e.key], first = $('find').value.trim() && lookup()[0];
-  const shown = [...$('lists').querySelectorAll('.list:not([hidden])')];
-  const act = e.key === 'Escape' && offered ? back : e.ctrlKey ? (e.code === 'KeyF' ? () => $('search').select() : e.code === 'KeyA' && !typing ? () => pickAll(true) : null)
-    : e.key === 'Escape' && $('info').classList.contains('open') ? $('close').onclick
-    : t === $('find') ? (e.key === 'Enter' && first ? () => go(first) : by > 0 ? () => (at.button.hidden ? shown[0] : at.button).focus() : null)
-    : by && $('lists').contains(t) ? () => shown[shown.indexOf(t) + by]?.focus()
-    : by && !t.matches('select') && (!typing || by > 0) ? () => step(by)
-    : typing || t.matches('button, select') || !cur || !rows.includes(cur) ? null
-    : e.key === ' ' ? () => pick(cur, e.shiftKey) : e.key === 'Enter' ? () => open(true) : null;
-  if (act) { e.preventDefault(); act(); }
-});
-
+async function openLibrary() { await pywebview.api.library(); begin(); }
+async function lookAgain() { const stay = at.id ?? at.playlist; if (folder === LIBRARY) await pywebview.api.library(); else await pywebview.api.scan(folder); begin(stay); }
+async function chooseFolder() { if (await pywebview.api.choose()) begin(); }
+async function chooseLibrary() {
+  const why = await pywebview.api.choose_library();
+  if (why) { $('note').textContent = why; if (!$('window').hidden) say(why); }
+  else if (why === '') { await showLibrary(); openLibrary(); }
+}
 async function showLibrary() {                   // without rekordbox on this PC, folders are the main way in
   library = await pywebview.api.which_library();
   const { path, chosen } = library;
-  document.querySelectorAll('#start [data-do=library]').forEach(b => b.hidden = !path);
-  document.querySelectorAll('#start [data-do=choose]').forEach(b => b.classList.toggle('main', !path));
-  $('toOther').textContent = path ? 'Use another rekordbox library' : 'Find my rekordbox library';
-  $('other').textContent = chosen ? `Using ${path}. Change it` : $('toOther').textContent;
+  $('open').hidden = !path; $('open').replaceChildren(icon('lib'), 'My rekordbox library');
+  $('pick').classList.toggle('go', !path); $('pick').replaceChildren(icon('folder'), 'Check a folder');
+  $('other').textContent = chosen ? `Another library than ${path}` : path ? 'Another library' : 'Find my rekordbox library';
 }
+
+// ---------------------------------------------- buttons and keys
+
+$('open').onclick = openLibrary; $('pick').onclick = chooseFolder; $('other').onclick = chooseLibrary;
+$('settings').onclick = () => settings($('panel').hidden);
+$('halt').onclick = () => pywebview.api.cancel();
+$('toNew').onclick = () => toNew('');
+$('done').onclick = back;
+$('more').onclick = () => toNew($('search').value.trim());
+$('ask').onsubmit = e => { e.preventDefault(); $('new').select(); if ($('new').value.trim()) seek($('new').value.trim()); };
+$('search').oninput = () => { render(); $('list').scrollTop = 0; };
+$('find').oninput = narrow;
+$('save').onclick = async () => { const text = await pywebview.api.export(`${at.full} fake`, rows.map(r => r.path)); if (text) say(text); };
+addEventListener('pointerdown', e => { if (!$('panel').hidden && !$('panel').contains(e.target) && !$('settings').contains(e.target)) settings(false); });
+for (const id of ['rows', 'versions']) $(id).addEventListener('focusin', e => { const r = e.target.closest('.item')?.r; if (r && r !== cur) { cur = r; tab(r); info(); } });
+
+addEventListener('keydown', e => {
+  if ($('window').hidden || document.querySelector('dialog[open]')) return;      // that one closes by itself
+  const t = e.target, typing = t.matches('input'), by = { ArrowDown: 1, ArrowUp: -1 }[e.key], row = t.matches('.item') && cur, first = $('find').value.trim() && lookup()[0];
+  const shown = [...$('lists').querySelectorAll('.pl:not([hidden])')], menu = [...$('panel').querySelectorAll('button')];
+  const act = e.key === 'Escape' ? (!$('panel').hidden ? () => { settings(false); $('settings').focus(); } : opened ? shut : typing && t.value ? null : adding ? back : null)
+    : e.ctrlKey ? (e.code === 'KeyF' ? () => $(adding ? 'new' : 'search').select() : null)
+    : t === $('find') ? (e.key === 'Enter' && first ? () => { go(first); first.button.focus(); } : by > 0 ? () => (at.button.hidden ? shown[0] : at.button)?.focus() : null)
+    : by && $('panel').contains(t) ? () => menu[menu.indexOf(t) + by]?.focus()
+    : by && $('lists').contains(t) ? () => shown[shown.indexOf(t) + by]?.focus()
+    : by && !$('draw').contains(t) && (!typing || by > 0) ? () => step(by)
+    : !row ? null
+    : e.key === ' ' ? () => { const path = adding ? ready(row) && row.new : row.verdict !== 'MISSING' && row.path; if (path) pywebview.api.play(path); }
+    : e.key === 'Enter' ? () => { if (!adding) { opened = true; info(); } else if (!row.active && !ready(row)) download(row); } : null;
+  if (act) { e.preventDefault(); act(); }
+});
+
 addEventListener('pywebviewready', async () => {
-  const chosen = await pywebview.api.settings();
-  players = await pywebview.api.players();
-  $('player').append(...players.map(name => { const o = el('option', '', `the ${name}`); o.value = name; return o; }));
-  if (players.includes(chosen.player)) $('player').value = player = chosen.player;
-  $('below').value = chosen.below;
-  if (!$('below').value) $('below').value = 0;   // nothing remembered yet
-  below = +$('below').value;
   await showLibrary();
-  account();
+  account(); pywebview.api.choices().then(c => choice = c || choice);
   if ((await pywebview.api.status(0)).state === 'idle') screen('start'); else begin();     // app.py starts the check by itself
 });
 </script>

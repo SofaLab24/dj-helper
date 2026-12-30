@@ -406,7 +406,7 @@ def put(library, old, new, copies, playlists=None):
             new = move(new, folder) if os.path.isdir(folder) else new
         places = _exchange(db, tracks, there[0] if there else _add(db, tracks[0], new), playlists)
         if playlists is not None and not places:
-            raise NotThere("It isn't in this playlist anymore. Press Again at the top left")
+            raise NotThere("It isn't in this playlist anymore. Press Look again in the settings")
     return new, not there, places
 
 
