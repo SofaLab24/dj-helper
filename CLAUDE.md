@@ -1,11 +1,26 @@
 # Working on this repo
 
-A small Windows app for a DJ. It finds tracks that are worse than their file claims and
-shows which rekordbox playlists they are in. The rekordbox library is the main way in,
-folders come second. It is growing into a general helper for a DJ library. The guide in
-`docs/` says how to use it and how it works. The app is in `src/`, its tests in `tests/`.
-The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the
-only list of what is left to do.
+## What it's for
+
+DJ Helper is a small, easy Windows app for a DJ who uses rekordbox. It does two things:
+
+1. **Get a playlist ready for a gig.** Find the fakes, get better versions, turn everything into
+   what the player takes, and make it small enough for the USB stick.
+2. **Get new tracks into a playlist.** Search, download, check and add to rekordbox in one go,
+   without the steps in between.
+
+- **Everything serves one of these two.** A feature that doesn't isn't built. The window shows
+  both at first sight, and everything else stays out of the way.
+- **Opening it should be fun.** The owner wants to be excited, not overwhelmed by buttons and
+  windows.
+- **You understand it by looking.** A choice is a picture, a meter or an icon with a word, not a
+  sentence. It's always clear what a button will do and where the result will show up, and
+  nothing sounds scary.
+
+The rekordbox library is the main way in, folders come second. The guide in `docs/` says how to
+use the app and how it works. The app is in `src/`, its tests in `tests/`. The
+[issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the only list of
+what is left to do.
 
 ## How the owner likes to work
 
@@ -41,6 +56,8 @@ only list of what is left to do.
 - **A feature has to fit the whole app.** Plan how it works together with everything that is
   there. Do it again when the plan changes, and once more after opening the pull request,
   because others may have been merged since. The `plan-feature` and `ticket` skills say how.
+- **Somebody who has never seen it looks at it last.** After opening a pull request that changes
+  what the app does or shows, give it to the `fresh-eyes` agent and fix the gaps that it finds.
 - **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
   helps to decide what to do with a track. `docs/design.md` says where new things go in the
   window and how they look. Read it before you plan, draw or build anything on the screen, and
