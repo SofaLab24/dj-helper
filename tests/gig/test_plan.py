@@ -101,6 +101,85 @@ class Goals(unittest.TestCase):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
 
 
+def track(claims, seconds, verdict=q.OK, level=320, rate=RATE, bits=0, channels=2, size=0, problems=(), path='x'):
+    return {**q.result(path, verdict), 'claims': claims, 'seconds': seconds, 'level': level, 'rate': rate, 'bits': bits, 'channels': channels,
+            'size': size, 'problems': list(problems)}
+
+
+class SizeAndTime(unittest.TestCase):
+    """With 8 workers, and half of them count: a track is not converted at full speed."""
+
+    def setUp(self):
+        workers = mock.patch.object(q, 'WORKERS', 8)
+        workers.start()
+        self.addCleanup(workers.stop)
+        self.mp3 = track('MP3 320', 300, size=12_345_678, path='good.mp3')
+        self.wav = track('WAV lossless', 2400, bits=16, size=1, path='a.wav')
+        self.fake = track('MP3 320', 100, q.FAKE, 128, size=1, path='fake.mp3')
+        self.old = track('MP3 320', 100, q.FAKE, 128, size=1, path='old.mp3')
+
+    def plan(self, *tracks, sound='MP3 320', **found):
+        """found: the better version of old.mp3"""
+        p = plan.playlist(tracks, goal(sound), {'old.mp3': found.get('better')}.get)
+        return [t['do'] for t in p['tracks']], p['size'], p['seconds']
+
+    def test_one_of_each_as_mp3(self):
+        flac = track('FLAC lossless', 4000, bits=16, size=1)
+        # an MP3 320 has 40,000 bytes a second. 20 s for the search, 60 for the login, and .015 s of work for each of 6400 s, by 4 at a time
+        self.assertEqual(self.plan(self.mp3, self.wav, self.fake, self.old, better=flac),
+                         (['', 'mp3', 'find', 'find'], 12_345_678 + 96_000_000 + 4_000_000 + 160_000_000, 20 + 60 + 24))
+
+    def test_one_of_each_as_aiff(self):
+        wav = track('WAV lossless', 6000, rate=96000, bits=24, size=1, path='b.wav', problems=players.problems('WAV', 'wav', 96000, 24))
+        flac = track('FLAC lossless', 10000, bits=16, size=1, problems=players.problems('FLAC', 'flac', RATE, 16))
+        # 48,000 x 3 bytes x 2 channels, then 44,100 x 2 x 2 for the others. .002 s of work for each of 16,000 s, by 4 at a time
+        self.assertEqual(self.plan(self.mp3, wav, self.fake, self.old, sound='320+', better=flac),
+                         (['', 'aiff', 'find', 'find'], 12_345_678 + 6000 * 288_000 + 100 * 176_400 + 10_000 * 176_400, 20 + 60 + 8))
+
+    def test_only_converting_needs_no_login(self):
+        self.assertEqual(self.plan(self.wav), (['mp3'], 96_000_000, 9))
+
+    def test_only_one_search(self):
+        self.assertEqual(self.plan(self.fake), (['find'], 4_000_000, 80))
+
+    def test_a_better_one_that_goes_along_as_it_is(self):
+        self.assertEqual(self.plan(self.old, better=track('MP3 320', 100, size=777)), (['find'], 777, 0))
+
+    def test_what_was_found_is_no_use_for_this_goal(self):
+        self.assertEqual(self.plan(self.old, better=track('MP3 320', 500, q.FAKE, 128, size=777)), (['find'], 4_000_000, 80))
+
+    def test_a_track_of_unknown_length_counts_as_six_minutes(self):
+        self.assertEqual(self.plan({**self.fake, 'seconds': 0})[1], 14_400_000)
+
+    def test_a_pc_with_one_worker(self):
+        with mock.patch.object(q, 'WORKERS', 1):
+            self.assertEqual(self.plan(self.wav)[2], 36, 'it is not faster than one, and not slower')
+
+
+class Turned(unittest.TestCase):
+    """The result for a converted file, without reading it."""
+
+    def check(self, r, path, **wanted):
+        made = plan.turned(r, path)
+        self.assertEqual({k: made[k] for k in wanted}, wanted)
+        self.assertEqual((made['path'], made['problems'], made['seconds']), (path, [], 100), 'it plays everywhere, and is as long as before')
+
+    def test_as_aiff(self):
+        high = track('WAV lossless', 100, rate=96000, bits=24, problems=players.problems('WAV', 'wav', 96000, 24))
+        self.check(high, 'a.aiff', claims='AIFF lossless', bits=24, rate=48000, channels=2, kbps=2304)
+        self.check(track('WAV lossless', 100, bits=16), 'a.aiff', bits=16, rate=44100, channels=2, kbps=1411)
+        self.check(track('WAV lossless', 100, bits=16, channels=1), 'a.aiff', channels=1, kbps=706)
+        self.check(track('WAV lossless', 100, rate=48000, bits=24, channels=6), 'a.aiff', channels=2, kbps=2304)
+
+    def test_as_mp3(self):
+        good, fake = track('WAV lossless', 100, q.FAKE, 320, bits=16), track('WAV lossless', 100, q.FAKE, 128, bits=16)
+        self.check(good, 'a.MP3', claims='MP3 320', kbps=320, bits=0, verdict=q.OK, level=320)
+        self.check(fake, 'a.mp3', claims='MP3 320', kbps=320, bits=0, verdict=q.FAKE, level=128)
+
+    def test_a_fake_stays_one_as_aiff(self):
+        self.check(track('WAV lossless', 100, q.FAKE, 320, bits=16), 'a.aiff', verdict=q.FAKE, level=320)
+
+
 class Planning(Gig):
     def test_each_track_and_the_size(self):
         p = self.api.plan('1', goal())

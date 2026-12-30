@@ -1,7 +1,13 @@
 """python -m unittest - converting tracks for a copy: which ones, into what, and with which tags."""
 import base64
+import errno
 import os
+import shutil
 import struct
+import threading
+import wave
+from concurrent.futures.process import BrokenProcessPool
+from unittest import mock
 
 import av
 import mutagen
@@ -16,7 +22,7 @@ from check import players
 from check import realquality as q
 from check.players import PLAYERS
 from gig import convert, copies
-from tests.sounds import NOISE, SR, Case, facts, read, with_mono_bits
+from tests.sounds import NOISE, SR, Case, Threads, content, facts, read, with_mono_bits, write
 
 PNG = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\2\0\0\0' + b'x' * 300
 
@@ -188,3 +194,240 @@ class Tags(Case):
         self.make(self.encoded('a.flac', 'flac', artist='Kolm'))
         t = MP3(self.folder('a.mp3')).tags
         self.assertEqual((str(t['TPE1']), 'TIT2' in t), ('Kolm', False))
+
+    def test_words_that_nobody_can_read_stay_behind(self):
+        t = mutagen.File(self.encoded('a.flac', 'flac'))
+        t.update(title='  ', artist='Kolm@@', album='Record')
+        t.save()
+        with open(self.path('a.flac'), 'r+b') as f:
+            whole = f.read()
+            f.seek(whole.index(b'Kolm@@'))
+            f.write(b'Kolm\xff\xfe')
+        self.make(self.path('a.flac'))
+        t = MP3(self.folder('a.mp3')).tags
+        self.assertEqual(([n for n in ('TIT2', 'TPE1') if n in t], str(t['TALB'])), ([], 'Record'))
+
+    def test_only_the_first_cover(self):
+        t = mutagen.File(self.encoded('a.flac', 'flac'))
+        back = self.picture()
+        back.data, back.type = PNG + b'back', 4
+        t.add_picture(self.picture())
+        t.add_picture(back)
+        t.save()
+        self.make(self.path('a.flac'))
+        self.assertEqual([(p.data, p.type) for p in MP3(self.folder('a.mp3')).tags.getall('APIC')], [(PNG, 3)], '3 is the front')
+
+    def test_the_year_where_older_players_look_for_it(self):
+        self.words(self.encoded('a.flac', 'flac')).save()
+        self.make(self.path('a.flac'))
+        t = id3.ID3(self.folder('a.mp3'), translate=False)
+        self.assertEqual((t.version, str(t.get('TYER')), 'TDRC' in t), ((2, 3, 0), '2019', False))
+
+
+class One(Case):
+    """convert.one() itself: what is left when it goes wrong, and that no sound is missing."""
+
+    def setUp(self):
+        super().setUp()
+        self.patch(convert, '_stop', None)          # another test may have pressed Stop
+        self.target = os.path.join(self.tmp, 'made.aiff')
+
+    def test_nothing_stays_when_it_fails_in_the_middle(self):
+        source = self.wav()
+
+        def fails(_):
+            self.assertTrue(os.path.exists(self.target + '.part'), 'the file was begun')
+            raise ValueError('damaged')
+        self.patch(convert, '_tags', fails)
+        self.assertEqual((convert.one(source, self.target, False), os.path.exists(self.target + '.part')), ('broken', False))
+
+    def test_nothing_stays_when_it_is_stopped(self):
+        source, convert._stop = self.wav(), threading.Event()
+        convert._stop.set()
+        self.assertEqual((convert.one(source, self.target, False), os.path.exists(self.target + '.part')), ('stopped', False))
+
+    def test_a_full_disk(self):
+        source = self.wav()
+        with mock.patch.object(convert, '_tags', side_effect=OSError(errno.ENOSPC, 'full')):
+            self.assertEqual(convert.one(source, self.target, False), 'full')
+        with mock.patch.object(convert, '_tags', side_effect=ValueError), mock.patch.object(shutil, 'disk_usage') as disk:
+            for free, wanted in ((2 ** 20 - 1, 'full'), (2 ** 20, 'broken')):
+                disk.return_value.free = free
+                self.assertEqual(convert.one(source, self.target, False), wanted, free)
+
+    def test_a_result_that_does_not_play_everywhere(self):
+        source = self.wav()
+        with mock.patch.object(convert.players, 'problems', return_value=['something']):
+            self.assertEqual((convert.one(source, self.target, False), os.path.exists(self.target + '.part')), ('broken', False))
+
+    def test_a_result_of_another_length(self):
+        source, real = self.wav(), convert._sound
+        for off, wanted in ((.05, ''), (.2, 'broken'), (-.2, 'broken')):
+            with mock.patch.object(convert, '_sound', lambda *a: real(*a) + off):       # noqa: B023
+                self.assertEqual(convert.one(source, self.target, False), wanted, off)
+
+    def test_a_track_without_any_sound(self):
+        with wave.open(self.path('a.wav'), 'wb') as f:
+            f.setparams((2, 2, SR, 0, 'NONE', ''))
+        self.assertEqual(convert.one(self.path('a.wav'), self.target, False), 'broken')
+
+    def test_the_end_in_the_middle_of_a_block_is_not_lost(self):
+        samples = 70001
+        write(self.path('a.wav'), 'pcm_s16le', NOISE[:, :samples])
+        self.assertEqual(convert.one(self.path('a.wav'), self.target, False), '')
+        self.assertEqual(read(self.target + '.part').shape[1], samples)
+        mp3 = os.path.join(self.tmp, 'made.mp3')
+        self.assertEqual(convert.one(self.path('a.wav'), mp3, True), '')
+        self.assertEqual(read(mp3 + '.part').shape[1], samples)
+
+
+class Many(Case):
+    def setUp(self):
+        super().setUp()
+        self.heard = []
+        self.stop = threading.Event()
+        self.into = os.path.join(self.tmp, 'new', 'folder')
+
+    def many(self, sources):
+        convert.many(sources, self.into, self.stop, lambda *said: self.heard.append(said))
+        return sorted(self.heard)
+
+    def made(self, name):
+        return os.path.join(self.into, name)
+
+    def test_into_a_folder_that_is_not_there_yet(self):
+        a, b = self.wav('a.wav'), self.wav('b.wav')
+        self.assertEqual(self.many({a: True, b: False}), [(a, self.made('a.mp3'), ''), (b, self.made('b.aiff'), '')])
+        self.assertEqual(sorted(os.listdir(self.into)), ['a.mp3', 'b.aiff'])
+        self.assertEqual([facts(self.made(n))[0] for n in ('a.mp3', 'b.aiff')], ['mp3float', 'pcm_s16be'])
+
+    def test_a_broken_one_leaves_nothing(self):
+        with open(self.path('a.wav'), 'wb') as f:
+            f.write(b'nothing to hear')
+        self.assertEqual(self.many({self.path('a.wav'): True}), [(self.path('a.wav'), self.made('a.mp3'), 'broken')])
+        self.assertEqual(os.listdir(self.into), [])
+
+    def test_stopped(self):
+        """Both are finished when the first one is heard of, and the owner stops it right then."""
+        both = threading.Barrier(2)
+
+        def one(source, target, small):
+            with open(target + '.part', 'w'):
+                pass
+            both.wait(10)
+            return ''
+        self.patch(convert, 'one', one)
+        self.patch(q, 'WORKERS', 2)
+        convert.many({'a.wav': True, 'b.wav': True}, self.into, self.stop, lambda *said: (self.heard.append(said), self.stop.set()))
+        (_, new, why), = self.heard
+        self.assertEqual((os.listdir(self.into), why), ([os.path.basename(new)], ''), 'no .part of the other one')
+
+    def test_a_name_that_is_there_already(self):
+        os.makedirs(self.into)
+        with open(self.made('A.MP3'), 'w') as f:
+            f.write('mine')
+        self.many({self.wav('a.wav'): True})
+        self.assertEqual(sorted(os.listdir(self.into)), ['A.MP3', 'a (2).mp3'])
+        self.assertEqual(content(self.made('A.MP3')), b'mine')
+
+
+class Several(Case):
+    def test_nothing_is_begun_after_the_disk_was_full(self):
+        """There is one worker, and it has the second one already when the first one is heard of."""
+        begun, heard, cancelled = [], [], threading.Event()
+
+        class Pool(Threads):
+            def shutdown(self, wait=True, *, cancel_futures=False):
+                super().shutdown(wait=False, cancel_futures=cancel_futures)
+                cancelled.set()
+                super().shutdown(wait=wait)
+
+        def one(name):
+            begun.append(name)
+            if name != 'a':
+                cancelled.wait(10)
+            return 'full' if name == 'a' else ''
+        self.patch(convert, 'ProcessPoolExecutor', Pool)
+        self.patch(convert, 'one', one)
+        self.patch(q, 'WORKERS', 1)
+        convert.several({n: (n,) for n in 'abcd'}, threading.Event(), lambda *said: heard.append(said))
+        self.assertEqual(heard, [('a', 'full')])
+        self.assertLessEqual(set(begun), {'a', 'b'})
+
+    def crashing(self, *bad, stop_at=None):
+        """-> what is heard, when these tracks crash the process that reads them"""
+        heard, stop = [], threading.Event()
+
+        def one(name):
+            if name == stop_at:
+                stop.set()
+            if name in bad:
+                raise BrokenProcessPool
+            return ''
+        self.patch(convert, 'one', one)
+        self.patch(q, 'WORKERS', 1)
+        convert.several({n: (n,) for n in 'abc'}, stop, lambda *said: heard.append(said))
+        return heard
+
+    def test_a_crash_only_costs_the_track_that_crashed_it(self):
+        self.assertEqual(self.crashing('b'), [('a', ''), ('b', 'broken'), ('c', '')])
+
+    def test_stopped_after_a_crash(self):
+        self.assertEqual(self.crashing('a', stop_at='a'), [], 'the others are not tried one by one')
+
+    def test_without_any(self):
+        self.patch(convert, 'ProcessPoolExecutor', mock.Mock(side_effect=AssertionError('nothing to do')))
+        convert.several({}, threading.Event(), None)
+
+
+class SizeAndNames(Case):
+    def about(self, rate, bits, channels, seconds=100):
+        return dict(seconds=seconds, rate=rate, bits=bits, channels=channels)
+
+    def test_how_large_it_gets(self):
+        for name, r, small, wanted in (('MP3', self.about(44100, 16, 2), True, 4_000_000),
+                                       ('16 bit', self.about(44100, 16, 2), False, 17_640_000),
+                                       ('24 bit, 96 kHz becomes 48', self.about(96000, 24, 2), False, 28_800_000),
+                                       ('mono', self.about(44100, 16, 1), False, 8_820_000),
+                                       ('6 channels become 2', self.about(48000, 16, 6), False, 19_200_000)):
+            self.assertEqual(convert.will_take(r, small), wanted, name)
+
+    def test_as_large_as_a_real_one(self):
+        self.patch(convert, '_stop', None)
+        write(self.path('a.flac'), 'flac', np.tile(NOISE, 10), flac='s32', sr=96000)
+        r = q.analyze(self.path('a.flac'))
+        for small, ending in ((True, '.mp3'), (False, '.aiff')):
+            target = os.path.join(self.tmp, 'made' + ending)
+            self.assertEqual(convert.one(self.path('a.flac'), target, small), '')
+            real = os.path.getsize(target + '.part')
+            self.assertAlmostEqual(convert.will_take(r, small), real, delta=real * .05)
+
+    def test_the_disk_needs_a_little_more(self):
+        need, into = 1_020_000 + 20 * 1024 * 1024, os.path.join(self.tmp, 'new', 'folder')      # 2% more, and 20 MB stay free
+        with mock.patch.object(shutil, 'disk_usage') as disk:
+            disk.return_value.free = need
+            convert.check_space(1_000_000, into)
+            self.assertTrue(os.path.isdir(into))
+            disk.return_value.free = need - 1
+            with self.assertRaises(convert.NoSpace) as no:
+                convert.check_space(1_000_000, into)
+        self.assertEqual((no.exception.need, no.exception.free), (need, need - 1))
+
+    def test_the_nearest_rate_that_every_player_takes(self):
+        for rate, wanted in ((22050, 44100), (32000, 48000), (44100, 44100), (48000, 48000), (88200, 44100), (96000, 48000), (192000, 48000)):
+            self.assertEqual(convert.rate_for(rate), wanted, rate)
+
+    def test_long_names_fit_into_a_long_folder(self):
+        """Windows takes paths of up to 259 letters."""
+        for length in (60, 150, 199, 220):
+            folder, taken = 'C:\\' + 'f' * (length - 3), set()
+            for _ in range(2):                      # the second one gets a number too
+                new = convert.new_name('n' * 240 + '.flac', folder, '.aiff', taken)
+                self.assertLess(len(f'{folder}\\{new}.part'), 260, length)
+            self.assertTrue(new.endswith(' (2).aiff'), new)
+
+    def test_short_names_stay(self):
+        taken = {'b.mp3.part'}
+        self.assertEqual([convert.new_name(rf'D:\{n}.flac', r'C:\Music', '.mp3', taken) for n in ('Song', 'SONG', 'b', ' ')],
+                         ['Song.mp3', 'SONG (2).mp3', 'b (2).mp3', 'Track.mp3'])
+        self.assertIn('song.mp3', taken)
