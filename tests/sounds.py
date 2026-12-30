@@ -11,11 +11,10 @@ from unittest import mock
 import av
 import numpy as np
 
-import convert
-import copies
-import players
-import realquality as q
-from tests import library
+from check import players
+from check import realquality as q
+from gig import convert, copies
+from tests.library import world as library
 
 SR = 44100
 NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')

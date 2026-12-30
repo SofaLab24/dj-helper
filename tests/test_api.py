@@ -9,11 +9,11 @@ from unittest import mock
 
 import api
 import files
-import realquality as q
-import rekordbox
 import settings
 import soulseek
 from api import Api
+from check import realquality as q
+from library import rekordbox
 
 
 class SavedListName(unittest.TestCase):

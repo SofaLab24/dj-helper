@@ -1,4 +1,4 @@
-"""What the page can ask for: everything behind the buttons. gig.py, soulseek/, convert.py, copies.py and replace.py do the long work."""
+"""What the page can ask for: everything behind the buttons. gig/, soulseek/ and library/replace.py do the long work."""
 import base64
 import contextlib
 import os
@@ -12,15 +12,14 @@ from concurrent.futures import ProcessPoolExecutor
 
 import webview
 
-import copies
 import files
-import plan
-import players
-import realquality as q
-import rekordbox
 import settings
-from checked import Checked, about
-from players import refused
+from check import players
+from check import realquality as q
+from check.checked import Checked, about
+from check.players import refused
+from gig import copies, plan
+from library import rekordbox
 from tracks import LIBRARY, Tracks
 
 
@@ -220,11 +219,11 @@ class Api:
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
-    # a playlist that gets ready for a gig. plan.py decides, and gig.py does it. goal: a dict with sound, player and into
+    # a playlist that gets ready for a gig. gig/plan.py decides, and gig/run.py does it. goal: a dict with sound, player and into
 
     def _memory(self):
-        import gig
-        self._kept = self._kept or gig.Memory(settings.beside('gig.json'))
+        from gig.run import Memory
+        self._kept = self._kept or Memory(settings.beside('gig.json'))
         return self._kept
 
     def _getting(self):
@@ -261,7 +260,7 @@ class Api:
 
     def get_ready(self, playlist, goal=None, alone=False):
         """Starts. alone: without Soulseek. -> '', 'login' when that is needed first, or why it can't as text"""
-        import gig
+        from gig.run import Run
         if not self._replacing.acquire(blocking=False):
             return 'DJ Helper is busy with your library. Try again in a moment'
         try:
@@ -269,7 +268,7 @@ class Api:
                 return why
             p, tracks = self._whole(playlist)
             goal = plan.goal(settings.load(), playlist, goal)
-            run = gig.Run(self, p, tracks, goal, alone)
+            run = Run(self, p, tracks, goal, alone)
             if run.searches() and not alone and not self._logged_in():
                 return 'login'
             goals = settings.load().get('goals')
@@ -284,7 +283,7 @@ class Api:
         return ''
 
     def getting_ready(self):
-        """How far it is, see gig.Run.status()."""
+        """How far it is, see Run.status() in gig/run.py."""
         return self._gig.status() if self._gig else dict(state='idle')
 
     def stop_getting_ready(self):
@@ -313,7 +312,7 @@ class Api:
         """Finds better versions of these, and puts them into every playlist that has the old one. Outside of the library they only
         go to the new files. More of them can join while it works. place: the playlist where the button was, or None
         -> the same as get_ready()"""
-        import gig
+        from gig.run import Run
         while self._gig and self._gig.upgrades() and self._gig.stopping():
             time.sleep(.05)                     # it only cleans up
         with self._replacing:                   # a track that is just being replaced is fine in a moment
@@ -329,7 +328,7 @@ class Api:
             if was != 'almost':
                 if why := self._getting():
                     return why
-                self._gig = gig.Run(self, dict(id=place, name=''), tracks, goal)
+                self._gig = Run(self, dict(id=place, name=''), tracks, goal)
         threading.Thread(target=self._gig.work, daemon=True).start()
         return ''
 
@@ -424,7 +423,7 @@ class Api:
 
     def _library(self):
         """-> the library of the list, which is the only one that may be changed"""
-        import replace
+        from library import replace
         path = self._list.library
         if not path or not os.path.isfile(path):
             raise replace.Stop("Your rekordbox library isn't there anymore. Is its drive plugged in?")
@@ -432,13 +431,13 @@ class Api:
 
     def _cues(self, path):
         """What the owner should know about them, or ''. Stops when rekordbox is open."""
-        import replace
+        from library import replace
         cues = replace.cues(self._library(), path)
         return '' if not cues else 'Has 1 cue, and it stays with the old track' if cues == 1 else f'Has {cues} cues, and they stay with the old track'
 
     def _same(self, path, new):
         """Whether it's the same recording for sure."""
-        import replace
+        from library import replace
         try:
             return apart(replace.compare, path, new) is not None
         except Exception:                       # one of them can't be read
@@ -447,7 +446,7 @@ class Api:
     def undo(self, path, playlists):
         """Takes back the last change that put this new track into one of these playlists, or into any for None.
         -> the tracks that are different now, and those that are gone have away. Or why it can't, as text"""
-        import replace
+        from library import replace
         with self._replacing:
             if self._gig and not self._gig.upgrades() and (why := self._getting()):     # it may need this file
                 return why
@@ -465,7 +464,7 @@ class Api:
 
     def _swap(self, old, fresh, playlists, how):
         """Changes the library. fresh: the result for the new file. -> where the new file is now"""
-        import replace
+        from library import replace
         now = self._list
         new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
         self._follow(fresh['path'], new)
@@ -494,7 +493,7 @@ class Api:
                     return r
 
     def _take_back(self, now, r, c):
-        import replace
+        from library import replace
         new, old = r['path'], c['old']
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)

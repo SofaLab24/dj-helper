@@ -9,7 +9,7 @@ from ctypes import wintypes
 from functools import partial
 
 import files
-import realquality as q
+from check import realquality as q
 
 from . import choosing, pace
 from .downloads import NOBODY, Downloads

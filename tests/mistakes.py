@@ -1,9 +1,9 @@
-"""python tests\\mistakes.py names [120-180] [--tests plan gig_copy] - which mistakes in src/names.py do the tests not notice?
+"""python tests\\mistakes.py check/names [120-180] [--tests check/names gig/run_copy] - which mistakes in src/check/names.py do the tests not notice?
 
-A file in a folder is soulseek/finder.
+A file without a folder is api.
 
 It makes one small mistake at a time in a copy of the code, runs the tests, and lists the mistakes that got through.
-Without --tests it runs the test files named after it first, then the ones in the folder of the same name, then the others that import it.
+Without --tests it runs the test files named after it first, then the others in the folder of the same name, then the others that import it.
 
 The broken code can do anything, so it runs in a temporary folder that is also its home, and a guard stops Python from writing,
 deleting or connecting anywhere else. The guard can't see what FFmpeg, sqlcipher3 and calls through ctypes do: only the changed
@@ -184,12 +184,12 @@ def test_files(name, chosen):
     if chosen:
         files = [f for c in chosen for f in files_of(c)]
     else:
-        folder = name.rpartition('/')[0]
-        files = sorted(glob.glob(f'tests/{folder}/test_{os.path.basename(name)}*.py')) + (sorted(glob.glob(f'tests/{folder}/test_*.py')) if folder else [])
-        package = name.split('/')[0]
+        folder, _, file = name.rpartition('/')
+        files = sorted(glob.glob(f'tests/{folder}/test_{file}*.py')) + (sorted(glob.glob(f'tests/{folder}/test_*.py')) if folder else [])
+        imports = rf'from {folder} import [^#\n]*\b{file}\b|from {folder}\.{file} import|import {folder}\b' if folder else rf'import {file}\b|from {file} import'
         for f in sorted(glob.glob('tests/**/test_*.py', recursive=True)):
             with open(f, encoding='utf-8') as t:
-                if re.search(rf'^\s*(from {package}\b|import [^#\n]*\b{package}\b)', t.read(), re.M):
+                if re.search(rf'^\s*({imports})', t.read(), re.M):
                     files.append(f)
     return list(dict.fromkeys(map(module, files))) or sys.exit(f'No test imports {name}')
 
