@@ -57,6 +57,20 @@ class CheckedBefore(Case):
         self.assertEqual(self.check(), [])
         self.assertEqual(self.status['results'], first)
 
+    def test_the_size_is_there_but_not_remembered(self):
+        for _ in range(2):      # from the check, then from checked.json
+            self.check()
+            self.assertEqual([r['size'] for r in self.status['results']], [os.path.getsize(self.a), os.path.getsize(self.b)])
+        for _, r in app.load(app.beside('checked.json'))['tracks'].values():
+            self.assertNotIn('size', r)
+
+    def test_a_missing_file_has_no_size(self):
+        self.make_library()
+        os.remove(self.a)
+        api = app.Api()
+        self.check(api, api.library)
+        self.assertEqual({r['name']: r['size'] for r in self.status['results']}, {'a.wav': 0, 'b.wav': os.path.getsize(self.b)})
+
     def test_new_and_changed_tracks_are_checked(self):
         self.check()
         library.sound(self.a, 3)

@@ -430,6 +430,14 @@ class Replacing(unittest.TestCase):
         self.assertTrue(self.api.replace(self.path, True))
         self.assertEqual(self.friday(), {'Song better.wav'})
 
+    def test_the_size_goes_along(self):
+        library.sound(self.better, 5)
+        there = self.api.replace(self.path, False)
+        self.assertEqual((there['size'], self.api._results[0]['size']), (os.path.getsize(there['file']),) * 2)
+        old = os.path.getsize(self.path)
+        self.assertNotEqual(there['size'], old)
+        self.assertEqual((self.api.undo(self.path)['size'], self.api._results[0]['size']), (old, old))
+
     def test_undo_after_rekordbox_analyzed_it(self):
         there = self.api.replace(self.path, False)['file']
         db = library.connect(self.library)

@@ -86,7 +86,7 @@ def page(drawing, found):
     for name, ids, day, verdict, claims, looks, stops, real, facts in TRACKS:
         r = q.result(rf'D:\Music\{name}', verdict, {'CHECK': 'It only rarely reaches 19.6 kHz'}.get(verdict, ''))
         r.update(name=name, claims=claims, looks=looks, cutoff=stops, expected=real, level=int(re.search(r'\d{3}|$', looks)[0] or 320),
-                 date=1772000000 + day * 86400, lists=[str(i) for i in ids], problems=players.problems(*facts))
+                 date=1772000000 + day * 86400, size=(9 + day // 3 if claims.startswith('MP3') else 38 + day) * 2 ** 20, lists=[str(i) for i in ids], problems=players.problems(*facts))
         rows.append(r)
     rows[0].update({k: found[k] for k in ('claims', 'looks', 'level', 'cutoff', 'expected', 'reason')})
     looking = [dict(path=r['path'], state=state, text=text, note=note, offer=offer, new=offer and r['path'])

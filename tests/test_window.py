@@ -16,9 +16,9 @@ PAGE = os.path.join(os.path.dirname(app.__file__), 'ui.html')
 FLAC, ODD = problems('FLAC', 'flac', 44100, 16), problems('WAV', 'wav', 44100, 16, True)
 
 
-def track(name, verdict=app.q.OK, claims='MP3 320', level=320, problems=(), lists=()):
+def track(name, verdict=app.q.OK, claims='MP3 320', level=320, problems=(), lists=(), size=0):
     r = app.q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
-    r.update(name=name, claims=claims, level=level, looks='~160k', cutoff=16.8, expected=20, problems=list(problems), lists=list(lists), date=5)
+    r.update(name=name, claims=claims, level=level, looks='~160k', cutoff=16.8, expected=20, problems=list(problems), lists=list(lists), date=5, size=size)
     return r
 
 
@@ -139,10 +139,10 @@ class Page(unittest.TestCase):
             self.assertEqual(app.not_good(r, below, player), state != 'good', (r, below, player))
 
     def test_worst_first(self):
-        self.assertEqual(self.said['first'], ['fix', 'ACBF', '4 to fix', [4, 1, 1, 6], 'Find better versions, Save list', '4 tracks'])
+        self.assertEqual(self.said['first'], ['fix', 'ACBF', '4 to fix', [4, 1, 1, 6], 'Find better versions, Save list', '4 tracks, 0 MB'])
 
     def test_ticks(self):
-        self.assertEqual([self.said[k] for k in ('one', 'range', 'all', 'none', 'ctrlA')], [['A', '1 picked'], 'ACB', 'ACBF', '', 'CABF'])
+        self.assertEqual([self.said[k] for k in ('one', 'range', 'all', 'none', 'ctrlA')], [['A', '1 picked, 0 MB'], 'ACB', 'ACBF', '', 'CABF'])
 
     def test_keys(self):
         self.assertEqual(self.said['keys'], ['C', 'C', 'C <b>flac</b>'])
@@ -175,6 +175,78 @@ class Page(unittest.TestCase):
 
     def test_open_rekordbox_ends_the_whole_press(self):
         self.assertEqual(self.said['open'], [1, 'Close rekordbox first', False])
+
+
+MB = 2 ** 20
+SIZES = [0, 1, 40 * 1024, MB // 2, MB - 1, MB, MB + 1, 12 * MB, 1023 * MB, 1024 * MB - 1, 1024 * MB, 1024 * MB + 1, 13.1 * 1024 * MB]
+SIZE_STEPS = '''
+  const said = {}, top = () => $('takes').textContent, bottom = () => $('size').textContent, tick = r => { pick(r); return bottom(); };
+  const named = name => all.find(r => r.name.startsWith(name));
+  said.units = SIZES.map(space);
+  said.top = [whole, ...playlists].map(p => { go(p, 'all'); return top(); });
+  go(whole, 'fix'); said.tab = [top(), bottom()];
+  go(whole, 'all'); said.ticked = [tick(named('Both')), tick(named('Friday')), top()];
+  $('search').value = 'both'; render(); said.away = [top(), bottom()]; $('search').value = '';
+  go(whole, 'all'); said.right = ['Both', 'Gone'].map(name => { look(named(name)); return $('about').textContent; });
+  await follow(); go(playlists[1], 'all'); look(named('Both'));
+  const now = () => [top(), bottom(), $('about').textContent.includes('50 MB')];
+  await swap([named('Both')]); said.replaced = now();
+  answers.finding.tracks[0].offer = 'undo'; await follow(); await swap([named('Both')]); said.undone = now();
+  go(batch); said.batch = [top(), bottom()];
+  go(fresh); said.fresh = [top(), bottom()];
+  document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
+'''
+
+
+class Sizes(unittest.TestCase):
+    """How much space the tracks take: at the top, at the bottom and on the right."""
+    @classmethod
+    def setUpClass(cls):
+        rows = [track('Both.mp3', app.q.FAKE, level=160, lists='23', size=10 * MB), track('Friday.mp3', lists='2', size=20 * MB),
+                track('Gone.mp3', app.q.MISSING, '', 0, lists='3'), track('Twice.mp3', lists='4', size=5 * MB), track('TWICE.mp3', lists='4', size=5 * MB)]
+        lists = [dict(id=i, name=n, full=n, depth=0, folder=i == '1', holds=list(h))
+                 for i, n, h in (('1', 'Gigs', '123'), ('2', 'Friday', '2'), ('3', 'Saturday', '3'), ('4', 'Twice', '4'), ('5', 'Empty', '5'))]
+        both = dict(path=rows[0]['path'], verdict=app.q.OK, level=320)
+        answers = dict(
+            settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
+            status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
+            replace=dict(both, file='D:/Music/Both.wav', size=50 * MB), undo=dict(both, file='', size=10 * MB),
+            finding=dict(state='done', better=True, new=[], text='', total=1, done=1, found=1, folder='D:/', tracks=[
+                dict(path=rows[0]['path'], state='found', text='WAV lossless', note='', offer='replace', new='D:/new.wav')]))
+        cls.said = run(answers, f"setTimeout(async () => {{ {SIZE_STEPS.replace('SIZES', data(SIZES))} }}, 300);")
+
+    def test_units(self):
+        self.assertEqual(self.said['units'], ['0 MB', '1 KB', '40 KB', '0.5 MB', '1 MB', '1 MB', '1 MB', '12 MB', '1023 MB',
+                                              '1.0 GB', '1.0 GB', '1.0 GB', '13.1 GB'])
+
+    def test_a_track_in_two_playlists_counts_once_in_their_folder(self):
+        self.assertEqual(self.said['top'][1:4], ['3 tracks, 30 MB', '2 tracks, 30 MB', '2 tracks, 10 MB'])
+
+    def test_a_file_that_the_library_has_twice_counts_once(self):
+        self.assertEqual([self.said['top'][i] for i in (0, 4)], ['4 tracks, 35 MB', '1 track, 5 MB'])
+
+    def test_an_empty_playlist(self):
+        self.assertEqual(self.said['top'][5], '0 tracks, 0 MB')
+
+    def test_the_top_is_for_the_whole_playlist_and_the_bottom_for_the_list(self):
+        self.assertEqual(self.said['tab'], ['4 tracks, 35 MB', '2 tracks, 10 MB'])
+
+    def test_ticked_tracks(self):
+        self.assertEqual(self.said['ticked'], ['1 picked, 10 MB', '2 picked, 30 MB', '4 tracks, 35 MB'])
+        self.assertEqual(self.said['away'], ['4 tracks, 35 MB', '2 picked, 30 MB, 1 not in view'])
+
+    def test_one_track(self):
+        both, gone = self.said['right']
+        self.assertIn('. 10 MB. In Friday and Saturday.', both)
+        self.assertNotIn('MB', gone)
+
+    def test_replace_and_undo(self):
+        self.assertEqual(self.said['replaced'], ['2 tracks, 70 MB', '2 tracks, 70 MB', True])
+        self.assertEqual(self.said['undone'], ['2 tracks, 30 MB', '2 tracks, 30 MB', False])
+
+    def test_better_versions_and_new_tracks(self):
+        self.assertEqual(self.said['batch'], ['1 track, 10 MB', '1 track, 10 MB'])
+        self.assertEqual(self.said['fresh'], ['', ''])
 
 
 def version(name, seconds=380, people=1, state='', text='', new=''):

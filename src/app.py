@@ -101,6 +101,10 @@ def stamp(path):
     return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
 
 
+def size(stamp):
+    return stamp[0] if stamp else 0
+
+
 def judges():
     """What decides how tracks are judged. Different in every version of the app, without a number to keep up to date."""
     names = ('realquality.py', 'players.py', 'names.py')
@@ -262,7 +266,7 @@ class Api:
                 for r in itertools.chain(gone, same.values(), q.scan([p for p, s in stamps.items() if s and p not in same], stop)):
                     if r['path'] not in same and r['verdict'] not in (q.MISSING, q.ERROR):
                         self._checked.add(stamps[r['path']], r)
-                    r.update(found[r['path']], name=os.path.basename(r['path']), date=added(r['path']))
+                    r.update(found[r['path']], name=os.path.basename(r['path']), date=added(r['path']), size=size(stamps[r['path']]))
                     results.append(r)
             except Exception as e:
                 error = str(e)
@@ -517,6 +521,7 @@ class Api:
 
     def _now_is(self, path, fresh):
         """What isn't about the sound stays, like the playlists. path stays too, that's how the page knows the track."""
+        fresh['size'] = size(stamp(fresh['file'] or path))
         for r in self._results:
             if r['path'] == path:
                 r.update(fresh)
