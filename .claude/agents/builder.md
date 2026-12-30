@@ -11,6 +11,13 @@ your report.
 
 - Read the ticket first: `gh issue view <number> --json title,body`. Don't edit tickets.
   Whoever started you ticks the boxes after checking your work.
+- Read little. Somebody has read the code for you, so open only the places that the brief names, and
+  search instead of reading a whole file. You read everything again at each step, so what you
+  open and print is what makes a run expensive. If the brief leaves out too much, stop and say
+  what is missing.
+- Take few steps. Put everything that doesn't depend on each other into one, change a file in one go,
+  and print only what failed. While you work, run the tests of what you change. Run all of them once
+  at the end.
 - Work on the ticket's branch, which the brief names, and never commit to `main`. Push it,
   but leave the pull request to whoever started you.
 - Stay inside the files you were given, commit them by name, and look at `git diff` first.

@@ -123,8 +123,8 @@ gh issue create --title "..." --label "todo" --label "feature" --body-file body.
    - **ticket:** write one, or add it to the one that is there
    - if you don't agree, say why in the pull request
 
-   Send the fix back to the same agent with `SendMessage`, so that it only checks its gaps. After
-   the third round, stop and ask the owner about what is left. Add a line to the text of the pull
+   If the fix changed something you can see, send it back to the same agent with `SendMessage`, so
+   that it only checks its gaps. There is no third round: ask the owner about what is left. Add a line to the text of the pull
    request about what was looked at and what changed.
 7. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
