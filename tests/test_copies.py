@@ -119,7 +119,7 @@ class Trouble(Case):
         broken, wanted = convert.BrokenProcessPool, convert.one
 
         def one(source, target, small):
-            if 'bad' in source:
+            if os.path.basename(source) == 'bad.wav':       # not anywhere in the path: the temporary folder has a random name
                 with open(target + '.part', 'w'):
                     raise broken
             return wanted(source, target, small)
