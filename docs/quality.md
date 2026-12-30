@@ -20,7 +20,7 @@ The same marks are above the list, each with its number. Click one to see only t
 
 ## When you know better
 
-Click **Not sure** above the list, play a track and press **Good** or **Fake** next to it. The same buttons are on the right side. A good one isn't searched for, and a fake can be upgraded.
+Click **Not sure** above the list, play a track and press **Good** or **Fake** next to it. The same buttons are on the right side. A good one goes into a gig as it is, and a fake can be upgraded. An MP3 below 320 that you call good gets the grey check.
 
 If the app calls a track fake and you know it's fine, click it and press **No, it's good** on the right. A track that stops in the middle or can't be read can't be marked.
 

@@ -23,6 +23,7 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
   again = () => answer(r, what);
   const fresh = await pywebview.api.answer(path, what, alone);
   if (fresh === 'login') return login('', () => answer(r, what, true));
+  if (typeof fresh === 'string') return say(fresh);
   for (const f of fresh) {
     const x = all.find(x => x.path === f.path);
     if (!x) continue;

@@ -297,10 +297,12 @@ class Api:
 
     def answer(self, path, what, alone=False):
         """What the owner decided about a track. 'use' or 'keep' is for a run that asks. 'good' or 'fake' counts in the list and is
-        remembered, and a gig that asks gets it too. '' takes that back, but not from a gig. alone: without Soulseek
-        -> 'login' when the gig needs that first, otherwise what is different in the list, see Tracks.say()"""
+        remembered, and a gig that asks gets it too. '' takes that back, but not while something is done with the track. alone: without Soulseek
+        -> 'login' when the gig needs that first, why it can't as text, or what is different in the list, see Tracks.say()"""
         rows = []
         with self._replacing:
+            if not what and self._gig and self._gig.works_on(path):
+                return self._getting()
             gig = self._gig if self._gig and self._gig.asks(path, what) else None
             if gig:
                 gig.alone = gig.alone or alone

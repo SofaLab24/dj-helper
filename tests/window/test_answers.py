@@ -18,12 +18,15 @@ ROW = SAYS + r'''
   said.good = [take(), names(), mark_('D'), last('D'), document.activeElement === row('D').box, numbers_(), text('said')]; render(); said.stays = names();
   key('ArrowDown'); said.next = document.activeElement === row('H').box;
   reply('H', 'fake', 'fake', '1'); press('Fake', row('H').box); await wait(); said.fake = [take(), names(), mark_('H'), numbers_(), text('said')];
+  said.no_upgrade = [last('H'), lastOf(row('H'))[0]];
+  answers.answer = 'It is busy'; press('Undo', $('said')); await wait(); said.busy = [take()[0], mark_('H'), text('said')]; say('You did', 8000, () => answer(row('H'), '')); 
   reply('H', '', 'unsure', 'q1'); press('Undo', $('said')); await wait(); said.back = [take(), text('said'), last('H'), numbers_()];
   answers.answer = []; press('Good', row('H').box); await wait(); said.cannot = [take(), text('said'), last('H')];
   list('All tracks').click(); press('Not sure 2'); said.later = names();
   press('Converted 1'); said.converted = last('U');
   said.quiet = [working(), text('halt'), text('banner'), text('head').includes('Stop')];
   works('done', []); await follow(); reply('U', 'good', 'good', '2'); go(whole); press('Good', row('U').box); await wait(); said.after = text('said');
+  reply('H', 'fake', 'fake', '1'); press('Fake', row('H').box); await wait(); said.just = last('H'); list('Friday').click(); said.upgrade = last('H');
 '''
 RIGHT = SAYS + r'''
   row('D').box.click(); said.unsure = right(); reply('D', 'fake', 'fake', '1'); press('Fake', $('draw')); await wait(); said.fake = [take(), right(), shown($('draw').querySelector('.go'))];
@@ -79,6 +82,12 @@ class Answers(Page):
 
     def test_nothing_happens_when_it_can_not_be_marked(self):
         self.says('row', cannot=[[['answer', self.H, 'good', False]], '', 'GoodFake'])
+
+    def test_no_other_button_comes_where_one_was_just_pressed(self):
+        self.says('row', no_upgrade=['', 'can'], just='', upgrade='Upgrade')
+
+    def test_it_can_not_be_taken_back_now(self):
+        self.says('row', busy=[['answer', self.H, '', False], 'st fake', 'It is busy'])
 
     def test_it_stays_until_another_list(self):
         self.says('row', stays='DHU', later='HU')

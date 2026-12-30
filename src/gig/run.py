@@ -174,6 +174,10 @@ class Run:
         t = self._tracks.get(os.path.normcase(path or ''))
         return bool(t and t.ask) and self.state in ('working', 'rekordbox', 'almost') and answer in (('good', 'fake') if t.ask == 'sound' else ('use', 'keep'))
 
+    def works_on(self, path):
+        t = self._tracks.get(os.path.normcase(path or ''))
+        return bool(t) and t.state != 'ready' and self.working()
+
     def answer(self, path, answer):
         """-> whether work() has to be started again for it"""
         t = self._tracks[os.path.normcase(path)]
@@ -302,7 +306,7 @@ class Run:
 
     def _picky(self, t):
         """Whether only a lossless file is better than this one: a fake that sounds like a 320."""
-        return self.upgrades() and t.r['verdict'] == q.FAKE and q.good_enough(t.r)
+        return self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
 
     def _useless(self, r):
         """A file that somebody has. For an upgrade it also has to play as it is."""

@@ -217,7 +217,7 @@ class Marks(unittest.TestCase):
                 ('not sure 320', q.CHECK, 'MP3 320', 192, 320, 0, ('good', '2', True), ('fake', '1', False)),
                 ('not sure 320 that may be real', q.CHECK, 'MP3 320', 320, 320, 0, ('good', '2', True), ('fake', '2', False)),
                 ('not sure 300', q.CHECK, 'MP3 300', 192, 300, 0, ('good', '2', True), ('fake', '1', False)),
-                ('not sure 192', q.CHECK, 'MP3 192', 192, 192, 0, ('good', '1', True), ('fake', '1', False)),
+                ('not sure 192', q.CHECK, 'MP3 192', 192, 192, 0, ('low', '1', True), ('fake', '1', False)),
                 ('not sure AAC worth 320', q.CHECK, 'AAC 256', 320, 256, 0, ('good', '2', True), ('fake', '2', False)),
                 ('not sure FLAC', q.CHECK, 'FLAC lossless', 192, 900, 0, ('good', '3', True), ('fake', '1', False)),
                 ('fake WAV worth 320', q.FAKE, 'WAV lossless', 320, 1411, 0, ('good', '3', True), ('fake', '2', False)),

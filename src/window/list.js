@@ -23,7 +23,7 @@ function render() {                              // the whole middle. paint() is
   if (adding) return shelve(true);
   rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
   fill($('rows'), rows.map(r => r.box ??= item(r)));
-  for (const r of rows) if (r.undo?.length) paint(r);      // Undo depends on the list
+  for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
@@ -101,7 +101,8 @@ function item(r) {
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const [kind, text, more] = lastOf(r), shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
+  const [what, text, more] = lastOf(r), kind = r.kept && r.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);

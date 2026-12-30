@@ -188,12 +188,10 @@ def state(r):
     middle), 'unsure', 'low' (honest, but below 320) or 'good'. r: the result of the check"""
     if r['verdict'] in (MISSING, ERROR):
         return 'broken'
-    if r['stops']:
+    if r['stops'] or r['said'] == 'fake' or r['verdict'] == FAKE and not r['said']:
         return 'fake'
-    if r['said']:
-        return r['said']
-    if r['verdict'] == FAKE:
-        return 'fake'
+    if r['said']:                       # that doesn't make a 192 any better
+        return 'low' if bars(r) == '1' else 'good'
     return 'unsure' if r['verdict'] == CHECK else 'good' if r['level'] >= 320 else 'low'
 
 

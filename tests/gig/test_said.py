@@ -102,6 +102,14 @@ class Said(Gig):
         self.api.answer(self.path, '')
         self.assertEqual((self.waits(), self.api.getting_ready()['state']), ({'Unsure.wav': 'sound'}, 'almost'))
 
+    def test_taking_it_back_has_to_wait_while_something_is_done_with_the_track(self):
+        self.ready('3')
+        said = []
+        self.finder.meanwhile = lambda: said.append((self.api.answer(self.path, ''), self.marks()[0]))
+        self.api.answer(self.path, 'fake')
+        self.assertEqual(set(said), {('DJ Helper is getting Sunday ready. Wait until it is finished, or stop it', 'fake')})
+        self.assertEqual([r['said'] for r in self.api.answer(self.path, '')], [''], 'it is finished')
+
     def test_why_it_was_not_searched(self):
         for alone, why in ((True, 'Not searched, because you pressed Skip'), (False, 'Log in to Soulseek to look for a better one')):
             self.api.answer(self.path, '')
