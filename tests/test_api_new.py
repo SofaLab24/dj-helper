@@ -3,10 +3,10 @@ import os
 import unittest
 from unittest import mock
 
-import players
 import settings
 import soulseek
 from api import Api
+from check import players
 
 
 class Buttons(unittest.TestCase):

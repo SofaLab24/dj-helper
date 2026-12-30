@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 import files
-import gig
+from gig import run
 from tests.sounds import busy
 
 
@@ -21,7 +21,7 @@ def _settings(path, window, both):
 
 
 def _new_files(path, window, both):
-    memory = gig.Memory(path)
+    memory = run.Memory(path)
     both.wait()
     for n in range(30):
         memory.keep(f'{window} {n}', 'found', 'new.mp3')
@@ -54,7 +54,7 @@ class TwoWindows(unittest.TestCase):
         self.assertEqual(set(self.both(_new_files)['found']), {f'{w} {n}' for w in 'ab' for n in range(30)})
 
     def test_a_window_that_hangs_does_not_stop_the_owner(self):
-        memory, slept = gig.Memory(self.path), []
+        memory, slept = run.Memory(self.path), []
         with files.alone(self.path), mock.patch.object(files, 'time') as clock:
             clock.sleep, clock.monotonic = slept.append, lambda: sum(slept)
             files.save(self.path, share='a')
@@ -120,7 +120,7 @@ class NewFiles(unittest.TestCase):
         self.path, self.old, self.new = (os.path.join(tmp.name, n) for n in ('gig.json', 'old.mp3', 'new.mp3'))
         for path in (self.old, self.new):
             files.write(path, 'music')
-        gig.Memory(self.path).keep('before.mp3', 'found', self.new)
+        run.Memory(self.path).keep('before.mp3', 'found', self.new)
 
     def found(self):
         return {old: e[1] for old, e in files.load(self.path)['found'].items()}
@@ -128,7 +128,7 @@ class NewFiles(unittest.TestCase):
     def test_in_use_for_a_moment(self):
         old = os.path.normcase(self.old)
         with busy(self.path, 1):
-            memory = gig.Memory(self.path)
+            memory = run.Memory(self.path)
         with busy(self.path, 1):
             memory.keep(self.old, 'found', self.new)
         self.assertEqual(self.found(), {'before.mp3': self.new, old: self.new})
@@ -138,7 +138,7 @@ class NewFiles(unittest.TestCase):
 
     def test_stays_in_use(self):
         with busy(self.path):
-            memory = gig.Memory(self.path)
+            memory = run.Memory(self.path)
             with self.assertRaises(OSError):
                 memory.keep(self.old, 'found', self.new)
             self.assertEqual(memory.get(self.old, 'found'), self.new, 'it still counts until the app closes')

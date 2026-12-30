@@ -3,8 +3,8 @@ import itertools
 import threading
 
 import files
-import realquality as q
-from checked import about
+from check import realquality as q
+from check.checked import about
 
 LIBRARY = 'your rekordbox library'      # what the page calls it too. Anything else is the path of a folder
 

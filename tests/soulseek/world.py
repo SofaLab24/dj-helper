@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest import mock
 
-import realquality as q
+from check import realquality as q
 from soulseek import Finder
 from soulseek.choosing import File
 

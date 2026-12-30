@@ -5,8 +5,8 @@ import re
 import unicodedata
 from collections import Counter, defaultdict, namedtuple
 
-import names
-import realquality as q
+from check import names
+from check import realquality as q
 
 TYPES = ('.mp3', '.wav', '.aiff', '.aif')
 LOSSLESS = ('.flac', '.wav', '.aiff', '.aif')
