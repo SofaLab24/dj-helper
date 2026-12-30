@@ -83,7 +83,7 @@ class Case(unittest.TestCase):
         return [known[p] for p in paths]
 
     def start(self, *paths, kind=copies.SMALL, name='Friday', player='', playlist='1'):
-        return self.copies.start(playlist, name, kind, self.tracks(*paths), lambda r: app.refused(r, player, False))
+        return self.copies.start(playlist, name, kind, self.tracks(*paths), lambda r: copies.into(r, kind, lambda r: app.refused(r, player, False)))
 
     def make(self, *paths, **more):
         run = self.start(*paths, **more)
@@ -345,7 +345,7 @@ class Trouble(Case):
         tracks = self.tracks(bad, good, unreadable)
         with open(bad, 'wb') as f:
             f.write(b'fLaC' + b'\0' * 5000)         # damaged after the check
-        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, None)
+        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: copies.into(r, copies.SMALL, None))
         run.work()
         self.assertEqual((run.state, run.lost), ('done', dict(broken=['bad.flac', 'none.wav'])))
         self.assertEqual(self.listed(), [r'Music\bad.flac', r'Downloads\DJ Helper\Friday (MP3 320)\good.mp3', r'Music\none.wav'])
@@ -355,7 +355,7 @@ class Trouble(Case):
         tracks = self.tracks(self.wav())
         with open(self.path('a.wav'), 'wb') as f:
             f.write(b'x')
-        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, None)
+        run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: copies.into(r, copies.SMALL, None))
         run.work()
         self.assertEqual((run.state, 'None of these' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 

@@ -174,9 +174,13 @@ def _programs():
     return names
 
 
-def _closed():
+def is_closed():
     programs = _programs()
-    if 'rekordbox.exe' in programs or not programs:     # none: Windows didn't say, so be careful
+    return bool(programs) and 'rekordbox.exe' not in programs       # none: Windows didn't say, so be careful
+
+
+def _closed():
+    if not is_closed():
         raise Stop('Close rekordbox first, then try again')
 
 

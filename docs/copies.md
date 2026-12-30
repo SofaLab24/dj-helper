@@ -10,7 +10,7 @@ Sometimes a playlist needs another form for one gig. The club may have an older 
 2. Choose which copy you want. The size is what the whole playlist will take on the stick.
    - **Small, as MP3 320** converts everything lossless, and OGG, Opus and WMA. MP3 and AAC stay as they are, because converting them again only makes them worse. The converted tracks play on every CDJ and XDJ.
    - **For the CDJ-2000**, or whichever player you chose at the top, converts only what won't or might not play there. It makes AIFF files. 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Nothing else is lost.
-3. Wait until it's done. 24 lossless tracks took about half a minute as MP3. You can keep using DJ Helper, and **Stop** deletes what was converted so far. Closing the app does the same.
+3. Wait until it's done. 24 lossless tracks took about half a minute as MP3. You can keep using DJ Helper. Only **Replace** and **Undo** wait until the copy is ready. **Stop** deletes what was converted so far. Closing the app does the same.
 4. In rekordbox, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. With **Auto Analysis** on, rekordbox starts to analyze the new tracks by itself.
 5. Export the playlist to your USB stick as usual.
 
