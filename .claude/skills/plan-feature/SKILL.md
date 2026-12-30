@@ -103,8 +103,8 @@ skill, including what was decided against and why.
 ## 9. Start
 
 - Start with the smallest version that is useful by itself.
-- Give the building to the `builder` agent, one ticket at a time. Most of this app is in
-  three files, so two branches at once would keep running into each other.
+- Give the building to the `builder` agent, one ticket at a time. Two builders can work at
+  once when they change files in different folders, each in a worktree of its own.
 - You read the code, so that the builder doesn't have to. The brief names the ticket, its branch
   and the user's steps, and then:
   - each place to change, as file, function and lines, and what it has to do afterwards
