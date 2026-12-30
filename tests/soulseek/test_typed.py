@@ -91,7 +91,7 @@ class Searching(ByHand):
         none = Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
         self.assertEqual(self.look('Artist - Song', none)[0]['state'], 'stopped')
         self.assertEqual((none.status()['state'], self.world.log), ('login', []))
-        none._login = lambda: ('me', 'x')               # now there is one
+        none._line._login = lambda: ('me', 'x')               # now there is one
         self.assertEqual(self.look('Artist - Song', none)[0]['state'], 'done')
 
     def test_stays_connected_for_five_minutes_only_after_a_search_by_hand(self):
@@ -202,7 +202,7 @@ class Downloading(ByHand):
         self.look('Artist - Song')
 
         def more():
-            self.finder._memory['search'] = self.world.time     # so the next ones still wait
+            self.finder._line.memory['search'] = self.world.time     # so the next ones still wait
             self.begin('Artist - Track')
             self.look('Artist - Other', wait=False)
             self.finder.stop()

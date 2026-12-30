@@ -1,5 +1,4 @@
-"""Searches, downloads and checks. It goes slowly on purpose: the numbers up here and the waiting in Finder are what keeps Soulseek
-from banning the owner. Never make them shorter.
+"""Searches, downloads and checks. How slowly it goes is in pace.py.
 
 The only files it ever deletes are its own unfinished downloads."""
 import asyncio
@@ -17,19 +16,17 @@ from functools import partial
 import files
 import realquality as q
 
-from . import choosing
+from . import choosing, pace
 from .login import load_login
-from .memory import DAY, Answers, Memory
+from .memory import DAY, Answers
 from .network import BadLogin, Lost, Network, Problem
+from .pace import Clock, Line
 
-SEARCH_GAP, LOGIN_GAP = 20, 60      # seconds
 LISTEN = 12                 # how long answers to a search are collected
 NEXT, WAITING = 10, 10      # seconds until the next person is asked too, and how many may be asked at once
 GIVE_UP, NOBODY = 60, 160   # seconds without a start: after the last one was asked, and for the whole track
 STILL = 30                  # for a download that stands still
 PATIENT = 5                 # people who are asked for a lossless file, before one with an MP3 is next
-PAUSE = 35 * 60             # a ban takes 30 minutes
-SOON = 10 * 60              # a connection that is lost within this time was lost right away
 TRIES, ON_LOSSLESS = 5, 3   # downloads per track that really started, and how many may be lossless while there are MP3s
 DOWNLOADS, CHECKS = 5, 2    # tracks at once. More checks would get in the way of DJ software
 LINGER = 5 * 60             # stays connected after a search by hand, or the download would wait for the next login
@@ -43,12 +40,6 @@ _kernel = ctypes.WinDLL('kernel32')
 _kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
 
 
-class Clock:
-    """The only place that knows the time, so that the tests don't have to wait."""
-    now = staticmethod(time.time)
-    sleep = staticmethod(asyncio.sleep)
-
-
 def _no_use(refuse, r):
     """For a track that already sounds like a 320."""
     return q.bars(r) != '3' or refuse and refuse(r)
@@ -59,14 +50,15 @@ class Finder:
     found. All of it can be added while it runs."""
 
     def __init__(self, state_file, login=load_login, network=Network, clock=Clock):
-        self._file, self._login, self._network, self._clock = state_file, login, network, clock
+        self._file, self._clock = state_file, clock
+        self._line = Line(state_file, login, network, clock, self._show, self._next_typed)      # the only way to Soulseek
         self._tracks, self._searched, self._finished, self._hunting = {}, set(), set(), False   # the better versions
         self._typed, self._good_enough = {}, (320, choosing.TYPES)       # the searches by hand, the newest is the last one
         self._answers, self._checked = {}, {}       # kept while the app is open, so that you can stop and go on
         self._asking = ''                           # the text that is sent, until its answers are here
         self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
         self._files = {}                            # for a version that was picked: the files to try
-        self._memory = self._kept = self._net = None
+        self._kept = None
         self._lock = threading.Lock()               # held while work is added, and while it looks if there is any left
         self._running, self._thread, self._loop = False, None, None
         self._task, self._stopping, self._ended = None, False, threading.Event()
@@ -140,7 +132,6 @@ class Finder:
             yield
             self._share, self._folder = share, os.path.abspath(folder)
             self._unfinished = os.path.join(self._folder, UNFINISHED)
-            self._losses, self._online_since = 0, 0
             self._places = DOWNLOADS                # free ones, one for each track
             self._busy, self._needed = set(), {}    # who was asked for something, and how many bytes are still to come
             self._task, self._loop, self._stopping, self._running = None, None, False, True
@@ -181,10 +172,11 @@ class Finder:
                 worse += 1
                 rest += files
         rows = [r for i, r in enumerate(sorted(rows, key=lambda r: -r['people'])) if i < ROWS or r['state']]
-        if s['state'] == 'waiting' and self._memory:
+        if s['state'] == 'waiting' and self._line.memory:
             line = [t['key'] for t in self._waiting()]
-            wait = max(self._left(self._memory['search'], SEARCH_GAP), 0 if self._net else self._left(self._memory['login'], LOGIN_GAP))
-            wait = round(wait + SEARCH_GAP * (line.index(s['key']) if s['key'] in line else 0))
+            wait = max(self._line.left(self._line.memory['search'], pace.SEARCH_GAP),
+                       0 if self._line.net else self._line.left(self._line.memory['login'], pace.LOGIN_GAP))
+            wait = round(wait + pace.SEARCH_GAP * (line.index(s['key']) if s['key'] in line else 0))
         mp3 = [f for f in rest if choosing.parts(f.path)[1] == '.mp3']      # of those only the best one is worth a word
         kinds = sorted({choosing.kind(f) for f in rest if f not in mp3}) + [choosing.kind(f) for f in sorted(mp3, key=lambda f: -f.kbps)[:1]]
         return dict(text=s['typed'], state=s['state'], note=s['text'] if s['state'] == 'again' else '', wait=wait, versions=rows, worse=worse, kinds=kinds)
@@ -238,18 +230,18 @@ class Finder:
         self._ended.set()
 
     async def _all(self):
-        self._memory = Memory(self._file, self._clock.now())
+        self._line.begin(self._share, self._unfinished)
         if self._kept is None:
             self._kept = Answers(os.path.join(os.path.dirname(self._file), 'answers.json'), self._clock.now())
             self._answers = {text: a['files'] for text, a in self._kept.items()}
-        self._connecting, self._checking = asyncio.Lock(), asyncio.Semaphore(CHECKS)
+        self._checking = asyncio.Semaphore(CHECKS)
         self._sweep()
         try:
             while True:
                 try:
                     return await self._round()
                 except Lost:
-                    self._lost()
+                    self._line.lost()
         finally:                                    # stopped while it was closing the connection
             self._sweep()
 
@@ -267,7 +259,7 @@ class Finder:
                         better = self._tracks
                         jobs['better'] = group.create_task(self._better(jobs, group))
                     for s in self._waiting():
-                        if self._sent_today(s['key']):
+                        if self._line.sent_today(s['key']):
                             await self._search_typed(s)     # it's only shown, so it doesn't wait for the others
                     if self._next_typed() and 'typed' not in jobs:
                         jobs['typed'], by_hand = group.create_task(self._all_typed()), True
@@ -281,7 +273,7 @@ class Finder:
                         finally:
                             added.cancel()
                         continue
-                    if by_hand and self._net:
+                    if by_hand and self._line.net:
                         await self._linger()
                     with self._lock:                # from here on somebody who adds something has to start it again
                         if not self._added.is_set() and not self._waiting() and not (self._hunting and self._tracks is not better) \
@@ -296,7 +288,7 @@ class Finder:
             left = [t for path, t in self._tracks.items() if self._hunting and path not in self._finished]
             for t in left + [t for t in [*self._typed.values(), *(row for row, _ in self._versions())] if t['state'] in WORKING]:
                 t.update(state='waiting', text='')
-            await self._close()
+            await self._line.close()
             self._sweep()
 
     async def _better(self, jobs, group):
@@ -310,14 +302,10 @@ class Finder:
 
     def _next_typed(self):
         """What the owner typed and has to be sent, the first one first."""
-        return next((s for s in self._waiting() if not self._sent_today(s['key'])), None)
+        return next((s for s in self._waiting() if not self._line.sent_today(s['key'])), None)
 
     def _waiting(self):
         return [s for s in list(self._typed.values()) if s['state'] == 'waiting']
-
-    def _sent_today(self, text):
-        before = self._memory['searches'].get(text)
-        return before if before and abs(self._clock.now() - before['when']) < DAY else None
 
     async def _all_typed(self):
         while s := self._next_typed():
@@ -329,7 +317,7 @@ class Finder:
         until = self._clock.now() + LINGER
         with contextlib.suppress(Problem):          # logged in somewhere else: nothing is lost by that now
             while self._clock.now() < until and not self._added.is_set():
-                self._listen()
+                self._line.listen()
                 await self._clock.sleep(.5)
 
     def _sweep(self):
@@ -346,78 +334,6 @@ class Finder:
             with contextlib.suppress(OSError):
                 files.patiently(os.remove, path)
 
-    # ------------------------------------------------ time and connection
-
-    def _left(self, since, gap):
-        """Seconds until the gap is over, and never more than the gap."""
-        return min(gap, max(0, since + gap - self._clock.now()))
-
-    async def _hold(self, since, gap):
-        since = min(since, self._clock.now())       # the clock of the PC may have been set back
-        while left := self._left(since, gap):
-            self._listen()
-            await self._clock.sleep(min(left, .5))
-        self._listen()
-
-    async def _sleep(self, seconds):
-        await self._hold(self._clock.now(), seconds)
-
-    def _listen(self):
-        trouble = self._net and self._net.trouble()
-        if trouble == 'kicked':
-            raise Problem('This Soulseek account was logged in somewhere else. Close that program, or use a second account.')
-        if trouble:
-            raise Lost
-
-    async def _online(self):
-        async with self._connecting:
-            if self._net:
-                self._listen()
-            else:
-                await self._connect()
-
-    async def _connect(self):
-        since, gap = self._memory['pause']
-        if left := self._left(since, gap):
-            until = self._clock.now() + left
-            clock = time.strftime('%H:%M', time.localtime(until))
-            self._show('pausing', f'Soulseek closed the connection or could not be reached. It goes on at {clock}.', until)
-            await self._hold(since, gap)
-        self._show('connecting')
-        await self._hold(self._memory['login'], LOGIN_GAP)
-        login = self._login()
-        if not login:
-            raise BadLogin('Log in to Soulseek first.')
-        self._online_since = self._clock.now()
-        self._memory.save(login=self._online_since)
-        self._net = self._network()
-        await self._net.open(*login, self._share, self._unfinished)
-        self._show('working')
-
-    async def _close(self):
-        net, self._net = self._net, None
-        if net:
-            await net.close()
-
-    def _lost(self):
-        """Trying again quickly is what gets people banned for longer."""
-        now = self._clock.now()
-        self._losses = self._losses + 1 if now - self._online_since < SOON else 1
-        self._memory.save(pause=(now, PAUSE * min(self._losses, 2)))
-        if self._losses > 2:
-            raise Problem('Soulseek keeps closing the connection. Try again in a few hours.')
-
-    async def _turn(self, by_hand):
-        """Until the next search may be sent. What the owner typed goes first."""
-        while True:
-            last = self._memory['search']
-            await self._hold(last, SEARCH_GAP)
-            if last != self._memory['search']:      # somebody else was faster
-                continue
-            if by_hand or not self._next_typed():
-                return
-            await self._sleep(.5)
-
     # ------------------------------------------------ one track
 
     async def _search_typed(self, s):
@@ -425,7 +341,7 @@ class Finder:
         try:
             _, again = await self._look(s, key, choosing.words(s['typed']), by_hand=True)
         finally:                                    # also when it was stopped in the middle
-            sent = self._memory['searches'].get(key)
+            sent = self._line.memory['searches'].get(key)
             if sent and self._answers.get(key) and self._kept.get(key, {}).get('when') != sent['when']:
                 self._answers[key] = [f for f in self._answers[key] if choosing.parts(f.path)[1] in q.AUDIO][:MOST]      # no pictures
                 self._kept.keep(key, sent['when'], self._answers[key])
@@ -435,15 +351,15 @@ class Finder:
         found = []
         for v in choosing.versions(self._answers.get(key, []), s['typed']):
             row = dict(path=f'new: {key} / {v.seconds} / {v.name}', name=v.name, seconds=v.seconds, state='', text='', new='')
-            old = self._memory['tracks'].get(row['path'], {})
+            old = self._line.memory['tracks'].get(row['path'], {})
             if old.get('state') == 'found' and os.path.isfile(old['new']):
                 row.update(old)
             found.append((row, v.files))
-        s.update(state='done', found=found, when=self._memory['searches'][key]['when'])
+        s.update(state='done', found=found, when=self._line.memory['searches'][key]['when'])
 
     async def _search(self, track):
         """-> the files that fit, the best one first. Without any there is nothing left to do for this track."""
-        old = self._memory['tracks'].get(track['path'], {})
+        old = self._line.memory['tracks'].get(track['path'], {})
         if old.get('state') == 'found':
             # checked again, because the one before may have been looked for with another quality or player
             if os.path.isfile(old['new']) and self._is_good(track['path'], await self._check(old['new'])):
@@ -470,36 +386,36 @@ class Finder:
         """-> files, and 0 or when this may be searched again, if the answers from before are gone"""
         for ready in (False, True):                 # twice, because the other kind of search may send the same text meanwhile
             while text == self._asking:
-                await self._sleep(.5)               # and then its answers are on the way
-            if before := self._sent_today(text):
+                await self._line.sleep(.5)          # and then its answers are on the way
+            if before := self._line.sent_today(text):
                 if text in self._answers or before['nothing']:
                     return self._answers.get(text, []), 0
                 return [], before['when'] + DAY
             if not ready:
-                await self._online()
+                await self._line.online()
                 if not by_hand:
                     track.update(state='looking', text='Waiting for the next search')
-                await self._turn(by_hand)
+                await self._line.turn(by_hand)
         now = self._clock.now()
-        recent = {t: s for t, s in self._memory['searches'].items() if abs(now - s['when']) < DAY}
+        recent = {t: s for t, s in self._line.memory['searches'].items() if abs(now - s['when']) < DAY}
         self._answers = {t: files for t, files in self._answers.items() if t in recent}
         track.update(state='looking', text='Searching')
         # Saved before it is sent: if the app closes right now, the next start still knows about it.
-        self._memory.save(search=now, searches={**recent, text: dict(when=now, nothing=False)})
+        self._line.memory.save(search=now, searches={**recent, text: dict(when=now, nothing=False)})
         self._asking = text
         try:
-            request = await self._net.search(text)
+            request = await self._line.net.search(text)
             try:
-                await self._sleep(LISTEN)
+                await self._line.sleep(LISTEN)
             finally:                                # also when stopped: this search can't be repeated today
-                files = list({(f.user, f.path): f for f in self._net.answers(request) if words <= choosing.words(f.path)}.values())
+                files = list({(f.user, f.path): f for f in self._line.net.answers(request) if words <= choosing.words(f.path)}.values())
                 if files:
                     self._answers[text] = files
         finally:
             self._asking = ''
         if not files:
-            self._memory['searches'][text]['nothing'] = True
-            self._memory.save()
+            self._line.memory['searches'][text]['nothing'] = True
+            self._line.memory.save()
         return files, 0
 
     def _honest(self, path, r):
@@ -544,17 +460,17 @@ class Finder:
         followed to the end and the others are taken back. -> the file and where it is, or None: then look who is left"""
         while not self._places or all(f.user in self._busy for f in files):
             track.update(state='waiting', text='Waiting for a free download place')
-            await self._sleep(.5)
+            await self._line.sleep(.5)
         self._places -= 1
         asked, seen, here = {}, set(), None         # asked: file -> path, transfer
         try:
-            await self._online()
+            await self._line.online()
             os.makedirs(self._unfinished, exist_ok=True)
             begun = last = due = self._clock.now()
             while True:
                 now = self._clock.now()
                 for file, (path, transfer) in list(asked.items()):
-                    state, got = self._net.progress(transfer)
+                    state, got = self._line.net.progress(transfer)
                     if state == 'failed':
                         tries['failed'].add((file.user, file.path))
                         await self._take_back(asked, [file])
@@ -584,11 +500,11 @@ class Finder:
                     self._busy.add(file.user)
                     path = os.path.join(self._unfinished, f'djhelper-{uuid.uuid4().hex}{choosing.parts(file.path)[1]}')
                     asked[file] = path, None
-                    asked[file] = path, await self._net.download(file, path)
+                    asked[file] = path, await self._line.net.download(file, path)
                     last, due = now, now + NEXT
                 track.update(state='downloading', text=f'Asked {len(asked)} people, waiting for the first to start'
                              if len(asked) > 1 else 'Waiting for the download to start')
-                await self._sleep(.5)
+                await self._line.sleep(.5)
         finally:
             try:
                 await self._take_back(asked, list(asked), here)
@@ -600,7 +516,7 @@ class Finder:
         async def one(file):
             path, transfer = asked[file]
             if transfer:
-                await self._net.drop(transfer)
+                await self._line.net.drop(transfer)
             if path != keep:
                 self._delete(path)
             del asked[file]
@@ -618,7 +534,7 @@ class Finder:
         moved, had = self._clock.now(), 0
         try:
             while True:
-                state, got = self._net.progress(transfer)
+                state, got = self._line.net.progress(transfer)
                 if state != 'running':
                     return state == 'done'
                 if got > had:
@@ -627,7 +543,7 @@ class Finder:
                     track.update(text=f'Downloading {min(99, got * 100 // file.size)}%')
                 elif self._clock.now() - moved >= STILL:
                     return False
-                await self._sleep(.5)
+                await self._line.sleep(.5)
         finally:
             self._needed.pop(path, None)
 
@@ -664,6 +580,6 @@ class Finder:
             self._finished.add(track['path'])
 
     def _result(self, track, state, text, new=''):
-        self._memory['tracks'][track['path']] = dict(state=state, text=text, new=new)
-        self._memory.save()                         # nothing waits in here, so only one is saved at a time
+        self._line.memory['tracks'][track['path']] = dict(state=state, text=text, new=new)
+        self._line.memory.save()                    # nothing waits in here, so only one is saved at a time
         self._finish(track, state, text, new)

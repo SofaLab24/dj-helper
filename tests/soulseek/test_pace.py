@@ -5,7 +5,7 @@ import os
 import time
 from unittest import mock
 
-from soulseek import Finder, finder, memory, network
+from soulseek import Finder, finder, memory, network, pace
 from tests.soulseek.world import ByHand, Finding, PretendNetwork
 
 
@@ -19,7 +19,7 @@ class Pace(Finding):
 
     def test_also_after_stopping_and_after_opening_the_app_again(self):
         # without the gap for logins the searches still have theirs
-        for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(finder, 'LOGIN_GAP', 0))):
+        for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(pace, 'LOGIN_GAP', 0))):
             with without:
                 self.world.log.clear()
                 self.run_all(f'Artist - First {gap}')
@@ -35,7 +35,7 @@ class Pace(Finding):
             raise RuntimeError('crash')
         with mock.patch.object(PretendNetwork, 'search', crash):
             self.assertEqual(self.run_all(self.LINES[0])['text'], 'Something went wrong (RuntimeError)')
-        with mock.patch.object(finder, 'LOGIN_GAP', 0):
+        with mock.patch.object(pace, 'LOGIN_GAP', 0):
             self.run_all(self.LINES[1], finder=self.opened())
         self.assertEqual(self.gaps('search'), [20])
 
@@ -290,14 +290,14 @@ class PaceByHand(ByHand):
             self.assertEqual(self.gaps(), [20, 20])
 
     def test_also_before_one_that_is_waiting_already(self):
-        real = self.finder._turn
+        real = self.finder._line.turn
 
         async def turn(by_hand):
             self.world.at('turn')
             if by_hand:
                 await self.world.sleep(8.2)             # so the other one is ready first
             await real(by_hand)
-        with mock.patch.object(self.finder, '_turn', turn):
+        with mock.patch.object(self.finder._line, 'turn', turn):
             self.during('turn', lambda: self.begin('Artist - Track a', 'Artist - Track b', 'Artist - Track c'),
                         lambda: self.look('typed now', wait=False), count=2)
             self.end()
@@ -314,7 +314,7 @@ class PaceByHand(ByHand):
         self.look('first one')                          # and it stays connected for five minutes, so these gaps are over
         self.look('second one', self.opened())
         self.assertEqual((self.gaps(), self.gaps('login')), ([12 + 5 * 60], [12 + 5 * 60]))
-        for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(finder, 'LOGIN_GAP', 0))):
+        for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(pace, 'LOGIN_GAP', 0))):
             with without, mock.patch.object(finder, 'LINGER', 0):
                 self.world.log.clear()
                 self.look(f'first one {gap}')

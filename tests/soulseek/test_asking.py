@@ -4,7 +4,7 @@ import os
 import shutil
 from unittest import mock
 
-from soulseek import choosing, finder
+from soulseek import choosing, finder, pace
 from tests.soulseek.world import Finding, PretendNetwork, file
 
 
@@ -241,7 +241,7 @@ class SideBySide(Finding):
             seen.append((s['downloading'], [t['text'] for t in s['tracks']].count('Waiting for a free download place')))
             return real(net, t)
         with mock.patch.object(PretendNetwork, 'progress', progress), \
-                mock.patch.multiple(finder, SEARCH_GAP=13, GIVE_UP=150):
+                mock.patch.object(pace, 'SEARCH_GAP', 13), mock.patch.object(finder, 'GIVE_UP', 150):
             s = self.run_all(*self.SONGS)
         self.assertEqual(self.most_at_once(), 5)
         self.assertEqual(max(seen), (5, 3))
@@ -267,7 +267,7 @@ class SideBySide(Finding):
         pause = self.world.when('login')[1] - self.world.when('close')[0]
         self.assertTrue(35 * 60 <= pause <= 35 * 60 + 5, pause)
         self.assertEqual(self.world.left_behind, [[], []])
-        self.assertEqual(self.finder._losses, 1)
+        self.assertEqual(self.finder._line._losses, 1)
 
     def test_somebody_who_breaks_off_is_not_a_lost_connection(self):
         self.world.breaks_off = {'user 0'}

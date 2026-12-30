@@ -126,7 +126,7 @@ files needs the owner's yes first.
   `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Music\DJ Helper`, with a folder in it for each copy of a playlist. Copies from before that are in
   `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `replace.py`.
-- Never loosen the pace in `soulseek/finder.py`: the pauses are what keeps Soulseek from banning the owner.
+- Never loosen the pace in `soulseek/pace.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.
 - The scan runs in several processes. In the .exe that only works because
