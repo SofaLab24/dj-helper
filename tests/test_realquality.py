@@ -59,6 +59,16 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(q.analyze(p)['verdict'], q.CHECK)
         self.assertEqual(q.analyze(p)['level'], 0)
 
+    def test_why_a_file_could_not_be_read(self):
+        bad, short = (os.path.join(self.tmp.name, name) for name in ('bad.mp3', 'short.wav'))
+        with open(bad, 'wb') as f:
+            f.write(b'not audio' * 100)
+        write(short, 'pcm_s16le', self.noise[:, :4000])
+        for p, why in ((bad, 'Invalid data found when processing input'), (short, 'too short or damaged')):
+            r = q.analyze(p)
+            self.assertEqual((r['verdict'], r['reason']), (q.ERROR, f'This file could not be read ({why})'))
+            self.assertEqual((r['problems'], r['seconds'], r['stops']), ([], 0, 0), why)
+
     def test_length(self):
         self.assertAlmostEqual(self.check('wav', 'pcm_s16le')['seconds'], 25, delta=.1)
         self.assertAlmostEqual(self.check('mp3', 'libmp3lame', 320)['seconds'], 25, delta=.1)
@@ -87,6 +97,7 @@ class Verdicts(unittest.TestCase):
     def test_damaged_bits_are_skipped(self):
         p = os.path.join(self.tmp.name, 'damaged.mp3')
         write(p, 'libmp3lame', self.noise, 320)
+        whole = read(p)
         with open(p, 'r+b') as f:
             f.seek(500_000)                         # halfway
             f.write(b'\x55' * 3000)
@@ -94,6 +105,11 @@ class Verdicts(unittest.TestCase):
             f.write(b'LYRICSBEGININD0000200' + b'ETT00020Some old lyrics tag. ' * 7)
         with av.open(p) as c, self.assertRaises(av.error.InvalidDataError):
             list(c.decode(c.streams.audio[0]))      # the file really is damaged
+        damaged = read(p)
+        self.assertLess(damaged.shape[1], whole.shape[1], 'the damaged part is left out')
+        again = (damaged[:, 1152:] == damaged[:, :-1152]).all(0)        # an MP3 comes in pieces of 1152
+        self.assertLess(again.sum(), 100, 'the piece before the damage comes twice')
+        self.assertTrue((damaged[:, :SR * 12] == whole[:, :SR * 12]).all(), 'the same before the damage')
         self.assertEqual(q.analyze(p)['verdict'], q.OK)
         self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300))
 

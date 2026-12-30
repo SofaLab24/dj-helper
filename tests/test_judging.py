@@ -14,6 +14,40 @@ def moments(*steps, count=100, top=-40):
     return a
 
 
+class Bands(unittest.TestCase):
+    """How loud it is, for each moment and each 250 Hz."""
+    noise = (np.random.default_rng(1).standard_normal(q.N * 50) * .08).astype('f4')
+
+    def bands(self, left, right, sr=44100):
+        return q._bands(np.stack([left, right]).astype('f4'), sr)
+
+    def test_how_loud_noise_is(self):
+        other = np.random.default_rng(2).standard_normal(len(self.noise)) * .08
+        for what, right, level in (('the same on both sides', self.noise, -52.81), ('the right side turned upside down', -self.noise, -52.81),
+                                   ('only on the left', 0 * self.noise, -55.82), ('something else on the right', other, -51.46)):
+            for bands, side in ((self.bands(self.noise, right), 'left first'), (self.bands(right, self.noise), 'right first')):
+                self.assertEqual(bands.shape, (50, 88), what)
+                self.assertAlmostEqual(bands.mean(), level, delta=.05, msg=f'{what}, {side}')
+
+    def test_silence(self):
+        self.assertTrue((self.bands(0 * self.noise, 0 * self.noise) == -160).all())
+
+    def test_other_sample_rates(self):
+        low = self.bands(self.noise, self.noise, 32000)
+        self.assertEqual(low.shape, (50, 88))
+        self.assertTrue((low[:, 65:] == -160).all(), 'nothing above 16 kHz')
+        self.assertGreater(low[:, :65].mean(0).min(), -60, 'sound up to 16 kHz')
+        high = self.bands(self.noise, self.noise, 96000)
+        self.assertEqual(high.shape, (50, 88))
+        self.assertGreater(high.mean(0).min(), -60, 'sound up to 22 kHz')
+        tone = np.sin(2 * np.pi * 21875 * np.arange(q.N) / 96000)
+        self.assertEqual(self.bands(tone, tone, 96000).argmax(), 87, '21.875 kHz is in the last band')
+
+    def test_only_whole_moments_count(self):
+        for samples, count in ((0, 0), (q.N - 1, 0), (q.N, 1), (2 * q.N - 1, 1)):
+            self.assertEqual(self.bands(self.noise[:samples], self.noise[:samples]).shape, (count, 88), samples)
+
+
 class Measure(unittest.TestCase):
     """At which kHz the sound suddenly stops. A wall is reported one band below the first empty one."""
 
@@ -48,6 +82,14 @@ class Measure(unittest.TestCase):
     def test_the_wall_of_most_moments_and_of_a_quarter(self):
         m = q.measure(np.concatenate([moments((64, 80), count=60), moments((80, 80), count=40)]))
         self.assertEqual((m['p50'], m['p75'], len(m['wall'])), (15.75, 19.75, 100))
+
+    def test_walls_at_many_heights(self):
+        """31 moments, so number 15 is the middle, and three quarters are between number 22 and 23."""
+        m = q.measure(np.concatenate([moments((61 + max(0, i - 5), 80), count=1) for i in range(31)]))
+        self.assertEqual((len(m['wall']), m['p50'], m['p75']), (31, 17.5, 19.375))
+
+    def test_exactly_30_of_100_are_judged(self):
+        self.assertEqual(len(q.measure(np.concatenate([moments(count=1, top=-40 - i / 10) for i in range(100)]))['wall']), 30)
 
     def test_silent_moments_do_not_count(self):
         def only(inside, outside=-160, edges=None):
@@ -141,6 +183,18 @@ class Judge(unittest.TestCase):
                                  (19.3, '~192k', 192), (19.31, '~256k', 256), (19.6, '~256k', 256), (19.61, '~320k / Opus', 320),
                                  (20.6, '~320k / Opus', 320), (20.61, 'full range', 320), (q.NO_WALL, 'full range', 320)):
             self.assertEqual((q.looks_like(khz), q.level(True, 1411, 'flac', q.FAKE, khz)), (name, worth), khz)
+
+
+class Results(unittest.TestCase):
+    def test_what_is_known_about_a_missing_file(self):
+        self.assertEqual(q.result('C:/Music/01 - gone.mp3', q.MISSING), dict(
+            path='C:/Music/01 - gone.mp3', verdict='MISSING', claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason='', search='gone',
+            problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0))
+
+    def test_the_worst_comes_first(self):
+        rows = [dict(verdict=verdict, cutoff=khz, path=path) for verdict, khz, path in (
+            (q.FAKE, 16.0, 'z'), (q.FAKE, 19.0, 'a'), (q.CHECK, 15.0, 'a'), (q.CHECK, 15.0, 'B'), (q.CHECK, 15.0, 'c'), (q.ERROR, 0.0, 'a'), (q.OK, 0.0, 'a'))]
+        self.assertEqual(sorted(rows[::-1], key=q.sort_key), rows)
 
 
 class Marks(unittest.TestCase):
