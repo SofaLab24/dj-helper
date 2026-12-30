@@ -9,7 +9,7 @@ It can look for better versions on Soulseek and put them into the same playlists
 ## Use it
 
 1. Download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest) and open it. If Windows says it protected your PC, click **More info > Run anyway**.
-2. Press **Check my rekordbox library**, or **Choose a folder** for tracks that aren't in rekordbox.
+2. It checks your rekordbox library by itself. The first time takes about half a minute. For tracks that aren't in rekordbox, you can check a folder instead.
 
 You need Windows 11, and rekordbox 6 or 7 for the playlists.
 

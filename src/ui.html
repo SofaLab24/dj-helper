@@ -166,7 +166,7 @@
   dialog .two + .two { margin-top: 22px; justify-content: flex-end; }
 </style>
 
-<section id="start" class="center">
+<section id="start" class="center" hidden>
   <h1>DJ Helper</h1>
   <p>Finds tracks that claim better quality than they really have.</p>
   <button class="btn main" data-do="library">Check my rekordbox library</button>
@@ -185,7 +185,7 @@
 <div id="window" hidden>
   <aside aria-label="Where you look">
     <div class="brand caps">DJ Helper</div>
-    <div class="source"><div><b id="source" class="cut"></b><small id="checked"></small></div><button class="link" data-do="again" title="Check everything again">Again</button></div>
+    <div class="source"><div><b id="source" class="cut"></b><small id="checked"></small></div><button class="link" data-do="again" title="Look for new and changed tracks">Again</button></div>
     <input id="find" type="search" placeholder="Find a playlist" aria-label="Find a playlist" spellcheck="false" autocomplete="off">
     <div id="lists"></div>
     <div class="foot">
@@ -879,7 +879,7 @@ addEventListener('pywebviewready', async () => {
   below = +$('below').value;
   await showLibrary();
   account();
-  if ((await pywebview.api.status(0)).state !== 'idle') begin();
+  if ((await pywebview.api.status(0)).state === 'idle') screen('start'); else begin();     // app.py starts the check by itself
 });
 </script>
 </html>

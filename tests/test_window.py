@@ -22,6 +22,33 @@ def track(name, verdict=app.q.OK, claims='MP3 320', level=320, problems=(), list
     return r
 
 
+def data(x):
+    return json.dumps(x).replace('<', r'\u003c')
+
+
+def run(answers, steps):
+    """Opens the page with these answers from the app. -> what the steps put into "said"."""
+    script = f'''<script>
+      const answers = {data(answers)}, calls = [], remembered = [], played = [], drawn = [], asked_for = [];
+      window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
+        asked_for.push(name);
+        if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args); else if (name === 'play') played.push(...args); else if (name === 'spectrogram') drawn.push(...args);
+        return structuredClone(answers[name]); }} }}) }};
+      const first = ['start', 'scanning', 'window'].filter(id => !$(id).hidden);
+      dispatchEvent(new Event('pywebviewready'));
+      {steps}
+    </script></html>'''
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(PAGE, encoding='utf-8') as f:
+        path = os.path.join(tmp, 'page.html')
+        with open(path, 'w', encoding='utf-8') as page:
+            page.write(f.read().replace('</html>', script))
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--virtual-time-budget=5000', '--dump-dom', path],
+                             check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
+    answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
+    assert answer, 'the page stopped with an error'
+    return json.loads(unescape(answer[1]))
+
+
 # Done one after the other on the page. The tests look at what each step said
 STEPS = '''
   const click = (r, shiftKey) => r.box.querySelector('.tick').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey }));
@@ -79,24 +106,7 @@ class Page(unittest.TestCase):
             find='', replace=dict(path=rows[1]['path'], file='D:/Music/new.wav', verdict=app.q.OK, level=320),
             finding=dict(state='working', text='', total=2, done=1, found=1, folder='D:/', tracks=[
                 dict(found, path=rows[1]['path']), dict(path=rows[2]['path'], state='downloading', text='Downloading 45%', note='', offer='', new='')]))
-        data = [json.dumps(x).replace('<', r'\u003c') for x in (answers, cls.combos)]
-        script = f'''<script>
-          const answers = {data[0]}, calls = [], remembered = [], played = [], drawn = [];
-          window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-            if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args); else if (name === 'play') played.push(...args); else if (name === 'spectrogram') drawn.push(...args);
-            return structuredClone(answers[name]); }} }}) }};
-          dispatchEvent(new Event('pywebviewready'));
-          setTimeout(async () => {{ {STEPS.replace('COMBOS', data[1])} }}, 300);
-        </script></html>'''
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(PAGE, encoding='utf-8') as f:
-            path = os.path.join(tmp, 'page.html')
-            with open(path, 'w', encoding='utf-8') as page:
-                page.write(f.read().replace('</html>', script))
-            dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--virtual-time-budget=5000', '--dump-dom', path],
-                                 check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
-        answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
-        assert answer, 'the page stopped with an error'
-        cls.said = json.loads(unescape(answer[1]))
+        cls.said = run(answers, f"setTimeout(async () => {{ {STEPS.replace('COMBOS', data(cls.combos))} }}, 300);")
 
     def judged(self, verdict, level, problems=(), below=320, player='', claims=None):
         for (r, b, p), said in zip(self.combos, self.said['sorted']):
@@ -165,3 +175,32 @@ class Page(unittest.TestCase):
 
     def test_open_rekordbox_ends_the_whole_press(self):
         self.assertEqual(self.said['open'], [1, 'Close rekordbox first', False])
+
+
+class Opening(unittest.TestCase):
+    """Which part of the page is there, from the first moment on."""
+
+    def shown(self, path='x', later=None, **status):
+        """later: what the app says after a second"""
+        status = dict(dict(state='done', total=0, error='', folder='your rekordbox library', stopped=False, results=[], playlists=[]), **status)
+        answers = dict(settings={}, players=list(PLAYERS), which_library=dict(path=path, chosen=False), account=dict(name='', share=''), status=status)
+        return run(answers, f'''
+          const screens = [...first];
+          const watch = () => {{ const now = ['start', 'scanning', 'window'].find(id => !$(id).hidden); if (now && now !== screens.at(-1)) screens.push(now); }};
+          new MutationObserver(watch).observe(document.body, {{ attributes: true, subtree: true, attributeFilter: ['hidden'] }});
+          setTimeout(() => Object.assign(answers.status, {data(later or {})}), 1000);
+          setTimeout(() => {{
+            const said = {{ screens, note: $('startNote').textContent, started: asked_for.filter(n => ['library', 'scan'].includes(n)).length }};
+            document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(said) }}));
+          }}, 2000);''')
+
+    def test_the_library_is_there_without_the_start_screen(self):
+        said = self.shown(state='scanning', later=dict(state='done', total=1, results=[track('A.mp3')]))
+        self.assertEqual((said['screens'], said['started']), (['scanning', 'window'], 0))
+
+    def test_the_start_screen_without_a_library(self):
+        self.assertEqual(self.shown(path=None, state='idle', folder='')['screens'], ['start'])
+
+    def test_a_library_that_cannot_be_read(self):
+        said = self.shown(error="can't read this")
+        self.assertEqual((said['screens'], said['note'], said['started']), (['scanning', 'start'], "can't read this", 0))

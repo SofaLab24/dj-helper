@@ -8,7 +8,7 @@ Click **More info > Run anyway**. Windows says this about small programs that fe
 
 ## It can't find my rekordbox library
 
-The app finds it by itself, also when you moved it in the settings of rekordbox. If it doesn't, click the underlined text at the bottom of the start screen and choose the file `master.db`. It's usually in `%APPDATA%\Pioneer\rekordbox`.
+The app finds it by itself, also when you moved it in the settings of rekordbox. If it doesn't, click **Find my rekordbox library** on the start screen and choose the file `master.db`. It's usually in `%APPDATA%\Pioneer\rekordbox`.
 
 ## It can't read my rekordbox library
 
@@ -65,4 +65,4 @@ DJ Helper sends the same search only once in 24 hours, and forgets the answers w
 
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, the folder you share, and the library if you chose one by hand.
 
-`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again.
+`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again.
