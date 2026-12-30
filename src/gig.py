@@ -1,7 +1,7 @@
 """Gets a playlist ready for a gig: every track good enough, and in a format that the player takes. An upgrade of single tracks is the
 same work without the converting.
 
-plan.py decides what happens to each track, and a Run does it. The work itself is somewhere else: soulseek.py looks for better versions,
+plan.py decides what happens to each track, and a Run does it. The work itself is somewhere else: soulseek/ looks for better versions,
 convert.py converts, copies.py makes the copy, and api.py puts a file into the library. A Memory knows the new files from before.
 Like everywhere, the music is only read.
 """
@@ -149,7 +149,7 @@ class Run:
 
     def status(self):
         """tracks: only those with something to do. do: like in plan.what(). state: waiting, looking, downloading or checking like in
-        soulseek.py, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
+        soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         login: only a new login helps"""
         tracks = [t for t in self._all() if t.do]

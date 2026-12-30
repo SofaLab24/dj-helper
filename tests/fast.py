@@ -1,6 +1,7 @@
 """python tests\\fast.py [name ...] - all tests, or only some, with the classes side by side. Shows only what failed.
 
-A name means every file that starts with it: window runs all of test_window_*.py, and window_gig only that one.
+A name means every file that starts with it: window runs all of test_window_*.py, and window_gig only that one. It can also be a folder:
+soulseek runs everything in tests/soulseek, and soulseek/pace only test_pace.py in there.
 
 python -m unittest runs the same ones, one after the other."""
 import glob
@@ -15,11 +16,21 @@ MAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, MAIN)
 
 
+def files_of(name):
+    """-> the test files that a name means"""
+    folder, _, start = name.rpartition('/')
+    return sorted(glob.glob(f'tests/{name}/test_*.py') + glob.glob(f'tests/{folder}/test_{start}*.py')) or sys.exit(f'No file in tests starts with test_{name}')
+
+
+def module(file):
+    return '.'.join(os.path.splitext(os.path.normpath(file))[0].split(os.sep))
+
+
 def classes(tests):
     """-> how many tests each class has"""
     found = {}
     for t in tests:
-        for name, n in classes(t).items() if isinstance(t, unittest.TestSuite) else [('.'.join(t.id().split('.')[:3]), 1)]:
+        for name, n in classes(t).items() if isinstance(t, unittest.TestSuite) else [(f'{type(t).__module__}.{type(t).__name__}', 1)]:
             found[name] = found.get(name, 0) + n
     return found
 
@@ -31,12 +42,7 @@ def run(name):
 
 
 def main(files):
-    load, chosen = unittest.defaultTestLoader, set()
-    for f in files:
-        matches = glob.glob(f'test_{f}*.py', root_dir='tests')
-        if not matches:
-            sys.exit(f'No file in tests starts with test_{f}')
-        chosen.update('tests.' + m[:-3] for m in matches)
+    load, chosen = unittest.defaultTestLoader, {module(m) for f in files for m in files_of(f)}
     found = classes(load.loadTestsFromNames(chosen) if files else load.discover('tests', top_level_dir=MAIN))
     start, failed = time.monotonic(), 0
     with ThreadPoolExecutor(max(2, os.cpu_count() * 2 // 5)) as pool:      # leaves room for the DJ software that may be running
