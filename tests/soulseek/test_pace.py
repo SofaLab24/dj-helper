@@ -17,6 +17,21 @@ class Pace(Finding):
         self.assertEqual(self.gaps('search'), [20] * 5)
         self.assertEqual(len(self.world.what('login')), 1)
 
+    def test_only_one_goes_when_several_wait_for_the_same_gap(self):
+        self.run_all()
+        line, begun, sent = self.finder._line, self.world.time, []
+
+        async def one(by_hand):
+            await line.turn(by_hand)
+            sent.append(self.world.time - begun)
+            line.memory.save(search=self.world.time)
+
+        async def several():
+            await asyncio.gather(*map(one, (True, False, True, False)))
+        line.memory.save(search=begun)
+        asyncio.run(several())
+        self.assertEqual(sent, [20, 40, 60, 80])
+
     def test_also_after_stopping_and_after_opening_the_app_again(self):
         # without the gap for logins the searches still have theirs
         for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(pace, 'LOGIN_GAP', 0))):
