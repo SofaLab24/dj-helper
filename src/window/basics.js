@@ -1,0 +1,119 @@
+// What the window knows right now, small helpers, and what there is to know about a track
+
+const $ = id => document.getElementById(id);
+const LIBRARY = 'your rekordbox library';        // what app.py calls it. Anything else is the path of a folder
+const MARKS = { good: 'Good', low: 'Real, but below 320', unsure: 'Not sure', fake: 'Fake', broken: 'Broken', raw: 'Not checked yet' };
+const WORTH = { 3: 'Lossless', 2: '320', up: '320 or better', 1: 'Below 320', q2: 'Not sure', q1: 'Not sure' };
+const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
+let all = [], got = 0, seen = 0;                 // the tracks, and how many of the results and of the changes are in there already
+let folder = '', library = {}, name = '', checked = '';     // name: of the Soulseek account
+let scan = null, timer = 0;                      // the check that is running
+let whole = {}, playlists = [], holders = {};    // holders: playlist -> itself and the folders it is in
+let at = whole, chip = 'all', sort = '', dir = 1;       // what the list shows
+let rows = [], cur = null, opened = false;       // cur: the track with the keyboard on it. opened: whether it's on the right side
+let run = { state: 'idle' }, tally = 0, closed = '';    // the upgrade or the gig, how many tracks it changed, and the text that was closed
+let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    // new tracks, and the playlist they were searched for
+let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one
+let again = null, refused = '';                  // what needed a login, to go on with it after that, and what Soulseek said about the last one
+let undoing = false, past = false;              // past: the library is different since the last gig
+let choice = { players: [], rekordbox: false };  // what the export window can offer
+let made = [], lines = [];                       // the copies as the app lists them, and as places on the left
+let gig = null, ghost = null;                    // what the export window shows, and the dashed line of a copy that isn't there yet
+
+function el(tag, cls, text) {                    // text only: file names are never treated as HTML
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function icon(id, cls) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#i-' + id); s.setAttribute('aria-hidden', true); s.append(use);
+  if (cls) s.classList.add(cls);
+  return s;
+}
+function button(cls, id, text, act) {            // with an icon and a word
+  const b = el('button', cls);
+  b.type = 'button';
+  if (id) b.append(icon(id, id === 'up' || id === 'check' ? 'yes' : id === 'play' ? 'play' : ''));
+  b.append(text); b.onclick = e => { e.stopPropagation(); act(); };
+  return b;
+}
+function mark(state, title = MARKS[state]) {
+  const s = el('span', 'st ' + state, { unsure: '?', broken: '!' }[state]), shape = { good: 'check', low: 'check', fake: 'x' }[state];
+  if (shape) s.append(icon(shape));
+  s.title = title; s.setAttribute('role', 'img'); s.setAttribute('aria-label', title);
+  return s;
+}
+function bars(worth, cls = '') {
+  const s = el('span', `bars b${worth} ${cls}`), title = cls ? 'Not checked yet' : WORTH[worth];
+  s.append(el('i'), el('i'), el('i')); s.title = title; s.setAttribute('role', 'img'); s.setAttribute('aria-label', title);
+  return s;
+}
+const screen = id => ['start', 'window'].forEach(s => $(s).hidden = s !== id);
+const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
+const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
+const length = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
+const title = r => r.name.replace(/\.\w{2,4}$/, '');
+const format = name => /\.(\w{2,4})$/.exec(name)?.[1].toUpperCase() || '';
+const lossless = r => r.claims.endsWith(' lossless');
+const homes = r => (r.lists || []).map(i => playlists.find(p => p.id === i)).filter(Boolean);
+function space(bytes) {                          // counted like in Windows Explorer
+  const mb = bytes / 2 ** 20;
+  if (mb >= 1023.5) return `${(mb / 1024).toFixed(1)} GB`;
+  if (!mb || mb >= .95) return `${Math.round(mb)} MB`;
+  return mb >= .05 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+}
+const files = tracks => [...new Map(tracks.map(r => [r.path.toLowerCase(), r])).values()];      // one that the library has twice counts once
+const bytes = tracks => files(tracks).reduce((sum, r) => sum + r.size, 0);
+const weigh = tracks => `${plural(files(tracks).length, 'track')}, ${space(bytes(tracks))}`;
+function fill(box, nodes) {                      // only moves what is in another place, so the focus and the scrolling stay
+  const stay = new Set(nodes);
+  for (const c of [...box.children]) if (!stay.has(c)) c.remove();
+  let next = box.firstChild;
+  for (const n of nodes) if (n === next) next = next.nextSibling; else box.insertBefore(n, next);
+}
+function say(text, ms = 8000) {                  // for a moment
+  $('said').textContent = text; $('said').hidden = !text;
+  clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, ms);
+}
+
+// ---------------------------------------------- what there is to know about a track. app.py says what it is
+
+const alive = () => ['working', 'rekordbox', 'almost'].includes(run.state);
+const working = () => ['working', 'rekordbox'].includes(run.state);
+const gigging = () => !!run.goal?.sound && run.goal.sound !== 'upgrade';     // run is an upgrade or a gig
+const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist === p.id);        // whether it belongs to this place
+const settled = r => r.job?.state === 'ready';
+const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
+const busy = r => !!r.job && !settled(r) && !asks(r);
+const here = () => at === whole ? null : at.holds;      // the playlists that Undo is about. null: all
+const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
+const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
+const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
+const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
+  low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'],
+  up: ['Upgraded', r => r.became === 'Replaced' && canUndo(r)], conv: ['Converted', r => r.became === 'Converted' && canUndo(r)] };
+
+function word(t) {                               // how far it is
+  if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';
+  return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
+}
+function outcome(t) {                            // why there is no better one
+  return !t.text || /^You kept/.test(t.text) ? '' : /^Nobody/.test(t.text) ? 'No better one found' : /^Already/.test(t.text) ? 'Searched today' : 'Not upgraded';
+}
+const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
+
+function verdict(r) {                            // the sentence on the right side, with the numbers in bold
+  const says = lossless(r) ? 'lossless' : r.kbps, b = text => el('b', '', text);
+  if (r.verdict === 'MISSING') return ['The file is gone'];
+  if (r.verdict === 'ERROR') return ["It can't be read"];
+  if (r.stops) return ['Stops at ', b(length(r.stops)), ', should be ', b(length(r.seconds))];
+  if (r.state === 'fake') return ['Says ', b(says), ', sounds like ', b(r.level)];
+  if (r.state === 'unsure') return r.level ? ['Says ', b(says), ', maybe only ', b(r.level)] : ['Hard to tell'];
+  return [r.state === 'low' ? 'Low, but honest' : lossless(r) ? 'Really lossless' : r.kbps >= 300 ? 'A real 320' : 'As good as a 320'];
+}

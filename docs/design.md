@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md) | [For developers](development.md)
 
-Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again. `tests/test_window.py` reads the limits and the words from this page, and fails when the window breaks them.
+Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again. `tests/test_window_design.py` reads the limits and the words from this page, and fails when the window breaks them.
 
 ## Every part has one job
 
@@ -53,7 +53,7 @@ Green is good or starts something, orange needs your ears, red is bad, and every
 | Fake | x in a red disc | Not sure | hollow, orange |
 | Broken | **!** in a red frame | Not checked yet | grey, with an empty ring as the mark |
 
-| Name in `ui.html` | Light | Dark | For |
+| Name in `look.css` | Light | Dark | For |
 |---|---|---|---|
 | `--bg` | `#f4f4f1` | `#151618` | behind the list |
 | `--side` | `#e9e9e5` | `#1b1c1f` | the left |

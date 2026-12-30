@@ -6,7 +6,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
-.venv\Scripts\python -m unittest                                      the tests
+.venv\Scripts\python tests\fast.py                                    the tests, side by side
 .venv\Scripts\python src\realquality.py "D:\Music" --csv report.csv   check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
 ```
@@ -17,7 +17,18 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 
 - `src/` - the app:
   - `app.py` - starts the window, and does what its buttons ask for
-  - `ui.html` - the window itself. [How the window is designed](design.md) says where new things go
+  - `window/` - the window itself. [How the window is designed](design.md) says where new things go. `app.py` puts these files together into one page
+    - `index.html` - the icons, the parts of the window and the dialogs. A new file has to be named in here
+    - `look.css` - the colours, and how everything looks apart from the export window
+    - `gig.css` - how the export window looks
+    - `basics.js` - what the window knows right now, small helpers, and the words for each track
+    - `left.js` - follows the check, and shows the playlists and their copies
+    - `list.js` - the tracks in the middle, with search, sorting and chips
+    - `track.js` - the right side, with everything about one track
+    - `upgrade.js` - **Upgrade**, **Use it** and **Undo**
+    - `gig.js` - the export window, from its settings to the finished copy
+    - `new.js` - the search for new tracks and their downloads
+    - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
   - `realquality.py` - the analysis and command line
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
   - `players.py` - which files each CDJ and XDJ plays
@@ -26,7 +37,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `copies.py` - converts tracks and makes the copy of a playlist, with PyAV and [mutagen](https://github.com/quodlibet/mutagen), and deletes such a copy again. `_remove` in there is the only code that deletes finished music files
   - `gig.py` - decides what each track of a playlist needs before a gig, and has the others do it. An upgrade of single tracks runs through it too
   - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
-- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`

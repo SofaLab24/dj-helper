@@ -93,13 +93,14 @@ files needs the owner's yes first.
 
 ## Testing
 
-- `.venv\Scripts\python -m unittest` takes a few minutes, so run its parts side by side. The tests make their own audio and
-  their own rekordbox library, so nothing of the owner's goes into the repo.
+- `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds. With `window_gig` behind it, only
+  that part runs. `python -m unittest` runs the same ones one after the other, and that's what GitHub does. The tests make
+  their own audio and their own rekordbox library, so nothing of the owner's goes into the repo.
 - Tests and checks never open the owner's real library with SQLite. Try things on a copy in a
   temporary folder, and also give the app other places for its settings and downloads.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict.
-- Look at the real window after a change to `ui.html`, as the end of `docs/design.md` says.
+- Look at the real window after a change in `src/window/`, as the end of `docs/design.md` says.
 - The owner tests by hand on their PC and in rekordbox, but has no CDJ or XDJ. Tell them exactly what to
   click and what should happen, and say what was not tested.
 

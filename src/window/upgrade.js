@@ -1,0 +1,127 @@
+// Upgrades, and back to the old tracks
+
+// ---------------------------------------------- an upgrade: it's found, checked and put into the playlists with one press
+
+let stopping = false;
+async function upgrade(tracks) {
+  again = () => upgrade(tracks);
+  if (refused) return login(refused);
+  if (!tracks.length) return;
+  const was = working();
+  for (const r of tracks) { r.job = { state: 'waiting', text: '' }; paint(r); }
+  info();
+  const why = await pywebview.api.upgrade(tracks.map(r => r.path), at.id ?? null);
+  if (why) for (const r of tracks) { r.job = null; paint(r); }
+  if (why === 'login') { info(); return login(''); }
+  if (why) { info(); return say(why); }
+  if (!was) begun();
+  await follow();
+}
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
+async function answer(r, what, alone = false) {   // alone: without Soulseek
+  again = () => answer(r, what);
+  if (await pywebview.api.answer(r.path, what, alone) === 'login') return login('', () => answer(r, what, true));
+  if (!working()) begun(run);
+  await follow();
+}
+async function stop() {
+  stopping = true; bar(); banner(); drawGig();
+  await pywebview.api.stop_getting_ready();
+  await follow();
+}
+
+const looking = () => ['connecting', 'working', 'pausing'].includes(finding.state);
+async function follow() {                        // what happened since the last time. Every second while there is work
+  const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
+  const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
+  if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
+  const before = finding;
+  run = now; finding = found; made = copies || made;
+  if (!working()) stopping = false;
+  clearTimeout(follow.t);
+  if (working() || looking()) follow.t = setTimeout(follow, 1000);
+  seen += news.length; tally += news.length;
+  for (const n of news) renew(all.find(r => r.path === n.old), n.rows);
+  const left = all.filter(busy);
+  lay(); attach(); stock(); drawGig();
+  if (was && !working()) over(left);
+  else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
+}
+function attach() {                              // gives each track what the run says about it
+  const jobs = new Map((!gigging() && run.tracks || []).map(t => [t.path, t])), done = !alive();
+  let other = false;
+  for (const r of all) {
+    const t = jobs.get(r.path), had = asks(r);
+    if (t && !(done && t.state !== 'ready')) r.job = t; else if (!settled(r)) r.job = null;
+    if (r.back && r.job && settled(r) && !r.job.text) r.job = null;       // that was before the Undo
+    if (had !== asks(r)) { other = true; if (had && rows.includes(r)) r.kept ??= { ...r }; }     // it stays where it was decided
+    paint(r);
+  }
+  numbers(); banner(); gigButton();
+  if (adding) return;
+  if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
+}
+function over(left) {
+  if (gigging()) return gigOver();
+  const list = all.filter(asks), ears = list.length, away = ears && !list.some(r => inside(at).includes(r)) ? ' in All tracks' : '';
+  if (run.login) {
+    refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
+    return login(refused);
+  }
+  const text = [tally && `${plural(tally, 'track')} upgraded. In rekordbox, select ${tally === 1 ? 'it' : 'them'} and choose Analyze Track.`, ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure${away}.`];
+  if (tally || ears) say(text.filter(Boolean).join(' '));
+}
+function banner() {                              // what the owner has to do, or why it waits
+  const pauses = ['pausing', 'problem'].includes(finding.state) && finding.text, open = run.state === 'rekordbox';
+  const there = gigging() && gig?.view === 'run';       // the export window says it already
+  const text = !there && (working() && run.text || run.state === 'failed' && !run.login && run.text) || pauses || '', works = working() || finding.state === 'pausing';
+  const [line, b] = $('banner').children;
+  $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', open);
+  if (line.textContent !== text) line.textContent = text;
+  b.textContent = !works ? 'Close' : stopping ? 'Stopping' : 'Stop'; b.disabled = works && stopping;
+  b.onclick = !works ? () => { closed = text; banner(); } : working() ? stop : quit;
+}
+
+// ---------------------------------------------- back to the old ones
+
+async function takeBack(tracks) {                   // one by one, until something is in the way
+  if (undoing) return;
+  const list = all, lists = here();              // also when another playlist is opened in the meantime
+  let n = 0, why = '';
+  undoing = true;
+  try {
+    for (let r of tracks) {
+      r.doing = 'Undoing'; paint(r); bar(); info();
+      const rows = await pywebview.api.undo(r.path, lists);
+      r.doing = '';
+      if (all !== list) return;
+      if (typeof rows === 'string') why = rows; else if (rows.length) { n++; renew(r, rows); }
+      paint(r); info();
+      if (why) break;
+    }
+  } finally { undoing = false; }
+  if (n) past = true;
+  bar(); gigButton();
+  say([n && (n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
+}
+
+function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list
+  const was = r && seenAs(r), shown = rows.includes(r), others = [], stays = cur === r && r?.box?.contains(document.activeElement);
+  const keep = was && { ...was, kept: null };
+  for (const f of fresh) {
+    let x = all.find(x => x.path === f.path);
+    if (!x) all.push(x = {});
+    x.box?.remove();
+    Object.assign(x, f, { box: null, text: null }); settle(x);
+    if (f.away) all.splice(all.indexOf(x), 1);
+    if (x === r) continue;
+    others.push(x); x.job = null;
+    for (const p of playlists) if (r && p.order.has(r.path) && !p.order.has(x.path)) p.order.set(x.path, p.order.get(r.path));
+    if (shown && !rows.includes(x)) x.kept = keep;
+  }
+  if (cur === r && r) cur = all.includes(r) && inside(at).includes(r) && !shown ? r : others[0] || r;
+  if (scan || adding) return;
+  const top = $('list').scrollTop;
+  numbers(); render(); $('list').scrollTop = top;
+  if (stays && cur?.box) focusOn(cur);
+}

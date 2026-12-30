@@ -1,0 +1,96 @@
+"""python -m unittest - upgrades in the window: how far they are, the doubts, the way back, and the login."""
+import unittest
+
+from tests.window import OPEN, Page, checked, few, playlists, some, track
+
+converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good')) for n in ('H.mp3', 'I.mp3')]
+UPGRADE = r'''
+  const job = (name, state, text = '', ask = '', new_ = '') => ({ path: `D:\\Music\\${name}`, do: 'find', state, text, ask, new: new_ });
+  const works = (tracks, more) => { answers.getting_ready = { state: 'working', text: '', playlist: '1', login: false, tracks, ...more }; };
+  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', undo: [r.lists], was: { name: r.name, state: r.state }, ...more }] }; };
+  const plainOf = r => { const { box, job, homes, kept, words, ...x } = r; return x; };
+  list('Friday').click(); press('Fake 3');
+  works([job('B fake.mp3', 'looking', 'Searching')]);
+  press('Upgrade', row('B').box); await wait(); said.one = [take(), last('B'), last('C'), text('head').includes('Stop'), names()];
+  works([job('B fake.mp3', 'downloading', 'Downloading 45%'), job('C fake.wav', 'looking', 'Waiting 20 seconds')]);
+  press('Upgrade', row('C').box); await wait(); said.joined = [take(), last('B'), last('C'), list('Friday').lastChild.textContent, list('Empty').lastChild.textContent];
+  const top = names(), height = row('B').box.offsetHeight;
+  answers.changed = [swapped('B', 'B new.wav')]; works([job('C fake.wav', 'checking')]);
+  await wait(1200); said.swapped = [names() === top, row('B').name, last('B'), kinds(), list('Friday').lastChild.textContent, row('B').box.offsetHeight === height, last('C')];
+  works([job('C fake.wav', 'checking')], { state: 'rekordbox', text: OPEN });
+  await wait(1200); said.open = [text('banner'), $('banner').classList.contains('warn')];
+  list('All tracks').click(); said.everywhere = text('banner').startsWith('Close rekordbox'); list('Friday').click(); press('Fake 2'); said.away = names();
+  works([job('C fake.wav', 'ready', 'Nobody has a better one'), job('F small.mp3', 'ask', 'May be another version. Listen before you use it', 'new', 'D:\\DJ\\f.wav')], { state: 'almost' });
+  await wait(1200); said.over = [last('C').startsWith('No better one found'), text('banner'), text('said'), text('head').includes('Stop'), kinds()];
+  press('Not sure 2'); said.doubt = [names(), last('F'), row('F').box.children[1].firstChild.className, row('F').box.lastChild.title];
+  row('F').box.click(); await wait(); said.both = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play new', $('draw')); press('Play old', $('draw')); said.played = take(); shut();
+  works([job('F small.mp3', 'checking')]); press('Use it', row('F').box); await wait(); said.use = take();
+  answers.changed.push(swapped('F', 'F new.wav')); answers.getting_ready = { state: 'done', tracks: [] }; await wait(1200); said.used = [last('F').includes('Undo'), text('said')];
+  answers.undo = 'Close rekordbox first'; list('Friday').click(); press('Upgraded 2'); said.upgraded = [names(), last('B')];
+  press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
+  const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
+  answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], became: '' }, old];
+  press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said')]; take();
+  press('Fake 3'); said.all = text('head').includes('Upgrade all'); works([]); press('Upgrade all 2'); await wait(); said.these = take();
+  press('Stop', $('head')); await wait(); said.stop = take();
+'''
+CONVERTED = r'''
+  press('Converted 2'); said.shown = [names(), last('H')];
+  const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], became: '', away: true }, { ...r, path: r.path + 'x', undo: [], became: '', back: true }]; };
+  answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
+'''
+LOGIN = r'''
+  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade it'); await wait(); said.asked = [$('login').open, take(), last('B')]; said.skip = text('skip');
+  $('user').value = 'me'; $('password').value = 'secret'; answers.upgrade = ''; answers.getting_ready = { state: 'working', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'looking', text: '', ask: '', new: '' }] };
+  $('enter').click(); await wait(); said.goes_on = [$('login').open, take(), last('B')];
+  answers.getting_ready = { state: 'failed', text: 'Wrong name or password', login: true, tracks: [] }; await wait(1200); said.wrong = [$('login').open, $('wrong').textContent, $('password').value]; take();
+  $('cancel').click(); press('Upgrade', row('B').box); await wait(); said.again = [$('login').open, take()];
+  $('user').value = 'me'; $('password').value = 'better'; $('enter').click(); await wait(); said.then = take();
+'''
+
+
+class Upgrade(Page):
+    pages = dict(
+        upgrade=(UPGRADE, dict(status=checked(some, few))),
+        converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
+        login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
+
+    def test_upgrade_one(self):
+        self.says('upgrade', one=[[['upgrade', [r'D:\Music\B fake.mp3'], '1']], 'Searching', 'Upgrade', True, 'BCG'])
+
+    def test_another_one_joins(self):
+        self.says('upgrade', joined=[[['upgrade', [r'D:\Music\C fake.wav'], '1']], '45%', 'Waiting', '27%', ''])
+
+    def test_a_replaced_track_stays_until_another_list(self):
+        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', ['All 6', 'Fake 2', 'Not sure 1', 'Below 320 1', 'Upgraded 1'], '95%', True, 'Checking'], away='CG')
+
+    def test_rekordbox_is_open(self):
+        self.says('upgrade', open=[OPEN + 'Stop', True], everywhere=True)
+
+    def test_a_doubt(self):
+        self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look under Not sure.', False,
+                                   ['All 6', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Upgraded 1']],
+                  doubt=['DF', 'Use itKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use it', 'Keep old'],
+                  played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
+                  used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
+
+    def test_undo(self):
+        self.says('upgrade', upgraded=['BF', 'was MP3Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
+                  undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1', 'Upgraded 1'], 'The old one is back'])
+
+    def test_upgrade_all_leaves_out_what_was_taken_back(self):
+        self.says('upgrade', these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
+
+    def test_undo_all(self):
+        self.says('converted', shown=['HI', 'was WAVUndo'], first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
+
+    def test_login_first_and_then_it_goes_on(self):
+        self.says('login', asked=[True, [['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Upgrade'], skip='',
+                  goes_on=[False, [['log_in', 'me', 'secret'], ['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Searching'])
+
+    def test_a_refused_login_is_not_tried_again(self):
+        self.says('login', wrong=[True, 'Wrong name or password', ''], again=[True, []], then=[['log_in', 'me', 'better'], ['upgrade', [r'D:\Music\B fake.mp3'], None]])
+
+
+if __name__ == '__main__':
+    unittest.main()
