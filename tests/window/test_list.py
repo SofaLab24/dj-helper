@@ -17,8 +17,11 @@ LIST = r'''
   said.colours = ['B', 'W', 'E', 'X'].map(n => [...row(n).box.children[4].querySelectorAll('i')].map(i => paints[getComputedStyle(i).backgroundColor]).join(' '));
   said.left = [whole, ...playlists].map(p => [p.name, p.button.lastChild.textContent]);
   const head = i => $('head').children[i].querySelector('button').click();
-  said.sorted = [2, 2, 3, 4, 4, 5, 6, 1].map(i => { head(i); return names(); }); sort = ''; render();
+  const sign = () => { const b = $('head').children[1].firstChild; return [b.title, b.querySelectorAll('.st').length, b.querySelector('use')?.getAttribute('href') || getComputedStyle(b, '::after').content.trim(), b.parentNode.getAttribute('aria-sort')]; };
+  said.signs = [sign()];
+  said.sorted = [2, 2, 3, 4, 4, 5, 6, 1].map(i => { head(i); return names(); }); said.signs.push(sign()); head(1); said.signs.push(sign()); sort = ''; dir = 1; render();
   list('Friday').click(); said.playlist = [text('title'), text('about'), names(), kinds()];
+  said.thrice = [2, 2, 2].map(i => { head(i); return [names(), $('head').querySelectorAll('.on').length]; });
   list('Gigs').click(); said.folder = [names(), text('about')];
   list('Empty').click(); said.empty = [text('empty'), kinds(), names()];
   list('All tracks').click(); press('Fake 3'); said.fake = [names(), text('head').includes('Upgrade all 3'), text('save'), getComputedStyle(row('B').box.querySelector('.shy')).opacity];
@@ -73,6 +76,12 @@ class List(Page):
         self.assertEqual((time[0], time[-1]), ('A', 'S'))
         self.assertEqual((bars, worse[:2]), ('ABLSDEWCX', 'CX'))
         self.assertEqual((kind[0], kind[-2:], rate, mark), ('C', 'WX', 'ALBDESCWX', 'ABSWDLCEX'))
+
+    def test_the_heading_above_the_marks_looks_like_sorting_and_not_like_a_mark(self):
+        self.says('list', signs=[['Good or fake', 0, '#i-sort', None], ['Good or fake', 0, '" ↑"', 'ascending'], ['Good or fake', 0, '" ↓"', 'descending']])
+
+    def test_the_third_press_on_a_heading_brings_back_the_order_of_the_playlist(self):
+        self.says('list', thrice=[['ABE', 1], ['EBA', 1], ['EBA', 0]])
 
     def test_the_chips(self):
         self.says('list', fake=['BSW', True, 'Save list', '1'], unsure=['D', '', ''], broken=['A', True], quiet=['0', '', False],

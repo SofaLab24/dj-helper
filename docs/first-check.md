@@ -19,7 +19,7 @@ The check only reads your tracks, so rekordbox can stay open. The app remembers 
 - **Playlists** at the top left searches for a playlist. Press Enter to open the first match. The name of a folder shows everything in it.
 - **Tracks** above the list, or Ctrl+F, searches the playlist you're in. If the track isn't there, **Find "..." as a new track** below the list [looks for it on Soulseek](new-tracks.md).
 - The buttons above the list, like **Fake 3**, only show those tracks.
-- Click a heading to sort by it. Click again to turn the order around.
+- Click a heading to sort by it. Click again to turn the order around, and once more to get back the order of the playlist.
 - Click a track for its details on the right. There you can play it, upgrade it or show the file. Esc closes them.
 - **Look again** in the **Settings** at the bottom left looks for new and changed tracks, for example after you added some in rekordbox.
 
