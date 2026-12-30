@@ -1,6 +1,7 @@
 """python -m unittest - makes small rekordbox libraries and reads them."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -42,12 +43,12 @@ class Library(unittest.TestCase):
     def test_playlists_keep_order_and_folders(self):
         self.playlist('2', 'Last', seq=2)
         self.playlist('1', 'Gigs', kind=1, seq=1)
-        self.playlist('4', 'Saturday', parent='1', seq=2)
-        self.playlist('3', 'Friday', parent='1', seq=1)
+        self.playlist('3', 'Saturday', parent='1', seq=2)
+        self.playlist('4', 'Friday', parent='1', seq=1)
         playlists = self.read()[1]
         self.assertEqual([(p['full'], p['depth'], p['folder']) for p in playlists],
                          [('Gigs', 0, True), ('Gigs / Friday', 1, False), ('Gigs / Saturday', 1, False), ('Last', 0, False)])
-        self.assertEqual(playlists[0]['holds'], ['1', '3', '4'])
+        self.assertEqual(playlists[0]['holds'], ['1', '4', '3'])
 
     def test_tracks_know_their_playlists(self):
         self.playlist('1', 'A', seq=1)
@@ -69,6 +70,29 @@ class Library(unittest.TestCase):
         self.track('11', 'C:/b.mp3', deleted=1)
         self.assertEqual(self.read(), ({r'C:\a.mp3': []}, []))
 
+    def test_a_track_that_was_taken_out_of_a_playlist(self):
+        self.playlist('1', 'A')
+        self.track('10', 'C:/a.mp3', '1')
+        self.track('11', 'C:/b.mp3', '1')
+        self.db.execute("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = '10'")
+        tracks, playlists = self.read()
+        self.assertEqual((tracks, playlists[0]['tracks']), ({r'C:\a.mp3': [], r'C:\b.mp3': ['1']}, [r'C:\b.mp3']))
+
+    def test_tracks_in_the_order_of_the_playlist(self):
+        self.playlist('1', 'A')
+        for i, n in (('10', 3), ('11', 1), ('12', 2)):
+            self.track(i, f'C:/{i}.mp3')
+            library.add(self.db, 'djmdSongPlaylist', ID=i, PlaylistID='1', ContentID=i, TrackNo=n)
+        library.add(self.db, 'djmdSongPlaylist', ID='again', PlaylistID='1', ContentID='11', TrackNo=4)
+        self.assertEqual(self.read()[1][0]['tracks'], [rf'C:\{i}.mp3' for i in (11, 12, 10, 11)])
+
+    def test_smart_playlists_and_what_is_in_a_deleted_folder_are_left_out(self):
+        self.playlist('1', 'Smart', kind=4)
+        self.playlist('2', 'Old gigs', kind=1, deleted=1)
+        self.playlist('3', 'Friday', parent='2')
+        self.track('10', 'C:/a.mp3', '1', '3')
+        self.assertEqual(self.read(), ({r'C:\a.mp3': []}, []))
+
     def test_streaming_tracks_and_samples_are_left_out(self):
         self.playlist('1', 'A')
         self.track('10', 'soundcloud:tracks:123', '1')
@@ -83,6 +107,57 @@ class Library(unittest.TestCase):
         self.playlist('2', 'Just added', seq=2)     # the connection stays open, so this is only in the -wal file
         self.assertEqual([p['name'] for p in self.read()[1]], ['Before', 'Just added'])
         self.assertTrue(os.path.getsize(self.path + '-wal'))
+
+    def copying(self, *then):
+        """-> what is read when rekordbox does the next of these each time that a file was copied, and how often it waited"""
+        real, todo = shutil.copyfile, iter(then)
+
+        def copied(source, target):
+            real(source, target)
+            next(todo, lambda: None)()
+        with mock.patch('shutil.copyfile', copied), mock.patch('time.sleep') as slept:
+            return self.read(), [c.args for c in slept.call_args_list]
+
+    def moves(self, i):
+        """rekordbox adds a track and moves its changes into the library."""
+        def do():
+            other = library.connect(self.path)
+            library.track(other, i, f'C:/{i}.mp3', '1')
+            other.commit()
+            self.assertEqual(other.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0], 0)
+            other.close()
+        return do
+
+    def test_rekordbox_moves_its_changes_while_they_are_copied(self):
+        self.playlist('1', 'A')
+        self.track('10', 'C:/10.mp3', '1')
+        for i, before in (('11', ['10']), ('12', ['10', '11'])):        # everything is in the -wal file, then nothing
+            (tracks, playlists), waited = self.copying(self.moves(i))
+            want = [rf'C:\{n}.mp3' for n in (*before, i)]
+            self.assertEqual((tracks, playlists[0]['tracks'], waited), (dict.fromkeys(want, ['1']), want, [(.2,)]))
+
+    def test_rekordbox_is_closed_while_the_library_is_copied(self):
+        self.playlist('1', 'A')
+
+        def close():
+            self.moves('10')()
+            self.db.close()
+            self.assertFalse(os.path.exists(self.path + '-wal'))
+        for then in ((lambda: None, close), (close,)):              # after the -wal file was copied, and before
+            (tracks, _), waited = self.copying(*then)
+            self.assertEqual((tracks, len(waited)), ({r'C:\10.mp3': ['1']}, 1))
+            self.db = library.connect(self.path)
+            self.addCleanup(self.db.close)
+            self.db.execute('DELETE FROM djmdContent')
+            self.db.execute('DELETE FROM djmdSongPlaylist')
+
+    def test_a_library_that_never_stops_changing(self):
+        self.playlist('1', 'A')
+        self.db.commit()
+        self.moves('10')()
+        (tracks, playlists), waited = self.copying(*(do for i in range(20, 30) for do in (self.moves(str(i)), lambda: None)))
+        self.assertEqual(waited, [(.2,)] * 4)
+        self.assertEqual(playlists[0]['tracks'], [rf'C:\{i}.mp3' for i in (10, 20, 21, 22, 23)], 'as it was at the last try')
 
     def test_library_stays_untouched(self):
         self.track('10', 'C:/a.mp3')

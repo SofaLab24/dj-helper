@@ -69,15 +69,15 @@ def _sound(source, target, small):
             out = o.add_stream(codec, rate=rate_for(rate), layout=layout)
             if small:
                 out.codec_context.bit_rate = 320000
-            to = av.AudioResampler(form, layout, rate_for(rate))
-            for frame in q._frames(i, s):
-                if _stop and _stop.is_set():
-                    raise InterruptedError
-                seconds += frame.samples / frame.sample_rate
-                frame.pts = None                    # damaged bits leave gaps, and the times would keep them
-                for f in to.resample(frame):
-                    o.mux(out.encode(f))
-            for f in to.resample(None):
+
+            def frames():
+                nonlocal seconds
+                for frame in q._frames(i, s):
+                    if _stop and _stop.is_set():
+                        raise InterruptedError
+                    seconds += frame.samples / frame.sample_rate
+                    yield frame
+            for f in q.resampled(frames(), form, layout, rate_for(rate)):
                 o.mux(out.encode(f))
             o.mux(out.encode(None))
         return seconds

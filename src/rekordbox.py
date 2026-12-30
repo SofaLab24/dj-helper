@@ -2,14 +2,18 @@
 
 It reads a temporary copy, so nothing here can change the library.
 """
+import contextlib
 import json
 import os
 import re
 import shutil
 import tempfile
+import time
 import winreg
 
 from sqlcipher3 import dbapi2 as sqlite
+
+from files import stamp
 
 # The same for every rekordbox, not a secret of this PC. Found by pyrekordbox (MIT, Dylan Jones).
 KEY = '402fd482c38817c35ffa8ffb8c7d93143b749e7d315df7a81732a1ff43608497'
@@ -55,12 +59,26 @@ def program():
     return max(found, key=found.get, default='')
 
 
+def _copy(path, target):
+    """rekordbox may be writing into its library: it moves the latest changes from master.db-wal into master.db.
+    When one of them has changed in the meantime, the two copies don't belong together, and it copies them again."""
+    both = path, path + '-wal'
+    for wait in (.2, .2, .2, .2, 0):
+        before = [stamp(p) for p in both]
+        shutil.copyfile(path, target)
+        with contextlib.suppress(FileNotFoundError):    # it's only there while rekordbox is open
+            os.remove(target + '-wal')                  # from the try before
+        with contextlib.suppress(FileNotFoundError):
+            shutil.copyfile(path + '-wal', target + '-wal')
+        if not wait or [stamp(p) for p in both] == before:
+            break
+        time.sleep(wait)
+
+
 def _query(path):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'master.db')
-        shutil.copyfile(path, copy)
-        if os.path.exists(path + '-wal'):               # the latest changes, while rekordbox is open
-            shutil.copyfile(path + '-wal', copy + '-wal')
+        _copy(path, copy)
         db = sqlite.connect(copy)
         try:
             db.execute(f"PRAGMA key='{KEY}'")

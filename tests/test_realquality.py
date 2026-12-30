@@ -7,7 +7,7 @@ import av
 import numpy as np
 
 import realquality as q
-from tests.sounds import SR, read, write
+from tests.sounds import SR, read, with_mono_bits, write
 
 
 class Verdicts(unittest.TestCase):
@@ -114,18 +114,22 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300))
 
     def test_a_few_mono_frames_in_a_stereo_mp3(self):
-        def data(name, *how, **more):
-            write(os.path.join(self.tmp.name, name), 'libmp3lame', self.noise, *how, **more)
-            with open(os.path.join(self.tmp.name, name), 'rb') as f:
-                return f.read()
-        whole, mono, p = data('whole.mp3', 320), data('mono.mp3', 160, layout='mono'), os.path.join(self.tmp.name, 'mixed.mp3')
-        with open(p, 'wb') as f:
-            f.write(whole[:len(whole) // 2] + mono[2000:2000 + 521 * 6] + whole[len(whole) // 2:])
+        p = os.path.join(self.tmp.name, 'mixed.mp3')
+        whole = with_mono_bits(p, self.noise)
         with av.open(p) as c:
             self.assertEqual({len(f.layout.channels) for f in q._frames(c, c.streams.audio[0])}, {1, 2})
-        r, want = q.analyze(p), q.analyze(os.path.join(self.tmp.name, 'whole.mp3'))
+        r, want = q.analyze(p), q.analyze(whole)
         self.assertEqual((r['verdict'], r['level'], r['reason']), (want['verdict'], want['level'], want['reason']))
         self.assertEqual(want['verdict'], q.OK)
+
+    def test_nothing_is_lost_when_the_kind_of_sound_changes(self):
+        def frames():
+            for layout, rate in (('stereo', 48000), ('mono', 48000), ('stereo', 48000), ('stereo', 96000)):
+                for _ in range(10):                 # a tenth of a second
+                    frame = av.AudioFrame.from_ndarray(np.zeros((len(av.AudioLayout(layout).channels), rate // 100), 'f4'), 'fltp', layout)
+                    frame.sample_rate = rate
+                    yield frame
+        self.assertAlmostEqual(sum(f.samples for f in q.resampled(frames(), 's16', 'stereo', SR)), .4 * SR, delta=4)
 
     def test_the_picture_is_empty_where_the_file_has_no_sound(self):
         p = os.path.join(self.tmp.name, 'low.wav')

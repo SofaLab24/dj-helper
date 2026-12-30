@@ -60,13 +60,11 @@ class _Different(Exception):
 # ---------------------------------------------------------------- is it the same recording?
 
 def _sound(path):
-    got, n, to_mono = [], 0, av.AudioResampler('flt', 'mono', RATE)
+    got, n = [], 0
     with av.open(path) as c:
-        for frame in q._frames(c, c.streams.audio[0]):
-            frame.pts = None
-            for f in to_mono.resample(frame):
-                got.append(f.to_ndarray()[0])
-                n += len(got[-1])
+        for f in q.resampled(q._frames(c, c.streams.audio[0]), 'flt', 'mono', RATE):
+            got.append(f.to_ndarray()[0])
+            n += len(got[-1])
             if n >= LONGEST:
                 break
     return np.concatenate(got)
