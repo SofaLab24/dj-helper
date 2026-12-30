@@ -65,7 +65,7 @@ function bar() {                                 // the headings, and what can b
     if (key) {
       const b = el('button', key === sort ? `on${dir < 0 ? ' down' : ''}` : '', text);
       if (key === 'mark') { b.title = 'Good or fake'; b.setAttribute('aria-label', b.title); if (key !== sort) b.append(icon('sort')); }
-      b.onclick = () => { if (sort === key) dir = -dir; else { sort = key; dir = 1; } render(); $('list').scrollTop = 0; };
+      b.onclick = () => { [sort, dir] = sort !== key ? [key, 1] : dir > 0 ? [key, -1] : ['', 1]; render(); $('list').scrollTop = 0; };
       if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
       cell.append(b);
     } else if (i === 7 && what) {

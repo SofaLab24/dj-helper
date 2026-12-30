@@ -82,7 +82,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
-| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this. **Good or fake** is two arrows, because the column is only as wide as a mark |
+| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Download**, **Download it**, **Download all** | get the file, without a playlist |
 | **Undo**, **Undo all**, **Undo, put the old one back** | the old track goes back into its playlists |
