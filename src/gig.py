@@ -53,14 +53,14 @@ class Memory:
         return new if then and files.stamp(new) == then and files.stamp(old) == was else None
 
     def keep(self, old, how, new):
-        with self._lock:
-            self._all = self._read() or self._all   # DJ Helper can be open twice
+        with self._lock, files.alone(self._path, 2):    # DJ Helper can be open twice
+            self._all = self._read() or self._all
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
             self._save()
 
     def follow(self, before, now):
         """This file was moved."""
-        with self._lock:
+        with self._lock, files.alone(self._path, 2):
             self._all, a, b, stamp = self._read() or self._all, os.path.normcase(before), os.path.normcase(now), files.stamp(now)
             for found in self._all.values():
                 if a in found:

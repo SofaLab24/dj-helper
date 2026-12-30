@@ -112,7 +112,7 @@ def load(path):
 
 def save(path, **changes):
     """None takes one away. OSError when it can't, and then the file is as it was."""
-    with _saving:
+    with _saving, alone(path, 2):       # a window that hangs doesn't stop the owner from saving
         write(path, json.dumps({k: v for k, v in {**_read(path), **changes}.items() if v is not None}))
 
 
