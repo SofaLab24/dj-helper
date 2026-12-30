@@ -118,48 +118,94 @@ class Verdicts(unittest.TestCase):
         self.assertFalse(dark[:60].any())
         self.assertTrue(dark[62:].all())
 
+    def test_what_it_says_about_a_file(self):
+        for ext, codec, kbps, claims, expected in (('mp3', 'libmp3lame', 320, 'MP3 320', 20.0), ('flac', 'flac', 0, 'FLAC lossless', 22.0)):
+            r = self.check(ext, codec, kbps)
+            self.assertEqual((r['claims'], r['expected'], r['channels'], r['rate']), (claims, expected, 2, SR), ext)
+        p = os.path.join(self.tmp.name, 'mono.wav')
+        write(p, 'pcm_s16le', self.noise, sr=48000, layout='mono')
+        r = q.analyze(p)
+        self.assertEqual((r['claims'], r['expected'], r['channels'], r['rate']), ('WAV lossless', 22.0, 1, 48000))
 
-class Marks(unittest.TestCase):
-    """What the list shows for a result."""
+    def test_a_low_sample_rate_is_not_judged(self):
+        p = os.path.join(self.tmp.name, 'low.wav')
+        write(p, 'pcm_s16le', self.noise, sr=32000)
+        r = q.analyze(p)
+        self.assertEqual((r['verdict'], r['reason'], r['rate'], r['level']), (q.CHECK, 'Low sample rate (32000 Hz)', 32000, 0))
 
-    def test_marks_and_bars(self):
-        for what, verdict, claims, level, stops, state, bars, enough in (
-                ('real WAV', q.OK, 'WAV lossless', 320, 0, 'good', '3', True),
-                ('real 320', q.OK, 'MP3 320', 320, 0, 'good', '2', True),
-                ('honest 192', q.OK, 'MP3 192', 192, 0, 'low', '1', False),
-                ('fake WAV worth 320', q.FAKE, 'WAV lossless', 320, 0, 'fake', '2', True),
-                ('fake FLAC worth 192', q.FAKE, 'FLAC lossless', 192, 0, 'fake', '1', False),
-                ('fake that nobody knows', q.FAKE, 'MP3 320', 0, 0, 'fake', '1', False),
-                ('not sure, worth 320', q.CHECK, 'WAV lossless', 320, 0, 'unsure', 'q2', True),
-                ('not sure, worth 192', q.CHECK, 'MP3 320', 192, 0, 'unsure', 'q1', False),
-                ('nobody knows', q.CHECK, 'MP3 320', 0, 0, 'unsure', 'q1', False),
-                ('cut off WAV', q.OK, 'WAV lossless', 320, 99, 'fake', '1', False),
-                ('gone', q.MISSING, '', 0, 0, 'broken', '', False),
-                ('unreadable', q.ERROR, '', 0, 0, 'broken', '', False)):
-            r = dict(q.result('x', verdict), claims=claims, level=level, stops=stops)
-            self.assertEqual((q.state(r), q.bars(r), q.good_enough(r)), (state, bars, enough), what)
+    def test_all_of_a_long_file_counts(self):
+        """A quarter that is real is enough for OK, wherever it is, because only the moments with the most treble are judged."""
+        mid, p = (os.path.join(self.tmp.name, name) for name in ('mid.mp3', 'long.wav'))
+        write(mid, 'libmp3lame', self.noise, 128)
+        real, low = self.noise, read(mid)[:, :SR * 25]
+        for what, parts, verdict in (('all of it is from a 128', (low, low, low, low), q.FAKE),
+                                     ('only the last quarter is from a 128', (real, real, real, low), q.OK),
+                                     *((f'only quarter {n + 1} is real', (*[low] * n, real, *[low] * (3 - n)), q.OK) for n in range(4))):
+            write(p, 'pcm_s16le', np.concatenate(parts, 1))
+            self.assertEqual(q.analyze(p)['verdict'], verdict, what)
 
 
-class Level(unittest.TestCase):
-    """What a track is really worth, as an MP3 bitrate."""
+class Reading(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
 
-    def test_level(self):
-        for what, lossless, kbps, codec, verdict, khz, worth in (
-                ('genuine WAV', True, 1411, 'pcm_s16le', q.OK, 22.05, 320),
-                ('fake WAV that is as good as a 320', True, 1411, 'pcm_s16le', q.FAKE, 20.0, 320),
-                ('fake FLAC from a 128', True, 900, 'flac', q.FAKE, 16.0, 128),
-                ('not sure FLAC from a 192', True, 900, 'flac', q.CHECK, 19.0, 192),
-                ('honest 128 MP3', False, 128, 'mp3', q.OK, 16.0, 128),
-                ('honest 128 MP3 that reaches high', False, 128, 'mp3', q.OK, 20.0, 128),
-                ('honest 160 MP3', False, 160, 'mp3', q.OK, 17.0, 160),
-                ('honest 192 MP3', False, 192, 'mp3', q.OK, 18.5, 192),
-                ('honest 256 MP3 that stops at 19.1', False, 256, 'mp3', q.OK, 19.1, 256),
-                ('honest 320 MP3 that stops at 19.6', False, 320, 'mp3', q.OK, 19.6, 320),
-                ('fake 320 MP3 from a 128', False, 320, 'mp3', q.FAKE, 16.0, 128),
-                ('fake 320 MP3 from a 160', False, 320, 'mp3', q.FAKE, 17.5, 160),
-                ('not sure 192 MP3 is never more than 192', False, 192, 'mp3', q.CHECK, 20.0, 192),
-                ('honest 256 AAC', False, 256, 'aac', q.OK, 19.1, 256),
-                ('honest 128 AAC that reaches high', False, 128, 'aac', q.OK, 20.0, 320),
-                ('fake 256 AAC', False, 256, 'aac', q.FAKE, 16.0, 128),
-                ('YouTube Opus', False, 130, 'opus', q.OK, 20.0, 320)):
-            self.assertEqual(q.level(lossless, kbps, codec, verdict, khz), worth, what)
+    def path(self, *name):
+        return os.path.join(self.tmp, *name)
+
+    def test_every_kind_of_samples_gives_the_same_sound(self):
+        sound = (np.random.default_rng(1).standard_normal((2, SR // 2)) * [[.08], [.02]]).astype('f4')     # the right side is quieter
+        for name, codec, how, bits in (('a.wav', 'pcm_u8', {}, 8), ('b.wav', 'pcm_s16le', {}, 16), ('c.wav', 'pcm_s24le', {}, 24),
+                                       ('d.wav', 'pcm_f32le', {}, 24), ('a.flac', 'flac', {}, 16), ('b.flac', 'flac', dict(flac='s32'), 24)):
+            write(self.path(name), codec, sound, **how)
+            got = read(self.path(name))
+            self.assertEqual(got.shape, sound.shape, codec)
+            for side, a, b in zip(('left', 'right'), got, sound):
+                self.assertLess(np.abs(a - b).max(), 1 / 2 ** (bits - 1), f'{side} side of {name}, {codec}')
+
+    def test_a_mono_file_has_the_same_sound_on_both_sides(self):
+        sound = np.repeat((np.random.default_rng(1).standard_normal((1, SR // 2)) * .08).astype('f4'), 2, 0)
+        write(self.path('a.wav'), 'pcm_s16le', sound, layout='mono')
+        got = read(self.path('a.wav'))
+        self.assertEqual(got.shape, sound.shape)
+        self.assertLess(np.abs(got - sound).max(), 1 / 2 ** 15)
+
+    def test_only_music_files_are_found(self):
+        music = [self.path(*name) for name in (('a.mp3',), ('B.WAV',), ('sub', 'c.Flac'), ('sub', 'deeper', 'd.aif'), ('sub', '.e.opus'))]
+        os.makedirs(self.path('sub', 'deeper'))
+        for p in (*music, self.path('._a.mp3'), self.path('sub', '._c.flac'), self.path('cover.jpg'), self.path('mp3'), self.path('a.mp3.txt')):
+            with open(p, 'wb'):
+                pass
+        self.assertEqual(sorted(q.find_audio(self.tmp)), sorted(music))
+        self.assertEqual(q.find_audio(music[0]), [music[0]], 'a file gives itself')
+
+
+class Picture(unittest.TestCase):
+    """The spectrogram: a row for each 100 Hz, 22 kHz at the top. 0 is black, 255 is white."""
+
+    def picture(self, sound, width=60):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, 'a.wav')
+            write(p, 'pcm_f32le', np.repeat(sound[None], 2, 0).astype('f4'))
+            image = q.spectrogram(p, width, 221)
+        self.assertEqual((image.shape, image.dtype), ((221, width), np.uint8))
+        return image
+
+    def test_a_tone_is_at_its_height_and_as_dark_as_it_is_loud(self):
+        tone = np.sin(2 * np.pi * 11000 * np.arange(SR * 3) / SR)
+        for loud, grey in ((-20, 0), (-60, 80), (-90, 175)):        # dB. Black from -35, white from -115
+            rows = self.picture(tone * 10 ** (loud / 20)).mean(1)
+            self.assertAlmostEqual(rows.argmin(), 110, delta=1, msg=f'{loud} dB: 11 kHz is the middle')
+            self.assertAlmostEqual(rows.min(), grey, delta=3, msg=f'{loud} dB')
+            self.assertGreater(min(rows[:90].min(), rows[130:].min()), 250, f'{loud} dB: nothing far away from the tone')
+
+    def test_silence_is_white(self):
+        self.assertTrue((self.picture(np.zeros(SR * 3)) == 255).all())
+
+    def test_noise_is_dark_up_to_the_top_and_only_where_it_is(self):
+        noise = np.random.default_rng(1).standard_normal(SR * 6) * .08
+        noise[:SR * 3] = 0
+        image = self.picture(noise)
+        self.assertTrue((image[:, :29] == 255).all(), 'the silent first half is white')
+        self.assertLess(image[:, 31:].max(), 200, 'the second half is dark, also at 22 kHz')
