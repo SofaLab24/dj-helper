@@ -7,6 +7,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
 .venv\Scripts\python tests\fast.py                                    the tests, side by side
+.venv\Scripts\python tests\mistakes.py names                          small mistakes in one file, and which of them no test notices
 .venv\Scripts\python src\realquality.py "D:\Music" --csv report.csv   check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
 ```
