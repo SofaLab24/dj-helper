@@ -46,7 +46,8 @@ files or their rekordbox library.
 
 ## 4. Pick it apart
 
-- **On the screen:** does anything technical show? Would a DJ know the word?
+- **On the screen:** which place in `docs/design.md` does it go to? If it needs a new tab, screen or
+  setting, plan it again. Does anything technical show? Would a DJ know the word?
 - **Without us:** can rekordbox do most of it?
 - **Less:** what is left if you build only the part they asked for?
 - **Bad days:** files that were moved or renamed, broken files, an old export, a USB stick

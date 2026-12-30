@@ -41,7 +41,9 @@ The setup here follows the owner's `homeserver` repo, except that tickets get a 
 - **Think it through before building.** The owner wants to choose a folder and get an
   answer. Write down every click a change would need and find a way to drop each one.
 - **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
-  helps to decide what to do with a track.
+  helps to decide what to do with a track. `docs/design.md` says where new things go in the
+  window and how they look. Read it before you plan, draw or build anything on the screen, and
+  follow it. The owner found the first window cluttered and generic, so don't fall back to it.
 - **Docs are for people.** `README.md` stays a start page that fits on one screen, and the
   guide in `docs/` explains the rest. A pull request that changes what the app does also
   changes its page there, and its pictures with `docs\pictures.py` if the window looks
@@ -67,7 +69,7 @@ and `os.replace` would give it another one.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict. On 29 December 2026 `Documents\Soulseek Downloads\complete` had
   698 tracks: 40 fake, 14 not sure, 644 fine.
-- Look at the real window after a change to `ui.html`, also at its smallest size.
+- Look at the real window after a change to `ui.html`, as the end of `docs/design.md` says.
 - The owner tests by hand on their PC and on real players. Tell them exactly what to click
   and what should happen, and say what was not tested.
 

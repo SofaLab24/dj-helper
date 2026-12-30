@@ -20,6 +20,8 @@ your report.
   audio you generate, in a temporary folder, and remove it afterwards.
 - Write separate, clearly named tests in the style already there. Break the feature on
   purpose once to see that the important ones fail.
+- Anything on the screen follows `docs/design.md`: where it goes, how it looks, and the checks at
+  its end. If the brief and that page disagree, follow the page and say so in your report.
 - Try it the way the owner will: in the real window, following only the steps in the
   ticket. A step that isn't in the ticket, or one that you can see how to drop, goes into
   your report.
