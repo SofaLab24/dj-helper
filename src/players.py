@@ -28,7 +28,7 @@ def _problem(player, kind, ending, rate, bits, extensible):
         return khz, f'{khz} is too high for {{}}', True
     if rate < 44100 and (not small or rate == 32000 and player in NO_32_KHZ):
         return khz, f'{khz} is too low for {{}}', True
-    if rate not in (32000, 44100, 48000, 88200, 96000) and rate > 32000:
+    if rate not in (44100, 48000, 88200, 96000) and rate > 32000:
         return khz, f"{khz} doesn't play on {{}}", True
     if ending not in ENDINGS[kind]:
         return f'{kind} called .{ending}', f'{kind} called .{ending} might not play on {{}}', False
