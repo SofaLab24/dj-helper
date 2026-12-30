@@ -120,8 +120,8 @@ def scenes(drawing, found):
 
 
 def main():
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(os.path.join(SRC, 'ui.html'), encoding='utf-8') as f:
-        html, fake = f.read(), tracks(tmp)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        html, fake = app.page(), tracks(tmp)
         found = q.analyze(fake)
         assert found['verdict'] == q.FAKE, found
         drawing = 'data:image/png;base64,' + base64.b64encode(app.png(q.spectrogram(fake, 640, 336))).decode()

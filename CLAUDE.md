@@ -99,7 +99,7 @@ files needs the owner's yes first.
   temporary folder, and also give the app other places for its settings and downloads.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict.
-- Look at the real window after a change to `ui.html`, as the end of `docs/design.md` says.
+- Look at the real window after a change in `src/window/`, as the end of `docs/design.md` says.
 - The owner tests by hand on their PC and in rekordbox, but has no CDJ or XDJ. Tell them exactly what to
   click and what should happen, and say what was not tested.
 

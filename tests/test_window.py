@@ -11,7 +11,6 @@ from html import unescape
 import app
 
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
-PAGE = os.path.join(os.path.dirname(app.__file__), 'ui.html')
 DESIGN = os.path.join(os.path.dirname(os.path.dirname(app.__file__)), 'docs', 'design.md')
 FAKE, CHECK, OK, MISSING, ERROR = app.q.FAKE, app.q.CHECK, app.q.OK, app.q.MISSING, app.q.ERROR
 IDLE = dict(state='idle')
@@ -69,10 +68,10 @@ def run(steps, size=None, **answers):
       dispatchEvent(new Event('pywebviewready'));
       setTimeout(async () => {{ {steps}; put_(said); }}, 100);
     </script></html>'''
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(PAGE, encoding='utf-8') as f:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = os.path.join(tmp, 'page.html')
         with open(path, 'w', encoding='utf-8') as page:
-            page.write(f.read().replace('</html>', script))
+            page.write(app.page().replace('</html>', script))
         if size:                                # in a frame it has exactly this size
             path = os.path.join(tmp, 'frame.html')
             with open(path, 'w', encoding='utf-8') as page:

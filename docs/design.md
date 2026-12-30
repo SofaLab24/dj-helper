@@ -53,7 +53,7 @@ Green is good or starts something, orange needs your ears, red is bad, and every
 | Fake | x in a red disc | Not sure | hollow, orange |
 | Broken | **!** in a red frame | Not checked yet | grey, with an empty ring as the mark |
 
-| Name in `ui.html` | Light | Dark | For |
+| Name in `look.css` | Light | Dark | For |
 |---|---|---|---|
 | `--bg` | `#f4f4f1` | `#151618` | behind the list |
 | `--side` | `#e9e9e5` | `#1b1c1f` | the left |

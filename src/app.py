@@ -1,4 +1,4 @@
-"""The window: check the rekordbox library or a folder and show what is fake. The page itself is ui.html."""
+"""The window: check the rekordbox library or a folder and show what is fake. The page itself is in the folder window."""
 import base64
 import contextlib
 import errno
@@ -760,11 +760,18 @@ def paper():
     return '#f4f4f1'
 
 
+def page():
+    """The page with its looks and its code inside, because pywebview takes it as one text."""
+    def read(name):
+        with open(os.path.join(HERE, 'window', name), encoding='utf-8') as f:
+            return f.read()
+    html = re.sub(r'<link rel="stylesheet" href="(.+?)">', lambda m: f'<style>\n{read(m[1])}</style>', read('index.html'))
+    return re.sub(r'<script src="(.+?)"></script>', lambda m: f'<script>\n{read(m[1])}</script>', html)
+
+
 def create():
     api = Api()
-    with open(os.path.join(HERE, 'ui.html'), encoding='utf-8') as f:
-        page = f.read()
-    api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1240, height=820,
+    api._window = webview.create_window('DJ Helper', html=page(), js_api=api, width=1240, height=820,
                                         min_size=(860, 560), background_color=paper())
     api._window.events.closing += lambda: api._stop.set()
     api._window.events.closing += lambda: api.stop_getting_ready()

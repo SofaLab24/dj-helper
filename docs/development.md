@@ -17,7 +17,18 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 
 - `src/` - the app:
   - `app.py` - starts the window, and does what its buttons ask for
-  - `ui.html` - the window itself. [How the window is designed](design.md) says where new things go
+  - `window/` - the window itself. [How the window is designed](design.md) says where new things go. `app.py` puts these files together into one page
+    - `index.html` - the icons, the parts of the window and the dialogs. A new file has to be named in here
+    - `look.css` - the colours, and how everything looks apart from the export window
+    - `gig.css` - how the export window looks
+    - `basics.js` - what the window knows right now, small helpers, and the words for each track
+    - `left.js` - follows the check, and shows the playlists and their copies
+    - `list.js` - the tracks in the middle, with search, sorting and chips
+    - `track.js` - the right side, with everything about one track
+    - `upgrade.js` - **Upgrade**, **Use it** and **Undo**
+    - `gig.js` - the export window, from its settings to the finished copy
+    - `new.js` - the search for new tracks and their downloads
+    - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
   - `realquality.py` - the analysis and command line
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
   - `players.py` - which files each CDJ and XDJ plays

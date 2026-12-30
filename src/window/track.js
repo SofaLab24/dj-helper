@@ -1,0 +1,60 @@
+// The right: one track
+
+function info() {
+  const r = cur, box = $('draw');
+  if ($('rows').querySelector('.open') !== r?.box || !opened) $('rows').querySelector('.open')?.classList.remove('open');
+  if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = ''; clearTimeout(info.t); return; }
+  r.box?.classList.add('open'); box.hidden = false;
+  const [kind, text, more] = lastOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.lists, r.job?.new]);
+  if (shows === info.shows) return;
+  const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
+  info.shows = shows; info.path = r.path;
+  const close = el('button', 'x'), head = el('h2', '', title(r)), line = el('div', 'say'), sentence = el('span');
+  close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
+  sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
+  const listen = path => () => pywebview.api.play(path), there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
+  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : 'Play', listen(r.path)));
+  if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
+  if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
+  else if (kind === 'busy') act.append(progress(text));
+  else if (kind === 'can' || kind === 'word') act.append(button('big caps go', ...UP(), () => upgrade([r])));
+  const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
+  if (r.bars) parts.push(picture(r, same));
+  const facts = [format(r.name), r.kbps && `${r.kbps} kbps`, r.bits && `${r.bits}-bit`, r.rate && `${r.rate / 1000} kHz`, r.size && space(r.size), r.date && `Added ${day.format(r.date * 1000)}`].filter(Boolean);
+  if (there) { const f = el('div', 'facts'); f.append(...facts.map(text => el('span', '', text))); parts.push(f); }
+  if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
+  if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
+  parts.push(act);
+  if (canUndo(r)) {
+    const undo = button('pill', 'back', 'Undo, put the old one back', () => takeBack([r]));
+    undo.style.marginTop = '14px'; parts.push(undo, p('In rekordbox, select it and choose Analyze Track.'));
+  }
+  parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
+  if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
+  box.replaceChildren(...parts);
+  if (!same) box.scrollTop = 0;
+  if (focus !== false) ([...box.querySelectorAll('button')].find(b => b.textContent === focus) || close).focus({ preventScroll: true });
+}
+function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }
+
+function picture(r, same) {                      // the sound over the length of the track, high notes at the top
+  const box = el('div', 'spec');
+  const draw = () => {
+    const img = el('img'); img.src = r.image; img.alt = 'The sound of the track, high notes at the top';
+    box.replaceChildren(img);
+    if (!r.cutoff || !['FAKE', 'CHECK'].includes(r.verdict)) return;
+    const gone = el('div', 'gone' + (r.verdict === 'CHECK' ? ' unsure' : ''));     // dots where sound is missing
+    gone.style.height = (1 - Math.min(r.cutoff, 22) / 22) * 100 + '%';
+    box.title = `Stops at ${r.cutoff.toFixed(1)} kHz. A real one reaches ${r.expected}`; box.append(gone);
+  };
+  if (r.image) { draw(); return box; }
+  box.append(el('p', 'sm', 'Drawing'));
+  clearTimeout(info.t);
+  info.t = setTimeout(async () => {              // not for every track while going through the list with the keys
+    const src = await pywebview.api.spectrogram(r.path);
+    if (src) r.image = src;
+    const now = cur === r && $('draw').querySelector('.spec');
+    if (now && src) { now.replaceWith(picture(r)); } else if (now) now.replaceChildren(el('p', 'sm', 'No picture'));
+  }, same ? 0 : 150);
+  return box;
+}
