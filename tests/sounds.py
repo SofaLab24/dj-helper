@@ -1,0 +1,111 @@
+"""What the tests of converting and copying share: files with noise in them, a folder for the copies, and threads in place of processes."""
+import json
+import os
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
+
+import av
+import numpy as np
+
+import convert
+import copies
+import players
+import realquality as q
+from tests import library
+from tests.test_realquality import SR, write
+
+NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')
+
+
+class Threads(ThreadPoolExecutor):
+    """In place of processes, which take a second to start."""
+
+    def __init__(self, workers, initializer, initargs):
+        convert._stop = initargs[0]
+        super().__init__(workers)
+
+
+def content(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def facts(path):
+    """-> codec, rate, channels, seconds"""
+    with av.open(path) as c:
+        s = c.streams.audio[0]
+        return s.codec_context.name, s.codec_context.sample_rate, s.codec_context.channels, sum(f.samples for f in c.decode(s)) / s.codec_context.sample_rate
+
+
+def into(r, kind, player=''):
+    """-> the ending of the converted file, or '' when it goes along as it is"""
+    lossless, odd = r['claims'].endswith(' lossless'), r['claims'].split(' ')[0] in ('OGG', 'OPUS', 'WMA')
+    if r['verdict'] in (q.MISSING, q.ERROR) or not (lossless or odd if kind == copies.SMALL else players.refused(r, player, False)):
+        return ''
+    return '.mp3' if kind == copies.SMALL else '.aiff'
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = os.path.realpath(tmp.name)
+        self.music, self.home, self.memory = (os.path.join(self.tmp, *n) for n in (('Music',), ('Downloads', 'DJ Helper'), ('app', 'copies.json')))
+        os.makedirs(self.music)
+        self.copies = copies.Copies(self.memory, self.home)
+        self.patch(convert, 'ProcessPoolExecutor', Threads)
+
+    def patch(self, *what, **how):
+        patch = mock.patch.object(*what, **how)
+        self.addCleanup(patch.stop)
+        return patch.start()
+
+    def path(self, name):
+        path = os.path.join(self.music, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    def wav(self, name='a.wav', **more):
+        return library.sound(self.path(name), **more)
+
+    def encoded(self, name, codec, **more):
+        write(self.path(name), codec, NOISE, **more)
+        return self.path(name)
+
+    def tracks(self, *paths):
+        known = {p: q.analyze(p) if os.path.exists(p) else q.result(p, q.MISSING) for p in paths}
+        return [known[p] for p in paths]
+
+    def start(self, *paths, kind=copies.SMALL, name='Friday', player='', playlist='1'):
+        return self.copies.start(playlist, name, kind, self.tracks(*paths), lambda r: into(r, kind, player))
+
+    def make(self, *paths, **more):
+        run = self.start(*paths, **more)
+        run.work()
+        return run
+
+    def folder(self, *names, of='Friday (MP3 320)'):
+        return os.path.join(self.home, of, *names)
+
+    def there(self, of='Friday (MP3 320)'):
+        return sorted(os.listdir(self.folder(of=of))) if os.path.isdir(self.folder(of=of)) else None
+
+    def lines(self, of='Friday (MP3 320)'):
+        return content(self.folder(of + '.m3u8', of=of)).decode('utf-8').split('\r\n')
+
+    def listed(self, of='Friday (MP3 320)'):
+        return [os.path.relpath(line, self.tmp) for line in self.lines(of) if line and line[0] != '#']
+
+    def remembered(self):
+        return json.loads(content(self.memory))['copies']
+
+    def states(self):
+        return [(r['tracks'], r['state']) for r in self.copies.rows()]
+
+    def remember(self, **changes):
+        """Somebody edits the memory of the only copy."""
+        text = json.dumps(dict(copies=[{**self.remembered()[0], **changes}]))
+        with open(self.memory, 'w', encoding='utf-8') as f:
+            f.write(text)

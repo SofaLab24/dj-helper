@@ -20,7 +20,7 @@ import settings
 import soulseek
 from api import Api
 from tests import library
-from tests.test_copies import Threads
+from tests.sounds import Threads
 from tracks import Tracks
 
 RATE, CDJ = 44100, 'CDJ-2000'
