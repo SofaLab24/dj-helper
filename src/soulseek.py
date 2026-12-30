@@ -17,12 +17,12 @@ import threading
 import time
 import unicodedata
 import uuid
-import zlib
 from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from functools import partial
 
+import files
 import names
 import realquality as q
 
@@ -82,10 +82,7 @@ _windows.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
                                ctypes.POINTER(ctypes.POINTER(_Credential))]
 _windows.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
 _windows.CredFree.argtypes = [ctypes.c_void_p]
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-_kernel.CreateMutexW.restype = wintypes.HANDLE
-_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel = ctypes.WinDLL('kernel32')
 _kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
 
 
@@ -433,19 +430,6 @@ def _patiently(do, *paths):
     return do(*paths)
 
 
-@contextlib.contextmanager
-def _alone(path):
-    """DJ Helper can be open twice, but two of these would search twice as fast."""
-    handle = _kernel.CreateMutexW(None, False, f'DJ Helper {zlib.crc32(os.path.normcase(os.path.abspath(path)).encode())}')
-    taken = ctypes.get_last_error() == 183
-    try:
-        if taken:
-            raise Problem('DJ Helper is already looking for tracks in another window.')
-        yield
-    finally:
-        _kernel.CloseHandle(handle)
-
-
 class Clock:
     """The only place that knows the time, so that the tests don't have to wait."""
     now = staticmethod(time.time)
@@ -617,7 +601,9 @@ class Finder:
         try:
             if self._stopping:
                 raise asyncio.CancelledError
-            with _alone(self._file):
+            with files.alone(self._file) as alone:      # DJ Helper can be open twice, but two of these would search twice as fast
+                if not alone:
+                    raise Problem('DJ Helper is already looking for tracks in another window.')
                 await self._all()
         except asyncio.CancelledError:
             end = self._shown if self._shown[0] == 'done' else ('stopped', '')      # done: it was only still connected

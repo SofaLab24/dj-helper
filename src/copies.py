@@ -4,25 +4,17 @@ This is the only code that deletes finished music files, and only those that it 
 directly in the folder of that copy, and only while the original is there. See Copies._remove. Originals are only ever read.
 """
 import contextlib
-import ctypes
 import json
 import multiprocessing
 import os
 import threading
 import time
-import zlib
-from ctypes import wintypes
 
 import convert
 import files
 import realquality as q
 
 SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
-
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-_kernel.CreateMutexW.restype = wintypes.HANDLE
-_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 class Problem(Exception):
@@ -81,16 +73,6 @@ class Copies:
         """Writes down this one, and leaves the others."""
         others = [c for c in self._read() if c['folder'].lower() != copy['folder'].lower()]
         self._save([*others, copy])
-
-    @contextlib.contextmanager
-    def _alone(self):
-        """-> whether no copy is being made right now, also not in another window of DJ Helper"""
-        handle = _kernel.CreateMutexW(None, False, f'DJ Helper copies {zlib.crc32(os.path.normcase(os.path.abspath(self._memory)).encode())}')
-        alone = ctypes.get_last_error() != 183
-        try:
-            yield alone
-        finally:
-            _kernel.CloseHandle(handle)
 
     # ------------------------------------------------ the folders
 
@@ -152,7 +134,7 @@ class Copies:
 
     def _tidy(self):
         """After the PC went off in the middle."""
-        with _one_at_a_time, self._alone() as alone:
+        with _one_at_a_time, files.alone(self._memory) as alone:      # otherwise a copy is being made, maybe in another window
             for copy in self._read() if alone else ():
                 if copy['plan']:
                     self._take_back(copy)
@@ -243,7 +225,7 @@ class Copies:
         converted into, or ''. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
         with _one_at_a_time:
             self._tidy()
-            alone = self._alone()
+            alone = files.alone(self._memory)
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')

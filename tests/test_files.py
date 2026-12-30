@@ -1,6 +1,7 @@
 """python -m unittest - what the app remembers in its own files is never lost."""
 import os
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
@@ -60,6 +61,65 @@ class Saving(unittest.TestCase):
             self.assertEqual(files.load(self.path), {}, bad)
             files.save(self.path, share='b')
             self.assertEqual(files.load(self.path), dict(share='b'), bad)
+
+
+class Alone(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, 'settings.json')
+
+    def test_the_second_one_is_not_alone(self):
+        with files.alone(self.path) as first, files.alone(self.path.upper()) as second, files.alone(self.path + '2') as other:
+            self.assertEqual((first, second, other), (True, False, True))
+        with files.alone(self.path) as again:
+            self.assertTrue(again)
+
+    def test_one_that_is_not_alone_is_in_nobodys_way(self):
+        first, second = files.alone(self.path), files.alone(self.path)
+        first.__enter__()
+        with second:
+            first.__exit__(None, None, None)
+            with files.alone(self.path) as third:
+                self.assertTrue(third)
+
+    def test_entered_in_one_thread_and_left_in_another(self):
+        first = files.alone(self.path)
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(first.__enter__).result()
+        first.__exit__(None, None, None)
+        with files.alone(self.path) as again:
+            self.assertTrue(again)
+
+    def test_waits_only_as_long_as_it_may(self):
+        first = files.alone(self.path)
+        first.__enter__()
+        begun = time.monotonic()
+        with files.alone(self.path, .2) as second:
+            self.assertFalse(second)
+        self.assertGreaterEqual(time.monotonic() - begun, .2)
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(lambda: (time.sleep(.1), first.__exit__(None, None, None)))
+            with files.alone(self.path, 20) as second:
+                self.assertTrue(second)
+        self.assertLess(time.monotonic() - begun, 10)
+
+    def test_does_not_wait_when_nobody_asked_for_it(self):
+        with files.alone(self.path), mock.patch.object(files.time, 'sleep') as sleep, files.alone(self.path) as second:
+            self.assertFalse(second)
+        sleep.assert_not_called()
+
+    def test_a_virus_scanner_gets_half_a_second(self):
+        with mock.patch.object(files.time, 'sleep') as sleep, self.assertRaises(PermissionError):
+            files.patiently(mock.Mock(side_effect=PermissionError))
+        self.assertAlmostEqual(sum(c.args[0] for c in sleep.call_args_list), .5)
+
+    def test_a_window_that_runs_as_administrator(self):
+        with mock.patch.object(files, '_kernel') as kernel:
+            kernel.CreateMutexW.return_value = None
+            with files.alone(self.path) as alone:
+                self.assertFalse(alone)
+        kernel.CloseHandle.assert_not_called()
 
 
 if __name__ == '__main__':

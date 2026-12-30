@@ -1,5 +1,6 @@
 """Small things around files that several parts need."""
 import contextlib
+import ctypes
 import errno
 import json
 import os
@@ -7,8 +8,15 @@ import re
 import stat
 import threading
 import time
+import zlib
+from ctypes import wintypes
 
 _saving = threading.Lock()
+
+_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel.CreateMutexW.restype = wintypes.HANDLE
+_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 def stamp(path):
@@ -50,6 +58,29 @@ def patiently(do, *paths):
             return do(*paths)
         time.sleep(.05)
     return do(*paths)
+
+
+def _first(name):
+    """-> the handle, or None when somebody else has it. Nobody owns it, so another thread may close it."""
+    handle = _kernel.CreateMutexW(None, False, name)
+    if handle and ctypes.get_last_error() == 183:       # it was there already
+        _kernel.CloseHandle(handle)
+        return None
+    return handle                                       # None too when the other window runs as administrator
+
+
+@contextlib.contextmanager
+def alone(path, wait=0):
+    """For all windows of DJ Helper on this PC. path: the file that it's about. -> whether nobody else is in here. wait: for that many seconds at most"""
+    name = f'DJ Helper {zlib.crc32(os.path.normcase(os.path.abspath(path)).encode())}'
+    until = time.monotonic() + wait
+    while not (handle := _first(name)) and time.monotonic() < until:
+        time.sleep(.02)
+    try:
+        yield bool(handle)
+    finally:
+        if handle:
+            _kernel.CloseHandle(handle)
 
 
 def write(path, text):
