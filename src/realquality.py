@@ -12,7 +12,7 @@ import os
 import re
 import struct
 import sys
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
 import av
@@ -320,27 +320,40 @@ def find_audio(root):
             if f.lower().endswith(AUDIO) and not f.startswith('._')]
 
 
-def scan(paths, stop=None):
-    """Yield a result per path as they finish."""
-    left = set(paths)
+def _alone(path):
+    """In a process of its own, so that a crash of the decoder says which file it was."""
     try:
-        with ProcessPoolExecutor(min(WORKERS, len(left) or 1)) as pool:
-            for f in as_completed([pool.submit(analyze, p) for p in paths]):
-                r = f.result()
-                left.discard(r['path'])
-                yield r
-                if stop and stop.is_set():
-                    pool.shutdown(cancel_futures=True)
-                    return
-    except BrokenProcessPool:       # a corrupt file crashed the decoder: isolate the rest
-        for p in list(left):
-            if stop and stop.is_set():
-                return
+        with ProcessPoolExecutor(1) as pool:
+            return pool.submit(analyze, path).result()
+    except BrokenProcessPool:
+        return result(path, ERROR, 'Corrupt file: crashed the decoder')
+
+
+def scan(paths, stop=None):
+    """Yield a result per path as they finish. A damaged file can crash the decoder, and with it all processes. It's one of those that
+    were being read then, and no more than 2 * WORKERS + 1 are handed out at a time. So only the next few are read alone."""
+    left, alone = dict.fromkeys(paths), False       # in their order
+    while left:
+        some = list(left)[:2 * WORKERS + 1 if alone else None]
+        with (ThreadPoolExecutor if alone else ProcessPoolExecutor)(min(WORKERS, len(some))) as pool:
             try:
-                with ProcessPoolExecutor(1) as pool:
-                    yield pool.submit(analyze, p).result()
-            except BrokenProcessPool:
-                yield result(p, ERROR, 'Corrupt file: crashed the decoder')
+                jobs = []
+                with contextlib.suppress(BrokenProcessPool):        # it can crash before all of them are in
+                    for p in some:
+                        jobs.append(pool.submit(_alone if alone else analyze, p))
+                for job in as_completed(jobs):
+                    if isinstance(job.exception(), BrokenProcessPool):
+                        continue
+                    r = job.result()
+                    del left[r['path']]
+                    yield r
+                    if stop and stop.is_set():
+                        return
+            finally:                    # also when nobody wants the rest
+                pool.shutdown(cancel_futures=True)
+        if stop and stop.is_set():
+            return
+        alone = not alone
 
 
 def write_csv(path, rows):
