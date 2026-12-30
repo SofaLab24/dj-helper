@@ -37,19 +37,33 @@ def png(img):
             + chunk(b'IDAT', zlib.compress(rows, 3)) + chunk(b'IEND', b''))
 
 
-def load_settings():
+def beside(name):
+    """Something else that the app remembers, next to the settings."""
+    return os.path.join(os.path.dirname(SETTINGS), name)
+
+
+def load(path):
     try:
-        with open(SETTINGS, encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
 
 
-def save_settings(**changes):
-    changed = {**load_settings(), **changes}
-    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
-    with open(SETTINGS, 'w', encoding='utf-8') as f:
+def save(path, **changes):
+    """None takes one away."""
+    changed = {k: v for k, v in {**load(path), **changes}.items() if v is not None}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
         json.dump(changed, f)
+
+
+def load_settings():
+    return load(SETTINGS)
+
+
+def save_settings(**changes):
+    save(SETTINGS, **changes)
 
 
 def file_name(name):
@@ -86,18 +100,6 @@ def added(path):
         return 0
 
 
-def free_name(path):
-    """The same path, with a number when there is a file already."""
-    stem, ext = os.path.splitext(path)
-    return next(p for p in itertools.chain([path], (f'{stem} ({n}){ext}' for n in itertools.count(2))) if not os.path.exists(p))
-
-
-def a_type(path):
-    """Like "an MP3"."""
-    name = os.path.splitext(path)[1][1:].upper()
-    return f"{'a' if name[:1] in 'FW' else 'an'} {name}"
-
-
 def apart(work, *args):
     """In another process, because a damaged file can crash the one that reads it."""
     with ProcessPoolExecutor(1) as pool:
@@ -106,8 +108,6 @@ def apart(work, *args):
 
 def went_wrong(e):
     """Why a file could not be replaced, for the screen."""
-    if not isinstance(e, OSError):
-        return str(e)
     if e.winerror in (32, 33):
         return 'Another program uses it. Close the track there and try again'
     if e.errno == errno.ENOSPC:
@@ -115,7 +115,7 @@ def went_wrong(e):
     if isinstance(e, FileNotFoundError):
         return f'This file is gone: {e.filename}'
     if isinstance(e, PermissionError):
-        return "Windows doesn't let DJ Helper change this file. It may be read-only"
+        return "Windows doesn't let DJ Helper put a file into this folder"
     return f'Nothing was changed: {e.strerror}'
 
 
@@ -125,8 +125,9 @@ class Api:
     def __init__(self):
         self._window = self._finder = None
         self._replacing = threading.Lock()      # one file at a time
-        self._replaced = {}                     # path -> where the new file was, and where the old one is now
-        self._notes = {}                        # path -> why it wasn't replaced, and whether "anyway" is possible
+        self._replaced = {}                     # path -> where the new file is, whether we added it to rekordbox, and the old result
+        self._moved = {}                        # path -> where the new file is after Undo
+        self._notes = {}                        # path -> why it wasn't replaced, and the button that is left
         self._stop = threading.Event()
         self._reset('')
 
@@ -178,7 +179,9 @@ class Api:
     def library(self):
         def find():
             tracks, playlists = rekordbox.read(self.which_library()['path'])
-            return {p: dict(lists=ids) for p, ids in tracks.items()}, playlists
+            here, new = {os.path.normcase(p) for p in tracks}, load(beside('replaced.json'))
+            return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
+                    if ids or os.path.normcase(new.get(os.path.normcase(p), '')) not in here}, playlists
         return self._start('your rekordbox library', find)
 
     def _start(self, folder, find):
@@ -291,21 +294,21 @@ class Api:
         save_settings(share='')
 
     def find(self, paths, below, player):
-        """Looks for better versions of these.
+        """Looks for better versions of these. What was replaced before counts as the new track from now on.
         -> 'login' when that is needed first, 'nothing' when there is nothing to look for, or ''"""
         import soulseek
         with self._replacing:                   # a track that is being replaced is fine in a moment
             limit, known = below or 320, {r['path']: r for r in self._results}
-        wanted = [known[p] for p in paths if p in known]
-        wanted = [r for r in wanted if not_good(r, below, player)]
-        if not wanted:
-            return 'nothing'
-        if not soulseek.load_login():
-            return 'login'
-        self._finder = self._finder or soulseek.Finder(os.path.join(os.path.dirname(SETTINGS), 'soulseek.json'))
-        for r in wanted:
-            self._replaced.pop(r['path'], None)
-            self._notes.pop(r['path'], None)
+            wanted = [known[p] for p in paths if p in known]
+            wanted = [r for r in wanted if not_good(r, below, player)]
+            if not wanted:
+                return 'nothing'
+            if not soulseek.load_login():
+                return 'login'
+            for r in self._results:
+                r['path'] = r.pop('file', '') or r['path']
+            self._replaced, self._moved, self._notes = {}, {}, {}
+        self._finder = self._finder or soulseek.Finder(beside('soulseek.json'))
         flac = ('.flac',) if player and 'FLAC' in players.PLAYERS[player][1] else ()
         self._finder.start(wanted, limit, new_files(), soulseek.TYPES + flac, load_settings().get('share', ''),
                            lambda r: refused(r, player))
@@ -321,83 +324,91 @@ class Api:
         colon or full stop"""
         tracks = self._finder.status()['tracks'] if self._finder else []
         for t in tracks:
-            note, anyway = self._notes.get(t['path'], ('', False))
-            t['offer'] = ''
-            if t['path'] in self._replaced:
-                t.update(state='replaced', new=t['path'], offer='undo')
+            path = t['path']
+            note, t['offer'] = self._notes.get(path, ('', 'replace'))
+            if path in self._replaced:
+                t.update(state='replaced', new=self._replaced[path][0], offer='undo')
             elif t['state'] == 'found':
-                never = self._never(t)
-                note, t['offer'] = never or note, '' if never else 'anyway' if anyway else 'replace'
+                t['new'] = self._moved.get(path, t['new'])
+                if not os.path.isfile(t['new']):
+                    note, t['offer'] = 'The new file is gone', ''
+                elif not note and not os.path.isfile(path):
+                    note = 'Your old file is gone, so there is nothing to compare. Listen to the new one first. Cues stay with the old track'
+                    t['offer'] = 'anyway'
+            else:
+                t['offer'] = ''
             t['note'] = note
         return tracks
 
-    def _never(self, t):
-        """Why the new file can't take the place of the old one at all, or ''"""
-        import soulseek
-        if not os.path.isfile(t['path']):
-            return 'Your own file is gone, so there is nothing to replace'
-        if not os.path.isfile(t['new']):
-            return 'The new file is gone'
-        if not soulseek.same_type(t['new'], t['path']):
-            return f"It's {a_type(t['new'])}, but yours is {a_type(t['path'])}, so it can't take its place"
-        return ''
-
-    def _doubt(self, path, new):
+    def _doubts(self, path, new):
         """Why the owner should decide about this one, or ''"""
         import replace
+        cues, doubts = replace.cues(self.which_library()['path'], path), []
+        if cues:
+            doubts.append('Has 1 cue, and it stays with the old track' if cues == 1 else f'Has {cues} cues, and they stay with the old track')
         try:
-            shift = apart(replace.compare, path, new)
+            same = apart(replace.compare, path, new) is not None
         except Exception:                       # one of them can't be read
-            shift = None
-        if shift is None:
-            return 'May be another version. Listen before you replace it'
-        if abs(shift) > 10:                     # milliseconds
-            return (f"Starts {abs(shift) / 1000:.2f} s {'later' if shift > 0 else 'earlier'}, "
-                    'so your cues and beat grid would be off')
-        return ''
+            same = False
+        if not same:
+            doubts.append('May be another version. Listen before you replace it')
+        return '. '.join(doubts)
 
     def replace(self, path, anyway):
-        """Only what was found on Soulseek. -> what the page has to know about the new file,
-        or None when nothing was replaced. Then finding() says why."""
-        with self._replacing:
-            t = next((t for t in self._found() if t['path'] == path and t['offer'] in ('replace', 'anyway')), None)
-            if not t:
-                return None
-            doubt = '' if anyway else self._doubt(path, t['new'])
-            if doubt:
-                self._notes[path] = doubt, True
-                return None
-            old = free_name(os.path.join(new_files(), 'Old files', os.path.basename(path)))
-            if not self._put(t['new'], path, old, anyway):
-                return None
-            self._replaced[path] = t['new'], old
-            return self._again(path)
+        """Only what was found on Soulseek. -> what the page has to know about the new file, None when nothing was replaced and
+        finding() says why, or a text when no track can be replaced right now"""
+        return self._change(path, 'Replace', ('replace', 'anyway'), self._put, anyway)
 
     def undo(self, path):
         """-> the same as replace()"""
-        with self._replacing:
-            if path not in self._replaced:
-                return None
-            new, old = self._replaced[path]
-            if not self._put(old, path, free_name(new), False):
-                return None
-            self._notes[path] = 'Your old file is back', True       # so the button at the bottom leaves it alone
-            del self._replaced[path]
-            return self._again(path)
+        return self._change(path, 'Undo', ('undo',), self._take_back)
 
-    def _put(self, source, path, copy_to, anyway):
+    def _change(self, path, button, offers, work, *args):
         import replace
-        try:
-            replace.put(source, path, copy_to)
-        except (OSError, replace.HalfWritten) as e:
-            self._notes[path] = went_wrong(e), anyway
-            return False
-        self._notes.pop(path, None)
-        return True
+        with self._replacing:
+            t = next((t for t in self._found() if t['path'] == path and t['offer'] in offers), None)
+            if not t:
+                return None
+            try:
+                return work(path, t['new'], *args)
+            except replace.Stop as e:
+                return str(e).replace('{}', button)
+            except replace.NotThere:
+                self._notes[path] = "It isn't in your rekordbox library", ''
+            except OSError as e:
+                self._notes[path] = went_wrong(e), t['offer']
+            return None
 
-    def _again(self, path):
-        """Checks this one file again. What isn't about the sound stays, like its playlists."""
-        fresh = list(q.scan([path]))[0]
+    def _put(self, path, new, anyway):
+        import replace
+        doubts = '' if anyway else self._doubts(path, new)
+        if doubts:
+            self._notes[path] = doubts, 'anyway'
+            return None
+        new, added = replace.put(self.which_library()['path'], path, new, beside('Library copies'))
+        row = next((r for r in self._results if r['path'] == path), {})
+        self._replaced[path] = new, added, {k: row[k] for k in q.result('', '') if k in row}
+        self._notes.pop(path, None)
+        self._paths.add(new)
+        self._remember(path, new)
+        return self._now_is(path, {**list(q.scan([new]))[0], 'path': path, 'file': new})
+
+    def _take_back(self, path, new):
+        import replace
+        _, added, was = self._replaced[path]
+        self._moved[path] = replace.take_back(self.which_library()['path'], path, new, added, new_files(), beside('Library copies'))
+        self._notes[path] = 'The old track is back in its playlists', 'anyway'      # so the button at the bottom leaves it alone
+        del self._replaced[path]
+        self._remember(path, None)
+        return self._now_is(path, {**was, 'file': ''})
+
+    def _remember(self, path, new):
+        """So that the old track isn't there again after the next check."""
+        with contextlib.suppress(OSError):
+            save(beside('replaced.json'), **{os.path.normcase(path): new})
+
+    def _now_is(self, path, fresh):
+        """What isn't about the sound stays, like the playlists. path stays too, that's how the page knows the track."""
         for r in self._results:
             if r['path'] == path:
                 r.update(fresh)

@@ -1,7 +1,7 @@
-"""python -m unittest - a new file in the place of an old one: is it the same recording, and is no file ever lost."""
-import errno
+"""python -m unittest - a new track in the playlists of an old one: is it the same recording, and is the library always whole."""
 import os
-import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -9,9 +9,12 @@ from unittest import mock
 import av
 import numpy as np
 
+import rekordbox
 import replace
+from tests import library
 
 SR = 44100
+PROGRAMS = replace._programs
 
 
 def music(seconds=45, seed=1):
@@ -91,135 +94,361 @@ class SameRecording(unittest.TestCase):
             replace.compare(self.old, self.new)
 
 
-class Breaks:
-    """An open file where something goes wrong. fails, lies: which of the writes, counted from 0. room: bytes on the disk"""
-
-    def __init__(self, file, fails=(), lies=(), room=1e9):
-        self.file, self.fails, self.lies, self.room, self.count = file, fails, lies, room, -1
-
-    def __getattr__(self, name):
-        return getattr(self.file, name)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *e):
-        self.file.close()
-
-    def write(self, block):
-        self.count += 1
-        if self.count in self.fails:
-            raise OSError(errno.EIO, 'broken')
-        block = block[:1000]                    # Windows may write less than it was asked to
-        return self.file.write(bytes(len(block)) if self.count in self.lies else block)
-
-    def truncate(self, size=None):
-        if size and size > self.room:
-            raise OSError(errno.ENOSPC, 'No space left on device')
-        return self.file.truncate(size)
-
-
-class Files(unittest.TestCase):
-    OLD, NEW = b'old sound' * 700, b'the new sound' * 900
+class Changing(unittest.TestCase):
+    """A library with two playlists. "New" is better than "Old", and rekordbox is closed."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.path, self.source, self.copy = (os.path.join(tmp.name, *n) for n in (
-            ('Music', 'Žąsis 𝒎𝒆.mp3'), ('New', 'better.mp3'), ('New', 'Old files', 'Žąsis 𝒎𝒆.mp3')))
-        for path, content in ((self.path, self.OLD), (self.source, self.NEW)):
-            os.makedirs(os.path.dirname(path))
-            with open(path, 'wb') as f:
-                f.write(content)
-        patch = mock.patch.object(replace, 'BLOCK', 2000)
-        patch.start()
-        self.addCleanup(patch.stop)
+        self.music, self.home, self.copies = (os.path.join(tmp.name, n) for n in ('Mūsic', 'DJ Helper', 'Library copies'))
+        self.library = os.path.join(tmp.name, 'master.db')
+        self.old = library.sound(os.path.join(self.music, 'ŠOKIAI.wav'))
+        self.new = library.sound(os.path.join(self.home, 'New Žąsis.wav'), 3, 3, 48000)
+        self.running = {'explorer.exe'}
+        for target, name, value in ((replace, '_programs', lambda: self.running), (replace, '_covered', {}), (replace, 'WAIT', .1),
+                                    (replace, 'KEY', library.QUICK), (rekordbox, 'KEY', library.QUICK)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        db = library.make(self.library)
+        library.track(db, '1', 'C:/first.mp3', 'A', 'B')
+        library.track(db, '2', self.old.replace('\\', '/').replace('ŠOKIAI', 'Šokiai'), 'A', 'B', Title='Šokiai', ArtistID='7', Commnt='from a friend',
+                      Rating=4, ColorID='3', KeyID='9', Analysed=105, AnalysisDataPath='/x.DAT', DJPlayCount=8, MasterDBID='55')
+        library.track(db, '3', 'C:/last.mp3', 'B', 'A', 'C')
+        db.commit()
+        db.close()
+
+    def change(self, *sql):
+        """As if rekordbox did it."""
+        db = library.connect(self.library)
+        for s in sql:
+            db.execute(s)
+        db.commit()
+        db.close()
+
+    def ask(self, sql):
+        db = library.connect(self.library)
+        try:
+            return db.execute(sql).fetchall()
+        finally:
+            db.close()
+
+    def everything(self):
+        return {t: sorted(self.ask(f'SELECT * FROM {t}'), key=repr) for t in ('djmdContent', 'djmdSongPlaylist', 'djmdCue', 'djmdPlaylist', 'agentRegistry')}
+
+    def order(self, playlist):
+        return [(n, os.path.basename(p)) for n, p in self.ask(
+            f"SELECT s.TrackNo, FolderPath FROM djmdSongPlaylist s JOIN djmdContent c ON c.ID = ContentID WHERE PlaylistID = '{playlist}' ORDER BY s.TrackNo")]
 
     def put(self):
-        replace.put(self.source, self.path, self.copy)
+        return replace.put(self.library, self.old, self.new, self.copies)
 
-    def content(self, path):
-        with open(path, 'rb') as f:
-            return f.read()
+    def undo(self, where, added=True):
+        return replace.take_back(self.library, self.old, where, added, self.home, self.copies)
 
-    def refused(self, error=OSError):
-        """Nothing is lost and nothing useless stays behind."""
-        with self.assertRaises(error) as e:
-            self.put()
-        if os.path.exists(self.path):
-            self.assertEqual(self.content(self.path), self.OLD)
-        self.assertEqual(self.content(self.source), self.NEW)
-        self.assertFalse(os.path.exists(self.copy))
+    def refused(self, error, text='', do=None):
+        """Nothing is different after it."""
+        before = self.everything()
+        with self.assertRaisesRegex(error, text) as e:
+            (do or self.put)()
+        self.assertEqual(self.everything(), before)
+        self.assertEqual((os.listdir(self.music), os.listdir(self.home)), (['ŠOKIAI.wav'], ['New Žąsis.wav']))
         return e.exception
 
-    def broken(self, **how):
-        alone = replace._alone
-        return mock.patch.object(replace, '_alone', lambda path: Breaks(alone(path), **how))
 
-    def test_the_new_sound_is_in_the_same_file(self):
-        before = os.stat(self.path)
+class Playlists(Changing):
+    def test_same_places_in_every_playlist(self):
+        where, added = self.put()
+        self.assertEqual((where, added), (os.path.join(self.music, 'New Žąsis.wav'), True))
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'New Žąsis.wav'), (3, 'last.mp3')])
+        self.assertEqual(self.order('B'), [(1, 'first.mp3'), (2, 'New Žąsis.wav'), (3, 'last.mp3')])
+        self.assertEqual(self.order('C'), [(1, 'last.mp3')])
+        tracks = rekordbox.read(self.library)[0]
+        self.assertIn(where, tracks)
+        self.assertEqual((os.path.isfile(self.old), os.path.exists(self.new)), (True, False))
+
+    def test_the_new_track(self):
+        where, _ = self.put()
+        got = self.ask("""SELECT Title, ArtistID, Commnt, Rating, ColorID, MasterDBID, KeyID, Analysed, AnalysisDataPath, DJPlayCount,
+            FileNameL, FileType, BitDepth, SampleRate, BitRate, Length, FileSize, rb_file_id, FolderPath FROM djmdContent WHERE Title = 'Šokiai' AND ID != '2'""")
+        self.assertEqual(got, [('Šokiai', '7', 'from a friend', 4, '3', '55', '0', 0, '', 0, 'New Žąsis.wav', 11, 24, 48000, 1152, 3,
+                                os.path.getsize(where), str(os.stat(where).st_ino), where.replace('\\', '/'))])
+
+    def test_nothing_else_changes(self):
+        before = self.everything()
         self.put()
-        after = os.stat(self.path)
-        self.assertEqual(self.content(self.path), self.NEW)
-        self.assertEqual((after.st_ino, after.st_birthtime_ns), (before.st_ino, before.st_birthtime_ns))
-        self.assertEqual(self.content(self.copy), self.OLD)
-        self.assertFalse(os.path.exists(self.source))
+        after = self.everything()
+        self.assertEqual({t: (len(set(before[t]) - set(after[t])), len(set(after[t]) - set(before[t]))) for t in before},
+                         dict(djmdContent=(0, 1), djmdSongPlaylist=(2, 2), djmdCue=(0, 0), djmdPlaylist=(0, 0), agentRegistry=(1, 1)))
+        self.assertEqual(self.ask("SELECT int_1 FROM agentRegistry WHERE registry_id = 'localUpdateCount'"), [(103,)])
+        self.assertEqual(self.ask('SELECT rb_local_usn FROM djmdSongPlaylist WHERE rb_local_usn NOT NULL UNION SELECT rb_local_usn FROM djmdContent'
+                                  ' WHERE rb_local_usn NOT NULL'), [(101,), (102,), (103,)])
 
-    def test_undo_brings_back_both(self):
-        before = os.stat(self.path)
+    def test_mp3_and_an_old_file_that_is_gone(self):
+        os.remove(self.old)
+        self.new = os.path.join(self.home, 'new.mp3')
+        write(self.new, music(3))
         self.put()
-        replace.put(self.copy, self.path, self.source)
-        self.assertEqual((self.content(self.path), self.content(self.source)), (self.OLD, self.NEW))
-        self.assertEqual(os.stat(self.path).st_ino, before.st_ino)
-        self.assertFalse(os.path.exists(self.copy))
+        self.assertEqual(self.ask("SELECT FileType, BitRate, BitDepth, SampleRate FROM djmdContent WHERE FileNameL = 'new.mp3'"), [(1, 320, 16, 44100)])
+        self.assertEqual(self.order('A')[1], (2, 'new.mp3'))
 
-    def test_open_in_another_program(self):
-        with open(self.path, 'rb'):
+    def test_the_new_track_is_in_one_of_them_already(self):
+        self.change(f"""INSERT INTO djmdContent (ID, FolderPath, created_at, updated_at) VALUES ('9', '{self.new.replace(chr(92), '/')}', 'x', 'x')""")
+        db = library.connect(self.library)
+        library.add(db, 'djmdSongPlaylist', ID='x', PlaylistID='A', ContentID='9', TrackNo=4)
+        db.commit()
+        db.close()
+        self.assertEqual(self.put(), (self.new, False), 'rekordbox knows where it is, so it stays there')
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'last.mp3'), (3, 'New Žąsis.wav')])
+        self.assertEqual(self.order('B')[1], (2, 'New Žąsis.wav'))
+        self.assertEqual(self.undo(self.new, False), self.new)
+        self.assertEqual(len(self.ask("SELECT 1 FROM djmdContent WHERE ID = '9'")), 1, "we didn't add it")
+
+    def test_twice_in_one_playlist(self):
+        self.change("UPDATE djmdSongPlaylist SET ContentID = '2' WHERE ID = 'A-3'")
+        self.put()
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'New Žąsis.wav'), (3, 'New Žąsis.wav')])
+
+    def test_not_in_the_library(self):
+        self.old = os.path.join(self.music, 'other.wav')
+        for do in (self.put, lambda: replace.cues(self.library, self.old)):
+            self.refused(replace.NotThere, do=do)
+        for nothing in (None, self.library + 'x'):
+            with self.assertRaises(replace.NotThere):
+                replace.cues(nothing, self.old)
+        self.assertFalse(os.path.exists(self.library + 'x'))
+
+    def test_cues(self):
+        self.assertEqual(replace.cues(self.library, self.old), 0)
+        db = library.connect(self.library)
+        for i, track, deleted in (('1', '2', 0), ('2', '2', 0), ('3', '2', 1), ('4', '1', 0)):
+            library.add(db, 'djmdCue', ID=i, ContentID=track, rb_local_deleted=deleted)
+        db.commit()
+        db.close()
+        self.assertEqual(replace.cues(self.library, self.old), 2)
+
+
+class Undo(Changing):
+    def test_everything_is_back(self):
+        before = self.everything()['djmdContent'], [self.order(p) for p in 'ABC']
+        self.assertEqual(self.undo(self.put()[0]), self.new)
+        self.assertEqual((self.everything()['djmdContent'], [self.order(p) for p in 'ABC']), before)
+        self.assertEqual((os.listdir(self.music), os.listdir(self.home)), (['ŠOKIAI.wav'], ['New Žąsis.wav']))
+
+    def test_a_track_that_rekordbox_knows_stays(self):
+        for touched in ("UPDATE djmdContent SET Analysed = 105 WHERE FileNameL LIKE 'New%'",
+                        "UPDATE djmdContent SET AnalysisDataPath = '/y.DAT' WHERE FileNameL LIKE 'New%'",
+                        """INSERT INTO djmdSongHistory (ID, ContentID, created_at, updated_at)
+                           SELECT 'h', ID, 'x', 'x' FROM djmdContent WHERE FileNameL LIKE 'New%'"""):
+            with self.subTest(touched):
+                where, _ = self.put()
+                self.change(touched)
+                self.assertEqual(self.undo(where), where)
+                self.assertTrue(os.path.isfile(where))
+                self.assertEqual(self.order('A')[1], (2, 'Šokiai.wav'))
+                self.assertEqual(len(self.ask("SELECT 1 FROM djmdContent WHERE FileNameL LIKE 'New%'")), 1)
+                self.change("DELETE FROM djmdContent WHERE FileNameL LIKE 'New%'", 'DELETE FROM djmdSongHistory')
+                os.rename(where, self.new)
+
+    def test_not_while_rekordbox_is_open(self):
+        where, _ = self.put()
+        self.running.add('rekordbox.exe')
+        with self.assertRaisesRegex(replace.Stop, 'Close rekordbox first'):
+            self.undo(where)
+        self.assertEqual(self.order('A')[1], (2, 'New Žąsis.wav'))
+
+    def test_a_new_file_that_is_playing(self):
+        where, _ = self.put()
+        with open(where, 'rb'), self.assertRaises(PermissionError):
+            self.undo(where)
+        self.assertEqual(self.order('A')[1], (2, 'New Žąsis.wav'))
+
+
+class Refusing(Changing):
+    def test_rekordbox_is_open(self):
+        self.running.add('rekordbox.exe')
+        self.refused(replace.Stop, 'Close rekordbox first')
+        self.refused(replace.Stop, 'Close rekordbox first', lambda: replace.cues(self.library, self.old))
+        self.assertFalse(os.path.exists(self.copies))
+
+    def test_rekordbox_is_opened_in_the_middle(self):
+        with mock.patch.object(replace, '_programs', side_effect=[{'x'}, {'rekordbox.exe'}]):
+            self.refused(replace.Stop, 'Close rekordbox first')
+
+    def test_windows_does_not_say_what_runs(self):
+        self.running.clear()
+        self.refused(replace.Stop, 'Close rekordbox first')
+
+    def test_what_really_runs(self):
+        with mock.patch.object(replace, '_programs', PROGRAMS):
+            self.assertIn('python.exe', replace._programs())
+
+    def test_rekordbox_did_not_close_properly(self):
+        db = library.connect(self.library)
+        self.addCleanup(db.close)
+        db.execute("UPDATE djmdContent SET Rating = 1 WHERE ID = '1'")
+        db.commit()                                 # stays open, so this is only in the -wal file
+        self.refused(replace.Stop, "didn't close properly")
+
+    def test_locked(self):
+        db = library.connect(self.library)
+        self.addCleanup(db.close)
+        db.execute('BEGIN IMMEDIATE')
+        self.refused(replace.Stop, 'Another program uses')
+
+    def test_looks_different(self):
+        for changed in ('ALTER TABLE djmdContent ADD COLUMN Mood VARCHAR(255)', 'ALTER TABLE djmdContent DROP COLUMN Mood',
+                        'ALTER TABLE djmdSongPlaylist ADD COLUMN Mood NOT NULL DEFAULT 1', 'ALTER TABLE djmdSongPlaylist DROP COLUMN Mood',
+                        "UPDATE agentRegistry SET registry_id = 'other'", "UPDATE agentRegistry SET registry_id = 'localUpdateCount'",
+                        'ALTER TABLE djmdContent RENAME COLUMN Commnt TO Comment', 'DROP TABLE djmdSongPlaylist'):
+            self.change(changed)
+            if 'DROP COLUMN' in changed or 'localUpdateCount' in changed:
+                continue                            # as it should be again
+            with self.subTest(changed), self.assertRaisesRegex(replace.Stop, 'looks different than expected'):
+                self.put()
+            self.assertEqual((os.listdir(self.music), os.listdir(self.home)), (['ŠOKIAI.wav'], ['New Žąsis.wav']))
+            self.assertEqual(self.ask('SELECT count(*) FROM djmdContent'), [(3,)])
+
+    def test_the_result_is_checked_before_it_counts(self):
+        insert = replace._insert
+
+        def wrong(db, table, row):
+            insert(db, table, {**row, **({'PlaylistID': 'C'} if row.get('PlaylistID') == 'A' else {})})
+        with mock.patch.object(replace, '_insert', wrong):
+            self.refused(replace.Stop, 'looks different')
+
+    def test_another_key(self):
+        os.remove(self.library)
+        library.make(self.library, 'something else').close()
+        with self.assertRaisesRegex(replace.Stop, 'looks different than expected'):
+            self.put()
+
+    def test_killed_in_the_middle(self):
+        before = self.everything()
+        code = f"""import time, replace
+insert, replace._programs = replace._insert, lambda: {{'x'}}
+replace.KEY = {library.QUICK!r}
+def slow(db, table, row):
+    insert(db, table, row)
+    if table == 'djmdSongPlaylist': print('now', flush=True); time.sleep(60)
+replace._insert = slow
+replace.put({self.library!r}, {self.old!r}, {self.new!r}, {self.copies!r})"""
+        p = subprocess.Popen([getattr(sys, '_base_executable', sys.executable), '-c', code], stdout=subprocess.PIPE,
+                             env={**os.environ, 'PYTHONPATH': os.pathsep.join(p for p in sys.path if p)})
+        with p.stdout:
+            self.assertEqual(p.stdout.readline().strip(), b'now')
+            p.kill()
+            p.wait()
+        self.assertEqual(self.everything(), before)
+        self.assertEqual(self.ask('PRAGMA integrity_check'), [('ok',)])
+
+
+class Files(Changing):
+    def test_a_taken_name(self):
+        for name in ('New Žąsis.wav', 'New Žąsis (2).wav'):
+            with open(os.path.join(self.music, name), 'w') as f:
+                f.write('mine')
+        self.assertEqual(os.path.basename(self.put()[0]), 'New Žąsis (3).wav')
+        with open(os.path.join(self.music, 'New Žąsis.wav')) as f:
+            self.assertEqual(f.read(), 'mine')
+
+    def test_the_old_folder_is_gone(self):
+        os.remove(self.old)
+        os.rmdir(self.music)
+        self.assertEqual(self.put(), (self.new, True))
+        self.assertEqual(self.order('A')[1], (2, 'New Žąsis.wav'))
+        self.assertEqual(self.undo(self.new), self.new)
+
+    def test_a_move_that_fails(self):
+        with open(self.new, 'rb'):
             self.assertEqual(self.refused(PermissionError).winerror, 32)
 
-    def test_read_only(self):
-        os.chmod(self.path, stat.S_IREAD)
-        self.addCleanup(os.chmod, self.path, stat.S_IWRITE)
-        self.assertEqual(self.refused(PermissionError).winerror, 5)
-
-    def test_gone(self):
-        os.remove(self.path)
-        self.assertEqual(self.refused(FileNotFoundError).filename, self.path)
-
-    def test_the_new_one_is_gone(self):
-        os.remove(self.source)
-        with self.assertRaises(FileNotFoundError):
+    def test_the_old_file_may_be_playing(self):
+        with open(self.old, 'rb'):
             self.put()
-        self.assertEqual(self.content(self.path), self.OLD)
 
-    def test_it_breaks_while_writing(self):
-        for write in (0, 3, 11):
-            with self.broken(fails=[write]):
-                self.assertEqual(self.refused().errno, errno.EIO)
+    def elsewhere(self):
+        """The other folder is on another drive."""
+        rename = os.rename
 
-    def test_the_disk_is_full(self):
-        with self.broken(fails=range(99), room=len(self.OLD)):
-            self.assertEqual(self.refused().errno, errno.ENOSPC, 'before anything was written')
+        def only_here(a, b):
+            if os.path.dirname(a) != os.path.dirname(b):
+                raise OSError(0, 'not the same drive', a, 17, b)
+            rename(a, b)
+        return mock.patch.object(replace.os, 'rename', only_here)
 
-    def test_what_was_written_is_read_again(self):
-        with self.broken(lies=[3]):             # the disk says that it worked, but it saved something else
-            self.refused()
+    def test_another_drive(self):
+        with open(self.new, 'rb') as f:
+            content = f.read()
+        with self.elsewhere():
+            where, _ = self.put()
+            with open(where, 'rb') as f:
+                self.assertEqual(f.read(), content)
+            self.assertFalse(os.path.exists(self.new))
+            self.assertEqual(self.ask("SELECT rb_file_id FROM djmdContent WHERE FileNameL LIKE 'New%'"), [(str(os.stat(where).st_ino),)])
+            self.undo(where)
+        self.assertEqual((os.listdir(self.music), os.listdir(self.home)), (['ŠOKIAI.wav'], ['New Žąsis.wav']))
 
-    def test_when_the_old_one_cannot_be_put_back_it_says_where_the_copy_is(self):
-        with self.broken(fails=range(3, 99)), self.assertRaises(replace.HalfWritten) as e:
-            self.put()
-        self.assertIn(self.copy, str(e.exception))
-        self.assertEqual((self.content(self.copy), self.content(self.source)), (self.OLD, self.NEW))
+    def test_another_drive_and_the_library_fails(self):
+        self.change('ALTER TABLE djmdSongPlaylist ADD COLUMN Mood')
+        with self.elsewhere():
+            self.refused(replace.Stop, 'looks different')
 
-    def test_an_existing_copy_is_never_overwritten(self):
-        os.makedirs(os.path.dirname(self.copy))
-        with open(self.copy, 'wb') as f:
-            f.write(b'from last week')
-        with self.assertRaises(FileExistsError):
-            self.put()
-        self.assertEqual((self.content(self.path), self.content(self.copy)), (self.OLD, b'from last week'))
+    def test_another_drive_and_the_copy_is_wrong(self):
+        self.put_copy_first()
+        with self.elsewhere(), mock.patch.object(replace.filecmp, 'cmp', return_value=False):
+            self.refused(OSError, 'not the same')
+        with self.elsewhere(), open(self.new, 'rb'):
+            self.refused(PermissionError)
 
-    def test_a_new_file_that_is_still_playing_just_stays(self):
-        with open(self.source, 'rb'):
-            self.put()
-        self.assertEqual((self.content(self.path), self.content(self.source)), (self.NEW, self.NEW))
+    def put_copy_first(self):
+        replace._keep_copy(self.library, self.copies)
+
+
+class LibraryCopies(Changing):
+    def copied(self):
+        return sorted(os.listdir(self.copies))
+
+    def again(self):
+        self.new = library.sound(os.path.join(self.home, 'another.wav'))
+        self.undo(self.put()[0])
+
+    def test_the_same_as_before_the_change(self):
+        with open(self.library, 'rb') as f:
+            before = f.read()
+        self.put()
+        name, = self.copied()
+        self.assertRegex(name, r'^master \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.db$')
+        with open(os.path.join(self.copies, name), 'rb') as f:
+            self.assertEqual(f.read(), before)
+
+    def test_one_is_enough_until_something_else_changes_it(self):
+        self.again()
+        self.again()
+        self.assertEqual(len(self.copied()), 1)
+        self.change("UPDATE djmdContent SET Rating = 1 WHERE ID = '1'")
+        self.again()
+        self.assertEqual(len(self.copied()), 2)
+        replace._covered.clear()                    # the app was opened again
+        self.again()
+        self.assertEqual(len(self.copied()), 3)
+
+    def test_the_newest_five_and_foreign_files_stay(self):
+        os.makedirs(self.copies)
+        mine = ['master.db', 'master 2026-01-01.db', 'notes.txt', 'master 2026-01-01 10.00.00.db.part']
+        ours = [f'master 2026-01-0{n} 10.00.00.db' for n in range(1, 8)]
+        for n, name in enumerate(mine + ours):
+            path = os.path.join(self.copies, name)
+            open(path, 'w').close()
+            os.utime(path, (n, n))
+        self.put()
+        left = [n for n in self.copied() if n not in mine]
+        self.assertEqual((left[:4], len(left)), (ours[3:], 5))
+        self.assertTrue(set(mine) <= set(self.copied()))
+
+    def test_no_change_without_a_copy(self):
+        with mock.patch.object(replace.filecmp, 'cmp', return_value=False):
+            self.refused(replace.Stop, "couldn't copy")
+        self.assertEqual(self.copied(), [])
+        with mock.patch.object(replace.shutil, 'copyfile', side_effect=OSError(28, 'No space left on device')):
+            self.refused(replace.Stop, "couldn't copy")

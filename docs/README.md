@@ -1,6 +1,6 @@
 # DJ Helper guide
 
-DJ Helper checks your tracks before a gig. It finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them in the place of the bad ones. It only changes a track when you press **Replace**, and keeps the old file. It never changes your rekordbox library.
+DJ Helper checks your tracks before a gig. It finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them into the same playlists, in the place of the bad ones. It never changes or deletes your music files. It only changes your rekordbox library when you press **Replace** or **Undo**, and makes a copy of it first.
 
 - [First check](first-check.md): get the app and check your library or a folder
 - [Fakes and quality](quality.md): choose what is good enough, what the results mean, and when not to trust them

@@ -55,17 +55,20 @@ The setup here follows the owner's `homeserver` repo, except that tickets get a 
 ## Never touch the music
 
 The app and every script here only read music files. Nothing renames, moves, repairs or
-deletes them, and nothing writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other
-feature that would change files needs the owner's yes first.
+deletes them. The one exception is a file that DJ Helper downloaded itself: Replace moves it
+into the folder of the old track, and Undo moves it back.
 
-The one exception is `replace.py`: only when the owner presses Replace or Undo, only after a
-verified copy of the old file, and into the same file. rekordbox stores the Windows file ID,
-and `os.replace` would give it another one.
+Only `replace.py` may change the rekordbox library: only when the owner presses Replace or
+Undo, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
+writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
+files needs the owner's yes first.
 
 ## Testing
 
 - `.venv\Scripts\python -m unittest` takes a few seconds. The tests make their own audio and
   their own rekordbox library, so nothing of the owner's goes into the repo.
+- Tests and checks never open the owner's real library with SQLite. Try things on a copy in a
+  temporary folder, and also give the app other places for its settings and downloads.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict. On 29 December 2026 `Documents\Soulseek Downloads\complete` had
   698 tracks: 40 fake, 14 not sure, 644 fine.
@@ -82,14 +85,15 @@ and `os.replace` would give it another one.
   finds it by that path, so leave it.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
   through `_frames` in `realquality.py`, which skips them.
-- rekordbox's database is only ever read through `rekordbox.py`, which works on a copy. The
+- rekordbox's database is read through `rekordbox.py`, which works on a copy. `replace.py` opens
+  the real one, and refuses when a table has other columns than it knows. The
   key in there is the same for every rekordbox. If an update changes it, look at how
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The app writes `settings.json` and `soulseek.json` in `%APPDATA%\DJ Helper`, the Soulseek login in
-  the Windows Credential Manager, new files in `Downloads\DJ Helper`, and replaced
-  ones in its `Old files`. Nothing else, apart from `replace.py`.
+- The app writes `settings.json`, `soulseek.json`, `replaced.json` and `Library copies` in
+  `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager, and new files in
+  `Downloads\DJ Helper`. Nothing else, apart from `replace.py`.
 - Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.

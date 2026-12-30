@@ -29,9 +29,25 @@ The file is damaged or isn't really audio. Click it to see why, and try to play 
 
 ## A track wasn't replaced
 
-Click the track, and the right side says why. [When it doesn't replace a track](replacing-tracks.md#when-it-doesnt-replace-a-track) says what to do about it. If the file may be read-only, right-click it, open **Properties** and take the tick away at **Read-only**.
+Click the track, and the right side says why. [When it doesn't replace a track](replacing-tracks.md#when-it-doesnt-replace-a-track) says what to do about it.
 
-If the PC went off in the middle of replacing, the track can be damaged. The old file is in `DJ Helper\Old files` in your Downloads. Copy it back over the track.
+Sometimes no track can be replaced. Then the text at the bottom says why:
+
+- **Close rekordbox first:** it's still open. Close it and press the button again.
+- **rekordbox didn't close properly**, or **another program uses your library:** open rekordbox, close it and try again.
+- **Your library looks different than expected:** a rekordbox update may have changed how it gets saved. Nothing was changed, and DJ Helper needs an update before it can replace tracks.
+
+## Get the old library back
+
+DJ Helper copies your rekordbox library before it changes it. The newest five copies are in `%APPDATA%\DJ Helper\Library copies`, with the date and time in their names. For a single track, [Undo](replacing-tracks.md#put-the-new-track-in-place-of-the-old-one) is easier. To go back to a copy:
+
+1. Close rekordbox.
+2. Open `%APPDATA%\Pioneer\rekordbox`. If there is a file `master.db-wal`, rekordbox didn't close properly. Open it and close it once more.
+3. Move `master.db` to another folder, so you still have it. Everything you did in rekordbox since the copy was made is only in there.
+4. Copy the newest file from `Library copies` over, and rename it to `master.db`.
+5. Open rekordbox.
+
+If you moved the library in the settings of rekordbox, `master.db` is in the folder you chose. The new files stay where they are. If you want them, import them into rekordbox.
 
 ## Soulseek closed the connection, and it waits
 
@@ -49,4 +65,4 @@ DJ Helper sends the same search only once in 24 hours, and forgets the answers w
 
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, the folder you share, and the library if you chose one by hand.
 
-`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait.
+`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again.

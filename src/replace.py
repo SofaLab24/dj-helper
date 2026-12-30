@@ -1,33 +1,59 @@
-"""Puts a new file in the place of an old one. This is the only code that changes music files.
+"""Puts a new track into the playlists of an old one. This is the only code that changes the rekordbox library,
+and only when the owner presses Replace or Undo while rekordbox is closed.
 
-The new sound is written into the existing file. rekordbox stores the path and the Windows file ID of a track,
-and both stay the same that way. A file that is moved there instead would get another ID.
+Before that it makes a copy of the library. A change happens in one transaction, so completely or not at all.
+Music files are only read, apart from moving the new one, which DJ Helper downloaded itself.
 """
 import contextlib
 import ctypes
-import msvcrt
+import datetime
+import filecmp
+import itertools
 import os
+import re
+import secrets
+import shutil
+import uuid
 from ctypes import wintypes
 
 import av
 import numpy as np
+from sqlcipher3 import dbapi2 as sqlite
 
 import realquality as q
+from rekordbox import KEY
 from soulseek import _patiently
 
 RATE = 11025                # enough to compare, and quick
 WINDOW, AROUND = 10 * RATE, RATE // 5       # what is compared, and how far around the expected place
 LONGEST = 20 * 60 * RATE    # of a mix only the first 20 minutes, or it would take gigabytes of memory
-BLOCK = 1 << 20
+COPIES = 5                  # of the library that are kept
+WAIT = 2                    # seconds for another program that is just writing into the library
+COPY = re.compile(r'master \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \(\d+\))?\.db')
 
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-_kernel.CreateFileW.restype = wintypes.HANDLE
+# The row of a new track, the way rekordbox writes it for a file that it hasn't analyzed yet.
+# Found by rekordbox-edit (MIT, J. Viall). Every column is in one of these, in _facts() or in _add().
+TYPES = {'.mp3': 1, '.flac': 5, '.wav': 11, '.aif': 12, '.aiff': 12}
+TAKEN = """Title ArtistID AlbumID GenreID TrackNo Commnt Rating ReleaseYear RemixerID LabelID OrgArtistID ComposerID ColorID
+    DiscNo Subtitle ReleaseDate Lyricist ISRC MasterDBID DeviceID ContentLink HotCueAutoLoad DeliveryControl""".split()     # from the old one
+USUAL = dict(FileNameS='', OrgFolderPath='', ImagePath='', ModifiedByRBM='', DeliveryComment='', Reserved1='', AnalysisDataPath='',
+             VideoAssociate='0', ExtInfo='null', KeyID='0', BPM=0, Analysed=0, DJPlayCount=0, LyricStatus=0, SamplerTrackInfo=0,
+             SamplerPlayOffset=0, ServiceID=0, SamplerGain=0.0)
+EMPTY = """SearchStr DisableQuantize Tag CueUpdated AnalysisUpdated TrackInfoUpdated Reserved2 Reserved3 Reserved4
+    rb_LocalFolderPath SrcID SrcTitle SrcArtistName SrcAlbumName SrcLength""".split()
+FRESH = dict(rb_data_status=0, rb_local_data_status=0, rb_local_deleted=0, rb_local_synced=0, usn=None)      # in every table
 
 
-class HalfWritten(Exception):
-    """The old file could not be put back. The text says where the copy of it is."""
+class Stop(Exception):
+    """Nothing can be replaced right now, not this track and no other one. {} in the text is the button to press again."""
+
+
+class NotThere(Exception):
+    """The track isn't in the library."""
+
+
+class _Different(Exception):
+    """The library isn't what this code was made for."""
 
 
 # ---------------------------------------------------------------- is it the same recording?
@@ -73,67 +99,278 @@ def compare(old, new):
 
 # ---------------------------------------------------------------- the files
 
-def _alone(path):
-    """Opens it for reading and writing, only when no other program has it open. Not buffered, so that nothing
-    is left to be written after a mistake."""
-    handle = _kernel.CreateFileW(path, 0xC0000000, 0, None, 3, 0x80, None)
-    if handle == wintypes.HANDLE(-1).value:
-        code = ctypes.get_last_error()
-        raise OSError(0, ctypes.FormatError(code), path, code)
-    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY), 'r+b', buffering=0)
+def free_name(path):
+    """The same path, with a number when there is a file already."""
+    stem, ext = os.path.splitext(path)
+    return next(p for p in itertools.chain([path], (f'{stem} ({n}){ext}' for n in itertools.count(2))) if not os.path.exists(p))
 
 
-def _pour(source, target):
-    """Everything from one open file into another one, and then reads both again to be sure."""
-    source.seek(0)
-    target.seek(0)
-    while block := source.read(BLOCK):
-        while block:
-            block = block[target.write(block):]
-    target.truncate()
-    os.fsync(target.fileno())
-    source.seek(0)
-    target.seek(0)
-    while True:
-        block = source.read(BLOCK)
-        if block != target.read(BLOCK):
+def _copy(source, target):
+    """Only gets its name when it is complete and the same."""
+    part = free_name(target + '.part')
+    try:
+        shutil.copyfile(source, part)
+        with open(part, 'r+b') as f:
+            os.fsync(f.fileno())
+        filecmp.clear_cache()
+        if not filecmp.cmp(source, part, shallow=False):
             raise OSError(0, 'The copy is not the same')
-        if not block:
-            return
-
-
-def put(source, path, copy_to):
-    """Moves source into path, and what was in path to copy_to. After an error everything is as it was."""
-    with open(source, 'rb', buffering=0) as new, _patiently(_alone, path) as file:
-        os.makedirs(os.path.dirname(copy_to), exist_ok=True)
-        with open(copy_to, 'x+b', buffering=0) as copy:     # x: never over another file
-            try:
-                _pour(file, copy)
-                _overwrite(file, new, copy)
-            except HalfWritten:
-                raise
-            except BaseException:
-                copy.close()
-                with contextlib.suppress(OSError):
-                    _patiently(os.remove, copy_to)
-                raise
-    with contextlib.suppress(OSError):              # still open somewhere: then it just stays there too
-        _patiently(os.remove, source)
-
-
-def _overwrite(file, new, copy):
-    size = os.fstat(file.fileno()).st_size
-    try:
-        # As large as it has to be first: on a full disk this fails while all of the old sound is still there.
-        file.truncate(max(size, os.fstat(new.fileno()).st_size))
-    except OSError:
-        file.truncate(size)
+        _patiently(os.rename, part, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            _patiently(os.remove, part)
         raise
+
+
+def _rename(source, target):
+    """Also to another drive. On Windows os.rename never replaces a file."""
     try:
-        _pour(new, file)
-    except BaseException as e:
+        _patiently(os.rename, source, target)
+    except OSError as e:
+        if e.winerror != 17:                        # 17: it's on another drive
+            raise
+        _copy(source, target)
         try:
-            _pour(copy, file)
-        except BaseException:
-            raise HalfWritten(f'This went wrong and your old file could not be put back. A copy of it is at {copy.name}') from e
+            _patiently(os.remove, source)
+        except OSError:
+            os.remove(target)
+            raise
+
+
+def _move(source, folder):
+    """-> where it is now"""
+    if os.path.normcase(os.path.dirname(source)) == os.path.normcase(folder):
+        return source
+    stem, ext = os.path.splitext(os.path.basename(source))
+    target = free_name(os.path.join(folder, stem[:max(20, 240 - len(folder))] + ext))
+    _rename(source, target)
+    return target
+
+
+# ---------------------------------------------------------------- the library
+
+class _Process(ctypes.Structure):
+    _fields_ = [('Size', wintypes.DWORD), ('Usage', wintypes.DWORD), ('Id', wintypes.DWORD), ('Heap', ctypes.c_void_p),
+                ('Module', wintypes.DWORD), ('Threads', wintypes.DWORD), ('Parent', wintypes.DWORD),
+                ('Priority', wintypes.LONG), ('Flags', wintypes.DWORD), ('Name', wintypes.WCHAR * 260)]
+
+
+_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+_kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+_kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+_kernel.Process32FirstW.argtypes = _kernel.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
+_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+
+
+def _programs():
+    """The names of everything that runs."""
+    snapshot, p, names = _kernel.CreateToolhelp32Snapshot(2, 0), _Process(Size=ctypes.sizeof(_Process)), set()
+    more = _kernel.Process32FirstW(snapshot, p)
+    while more:
+        names.add(p.Name.lower())
+        more = _kernel.Process32NextW(snapshot, p)
+    _kernel.CloseHandle(snapshot)
+    return names
+
+
+def _closed():
+    programs = _programs()
+    if 'rekordbox.exe' in programs or not programs:     # none: Windows didn't say, so be careful
+        raise Stop('Close rekordbox first, then press {} again')
+
+
+@contextlib.contextmanager
+def _open(library):
+    """Nobody else can change it in the meantime. After an error it is what it was before."""
+    if not library or not os.path.isfile(library):
+        raise NotThere
+    _closed()
+    if os.path.exists(library + '-wal') and os.path.getsize(library + '-wal'):      # it crashed, or something has it open
+        raise Stop("rekordbox didn't close properly. Open it, close it, then press {} again")
+
+    db = sqlite.connect(library, timeout=WAIT, isolation_level=None)
+    try:
+        db.row_factory = sqlite.Row
+        db.execute(f"PRAGMA key='{KEY}'")
+        db.execute('BEGIN IMMEDIATE')
+        yield db
+        _closed()
+        db.execute('COMMIT')
+    except (sqlite.Error, _Different, LookupError) as e:
+        raise Stop('Another program uses your rekordbox library. Open rekordbox, close it, then press {} again' if 'locked' in str(e)
+                   else 'Your rekordbox library looks different than expected, so nothing was changed') from e
+    finally:
+        db.close()                                  # without the COMMIT this takes everything back
+
+
+_covered = {}       # library -> what it looked like after the last copy or our last change
+
+
+def _looks(library):
+    s = os.stat(library)
+    return s.st_size, s.st_mtime_ns
+
+
+def _keep_copy(library, folder):
+    """Before the first change since the app was opened, and again when something else changed the library."""
+    if _covered.get(library) == _looks(library):
+        return
+    try:
+        os.makedirs(folder, exist_ok=True)
+        new = free_name(os.path.join(folder, f'master {datetime.datetime.now():%Y-%m-%d %H.%M.%S}.db'))
+        _copy(library, new)
+        older = [os.path.join(folder, n) for n in os.listdir(folder) if COPY.fullmatch(n) and n != os.path.basename(new)]
+    except OSError as e:
+        raise Stop("DJ Helper couldn't copy your rekordbox library first, so nothing was changed. Is the disk full?") from e
+    for path in sorted(older, key=os.path.getmtime, reverse=True)[COPIES - 1:]:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+    _covered[library] = _looks(library)
+
+
+def _find(db, path):
+    """-> the IDs of this track, compared like rekordbox.read does. SQL only knows capitals from A to Z."""
+    def same(p):
+        return os.path.normcase(os.path.normpath(p))
+    return [i for i, p in db.execute('SELECT ID, FolderPath FROM djmdContent WHERE rb_local_deleted = 0') if p and same(p) == same(path)]
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(' ', 'milliseconds').replace('+00:00', ' +00:00')
+
+
+def _count(db):
+    """The number that rekordbox gives to every change."""
+    return db.execute("UPDATE agentRegistry SET int_1 = int_1 + 1, updated_at = ? WHERE registry_id = 'localUpdateCount' RETURNING int_1",
+                      (_now(),)).fetchall()[0][0]
+
+
+def _insert(db, table, row):
+    row = {**row, **FRESH, 'UUID': str(uuid.uuid4()), 'rb_local_usn': _count(db), 'created_at': _now(), 'updated_at': _now()}
+    if {c['name'] for c in db.execute(f'PRAGMA table_info({table})')} != set(row):
+        raise _Different(table)
+    db.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+
+
+def _facts(path):
+    """What rekordbox reads from a file when it imports one."""
+    with av.open(path) as c:
+        cc = c.streams.audio[0].codec_context
+        ext, depth = os.path.splitext(path)[1].lower(), re.search(r'pcm_\D+(\d+)', cc.name)
+        return dict(FolderPath=path.replace('\\', '/'), FileNameL=os.path.basename(path), FileType=TYPES[ext],
+                    FileSize=os.path.getsize(path), Length=int((c.duration or 0) / 1e6), SampleRate=cc.sample_rate,
+                    BitDepth=int(depth[1]) if depth else ext == '.flac' and cc.bits_per_raw_sample or 16,
+                    BitRate=0 if ext == '.flac' else (cc.bit_rate or c.bit_rate) // 1000, rb_file_id=str(os.stat(path).st_ino))
+
+
+def _add(db, old, path):
+    """A new track in the collection, with the title, artist and so on of the old one. -> its ID"""
+    was = db.execute('SELECT * FROM djmdContent WHERE ID = ?', (old,)).fetchall()[0]
+    while True:
+        new = str(100 + secrets.randbelow(2 ** 28 - 100))
+        if not db.execute('SELECT 1 FROM djmdContent WHERE ID = ?', (new,)).fetchall():
+            break
+    today = datetime.date.today().isoformat()
+    _insert(db, 'djmdContent', {**{k: was[k] for k in TAKEN}, **USUAL, **dict.fromkeys(EMPTY), **_facts(path),
+                                'ID': new, 'MasterSongID': new, 'StockDate': today, 'DateCreated': today})
+    return new
+
+
+def _exchange(db, old, new):
+    """new, an ID, gets every place in a playlist that one of the old IDs has."""
+    marks = ', '.join('?' * len(old))
+
+    def lists(*ids):
+        return {p for i in ids for p, in db.execute('SELECT PlaylistID FROM djmdSongPlaylist WHERE ContentID = ? AND rb_local_deleted = 0', (i,))}
+
+    def total():
+        return db.execute('SELECT count(*) FROM djmdSongPlaylist').fetchall()[0][0]
+    wanted, already, before, gone = lists(*old, new), lists(new), total(), 0
+    # from the end, so that closing a gap doesn't move a place that is still to come
+    for place, playlist, number in db.execute(f'SELECT ID, PlaylistID, TrackNo FROM djmdSongPlaylist WHERE ContentID IN ({marks})'
+                                              ' AND rb_local_deleted = 0 ORDER BY TrackNo DESC', old).fetchall():
+        db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (place,))
+        if playlist not in already:
+            _insert(db, 'djmdSongPlaylist', dict(ID=str(uuid.uuid4()), PlaylistID=playlist, ContentID=new, TrackNo=number))
+            continue
+        gone += 1
+        for later, in db.execute('SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ? AND TrackNo > ? ORDER BY TrackNo', (playlist, number)).fetchall():
+            db.execute('UPDATE djmdSongPlaylist SET TrackNo = TrackNo - 1, rb_local_usn = ?, updated_at = ? WHERE ID = ?', (_count(db), _now(), later))
+    if lists(*old) or lists(new) != wanted or total() != before - gone:
+        raise _Different('places')
+
+
+def _untouched(db, track):
+    """Whether rekordbox did nothing with it yet, so that it can go away again."""
+    if db.execute("SELECT 1 FROM djmdContent WHERE ID = ? AND (Analysed != 0 OR AnalysisDataPath != '')", (track,)).fetchall():
+        return False
+    for table, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        for column in db.execute(f'PRAGMA table_info("{table}")').fetchall():
+            if column['name'].startswith('ContentID') and db.execute(f'SELECT 1 FROM "{table}" WHERE "{column["name"]}" = ? LIMIT 1', (track,)).fetchall():
+                return False
+    return True
+
+
+# ---------------------------------------------------------------- what the buttons do
+
+def cues(library, path):
+    """-> how many cues and loops the track has in rekordbox"""
+    with _open(library) as db:
+        tracks = _find(db, path)
+        if not tracks:
+            raise NotThere
+        return sum(db.execute('SELECT count(*) FROM djmdCue WHERE ContentID = ? AND rb_local_deleted = 0', (i,)).fetchall()[0][0] for i in tracks)
+
+
+@contextlib.contextmanager
+def _changed(library, copies, path):
+    """-> the library, the tracks that are at this path, and a move() that is taken back when something goes wrong"""
+    moved = []
+
+    def move(source, folder):
+        now = _move(source, folder)
+        if now != source:
+            moved.append((now, source))
+        return now
+    try:
+        with _open(library) as db:
+            tracks = _find(db, path)
+            if not tracks:
+                raise NotThere
+            _keep_copy(library, copies)
+            yield db, tracks, move
+    except BaseException:
+        for now, before in moved:
+            with contextlib.suppress(OSError):
+                _rename(now, before)
         raise
+    _covered[library] = _looks(library)
+
+
+def put(library, old, new, copies):
+    """The new file goes into the folder of the old one, and takes its places in all playlists. copies: a folder for copies of the library.
+    -> where the new file is now, and whether it was added to the collection. It may have been there already"""
+    with _changed(library, copies, old) as (db, tracks, move):
+        there, folder = _find(db, new), os.path.dirname(old)
+        if there:
+            _exchange(db, tracks, there[0])         # and the file stays, because rekordbox knows where it is
+        else:
+            new = move(new, folder) if os.path.isdir(folder) else new
+            _exchange(db, tracks, _add(db, tracks[0], new))
+    return new, not there
+
+
+def take_back(library, old, new, added, home, copies):
+    """The old track gets its places back. If we added the new one and rekordbox did nothing with it, it leaves the collection,
+    and its file goes to home. -> where the new file is now"""
+    with _changed(library, copies, new) as (db, tracks, move):
+        was = _find(db, old)
+        if not was:
+            raise NotThere
+        _exchange(db, tracks, was[0])
+        if added and _untouched(db, tracks[0]):
+            db.execute('DELETE FROM djmdContent WHERE ID = ?', (tracks[0],))
+            if os.path.isfile(new):
+                os.makedirs(home, exist_ok=True)
+                new = move(new, home)
+    return new
