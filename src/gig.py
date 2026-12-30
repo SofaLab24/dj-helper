@@ -33,18 +33,31 @@ class Memory:
 
     def __init__(self, path):
         self._path, self._lock = path, threading.Lock()
-        self._all = self._read()
+        self._all = {}
+        with contextlib.suppress(OSError):
+            self._all = self._read()
 
     def _read(self):
-        """-> {how: {old path: [stamp of the old file, new path, stamp of the new file]}}"""
+        """-> {how: {old path: [stamp of the old file, new path, stamp of the new file]}}. OSError when it is there but can't be read"""
         try:
-            with open(self._path, encoding='utf-8') as f:
-                return {how: {old: list(e) for old, e in found.items() if len(e) == 3 and isinstance(e[1], str)} for how, found in json.load(f).items()}
-        except (OSError, ValueError, TypeError, AttributeError):    # nothing there yet, or damaged
+            return {how: {old: list(e) for old, e in found.items() if len(e) == 3 and isinstance(e[1], str)}
+                    for how, found in files.read(self._path).items()}
+        except (TypeError, AttributeError):         # damaged
             return {}
 
-    def _save(self):
-        files.write(self._path, json.dumps(self._all))
+    @contextlib.contextmanager
+    def _change(self):
+        """OSError when it can't be read or saved. Then the change only counts until the app is closed, and the file stays as it was."""
+        with self._lock, files.alone(self._path, 2):    # DJ Helper can be open twice
+            busy = None
+            try:
+                self._all = self._read() or self._all
+            except OSError as e:
+                busy = e
+            yield
+            if busy:
+                raise busy
+            files.write(self._path, json.dumps(self._all))
 
     def get(self, old, how):
         """-> the new file, or None"""
@@ -53,22 +66,19 @@ class Memory:
         return new if then and files.stamp(new) == then and files.stamp(old) == was else None
 
     def keep(self, old, how, new):
-        with self._lock, files.alone(self._path, 2):    # DJ Helper can be open twice
-            self._all = self._read() or self._all
+        with self._change():
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
-            self._save()
 
     def follow(self, before, now):
         """This file was moved."""
-        with self._lock, files.alone(self._path, 2):
-            self._all, a, b, stamp = self._read() or self._all, os.path.normcase(before), os.path.normcase(now), files.stamp(now)
+        with self._change():
+            a, b, stamp = os.path.normcase(before), os.path.normcase(now), files.stamp(now)
             for found in self._all.values():
                 if a in found:
                     found[b] = [stamp, *found.pop(a)[1:]]
                 for e in found.values():
                     if os.path.normcase(e[1]) == a:
                         e[1:] = now, stamp
-            self._save()
 
 
 # ---------------------------------------------------------------- doing it

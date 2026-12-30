@@ -93,7 +93,7 @@ def write(path, text):
     patiently(os.replace, path + '.new', path)
 
 
-def _read(path):
+def read(path):
     """A missing or damaged file counts as empty. OSError when it is there but can't be read."""
     try:
         with patiently(lambda: open(path, encoding='utf-8')) as f:
@@ -105,7 +105,7 @@ def _read(path):
 
 def load(path):
     try:
-        return _read(path)
+        return read(path)
     except OSError:
         return {}
 
@@ -113,7 +113,7 @@ def load(path):
 def save(path, **changes):
     """None takes one away. OSError when it can't, and then the file is as it was."""
     with _saving, alone(path, 2):       # a window that hangs doesn't stop the owner from saving
-        write(path, json.dumps({k: v for k, v in {**_read(path), **changes}.items() if v is not None}))
+        write(path, json.dumps({k: v for k, v in {**read(path), **changes}.items() if v is not None}))
 
 
 def went_wrong(e):

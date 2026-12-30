@@ -50,12 +50,17 @@ class Copies:
     # ------------------------------------------------ the memory
 
     def _read(self):
+        """OSError when it is there but can't be read. Whoever wants to change it has to stop then, or the other copies are forgotten."""
         try:
-            with open(self._memory, encoding='utf-8') as f:
-                found = json.load(f)['copies']
-            return [self._entry(c) for c in found if isinstance(c, dict) and _fine(c.get('folder'))]
-        except (OSError, ValueError, KeyError, TypeError):      # nothing there yet, or damaged
+            return [self._entry(c) for c in files.read(self._memory)['copies'] if isinstance(c, dict) and _fine(c.get('folder'))]
+        except (KeyError, TypeError):               # nothing there yet, or damaged
             return []
+
+    def _seen(self):
+        """Only to show something, never to change the memory."""
+        with contextlib.suppress(OSError):
+            return self._read()
+        return []
 
     @staticmethod
     def _entry(c):
@@ -146,7 +151,7 @@ class Copies:
         with contextlib.suppress(OSError):
             self._tidy()
         found = []
-        for c in self._read():
+        for c in self._seen():
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
@@ -156,19 +161,19 @@ class Copies:
     def asks(self, folder, yes):
         """Writes down whether tracks in it still wait for the owner."""
         with _one_at_a_time:
-            copy = next((c for c in self._read() if c['folder'] == folder), None)
+            copy = next((c for c in self._seen() if c['folder'] == folder), None)
             if copy and copy['asks'] != yes:
                 self._keep({**copy, 'asks': yes})
 
     def place(self, folder):
         """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
-        c = next((c for c in self._read() if c['folder'] == folder and self._ours(c)), None)
+        c = next((c for c in self._seen() if c['folder'] == folder and self._ours(c)), None)
         return c and next((p for p in (self._list(c), self._folder(c)) if os.path.exists(p)), None)
 
     def without(self, tracks, playlists):
         """The library without the copies that were imported. A playlist of the owner with a converted track in it stays, without
         that track. tracks, playlists: from rekordbox.read()"""
-        copies = self._read()
+        copies = self._seen()
         if not copies:
             return tracks, playlists
         places = {os.path.normcase(os.path.normpath(os.path.join(home, c['folder']))): c for c in copies for home in (self._before, self._home)}
@@ -236,11 +241,11 @@ class Copies:
 
     def called(self, playlist, name, kind):
         """What the folder and the playlist of this copy are called, or will be."""
-        return self._one(self._read(), str(playlist), name, kind)['folder']
+        return self._one(self._seen(), str(playlist), name, kind)['folder']
 
     def tracks(self, folder):
         """-> its tracks in their order, as the path and the original. That is '' for one that wasn't converted"""
-        c = next((c for c in self._read() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
+        c = next((c for c in self._seen() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
         try:
             with open(self._list(c), encoding='utf-8', newline='') as f:
                 paths = [line for line in f.read().split('\r\n') if line and line[0] != '#']

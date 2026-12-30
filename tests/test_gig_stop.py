@@ -11,6 +11,7 @@ import replace
 import settings
 from api import Api
 from tests.gigs import NEW, Gig, goal
+from tests.sounds import busy
 from tests.test_one_playlist import CDJ, content, write
 
 
@@ -263,6 +264,15 @@ class Together(Gig):
             self.ready(into='here')
         self.assertEqual(waits, [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac']])
         self.right()
+
+    def test_a_virus_scanner_has_the_memory_of_the_copies_open(self):
+        self.ready()
+        with busy(settings.beside('copies.json')):
+            s = self.ready()
+            self.assertEqual((s['state'], s['text']), ('failed', 'It could not be finished: Permission denied'))
+            self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), "DJ Helper can't write down what it deleted: Permission denied")
+        self.assertEqual([c['folder'] for c in self.api.copies()], [f'Friday ({CDJ})'])
+        self.assertEqual(self.ready()['state'], 'done')
 
     def test_damaged_memory(self):
         for text in ('', '5', '[]', '{"found": 5}', '{"found": {"x": 5}}', '{"found": {"x": [1, 2, 3]}}'):

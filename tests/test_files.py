@@ -10,6 +10,7 @@ from unittest import mock
 
 import files
 import gig
+from tests.sounds import busy
 
 
 def _settings(path, window, both):
@@ -73,16 +74,6 @@ class Saving(unittest.TestCase):
         self.path = os.path.join(tmp.name, 'new folder', 'settings.json')
         files.save(self.path, library='a', share='b')
 
-    def refused(self, times):
-        """A virus scanner holds on to the file that often."""
-        left = [PermissionError('in use')] * times
-
-        def opened(path, mode='r', **how):
-            if mode == 'r' and left:
-                raise left.pop()
-            return open(path, mode, **how)
-        return mock.patch.object(files, 'open', opened, create=True)
-
     def test_changes_one_thing_and_keeps_the_rest(self):
         files.save(self.path, share=None, goal='c')
         self.assertEqual(files.load(self.path), dict(library='a', goal='c'))
@@ -98,14 +89,14 @@ class Saving(unittest.TestCase):
         self.assertEqual(files.load(self.path), dict(library='a', share='b', **{f'key {n}': n for n in range(60)}))
 
     def test_a_file_that_is_in_use_for_a_moment(self):
-        with self.refused(1):
+        with busy(self.path, 1):
             self.assertEqual(files.load(self.path), dict(library='a', share='b'))
-        with self.refused(1):
+        with busy(self.path, 1):
             files.save(self.path, share='new')
         self.assertEqual(files.load(self.path), dict(library='a', share='new'))
 
     def test_a_file_that_stays_in_use_is_not_changed(self):
-        with mock.patch.object(files.time, 'sleep'), self.refused(1000):
+        with busy(self.path):
             self.assertEqual(files.load(self.path), {})
             with self.assertRaises(OSError):
                 files.save(self.path, share='new')
@@ -118,6 +109,47 @@ class Saving(unittest.TestCase):
             self.assertEqual(files.load(self.path), {}, bad)
             files.save(self.path, share='b')
             self.assertEqual(files.load(self.path), dict(share='b'), bad)
+
+
+class NewFiles(unittest.TestCase):
+    """gig.Memory, while a virus scanner has its file open."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path, self.old, self.new = (os.path.join(tmp.name, n) for n in ('gig.json', 'old.mp3', 'new.mp3'))
+        for path in (self.old, self.new):
+            files.write(path, 'music')
+        gig.Memory(self.path).keep('before.mp3', 'found', self.new)
+
+    def found(self):
+        return {old: e[1] for old, e in files.load(self.path)['found'].items()}
+
+    def test_in_use_for_a_moment(self):
+        old = os.path.normcase(self.old)
+        with busy(self.path, 1):
+            memory = gig.Memory(self.path)
+        with busy(self.path, 1):
+            memory.keep(self.old, 'found', self.new)
+        self.assertEqual(self.found(), {'before.mp3': self.new, old: self.new})
+        with busy(self.path, 1):
+            memory.follow(self.new, 'moved.mp3')
+        self.assertEqual(self.found(), {'before.mp3': 'moved.mp3', old: 'moved.mp3'})
+
+    def test_stays_in_use(self):
+        with busy(self.path):
+            memory = gig.Memory(self.path)
+            with self.assertRaises(OSError):
+                memory.keep(self.old, 'found', self.new)
+            self.assertEqual(memory.get(self.old, 'found'), self.new, 'it still counts until the app closes')
+            moved = self.new + '.moved'
+            os.rename(self.new, moved)
+            with self.assertRaises(OSError):
+                memory.follow(self.new, moved)
+            self.assertEqual(memory.get(self.old, 'found'), moved)
+        self.assertEqual(self.found(), {'before.mp3': self.new}, 'nothing was written')
+        memory.keep(self.old, 'found', moved)
+        self.assertEqual(self.found(), {'before.mp3': self.new, os.path.normcase(self.old): moved})
 
 
 class Alone(unittest.TestCase):
