@@ -555,7 +555,7 @@ class Converting(unittest.TestCase):
 
     def test_a_file_that_cannot_be_converted_is_looked_for(self):
         rows, right, looked = self.said['broken']
-        self.assertEqual((rows[0], right), ("Song.wav | Won't play | Not converted, It can't be converted", ['Not converted', "It can't be converted, so nothing was changed.Find better versions looks for another file now.", []]))
+        self.assertEqual((rows[0], right), ("Song.wav | Won't play | Not converted, It can't be converted", ['Not converted', "It can't be converted, so nothing was changed.Press Find better versions to look for another file.", []]))
         self.assertIn('Song.wav', looked[0][0])
 
     def test_before(self):
@@ -565,7 +565,7 @@ class Converting(unittest.TestCase):
 
     def test_cues(self):
         rows, right, text, buttons = self.said['cues']
-        self.assertEqual((rows[0], right[0], right[2], text), ("Song.wav | Won't play | Not converted, Has 2 cues", 'Not converted', ['Replace anyway'], '0 tracks replaced, 1 needs a look. Click it to see why'))
+        self.assertEqual((rows[0], right[0], right[2], text), ("Song.wav | Won't play | Not converted, Has 2 cues", 'Not converted', ['Replace anyway'], '0 tracks replaced. 1 needs a look: click the row to see why'))
         self.assertNotIn('Change this playlist', buttons)
 
     def test_the_new_one_is_in_its_place_and_the_old_one_in_the_other_playlist(self):

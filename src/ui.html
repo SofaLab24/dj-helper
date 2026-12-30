@@ -444,7 +444,7 @@ function story(r) {                              // the same for the right side:
   const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s, convert = toConvert(r);
   if (t?.offer || t?.state === 'found' && !convert) return ['Better version', `${t.text}, passed the check.`, stop(t.note),
     t.offer && 'Close rekordbox before you replace the old track. The new one goes into the same playlists, in the same places, and the old one comes out.'];
-  if (r.broken && !t) return ['Not converted', stop(r.note), 'Find better versions looks for another file now.'];
+  if (r.broken && !t) return ['Not converted', stop(r.note), 'Press Find better versions to look for another file.'];
   if (convert) return [r.note ? 'Not converted' : 'Convert to AIFF', stop(r.note), 'As AIFF it plays there and sounds the same.',
     `${!here() ? 'It changes in all its playlists' : at.folder ? `It only changes in the playlists of ${at.name}` : `It only changes in ${at.name}`}. Close rekordbox first.`];
   if (r.became || t?.state === 'replaced') return [r.became || 'Replaced', stop(r.note),
@@ -1170,8 +1170,8 @@ const actions = {
   replace: async () => {
     const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
     if (stop && !n) return;
-    say(`${plural(n, 'track')} replaced` + (left && !stop ? `, ${left} need${left === 1 ? 's' : ''} a look. Click ${left === 1 ? 'it' : 'them'} to see why` : '')
-      + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '') + (stop && `. ${stop}`));
+    say(`${plural(n, 'track')} replaced` + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '')
+      + (left && !stop ? `. ${left} need${left === 1 ? 's' : ''} a look: click ${left === 1 ? 'the row' : 'a row'} to see why` : '') + (stop && `. ${stop}`));
   },
   account: () => login(''),
   library: async () => { await pywebview.api.library(); begin(); },
