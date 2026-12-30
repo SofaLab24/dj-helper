@@ -24,6 +24,8 @@
   .big { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 11px 16px; border-radius: 8px; white-space: nowrap; background: var(--panel); }
   .big:hover, .more:hover { filter: brightness(1.08); }
   .go { background: var(--go); color: var(--ink); }
+  .big.warn { background: var(--warn); color: var(--ink); }
+  .big.ready { color: var(--good); }
   .pill { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 14px; background: var(--panel); color: var(--text); font-size: 14px; white-space: nowrap; }
   .pill:hover { background: var(--text); color: var(--bg); }
   .pill svg { width: 13px; height: 13px; stroke-width: 2.6; }
@@ -53,7 +55,8 @@
   .bars i:nth-child(2) { height: 11px; }
   .bars i:nth-child(3) { height: 16px; }
   .b3 i { background: var(--good); }
-  .b2 i:nth-child(-n+2) { background: var(--text); }
+  .b2 i:nth-child(-n+2), .bup i:nth-child(-n+2) { background: var(--text); }
+  .bup i:nth-child(3) { background: none; box-shadow: inset 0 0 0 1.4px var(--good); }
   .b1 i:first-child { background: var(--bad); }
   .bq1 i:first-child, .bq2 i:nth-child(-n+2) { background: none; box-shadow: inset 0 0 0 1.4px var(--ear); }
   .raw.b3 i, .raw.b2 i:nth-child(-n+2), .raw.b1 i:first-child { background: var(--grey); }
@@ -85,8 +88,10 @@
   .pl:hover { background: var(--hover); }
   .pl[aria-current=true] { background: var(--panel); font-weight: 600; }
   .pl b { font-size: 14px; color: var(--bad); }
+  .pl b:empty { display: none; }
   .pl b.busy { color: var(--good); }
   .pl:focus-visible { outline-offset: -2px; }
+  .ghost { outline: 1.5px dashed var(--good); outline-offset: -1.5px; }
   main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; container-type: inline-size; }
   .top { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 14px; }
   .top > div { flex: 1; min-width: 0; }
@@ -180,15 +185,76 @@
   dialog h2 { padding-right: 40px; font-size: 28px; line-height: 1.1; overflow-wrap: anywhere; }
   dialog h3 { margin-top: 18px; font-size: 16px; }
   dialog p { margin-top: 8px; overflow-wrap: anywhere; }
-  dialog > form > .x { position: absolute; right: 16px; top: 14px; }
+  dialog > .x, dialog > form > .x { position: absolute; right: 16px; top: 14px; }
   dialog .big { background: var(--bg); padding: 9px 14px; }
   dialog .go { background: var(--go); }
-  #wrong { color: var(--bad); font-weight: 700; }
+  #wrong, .wrong { color: var(--bad); font-weight: 700; }
   .both { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
   .both label { font-size: 14px; color: var(--grey); }
   .both .field { margin-top: 4px; padding: 9px 10px; }
   .both input { font-size: 16px; }
   #enter { width: 100%; margin-top: 20px; }
+
+  /* get gig-ready: over the tracks, so the playlists on the left stay visible */
+  #gig { --w: min(720px, 97vw - 200px); width: var(--w); max-height: calc(100vh - 28px); margin-left: calc(206px + (100vw - 206px - var(--w)) / 2); }
+  #gig[open], #gigBody { display: flex; flex-direction: column; }
+  #gig::backdrop { background: linear-gradient(90deg, transparent 206px, color-mix(in srgb, var(--bg) 74%, transparent) 206px); }
+  #gig h2 { flex: none; }
+  #gigBody { min-height: 0; }
+  #gigBody > * { flex: none; }
+  #gigBody > .many { flex: 0 1 auto; min-height: 92px; overflow: auto; scrollbar-width: thin; }
+  #gig .pill { background: var(--bg); }
+  #gig .pill:hover { background: var(--text); }
+  .tiles { display: grid; grid-template-columns: 140px minmax(0, 1fr) 210px; gap: 10px; margin: 18px 0; }
+  .tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 10px; border-radius: 10px; background: var(--bg); }
+  .tile > div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 86px; }
+  .tile .drawn { width: 66px; height: 84px; }
+  .tile select { width: 100%; padding: 5px 6px; border: 0; border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .tile .sm { min-height: 19px; text-align: center; }
+  .tile .sm b { color: var(--text); }
+  .opt { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 86px; border-radius: 8px; color: var(--grey); font-size: 14px; font-stretch: 88%; white-space: nowrap; }
+  .opt:hover { background: var(--hover); }
+  .opt[aria-pressed=true] { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 2px var(--text); }
+  .opt .bars { transform: scale(1.35); }
+  .tree { display: flex; flex-direction: column; gap: 3px; width: 60px; }
+  .tree i { height: 7px; border-radius: 2px; background: var(--off); }
+  .tree .new { margin-left: 12px; background: var(--go); }
+  .tree .chg { background: var(--go); }
+  .what { display: flex; gap: 3px; min-height: 44px; overflow: hidden; border-radius: 9px; }
+  .what > * { display: flex; flex: 1; align-items: center; justify-content: center; gap: 7px; padding: 0 10px; background: var(--bg); font-size: 14px; white-space: nowrap; }
+  .what p { margin: 0; padding-block: 10px; white-space: normal; }
+  .what b { font-size: 16px; }
+  .what svg { width: 16px; height: 16px; }
+  .what .st svg { width: 11px; height: 11px; }
+  #gig .start { width: 100%; margin-top: 16px; padding: 15px; border-radius: 10px; font-size: 20px; gap: 14px; }
+  .start span { font-size: 16px; font-weight: 400; font-stretch: 100%; text-transform: none; }
+  .run { display: flex; align-items: center; gap: 28px; margin: 22px 0 6px; }
+  .run > div:last-child { flex: 1; min-width: 0; }
+  .run .cut { min-height: 27px; margin: 4px 0 14px; font-size: 20px; }
+  .ring { position: relative; display: grid; place-items: center; flex: none; width: 150px; height: 150px; text-align: center; }
+  .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 9; stroke-linecap: butt; }
+  .ring b { font-size: 40px; line-height: 1; }
+  .ring small { display: block; color: var(--grey); font-size: 16px; font-weight: 400; text-transform: none; }
+  .now { padding: 10px 14px; border-radius: 8px; background: var(--bg); }
+  .now.warn { background: var(--warn); color: var(--ink); font-weight: 600; }
+  .stamp { align-self: center; margin: 18px 0 24px; padding: 9px 18px 6px; border: 5px solid; border-radius: 8px; color: var(--good); font-size: 40px; line-height: 1; transform: rotate(-3deg); }
+  .stamp.ears { color: var(--ear); }
+  .steps { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; }
+  .steps > * { display: flex; align-items: center; gap: 10px; line-height: 1.15; }
+  .steps .big { justify-content: flex-start; padding: 13px 14px; }
+  .steps b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 14px; }
+  .steps .go b { background: var(--ink); color: var(--go); }
+  .steps .pill { margin-top: 7px; }
+  .many { margin-top: 16px; }
+  .none { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+  .none > .cut { flex: 1; }
+  .none > .sm { flex: none; max-width: 55%; text-align: right; }
+  .none > div { flex: 1; min-width: 0; }
+  .none > div .sm { line-height: 1.2; }
+  .none .doing { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .none .play { width: 15px; opacity: 1; }
+  .none .pill { flex: none; }
+  .none .gap { margin-left: 6px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 
@@ -208,6 +274,10 @@
   <symbol id="i-folder" viewBox="0 0 20 20"><path d="M3 5h5l2 2h7v9H3z"/></symbol>
   <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.5"/><path d="M3.5 17c0-4 2.5-6 6.500-6s6.5 2 6.5 6"/></symbol>
   <symbol id="i-again" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-2-4.500L16 7M16 3v4h-4"/></symbol>
+  <symbol id="i-deck" viewBox="0 0 20 20"><rect x="3.5" y="2" width="13" height="16" rx="1.5"/><circle cx="10" cy="12" r="3.7"/><path d="M7 5.300h6"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 20 20"><path d="M4 6h12M8 6V3.500h4V6M5.500 6l.8 11h7.400l.8-11"/></symbol>
+  <symbol id="i-same" viewBox="0 0 20 20"><path d="M4 8h12M4 13h12"/></symbol>
+  <symbol id="i-player" viewBox="0 0 50 62"><rect x="2" y="2" width="46" height="58" rx="4"/><rect x="11" y="7" width="28" height="15" rx="1" fill="currentColor" stroke="none" opacity=".85"/><circle cx="28" cy="40" r="14"/><circle cx="28" cy="40" r="5"/><circle cx="8" cy="46" r="2.300" fill="#ffae35" stroke="none"/><circle cx="8" cy="53" r="2.300" fill="#3ddc84" stroke="none"/></symbol>
 </svg>
 
 <section id="start" hidden>
@@ -233,6 +303,8 @@
         <div><h1 id="title" class="caps cut"></h1><div id="about" class="sm"></div><div id="line" class="line"><i></i></div></div>
         <button class="big caps" id="halt"><svg><use href="#i-stop"/></svg>Stop</button>
         <button class="big caps" id="toNew"><svg><use href="#i-search"/></svg>Find new tracks</button>
+        <button class="big caps" id="toGig"></button>
+        <button class="big caps" id="toss"><svg><use href="#i-bin"/></svg>Delete this copy</button>
         <button class="big caps" id="done"><svg><use href="#i-check"/></svg>Done</button>
       </div>
       <div id="chips">
@@ -264,6 +336,12 @@
   <div id="said" role="status" hidden></div>
 </div>
 
+<dialog id="gig" aria-labelledby="gigTitle">
+  <button type="button" class="x" id="gigClose" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button>
+  <h2 id="gigTitle" class="caps"></h2>
+  <div id="gigBody"></div>
+</dialog>
+
 <dialog id="login" aria-labelledby="loginTitle">
   <form id="loginForm" autocomplete="off">
     <button type="button" class="x" id="cancel" aria-label="Close" title="Close"><svg><use href="#i-x"/></svg></button>
@@ -290,7 +368,7 @@
 const $ = id => document.getElementById(id);
 const LIBRARY = 'your rekordbox library';        // what app.py calls it. Anything else is the path of a folder
 const MARKS = { good: 'Good', low: 'Real, but below 320', unsure: 'Not sure', fake: 'Fake', broken: 'Broken', raw: 'Not checked yet' };
-const WORTH = { 3: 'Lossless', 2: '320', 1: 'Below 320', q2: 'Not sure', q1: 'Not sure' };
+const WORTH = { 3: 'Lossless', 2: '320', up: '320 or better', 1: 'Below 320', q2: 'Not sure', q1: 'Not sure' };
 const letters = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const clock = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short' });
@@ -305,6 +383,9 @@ let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    /
 let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one
 let again = null, refused = '';                  // what needed a login, to go on with it after that, and what Soulseek said about the last one
 let undoing = false;
+let choice = { players: [], rekordbox: false };  // what the export window can offer
+let made = [], lines = [];                       // the copies as the app lists them, and as places on the left
+let gig = null, ghost = null;                    // what the export window shows, and the dashed line of a copy that isn't there yet
 
 function el(tag, cls, text) {                    // text only: file names are never treated as HTML
   const e = document.createElement(tag);
@@ -352,31 +433,32 @@ function space(bytes) {                          // counted like in Windows Expl
   if (!mb || mb >= .95) return `${Math.round(mb)} MB`;
   return mb >= .05 ? `${mb.toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
-function weigh(tracks) {                         // one that the library has twice counts once
-  const files = new Map(tracks.map(r => [r.path.toLowerCase(), r.size]));
-  return `${plural(files.size, 'track')}, ${space([...files.values()].reduce((sum, size) => sum + size, 0))}`;
-}
+const files = tracks => [...new Map(tracks.map(r => [r.path.toLowerCase(), r])).values()];      // one that the library has twice counts once
+const bytes = tracks => files(tracks).reduce((sum, r) => sum + r.size, 0);
+const weigh = tracks => `${plural(files(tracks).length, 'track')}, ${space(bytes(tracks))}`;
 function fill(box, nodes) {                      // only moves what is in another place, so the focus and the scrolling stay
   const stay = new Set(nodes);
   for (const c of [...box.children]) if (!stay.has(c)) c.remove();
   let next = box.firstChild;
   for (const n of nodes) if (n === next) next = next.nextSibling; else box.insertBefore(n, next);
 }
-function say(text) {                             // for a moment
+function say(text, ms = 8000) {                  // for a moment
   $('said').textContent = text; $('said').hidden = !text;
-  clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, 8000);
+  clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, ms);
 }
 
 // ---------------------------------------------- what there is to know about a track. app.py says what it is
 
 const alive = () => ['working', 'rekordbox', 'almost'].includes(run.state);
 const working = () => ['working', 'rekordbox'].includes(run.state);
+const gigging = () => !!run.goal?.sound && run.goal.sound !== 'upgrade';     // run is an upgrade or a gig
+const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist === p.id);        // whether it belongs to this place
 const settled = r => r.job?.state === 'ready';
 const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
 const busy = r => !!r.job && !settled(r) && !asks(r);
 const here = () => at === whole ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
-const can = r => ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
+const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
   low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'],
@@ -389,7 +471,7 @@ function word(t) {                               // how far it is
 function outcome(t) {                            // why there is no better one
   return !t.text || /^You kept/.test(t.text) ? '' : /^Nobody/.test(t.text) ? 'No better one found' : /^Already/.test(t.text) ? 'Searched today' : 'Not upgraded';
 }
-const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, ready: 1, found: 1 }[t.state] || 0);
+const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
 
 function verdict(r) {                            // the sentence on the right side, with the numbers in bold
   const says = lossless(r) ? 'lossless' : r.kbps, b = text => el('b', '', text);
@@ -404,7 +486,7 @@ function verdict(r) {                            // the sentence on the right si
 // ---------------------------------------------- the check
 
 function begin(stay) {                           // stay: the playlist to go back to
-  all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = []; at = whole; chip = 'all'; begin.stay = stay;
+  all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
   scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
@@ -434,7 +516,7 @@ function finish(s) {
   sidebar(); numbers();
   if (stay && at === whole && !cur) go(stay); else render();
   if (s.error) say(`The check ended early: ${s.error}`);
-  follow();
+  follow(); copies();
 }
 
 // ---------------------------------------------- left: the playlists
@@ -450,21 +532,54 @@ function sidebar() {
     const b = p.button = el('button', 'pl'), sign = p === whole ? (folder === LIBRARY || !folder ? 'lib' : 'folder') : p.folder ? 'folder' : '';
     if (sign) b.append(icon(sign));
     b.append(el('span', 'cut', p.name), el('b'));
-    b.style.paddingLeft = 8 + 18 * Math.min(p.depth || 0, 4) + 'px';
+    b.style.paddingLeft = indent(p.depth);
     b.onclick = () => go(p);
   }
   $('find').parentNode.hidden = !playlists.length;
-  $('lists').replaceChildren(...[whole, ...playlists].map(p => p.button));
-  narrow(); current();
+  place();
+}
+const indent = (depth, copy) => 8 + 18 * Math.min(depth || 0, 4) + (copy ? 9 : 0) + 'px';     // a copy only a little, or its name gets cut
+const from = c => playlists.find(p => p.id === c.playlist);     // the playlist that a copy was made of
+const places = () => [whole, ...playlists.flatMap(p => [p, ...lines.filter(c => c.playlist === p.id)]), ...lines.filter(c => !from(c))];
+function place() {
+  const nodes = places().map(p => p.button);
+  if (ghost) nodes.splice(nodes.indexOf(ghost.p.button) + 1, 0, ghost.line);
+  fill($('lists'), nodes); narrow(); current();
+}
+async function copies() {
+  const list = folder === LIBRARY && await pywebview.api.copies();
+  if (!list || scan) return;
+  made = list; lay(); numbers();
+}
+function lay() {                                 // a line for each copy, also for the one that is being made
+  const want = scan || folder !== LIBRARY ? [] : [...made];
+  if (!scan && gigging() && alive() && run.folder && !want.some(c => c.folder === run.folder)) want.unshift({ folder: run.folder, playlist: run.playlist, state: 'working' });
+  const shows = JSON.stringify(want);
+  if (shows === lay.shows) return;
+  lay.shows = shows;
+  lines = want.map(({ folder, playlist, state }) => {
+    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state }), p = from(c);
+    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut', folder), el('b')); c.button.onclick = () => go(c); }
+    c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
+    return c;
+  });
+  place();
+  if (at.copy && !lines.includes(at)) go(from(at) || whole); else if (at.copy) gigButton();
+}
+async function load(c) {
+  const rows = await pywebview.api.copy_tracks(c.copy) || [];
+  for (const r of rows) r.copy = true;
+  c.tracks = files(rows); c.order = new Map(c.tracks.map((r, n) => [r.path, n]));
+  if (at === c && !adding) { cur = null; opened = false; render(); }
 }
 function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i] || []))]; }      // each of them once
-const inside = p => p === whole ? all : all.filter(r => r.homes.includes(p));
+const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r => r.homes.includes(p));
 
 function numbers() {                             // after every change of a track
-  const places = [whole, ...playlists], share = shares();
-  for (const p of places) p.fakes = 0;
+  const list = places(), share = shares();
+  for (const p of list) p.fakes = 0;
   for (const r of all) if (r.state === 'fake') for (const p of r.homes) p.fakes++;
-  for (const p of places) {
+  for (const p of list) {
     const b = p.button.lastChild, pct = share.get(p);
     b.textContent = pct != null ? pct + '%' : p.fakes || ''; b.classList.toggle('busy', pct != null);
     p.button.title = p.full + (p.fakes ? `\n${plural(p.fakes, 'fake')}` : '');
@@ -473,27 +588,29 @@ function numbers() {                             // after every change of a trac
 function shares() {                              // playlist -> how far the work is that was started there
   const found = new Map(), all = [...versions.values()].filter(v => v.active || v.state === 'found'), part = list => Math.floor(list.reduce((sum, t) => sum + portion(t), 0) / list.length * 100);
   if (all.some(v => v.active)) found.set(addPlace, part(all));
-  if (working() && run.tracks?.length) found.set(playlists.find(p => p.id === run.playlist) || whole, part(run.tracks));
+  if (working() && (gigging() || run.tracks?.length)) found.set(gigging() && lines.find(c => c.copy === run.folder) || playlists.find(p => p.id === run.playlist) || whole, run.tracks?.length ? part(run.tracks) : 0);
   return found;
 }
 function current() {
-  for (const p of [whole, ...playlists]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
+  for (const p of places()) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
 }
 
 function go(p, to = 'all') {                     // to another list. That is when the replaced ones leave
+  if (p.copy && p !== at) load(p);
   at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
   current(); render(); $('list').scrollTop = 0;
 }
 
-function lookup() {                              // a folder's name finds everything in it
+function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies
   const named = finder($('find').value);
-  return playlists.filter(p => named(p.text ??= plain(p.full)));
+  return places().slice(1).filter(p => named(p.text ??= plain(p.full)));
 }
 function narrow() {                              // the folders around a match stay, to show where it is
   const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.id));
   whole.button.hidden = !!typed;
   for (const p of playlists) p.button.hidden = !p.holds.some(i => ids.has(i));
+  for (const c of lines) c.button.hidden = !hits.includes(c);
   $('nothing')?.remove();
   if (typed && !hits.length) { const p = el('p', 'sm', `No playlist called “${typed}”`); p.id = 'nothing'; $('lists').append(p); }
   if (!typed) at.button.scrollIntoView({ block: 'nearest' });
@@ -517,9 +634,9 @@ function render() {                              // the whole middle. paint() is
   const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), fits = CHIPS[chip][1];
   for (const id of ['chips', 'list']) $(id).hidden = adding;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
-  $('toNew').hidden = adding || !!scan || folder !== LIBRARY; $('halt').hidden = !scan; $('line').hidden = !scan;
+  $('toNew').hidden = adding || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = !scan; $('line').hidden = !scan;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
-  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
   rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
@@ -527,8 +644,8 @@ function render() {                              // the whole middle. paint() is
   for (const r of rows) if (r.undo?.length) paint(r);      // Undo depends on the list
   chips(mine); bar();
   $('empty').hidden = !!rows.length || !!scan;
-  $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : 'No tracks here';
-  $('more').hidden = !typed || folder !== LIBRARY; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
+  $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
+  $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
   $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'low'].includes(chip));
   settleCur(); info();
 }
@@ -554,7 +671,7 @@ const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) &&
 
 function bar() {                                 // the headings, and what can be done with all of them
   const n = todo().length, undo = chip === 'conv' ? rows.filter(canUndo).length : 0;
-  const what = working() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : null;
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : null;
   const shows = JSON.stringify([sort, dir, what, undoing]);
   $('save').hidden = chip !== 'fake' || !rows.length;
   if (shows === bar.shows) return;
@@ -623,7 +740,7 @@ function lastOf(r) {                             // what the last column shows: 
   return [can(r) ? 'can' : '', '', ''];
 }
 const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };
-const progress = text => group('', el('span', 'spin'), text);
+const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
 const upgrader = r => button('pill', ...UP(), () => upgrade([r]));
 function undoer(r) {
   const g = group('was', button('pill', 'back', 'Undo', () => takeBack([r])));
@@ -736,15 +853,15 @@ async function upgrade(tracks) {
   if (!was) begun();
   await follow();
 }
-function begun() { run = { state: 'working' }; tally = 0; closed = ''; }       // it may be over before the first look at it
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; }       // it may be over before the first look at it
 async function answer(r, what) {
   again = () => answer(r, what);
   if (await pywebview.api.answer(r.path, what) === 'login') return login('');
-  if (!working()) begun();
+  if (!working()) begun(run);
   await follow();
 }
 async function stop() {
-  stopping = true; bar(); banner();
+  stopping = true; bar(); banner(); drawGig();
   await pywebview.api.stop_getting_ready();
   await follow();
 }
@@ -752,22 +869,22 @@ async function stop() {
 const looking = () => ['connecting', 'working', 'pausing'].includes(finding.state);
 async function follow() {                        // what happened since the last time. Every second while there is work
   const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
-  const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), news = scan ? [] : await pywebview.api.changed(seen);
+  const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
   if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
   const before = finding;
-  run = now; finding = found;
+  run = now; finding = found; made = copies || made;
   if (!working()) stopping = false;
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length; tally += news.length;
   for (const n of news) renew(all.find(r => r.path === n.old), n.rows);
   const left = all.filter(busy);
-  attach(); stock();
+  lay(); attach(); stock(); drawGig();
   if (was && !working()) over(left);
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
 function attach() {                              // gives each track what the run says about it
-  const jobs = new Map((run.tracks || []).map(t => [t.path, t])), done = !alive();
+  const jobs = new Map((!gigging() && run.tracks || []).map(t => [t.path, t])), done = !alive();
   let other = false;
   for (const r of all) {
     const t = jobs.get(r.path), had = asks(r);
@@ -776,28 +893,198 @@ function attach() {                              // gives each track what the ru
     if (had !== asks(r)) { other = true; if (had && rows.includes(r)) r.kept ??= { ...r }; }     // it stays where it was decided
     paint(r);
   }
-  numbers(); banner();
+  numbers(); banner(); gigButton();
   if (adding) return;
   if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
 }
 function over(left) {
-  const ears = all.filter(asks).length;
+  if (gigging()) return gigOver();
+  const list = all.filter(asks), ears = list.length, away = ears && !list.some(r => inside(at).includes(r)) ? ' in All tracks' : '';
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
     return login(refused);
   }
-  const text = [tally && `${plural(tally, 'track')} upgraded. In rekordbox, select ${tally === 1 ? 'it' : 'them'} and choose Analyze Track.`, ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure.`];
+  const text = [tally && `${plural(tally, 'track')} upgraded. In rekordbox, select ${tally === 1 ? 'it' : 'them'} and choose Analyze Track.`, ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure${away}.`];
   if (tally || ears) say(text.filter(Boolean).join(' '));
 }
 function banner() {                              // what the owner has to do, or why it waits
   const pauses = ['pausing', 'problem'].includes(finding.state) && finding.text, open = run.state === 'rekordbox';
-  const text = working() && run.text || run.state === 'failed' && !run.login && run.text || pauses || '', works = working() || finding.state === 'pausing';
+  const there = gigging() && gig?.view === 'run';       // the export window says it already
+  const text = !there && (working() && run.text || run.state === 'failed' && !run.login && run.text) || pauses || '', works = working() || finding.state === 'pausing';
   const [line, b] = $('banner').children;
   $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', open);
   if (line.textContent !== text) line.textContent = text;
   b.textContent = !works ? 'Close' : stopping ? 'Stopping' : 'Stop'; b.disabled = works && stopping;
   b.onclick = !works ? () => { closed = text; banner(); } : working() ? stop : quit;
 }
+
+// ---------------------------------------------- get gig-ready: the export window. app.py decides what happens to each track
+
+const SOUNDS = [['MP3 320', '2'], ['320+', 'up']];
+const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 'to AIFF'], ['find', 'up', 'upgrade'], ['ask', '', 'for your ears']];
+const called = path => title({ name: path.split('\\').at(-1) });
+const known = path => all.find(r => r.path === path);
+
+function gigButton() {                           // what it says depends on the last run
+  const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? shares().get(run.folder && lines.find(c => c.copy === run.folder) || from(run)) : null;
+  const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
+  b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at);
+  $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null;
+  const shows = what.join();
+  if (shows === gigButton.shows) return;
+  gigButton.shows = shows;
+  b.className = `big caps ${what[0]}`; b.replaceChildren(share != null ? el('span', 'spin') : what[0] === 'warn' ? '' : icon(what[0] === 'ready' ? 'check' : 'deck'), what[1]);
+}
+$('toGig').onclick = async () => {
+  if (mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
+  if (!at.copy || at.state) return choose(at.copy ? from(at) : at);
+  if (!at.tracks) await load(at);
+  if (at.copy) openGig({ view: 'old', c: at });
+};
+function openGig(what) {
+  gig = { asked: new Set(), ...what };
+  drawGig(true); banner();
+  if (!$('gig').open) $('gig').showModal();
+}
+function shutGig() { $('gig').close(); gone(); }
+$('gigClose').onclick = shutGig;
+$('gig').onclose = gone;                         // also after Esc. It comes late, so the window may be open again already
+function gone() { if (!$('gig').open) { gig = null; haunt(); banner(); } }
+
+function haunt() {                               // the dashed line where the new copy will be
+  const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';
+  if (name === (ghost?.name || '')) return;
+  ghost = name ? { name, p: gig.p, line: el('div', 'pl ghost') } : null;
+  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', name)); ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
+  place(); ghost?.line.scrollIntoView({ block: 'nearest' });
+}
+
+async function choose(p, change = null) {        // the settings. change: what was clicked, the rest is like the last time
+  if (gig?.view !== 'set') openGig({ view: 'set', p, plan: null, why: '' });
+  const mineNow = gig, turn = gig.turn = (gig.turn || 0) + 1, goal = change && { ...gig.plan?.goal, ...change };
+  const plan = await pywebview.api.plan(p.id, goal);
+  if (gig !== mineNow || turn !== gig.turn) return;       // closed, or something else was clicked since
+  const first = !gig.plan && !gig.why;
+  gig.plan = typeof plan === 'string' ? null : plan; gig.why = ''; gig.none = typeof plan === 'string' ? plan : '';
+  drawGig(); haunt();
+  if (first) $('gigBody').querySelector('.start').focus({ preventScroll: true });
+}
+async function start(p, plan) {
+  again = () => start(p, plan);
+  if (refused && plan.tracks.some(t => t.do === 'find')) return login(refused);
+  const open = gig?.view === 'set' && gig;
+  if (open) { open.starts = true; drawGig(); }
+  const why = await pywebview.api.get_ready(p.id, plan.goal);
+  if (open) open.starts = false;
+  if (why) {
+    if (open && gig === open) { gig.why = why === 'login' ? '' : why; drawGig(); } else if (why !== 'login') say(why);
+    return why === 'login' ? login('') : undefined;
+  }
+  begun({ playlist: p.id, name: p.name, goal: plan.goal, folder: plan.goal.into === 'copy' ? plan.copy : '', tracks: [], done: 0, total: 0 });
+  if (open && gig === open) openGig({ view: 'run' });
+  haunt(); await follow();
+}
+function gigOver() {
+  if (at.copy && at.copy === run.folder) load(at);
+  const open = gig?.view === 'run';
+  if (run.login) { const p = from(run), { goal, folder, tracks } = run; refused = run.text; again = () => p && start(p, { goal, copy: folder, tracks }); return login(refused); }
+  if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
+  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears: press Almost`);
+}
+
+function drawGig(anew) {                         // only when something is different, and the focus stays
+  if (!gig) return;
+  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'run' && run, stopping, gig.c?.copy]);
+  if (shows === gig.shows && !anew) return;
+  gig.shows = shows;
+  if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
+  const box = $('gigBody'), focus = box.contains(document.activeElement) && document.activeElement, top = box.querySelector('.many')?.scrollTop || 0;
+  const words = b => b.getAttribute('aria-label') || b.firstChild?.textContent || b.textContent;      // of Start without the minutes
+  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', gig.c.tracks.filter(r => ['fake', 'low', 'broken'].includes(r.state)).map(r => [r.state, title(r), sounds(r)])) : drawRun();
+  $('gigTitle').textContent = heading; box.replaceChildren(...nodes);
+  if (box.querySelector('.many')) box.querySelector('.many').scrollTop = top;
+  if (focus) ([...box.querySelectorAll('button, select')].find(b => !b.disabled && words(b) === which) || $('gigClose')).focus({ preventScroll: true });
+}
+const node = (tag, cls, ...nodes) => { const e = el(tag, cls); e.append(...nodes); return e; };
+const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === 'broken' ? "can't be read" : r.stops ? `stops at ${length(r.stops)}` : `sounds like ${r.level}`;
+
+function drawSettings() {
+  const { p, plan, none, why, starts } = gig, goal = plan?.goal, tile = (name, inside, under) => node('div', 'tile', el('span', 'sm caps', name), inside, under);
+  const opt = (sign, text, key, value) => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
+  const tree = cls => { const t = node('span', 'tree', el('i'), el('i', cls), el('i')); t.setAttribute('aria-hidden', true); return t; };
+  const sign = worth => { const s = bars(worth); s.title = ''; s.setAttribute('aria-hidden', true); return s; };
+  const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : `${p.name} changes`);
+  select.append(...choice.players.map(name => new Option(name, name)), new Option('Every player', '')); select.value = goal ? goal.player : ''; select.disabled = !goal;
+  select.setAttribute('aria-label', 'Player'); select.onchange = () => choose(p, { player: select.value });
+  if (plan) sizes.append(`${space(bytes(inside(p)))} \u2192 `, el('b', '', space(plan.size)));
+  result.title = result.textContent;
+  const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
+    .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
+  const go = button('big caps go start', '', 'Start', () => start(p, plan));
+  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `about ${Math.round(plan.seconds / 60)} min`));
+  go.disabled = !plan?.tracks.length || !!starts;
+  const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
+  return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
+    tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here')), result)), what, wrong, go];
+}
+
+function drawRun() {
+  const name = run.folder || run.name || '', asked = run.tracks?.filter(t => t.ask || working() && gig.asked.has(t.path) && t.state !== 'ready') || [];
+  const news = working() && run.text ? [el('p', `now${run.state === 'rekordbox' ? ' warn' : ''}`, run.text)] : [];
+  if (run.state === 'failed') {
+    const p = from(run), retry = button('big caps go', 'again', 'Try again', () => { gig = null; choose(p); });
+    return [name, el('p', 'wrong', run.text), ...p ? [node('div', 'two', retry)] : []];
+  }
+  if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
+  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.path)?.state, called(t.path), t.text]));
+  const now = ['converting', 'checking', 'downloading', 'looking'].map(state => run.tracks?.find(t => t.state === state)).find(Boolean), over = run.tracks?.length && run.tracks.every(t => portion(t) >= .95);
+  const ring = el('div', 'ring'), circle = colour => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 75, cy: 75, r: 68, stroke: `var(--${colour})`, pathLength: 100 })) c.setAttribute(k, v); return c; };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), part = circle('go');
+  part.setAttribute('stroke-dasharray', `${run.total ? run.done / run.total * 100 : 0} 100`); svg.setAttribute('viewBox', '0 0 150 150'); svg.setAttribute('aria-hidden', true); svg.append(circle('off'), part);
+  ring.append(svg); if (run.total) ring.append(node('b', '', String(run.done), el('small', '', `of ${run.total}`)));
+  const doing = now ? { converting: 'Converting', checking: 'Checking' }[now.state] || 'Finding a better one' : over ? 'Almost there' : 'Preparing';
+  const halt = button('big caps', 'stop', stopping ? 'Stopping' : 'Stop', stop), line = el('div', 'cut', now ? called(now.path) : '');
+  halt.disabled = stopping; line.title = line.textContent;
+  return [name, node('div', 'run', ring, node('div', '', ...run.state === 'rekordbox' ? [] : [el('span', 'sm', doing), line], ...news, node('div', 'two', halt)))];
+}
+function question(t) {                           // what only the owner can decide
+  const name = called(t.path), old = known(t.path), listen = (word, path) => { const b = button('pill', 'play', word, () => pywebview.api.play(path)); b.setAttribute('aria-label', `${word}: ${name}`); return b; };
+  const act = (id, word, what) => {
+    const b = button('pill', id, word, async () => { for (const x of row.querySelectorAll('button')) x.disabled = true; await answer(t, what); drawGig(true); });
+    b.setAttribute('aria-label', `${word}: ${name}`);
+    return b;
+  };
+  const text = node('div', '', el('div', 'cut', name), el('div', 'sm', t.ask ? t.text : '')), row = el('div', 'none'), there = old?.verdict !== 'MISSING';
+  text.firstChild.title = name;
+  const yes = act('check', 'Good', 'good'), no = act('x', 'Fake', 'fake'), use = act('', 'Use it', 'use');
+  use.classList.add('gap');
+  row.append(...t.ask === 'sound' ? [player(t.path, name), mark('unsure'), text, yes, no] : [el('span', 'play'), mark('unsure'), text, ...!t.ask ? [progress(word(t), 'doing')]
+    : [...there ? [listen('Old', t.path)] : [], listen('New', t.new), use, act('', 'Keep old', 'keep')]]);
+  return row;
+}
+function drawReady(copy, into, left) {           // the stamp, what is left to do in rekordbox, and the tracks that aren't as good as the others
+  const step = (n, ...nodes) => node('div', '', el('b', '', n), node('span', '', ...nodes)), first = button('big caps go', '', '', () => pywebview.api.open_rekordbox());
+  first.append(el('b', '', 1), 'Open rekordbox');
+  return [copy || run.name, el('span', 'stamp caps', 'Gig-ready'), node('div', 'steps', choice.rekordbox ? first : step(1, 'Open rekordbox'),
+    into === 'copy' ? step(2, 'File > Import > Import Playlist', button('pill', 'folder', 'Show the file', () => pywebview.api.show_copy(copy))) : step(2, 'select the new tracks, analyze'), step(3, 'export to your stick')),
+    ...left.length ? [node('div', 'many', ...left.map(([state, name, text]) => { const line = el('span', 'cut', name), why = el('span', 'sm cut', text); line.title = name; why.title = text; return node('div', 'none', state ? mark(state) : '', line, why); }))] : []];
+}
+
+$('toss').onclick = async () => {
+  const c = at, p = from(c);
+  $('toss').disabled = true;
+  if (mine(c) && run.state === 'almost') { await pywebview.api.stop_getting_ready(); await follow(); }
+  const stay = await pywebview.api.delete_copy(c.copy);
+  $('toss').disabled = false;
+  if (typeof stay === 'string') return say(stay);
+  await copies();
+  if (at === c || at.copy === c.copy) go(p || whole);
+  if (!stay) return say('This copy is not there anymore');
+  const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.`, 20000);
+};
+
+// ---------------------------------------------- back to the old ones
 
 async function takeBack(tracks) {                   // one by one, until something is in the way
   if (undoing) return;
@@ -1004,7 +1291,7 @@ function settings(on) {
   $('panel').querySelector('button').focus();
 }
 async function openLibrary() { await pywebview.api.library(); begin(); }
-async function lookAgain() { const stay = at.id; if (folder === LIBRARY) await pywebview.api.library(); else await pywebview.api.scan(folder); begin(stay); }
+async function lookAgain() { const stay = at.id ?? at.playlist; if (folder === LIBRARY) await pywebview.api.library(); else await pywebview.api.scan(folder); begin(stay); }
 async function chooseFolder() { if (await pywebview.api.choose()) begin(); }
 async function chooseLibrary() {
   const why = await pywebview.api.choose_library();
@@ -1035,7 +1322,7 @@ addEventListener('pointerdown', e => { if (!$('panel').hidden && !$('panel').con
 for (const id of ['rows', 'versions']) $(id).addEventListener('focusin', e => { const r = e.target.closest('.item')?.r; if (r && r !== cur) { cur = r; tab(r); info(); } });
 
 addEventListener('keydown', e => {
-  if ($('window').hidden || $('login').open) return;
+  if ($('window').hidden || document.querySelector('dialog[open]')) return;      // that one closes by itself
   const t = e.target, typing = t.matches('input'), by = { ArrowDown: 1, ArrowUp: -1 }[e.key], row = t.matches('.item') && cur, first = $('find').value.trim() && lookup()[0];
   const shown = [...$('lists').querySelectorAll('.pl:not([hidden])')], menu = [...$('panel').querySelectorAll('button')];
   const act = e.key === 'Escape' ? (!$('panel').hidden ? () => { settings(false); $('settings').focus(); } : opened ? shut : typing && t.value ? null : adding ? back : null)
@@ -1052,7 +1339,7 @@ addEventListener('keydown', e => {
 
 addEventListener('pywebviewready', async () => {
   await showLibrary();
-  account();
+  account(); pywebview.api.choices().then(c => choice = c || choice);
   if ((await pywebview.api.status(0)).state === 'idle') screen('start'); else begin();     // app.py starts the check by itself
 });
 </script>
