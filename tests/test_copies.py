@@ -17,8 +17,7 @@ import rekordbox
 import settings
 from api import Api
 from tests import library
-from tests.sounds import NOISE, Case, content, facts, into
-from tests.test_realquality import write
+from tests.sounds import NOISE, Case, content, facts, into, write
 
 
 class ThePlaylistFile(Case):

@@ -1,4 +1,5 @@
 """python -m unittest - what is there when the app opens, and which tracks get checked again."""
+import ast
 import json
 import os
 import sys
@@ -17,7 +18,7 @@ import rekordbox
 import settings
 from api import Api
 from tests import library
-from tests.test_realquality import SR, write
+from tests.sounds import SR, write
 
 
 class Case(unittest.TestCase):
@@ -110,8 +111,20 @@ class CheckedBefore(Case):
             self.assertEqual(self.check(), ['a.wav', 'b.wav'])
             self.assertEqual(self.check(), [])
 
+    def test_everything_that_judges_a_track_counts(self):
+        """The check itself, and every file of the app that it imports, also through another one."""
+        src, found, new = os.path.dirname(q.__file__), set(), {'realquality.py'}
+        while new:
+            name = new.pop()
+            found.add(name)
+            with open(os.path.join(src, name), encoding='utf-8') as f:
+                nodes = list(ast.walk(ast.parse(f.read())))
+            names = [a.name for n in nodes if isinstance(n, ast.Import) for a in n.names] + [n.module for n in nodes if isinstance(n, ast.ImportFrom)]
+            new |= {f'{n}.py' for n in names if os.path.isfile(os.path.join(src, f'{n}.py'))} - found
+        with mock.patch.object(files, 'stamp', os.path.basename):
+            self.assertEqual(sorted(checked.judges()), sorted(found))
+
     def test_the_exe_and_the_code_are_the_version(self):
-        self.assertEqual(len(checked.judges()), 3)
         self.assertNotIn(None, checked.judges())
         with mock.patch.object(sys, 'frozen', True, create=True), mock.patch.object(sys, 'executable', self.a):
             was = checked.judges()

@@ -1,6 +1,6 @@
 """The quality check - finds tracks whose real audio quality is lower than the file claims.
 
-This is the analysis and the command line; app.py is the window.
+This listens to the sound and judges it, for the app and on the command line. What a file says about itself is in facts.py.
 Usage: python src/realquality.py folder [--csv out.csv] [--all]
 
 Audio files are only ever read, never modified.
@@ -9,8 +9,6 @@ import argparse
 import contextlib
 import csv
 import os
-import re
-import struct
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
@@ -18,6 +16,7 @@ from concurrent.futures.process import BrokenProcessPool
 import av
 import numpy as np
 
+import facts
 from names import search_name
 from players import problems
 
@@ -27,8 +26,6 @@ N = 4096                    # FFT size
 BAND = 250                  # Hz per analysis band
 SPOTS, SPOT_SEC = 16, 3.0   # parts of the track that get sampled
 NO_WALL = 22.05
-CUT = 3                     # seconds that have to be missing before a track counts as cut off
-UNKNOWN = 0x7ef00000        # bytes. Programs that don't know the length yet write about this much or more
 # sound that stops at or below this kHz: what it looks like, and the MP3 bitrate it is worth
 LOOKS = ((16.4, '~128k', 128), (17.6, '~160k', 160), (19.3, '~192k', 192), (19.6, '~256k', 256),
          (20.6, '~320k / Opus', 320), (99, 'full range', 320))
@@ -196,87 +193,13 @@ def bars(r):
     return ('q' if r['verdict'] == CHECK else '') + ('2' if r['level'] >= 320 else '1')
 
 
-def _tag(name, *places):
-    """OGG and Opus keep their tags in the stream. One with unreadable letters is as good as none."""
-    return next((v for tags in places for k, v in tags.items()
-                 if k.lower() == name and v.strip() and not re.search('[\ud800-\udfff\ufffd]', v)), '')
-
-
-def _parts(path):
-    """What a WAV is made of: name, size, and the file at the place where that part begins. Decoding hides this."""
-    with contextlib.suppress(OSError, struct.error), open(path, 'rb') as f:
-        at = 12
-        for _ in range(50):                     # an odd file has no end of them
-            f.seek(at)
-            name, size = struct.unpack('<4sI', f.read(8))
-            yield name, size, f
-            at += 8 + size + size % 2
-
-
-def _extensible(path):
-    """Whether a WAV has the "extensible" kind of header."""
-    return next((f.read(2) == b'\xfe\xff' for name, _, f in _parts(path) if name == b'fmt '), False)
-
-
-def _missing(path, a_second):
-    """How many seconds of sound a WAV has less than it says. FFmpeg doesn't tell. a_second: bytes"""
-    return next(((f.tell() + size - os.path.getsize(path)) / a_second for name, size, f in _parts(path)
-                 if name == b'data' and size < UNKNOWN), 0)
-
-
-def _end(path, start=0, a_second=0):
-    """The second at which the sound ends, without decoding it. a_second: bytes, when the size counts too"""
-    end = size = 0
-    with contextlib.suppress(av.error.FFmpegError), av.open(path) as c:
-        if start:
-            c.seek(int(start * 1e6))
-        for p in c.demux(c.streams.audio[0]):
-            size += p.size
-            if p.pts is not None and p.duration:
-                end = max(end, float((p.pts + p.duration) * p.time_base))
-    return max(end, size / a_second if a_second else 0)
-
-
-def _length(path, container, says, a_second):
-    """-> how long the track should be, and at which second it stops when that is too early, otherwise 0"""
-    if container == 'wav':
-        missing = _missing(path, a_second) if a_second else 0
-        return (says + missing, says) if missing > CUT and says + missing > 10 else (says, 0)
-    if says * a_second >= UNKNOWN:
-        return _end(path), 0
-    if says <= 10 or says - _end(path, says - 5) <= CUT:
-        return says, 0
-    # Without a length in the file, FFmpeg guesses one from the size. Then all of that size is there
-    end = _end(path, a_second=a_second if container in ('mp3', 'aac') else 0)
-    return says, end if says - end > CUT else 0
-
-
-def _facts(path, container, cc, codec):
-    """What players.problems wants to know."""
-    kind, bits = 'This file type', 0
-    if codec.startswith('pcm'):
-        kind = {'wav': 'WAV', 'aiff': 'AIFF'}.get(container, kind)
-        bits = 32 if codec.startswith('pcm_f') else int((re.findall(r'\d+', codec) or [8])[0])     # no number: A-law
-    elif codec == 'opus':
-        kind = 'Opus'
-    elif container == 'ogg' or codec == 'vorbis':
-        kind = 'OGG'
-    elif codec.startswith('wma'):
-        kind = 'WMA'
-    elif codec in ('flac', 'alac'):
-        kind, bits = {'flac': 'FLAC', 'alac': 'Apple Lossless'}[codec], cc.bits_per_raw_sample
-    elif codec in ('mp3', 'aac'):
-        kind = codec.upper()
-    return kind, os.path.splitext(path)[1][1:].lower(), cc.sample_rate, bits, kind == 'WAV' and _extensible(path)
-
-
 def analyze(path):
     r = result(path, ERROR)
     try:
         av.logging.set_level(av.logging.PANIC)
         with av.open(path) as c:
             s = c.streams.audio[0]
-            r['search'] = search_name(path, *(_tag(t, c.metadata, s.metadata) for t in ('artist', 'title')))
+            r['search'] = search_name(path, *(facts.tag(t, c.metadata, s.metadata) for t in ('artist', 'title')))
             cc = s.codec_context
             sr, codec = cc.sample_rate, cc.name.replace('float', '')
             lossless = codec.startswith('pcm') or codec in ('flac', 'alac')
@@ -284,9 +207,9 @@ def analyze(path):
             ext = os.path.splitext(path)[1][1:].upper()
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
             r['expected'], r['kbps'] = should_reach(lossless, kbps), kbps
-            facts = _facts(path, c.format.name, cc, codec)
-            r.update(problems=problems(*facts), rate=sr, channels=cc.channels, bits=facts[3])
-            r['seconds'], r['stops'] = _length(path, c.format.name, (c.duration or 0) / 1e6, (cc.bit_rate or 0) / 8)
+            about = facts.kind(path, c.format.name, cc, codec)
+            r.update(problems=problems(*about), rate=sr, channels=cc.channels, bits=about[3])
+            r['seconds'], r['stops'] = facts.length(path, c.format.name, (c.duration or 0) / 1e6, (cc.bit_rate or 0) / 8)
             duration = r['stops'] or r['seconds']
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []

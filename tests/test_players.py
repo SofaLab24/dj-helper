@@ -7,9 +7,10 @@ import unittest
 
 import numpy as np
 
+import facts
 import realquality as q
 from players import PLAYERS, problems
-from tests.test_realquality import write
+from tests.sounds import write
 
 NAMES = list(PLAYERS)
 UP_TO_96 = {'CDJ-3000X', 'CDJ-3000', 'CDJ-2000NXS2', 'OPUS-QUAD', 'XDJ-AZ'}
@@ -129,8 +130,8 @@ class RealFiles(unittest.TestCase):
             path = os.path.join(self.tmp, name)
             with open(path, 'wb') as f:
                 f.write(data)
-            self.assertFalse(q._extensible(path), name)
-        self.assertFalse(q._extensible(os.path.join(self.tmp, 'gone.wav')))
+            self.assertFalse(facts._extensible(path), name)
+        self.assertFalse(facts._extensible(os.path.join(self.tmp, 'gone.wav')))
 
     def test_lossless_types(self):
         self.assertEqual(self.encoded('a.flac', 'flac'), ["FLAC doesn't play on {}"])

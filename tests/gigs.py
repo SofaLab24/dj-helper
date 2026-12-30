@@ -13,8 +13,8 @@ import soulseek
 from api import Api
 from tests import library
 from tests.sounds import Threads
+from tests.sounds import write as encode
 from tests.test_one_playlist import CDJ, RATE, Case, content
-from tests.test_realquality import write as encode
 
 NOISE = (np.random.default_rng(5).standard_normal((2, RATE * 5)) * .08).astype('f4')
 SPECTRUM = np.fft.rfft(NOISE)
