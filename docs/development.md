@@ -44,7 +44,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
   - `gig.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
   - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
-- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share. `test_gig_*.py` get whole playlists ready, and share `gigs.py`
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
