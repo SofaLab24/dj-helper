@@ -105,8 +105,19 @@ skill, including what was decided against and why.
 - Start with the smallest version that is useful by itself.
 - Give the building to the `builder` agent, one ticket at a time. Most of this app is in
   three files, so two branches at once would keep running into each other.
-- The brief names the ticket, its branch, the user's steps, the files to read, the decisions already
-  made, what not to touch, and how to test. The agent knows the general rules already.
+- You read the code, so that the builder doesn't have to. The brief names the ticket, its branch
+  and the user's steps, and then:
+  - each place to change, as file, function and lines, and what it has to do afterwards
+  - the functions it can use, with what they take and give back
+  - the decisions already made, and what not to touch
+  - the cases that have to work, each one as a test
+
+  Leave out the code itself, or you write everything twice. The agent knows the general rules.
+- Keep a run to about 20 steps and three files, and split what is larger. The guide and its
+  pictures are a run of their own, because they need hardly any code.
+- Start it with `effort: low` when the brief leaves nothing open. Leave it at medium for the rekordbox
+  library, for deleting files and for Soulseek. It stays on Opus: one round that goes wrong costs
+  more than a smaller model saves.
 - Check the result yourself before ticking boxes: run the tests, look at the real window,
   read the changes. Then compare the steps that are really needed with the ones in the
   ticket. If there are more, it isn't finished.

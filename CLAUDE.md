@@ -47,8 +47,11 @@ what is left to do.
 - **Keep going.** When stuck on one thing, check that it really is stuck, then move on
   to the next and report it at the end. Don't stop for a choice that has a sensible
   default.
-- **Strong models plan, cheaper ones build.** Plan, coordinate and check in the main
-  session. Hand the building to the `builder` agent.
+- **One reads, another one builds.** Read the code, plan and check in the main session. Hand the
+  building to the `builder` agent, with a brief so exact that it hardly has to read anything.
+- **Keep runs short.** An agent reads everything it has seen again at each step, so a long run costs
+  far more than two short ones. The main session does the same, so start a new ticket in a new chat:
+  the tickets hold everything it needs.
 - **Simple beats complete.** There is one user. Few files, few dependencies, no settings
   page. Look for something that already exists before writing code.
 - **Think it through before building.** The owner wants to choose a folder and get an
