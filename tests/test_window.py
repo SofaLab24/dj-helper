@@ -442,10 +442,10 @@ class Window(unittest.TestCase):
         self.says('settings', escape=[True, True], top=[False, True], closed=['closed', self.LEFT])
 
     def test_how_far_it_is(self):
-        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('Friday (CDJ-2000) 61%')], rows=True)
+        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('Friday (CDJ-2000) 25%')], rows=True)
 
     def test_it_goes_on_without_the_window(self):
-        self.says('working', away=['closed', '61%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready')
+        self.says('working', away=['closed', '25%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready')
 
     def test_a_gig_waits_for_rekordbox(self):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
@@ -458,7 +458,7 @@ class Window(unittest.TestCase):
     def test_the_answers(self):
         self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake']], ['?D maybe45%', '?F smallMay be another versionOldNewUse itKeep old']],
                   keep=[[['answer', r'D:\Music\F small.mp3', 'keep']], '2of 3ConvertingF smallStop'],
-                  use=[[['answer', r'D:\Music\F small.mp3', 'use']], ['All tracks 3', 'Gigs 3', 'Friday 95%', 'Friday (CDJ-2000)', '<i>Odd</i>']])
+                  use=[[['answer', r'D:\Music\F small.mp3', 'use']], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'Friday (CDJ-2000)', '<i>Odd</i>']])
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'

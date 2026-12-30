@@ -115,9 +115,9 @@ skill, including what was decided against and why.
   Leave out the code itself, or you write everything twice. The agent knows the general rules.
 - Keep a run to about 20 steps and three files, and split what is larger. The guide and its
   pictures are a run of their own, because they need hardly any code.
-- Start it with `effort: low` when the brief leaves nothing open. Leave it at medium for the rekordbox
-  library, for deleting files and for Soulseek. It stays on Opus: one round that goes wrong costs
-  more than a smaller model saves.
+- Leave the effort at medium, and the model on Opus. In tests of Opus 5.6, low effort was only 3%
+  ([Zapier](https://zapier.com/benchmarks/claude-opus5_6-report)) to 11% cheaper per task, and one
+  round that goes wrong costs more than that. Reading little and few steps save far more.
 - Check the result yourself before ticking boxes: run the tests, look at the real window,
   read the changes. Then compare the steps that are really needed with the ones in the
   ticket. If there are more, it isn't finished.
