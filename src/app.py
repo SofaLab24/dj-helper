@@ -7,6 +7,7 @@ import json
 import multiprocessing
 import os
 import re
+import stat
 import struct
 import subprocess
 import sys
@@ -91,6 +92,55 @@ def not_good(r, below, player):
     return worse or r['verdict'] in (q.MISSING, q.ERROR) or bool(refused(r, player, False))
 
 
+def stamp(path):
+    """The size of a file and when it was changed last. None when it is gone."""
+    try:
+        s = os.stat(path)
+    except OSError:
+        return None
+    return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
+
+
+def judges():
+    """What decides how tracks are judged. Different in every version of the app, without a number to keep up to date."""
+    names = ('realquality.py', 'players.py', 'names.py')
+    return [stamp(p) for p in ([sys.executable] if hasattr(sys, 'frozen') else [os.path.join(HERE, n) for n in names])]
+
+
+class Checked:
+    """The results of earlier checks. A track is only checked again when its file or the app has changed."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._tracks, self._new = None, False   # path -> stamp of the file, result
+
+    def tracks(self):
+        with self._lock:
+            if self._tracks is None:
+                self._judges, was = judges(), load(beside('checked.json'))
+                try:
+                    self._tracks = dict(was['tracks']) if was['judges'] == self._judges else {}
+                except (KeyError, TypeError, ValueError):       # nothing there yet, or damaged
+                    self._tracks = {}
+            return self._tracks
+
+    def add(self, stamp, result):
+        self._tracks[result['path']] = [stamp, dict(result)]    # a copy, because the list adds more to it
+        self._new = True
+
+    def save(self):
+        """In one step, so there is never half a file."""
+        path = beside('checked.json')
+        with self._lock, contextlib.suppress(OSError):
+            if self._new:
+                self._new = False
+                tracks = {p: t for p, t in self._tracks.copy().items() if os.path.isfile(p)}
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path + '.new', 'w', encoding='utf-8') as f:
+                    f.write(json.dumps(dict(judges=self._judges, tracks=tracks)))
+                os.replace(path + '.new', path)
+
+
 def added(path):
     """When the file was saved here. Not the modified date: that changes when DJ software edits tags."""
     try:
@@ -128,12 +178,20 @@ class Api:
         self._replaced = {}                     # path -> where the new file is, whether we added it to rekordbox, and the old result
         self._moved = {}                        # path -> where the new file is after Undo
         self._notes = {}                        # path -> why it wasn't replaced, and the button that is left
+        self._checked = Checked()
         self._stop = threading.Event()
         self._reset('')
 
     def _reset(self, folder):
         self._folder, self._results, self._paths, self._playlists = folder, [], set(), []
         self._total, self._state, self._error = 0, 'scanning' if folder else 'idle', ''
+
+    def _open(self, dropped=''):
+        """What is there without a click: the folder that was dropped on the .exe, or the library. Without them, the start screen."""
+        if os.path.isdir(dropped):
+            self.scan(dropped)
+        elif self.which_library()['path']:
+            self.library()
 
     def settings(self):
         return {k: v for k, v in load_settings().items() if k in REMEMBERED}
@@ -198,15 +256,19 @@ class Api:
                 paths.update(found)
                 if self._stop is stop:
                     self._total, self._playlists = len(found), playlists
-                here = [p for p in found if os.path.isfile(p)]
-                gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p in found.keys() - here]
-                for r in itertools.chain(gone, q.scan(here, stop)):
+                stamps, checked = {p: stamp(p) for p in found}, self._checked.tracks()
+                gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p, s in stamps.items() if not s]
+                same = {p: dict(checked[p][1]) for p, s in stamps.items() if s and p in checked and checked[p][0] == s}
+                for r in itertools.chain(gone, same.values(), q.scan([p for p, s in stamps.items() if s and p not in same], stop)):
+                    if r['path'] not in same and r['verdict'] not in (q.MISSING, q.ERROR):
+                        self._checked.add(stamps[r['path']], r)
                     r.update(found[r['path']], name=os.path.basename(r['path']), date=added(r['path']))
                     results.append(r)
             except Exception as e:
                 error = str(e)
             if self._stop is stop:      # not replaced by a newer scan
                 self._error, self._state = error, 'done'
+            self._checked.save()
         threading.Thread(target=work, daemon=True).start()
         return self._folder
 
@@ -441,9 +503,9 @@ def create():
 if __name__ == '__main__':
     multiprocessing.freeze_support()
     app = create()
-    if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]):    # a folder dropped on the .exe
-        app.scan(sys.argv[1])
+    app._open(*sys.argv[1:2])
     webview.start(gui='edgechromium')
+    app._checked.save()     # when the window was closed in the middle of a check
     with app._replacing:    # a file that is being replaced gets finished first
         pass
     app.stop_finding()      # the window is gone by now, this only takes back what isn't finished

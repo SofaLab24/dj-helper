@@ -5,16 +5,18 @@
 You need Windows 11. For the playlists you also need rekordbox 6 or 7 on the same computer.
 
 1. Download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest) and open it. There is nothing to install. If Windows says it protected your PC, click **More info > Run anyway**.
-2. Press **Check my rekordbox library**. About 1300 tracks take half a minute on a fast PC. You can press **Stop** and still see what was checked so far.
+2. The app checks your rekordbox library by itself. The first time, about 1300 tracks take half a minute on a fast PC. You can press **Stop** and still see what was checked so far.
 3. Say what a good track is, in the sentence at the top: the quality you want, and the player you use. The app remembers both.
 4. Click a playlist on the left. The pink number is how many of its tracks need fixing, and the list shows them with the problem.
 5. Click a track to see more about it on the right. There you can also play it, or show it in its folder.
 
 rekordbox can stay open while you do this. A check only reads your tracks and changes nothing.
 
+The app remembers the results. The next time you open it, your library is there right away, and only new and changed tracks get checked. After an update of the app it checks everything once more, because the new version may judge tracks differently.
+
 ## Tracks that aren't in rekordbox
 
-Press **Choose a folder** on the start screen or **Check a folder instead** at the bottom left, or drop a folder on the .exe. It also checks the folders inside. This is handy for new downloads, before you import them. **Back to my rekordbox library** checks the library again.
+Press **Check a folder instead** at the bottom left, or drop a folder on the .exe. Without rekordbox, press **Choose a folder** on the start screen. The app also checks the folders inside. This is handy for new downloads, before you import them. **Back to my rekordbox library** at the bottom left shows the library again.
 
 It reads MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus and WMA.
 
@@ -25,7 +27,7 @@ It reads MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus and WMA.
 - **Search tracks**, or Ctrl+F, looks in the file names of the playlist you're in.
 - Click **Track**, **Added** or **Problem** to sort. Click again to turn the order around. "Added" is the day the file was saved on this computer, which can differ from the date in rekordbox. While you look for better versions it's only there in a wide window.
 - Tick tracks to use the buttons at the bottom for only those. Hold Shift to tick everything in between. With nothing ticked, the buttons work with the whole list. They help you to [replace the tracks](replacing-tracks.md).
-- **Again** at the top left checks everything once more.
+- **Again** at the top left looks for new and changed tracks, for example after you added some in rekordbox.
 - In a small window, the right side lies over the list. **Close** or Esc puts it away.
 
 It also works without the mouse. Up and Down go through the tracks, Space ticks the one you're on, and Ctrl+A ticks all of them.

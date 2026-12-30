@@ -124,7 +124,8 @@ class StoppedEarly(unittest.TestCase):
         def read(path):
             api.cancel()
             return {'C:/gone.mp3': ['1']}, lists
-        with mock.patch.object(app.rekordbox, 'read', read), mock.patch.object(app.rekordbox, 'find', lambda: 'x'), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(app, 'SETTINGS', os.path.join(tmp, 'settings.json')), \
+                mock.patch.object(app.rekordbox, 'read', read), mock.patch.object(app.rekordbox, 'find', lambda: 'x'), \
                 mock.patch.object(app.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
             api.library()
         self.assertEqual(api.status(0)['playlists'], lists)
