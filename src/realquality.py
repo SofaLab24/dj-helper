@@ -161,10 +161,38 @@ def should_reach(lossless, kbps):
 
 def result(path, verdict, reason=''):
     """level 0: nobody knows what it is worth. search: what to search for to download it again.
-    problems: why some players won't play it. seconds 0: nobody knows how long it is. bits 0: it isn't lossless.
+    problems: why some players won't play it. kbps: what the file says, also for a lossless one. seconds 0: nobody knows how long
+    it is. bits 0: it isn't lossless.
     stops: the second at which the sound ends too early. 0: the track is complete, or nobody can tell"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path), problems=[], seconds=0, stops=0, rate=0, channels=0, bits=0)
+                search=search_name(path), problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0)
+
+
+def state(r):
+    """The mark of a track, everywhere in the app: 'broken' (gone or can't be read), 'fake' (it isn't what it says, or stops in the
+    middle), 'unsure', 'low' (honest, but below 320) or 'good'. r: the result of the check"""
+    if r['verdict'] in (MISSING, ERROR):
+        return 'broken'
+    if r['stops'] or r['verdict'] == FAKE:
+        return 'fake'
+    return 'unsure' if r['verdict'] == CHECK else 'good' if r['level'] >= 320 else 'low'
+
+
+def good_enough(r):
+    """For a gig, which is another question than the mark: a WAV that sounds like a 320 is a fake, and still good enough."""
+    return r['verdict'] not in (MISSING, ERROR) and not r['stops'] and r['level'] >= 320
+
+
+def bars(r):
+    """What it's worth, whatever the file says: '3' lossless, '2' 320, '1' less, '' when there is nothing to hear.
+    With a q in front when that isn't sure. A track that stops in the middle isn't worth more than '1'."""
+    if r['verdict'] in (MISSING, ERROR):
+        return ''
+    if r['stops']:
+        return '1'
+    if r['verdict'] == OK and r['claims'].endswith(' lossless'):
+        return '3'
+    return ('q' if r['verdict'] == CHECK else '') + ('2' if r['level'] >= 320 else '1')
 
 
 def _tag(name, *places):
@@ -254,7 +282,7 @@ def analyze(path):
             kbps = round((cc.bit_rate or c.bit_rate or 0) / 1000)
             ext = os.path.splitext(path)[1][1:].upper()
             r['claims'] = f'{ext} lossless' if lossless else f'{ext} {kbps}'
-            r['expected'] = should_reach(lossless, kbps)
+            r['expected'], r['kbps'] = should_reach(lossless, kbps), kbps
             facts = _facts(path, c.format.name, cc, codec)
             r.update(problems=problems(*facts), rate=sr, channels=cc.channels, bits=facts[3])
             r['seconds'], r['stops'] = _length(path, c.format.name, (c.duration or 0) / 1e6, (cc.bit_rate or 0) / 8)
