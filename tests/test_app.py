@@ -190,7 +190,7 @@ class BetterVersions(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp, self.login = tmp.name, ('me', 'secret pass')
         self.finder = mock.Mock()
-        self.finder.status.return_value = dict(state='working', found=1, tracks=[
+        self.finder.status.return_value = dict(state='working', found=1, new=[], tracks=[
             dict(path='C:/fake.mp3', search='fake', state='found', text='MP3 320', new='C:/new/good.mp3'),
             dict(path='C:/gone.mp3', search='gone', state='waiting', text='', new='')])
         for target, name, value in ((app, 'SETTINGS', os.path.join(tmp.name, 'settings.json')),
@@ -358,7 +358,7 @@ class Replacing(unittest.TestCase):
         db.commit()
         db.close()
         self.api = app.Api()
-        self.api._finder = mock.Mock(status=lambda: dict(state='done', tracks=[dict(t) for t in self.tracks]))
+        self.api._finder = mock.Mock(status=lambda: dict(state='done', new=[], tracks=[dict(t) for t in self.tracks]))
         self.path, self.better = self.found('Song')
 
     def compare(self, work, old, new):

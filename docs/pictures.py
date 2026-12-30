@@ -44,6 +44,10 @@ TRACKS = [
 # what the search says about the first ones: state, text, note, button
 SEARCHED = [('found', 'MP3 320', '', 'replace'), ('found', 'WAV lossless', '', 'replace'), ('downloading', 'Downloading 45%', '', ''),
             ('looking', 'Searching', '', ''), ('only fakes', '5 not good enough', '', '')]
+# what people have of a new track: name, seconds, best file, how many people, state, text
+VERSIONS = [('Oru - Copper Wire (Extended Mix)', 402, 'WAV', 23, 'downloading', 'Downloading 45%'), ('Oru - Copper Wire', 214, 'WAV', 14, '', ''),
+            ('Oru - Copper Wire (Selma Drift Remix)', 371, 'MP3 320', 9, 'found', 'MP3 320'), ('Oru - Copper Wire (Live)', 455, 'MP3 320', 2, '', ''),
+            ('Oru - Copper Wire (Dub)', 388, 'AIFF', 1, '', '')]
 
 
 def tracks(folder):
@@ -87,9 +91,12 @@ def page(drawing, found):
     rows[0].update({k: found[k] for k in ('claims', 'looks', 'level', 'cutoff', 'expected', 'reason')})
     looking = [dict(path=r['path'], state=state, text=text, note=note, offer=offer, new=offer and r['path'])
                for r, (state, text, note, offer) in zip(rows, SEARCHED)]
-    finding = dict(state='working', text='', total=len(looking), done=3, found=2,
+    finding = dict(state='working', better=True, new=[], text='', total=len(looking), done=3, found=2,
                    folder=r'C:\Users\You\Downloads\DJ Helper', tracks=looking)
-    answers = dict(account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
+    typed = dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[
+        dict(path=name, name=name, seconds=seconds, kind=kind, people=people, state=state, text=text, new='x' if state == 'found' else '')
+        for name, seconds, kind, people, state, text in VERSIONS])
+    answers = dict(typed=typed, account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
                    players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
                    remember=None, spectrogram=drawing,
                    status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False,
@@ -129,7 +136,9 @@ def main():
                 ('window', 1240, 640, "list('Friday'); track('Nightbus - Harbour')"),
                 ('track', 520, 390, f"track('Nightbus - Harbour'); {only_right}"),
                 ('wont-play', 1240, 560, f"answers.spectrogram = '{real}'; track('Selma')"),
-                ('better-versions', 1240, 640, "search().then(() => { track('Nightbus - Harbour'); pick(rows[3]); pick(rows[5], true) })"))))
+                ('better-versions', 1240, 640, "search().then(() => { track('Nightbus - Harbour'); pick(rows[3]); pick(rows[5], true) })"),
+                ('new-tracks', 1240, 560, "answers.finding.new = [answers.typed]; answers.finding.better = false; answers.finding.tracks = []; "
+                                          "follow().then(() => { go(fresh); look(rows[2]); pick(rows[1]) })"))))
 
 
 if __name__ == '__main__':

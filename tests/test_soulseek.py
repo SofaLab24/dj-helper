@@ -313,14 +313,14 @@ class Finding(unittest.TestCase):
 class Tracks(Finding):
     def test_nothing_happens_before_start(self):
         self.assertEqual(self.finder.status(), dict(state='idle', text='', until=0, total=0, searched=0, done=0, found=0,
-                                                     downloading=0, tracks=[]))
+                                                     downloading=0, tracks=[], better=False, new=[]))
         self.assertEqual(self.world.log, [])
 
     def test_found(self):
         self.has('anna')
         s = self.run_all('Artist - Song')
         new = os.path.join(self.folder, 'Artist - Song.mp3')
-        self.assertEqual(s, dict(state='done', text='', until=0, total=1, searched=1, done=1, found=1, downloading=0, tracks=[
+        self.assertEqual(s, dict(state='done', text='', until=0, total=1, searched=1, done=1, found=1, downloading=0, better=False, new=[], tracks=[
             dict(path='C:/Artist - Song.mp3', search='Artist - Song', state='found', text='MP3 320', new=new)]))
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
         self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))

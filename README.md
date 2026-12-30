@@ -2,7 +2,7 @@
 
 Finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and tracks that won't play on your CDJ or XDJ. It shows which of your rekordbox playlists they are in.
 
-It can look for better versions on Soulseek and put them into the same playlists, in the place of the bad ones. It never changes or deletes your music files. It only changes your rekordbox library when you press **Replace** or **Undo**, and makes a copy of it first.
+It can look for better versions on Soulseek and put them into the same playlists, in the place of the bad ones. It can also find new tracks there: you choose the version, and it checks the file. It never changes or deletes your music files. It only changes your rekordbox library when you press **Replace** or **Undo**, and makes a copy of it first.
 
 ![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](docs/pictures/window.png)
 

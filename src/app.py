@@ -290,7 +290,10 @@ class Api:
             return None
 
     def _known(self, path):
-        return path in self._paths or bool(path) and any(t['new'] == path for t in self._found())
+        if path in self._paths or not path or not self._finder:
+            return path in self._paths
+        s = self._finder.status()
+        return any(t['new'] == path for t in self._found(s) + self._new_tracks(s))
 
     def play(self, path):
         if self._known(path):
@@ -358,33 +361,76 @@ class Api:
     def find(self, paths, below, player):
         """Looks for better versions of these. What was replaced before counts as the new track from now on.
         -> 'login' when that is needed first, 'nothing' when there is nothing to look for, or ''"""
-        import soulseek
         with self._replacing:                   # a track that is being replaced is fine in a moment
-            limit, known = below or 320, {r['path']: r for r in self._results}
+            known = {r['path']: r for r in self._results}
             wanted = [known[p] for p in paths if p in known]
             wanted = [r for r in wanted if not_good(r, below, player)]
             if not wanted:
                 return 'nothing'
-            if not soulseek.load_login():
+            if not self._logged_in():
                 return 'login'
             for r in self._results:
                 r['path'] = r.pop('file', '') or r['path']
             self._replaced, self._moved, self._notes = {}, {}, {}
+        limit, types, refuse = self._good_enough(below, player)
+        self._soulseek().start(wanted, limit, new_files(), types, load_settings().get('share', ''), refuse)
+        return ''
+
+    def _soulseek(self):
+        import soulseek
         self._finder = self._finder or soulseek.Finder(beside('soulseek.json'))
+        return self._finder
+
+    def _logged_in(self):
+        import soulseek
+        return bool(soulseek.load_login())
+
+    def _good_enough(self, below, player):
+        """-> the limit, the types to look for, and which files are refused after the check"""
+        import soulseek
         flac = ('.flac',) if player and 'FLAC' in players.PLAYERS[player][1] else ()
-        self._finder.start(wanted, limit, new_files(), soulseek.TYPES + flac, load_settings().get('share', ''),
-                           lambda r: refused(r, player))
+        return below or 320, soulseek.TYPES + flac, lambda r: refused(r, player)
+
+    def look(self, text, below, player):
+        """A search by hand, for a new track. -> 'login' when that is needed first, 'short' when nothing was sent, or ''"""
+        if sum(c.isalnum() for c in text) < 3:
+            return 'short'
+        if not (self._finder and self._finder.knows(text)) and not self._logged_in():
+            return 'login'
+        self.good_enough(below, player)
+        self._soulseek().look(text.strip(), new_files(), load_settings().get('share', ''))
+        return ''
+
+    def good_enough(self, below, player):
+        """The sentence at the top, for the versions of new tracks."""
+        self._soulseek().good_enough(*self._good_enough(below, player)[:2])
+
+    def download(self, paths, below, player):
+        """Versions of new tracks. -> 'login' when that is needed first, or ''"""
+        if not self._logged_in():
+            return 'login'
+        self.good_enough(below, player)
+        self._soulseek().download(paths, new_files(), load_settings().get('share', ''), self._good_enough(below, player)[2])
         return ''
 
     def finding(self):
         """How far it is, and each track."""
-        return dict(self._finder.status(), folder=new_files(), tracks=self._found())
+        s = self._finder.status()
+        self._new_tracks(s)
+        return dict(s, folder=new_files(), tracks=self._found(s))
 
-    def _found(self):
+    def _new_tracks(self, status):
+        """The versions of all searches by hand. A file that was moved or deleted is gone from its row."""
+        found = [v for s in status['new'] for v in s['versions']]
+        for v in found:
+            v['new'] = v['new'] if os.path.isfile(v['new']) else ''
+        return found
+
+    def _found(self, status=None):
         """The tracks of the search, and what became of them here. offer: the button, which is replace, anyway, undo or none.
         note: why it can't be replaced, or what the owner should know first. The list only shows it up to the first comma,
         colon or full stop"""
-        tracks = self._finder.status()['tracks'] if self._finder else []
+        tracks = (status or self._finder.status())['tracks'] if self._finder else []
         for t in tracks:
             path = t['path']
             note, t['offer'] = self._notes.get(path, ('', 'replace'))

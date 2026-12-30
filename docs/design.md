@@ -8,11 +8,11 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** the whole library, a playlist, a folder, or the tracks of the last search on Soulseek. What you set up once is at the bottom |
+| Left | **Where you look:** the whole library, a playlist, a folder, the tracks it found better versions for, or **New tracks**, which are your own searches on Soulseek. What you set up once is at the bottom |
 | Top | **What is good enough:** the quality and the player, in one sentence. Then how many tracks need fixing |
 | Middle | **The tracks:** one problem each, and what is happening to it |
 | Right | **One track:** everything about the one you clicked |
-| Bottom | **What you can do** with the ticked tracks, or with the whole list when nothing is ticked |
+| Bottom | **What you can do** with the ticked tracks, or with the whole list when nothing is ticked. **Download** needs ticks, because nobody wants all versions |
 
 ## Where a new feature goes
 
@@ -20,6 +20,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 - **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most.
 - **Something to know about one track** is a new part on the right.
 - **Another place to look for tracks**, like a USB stick, is a new line on the left.
+- **A track that isn't there yet** starts in **Search tracks**. The line with **Look on Soulseek** is under the list, and stays at the bottom when the list is long. The versions are in **New tracks**.
 - **Something that takes long** shows its progress in the row of each track and in a few words at the bottom. The rest keeps working, and there is a **Stop**.
 - **A choice** belongs in the sentence at the top if it changes what is good enough. If it's made only once, it goes to the bottom left.
 
@@ -34,6 +35,13 @@ Every track is in exactly one of them. The sentence at the top decides.
 - **Good:** everything else. A WAV that is really worth 320k is good when you asked for 320k. The right side still says that it isn't lossless.
 
 A track with several problems shows the worst one in its row: gone, can't be read, won't play, quality, might not play. The right side shows all of them.
+
+## New tracks
+
+- Each search is a part of the list, with what was typed as its heading. The newest one is at the top. A grey line under the heading says what is going on, why there is nothing, or that you already have the track.
+- A row is one version: name, length, best file and how many people have it, then how far the download is.
+- When another search starts, the older ones only keep what was downloaded. Until then no row goes away.
+- There are no tabs, no pink and no **Replace** in here, because nothing is to fix.
 
 ## The look
 
@@ -62,7 +70,7 @@ Everything is set in Bahnschrift, which is part of Windows. It has a narrow cut,
 - **Narrow, bold capitals** (`font-stretch: 75%`) for names of playlists, tabs, buttons and headings.
 - **Normal letters** for tracks and sentences. Names of tracks and files are never in capitals, because the owner has to recognize them.
 - Sizes: 46 for the playlist, 23 for a heading, 16 for tracks and buttons, 15 for text, 13 for the second line. No others.
-- Long names end in `...` and show all of it under the mouse.
+- Long names end in `...` and show all of it under the mouse. In **New tracks** they have two lines, because the end says which version it is.
 
 ## Words
 
