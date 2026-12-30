@@ -113,7 +113,7 @@ class Verdicts(unittest.TestCase):
         with av.open(p) as c, self.assertRaises(av.error.InvalidDataError):
             list(c.decode(c.streams.audio[0]))      # the file really is damaged
         self.assertEqual(q.analyze(p)['verdict'], q.OK)
-        self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300, 3))
+        self.assertEqual(q.spectrogram(p, 300, 100).shape, (100, 300))
 
 
 class Level(unittest.TestCase):

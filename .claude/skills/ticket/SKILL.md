@@ -37,6 +37,8 @@ First look for an existing ticket that covers it: `gh issue list --state all`.
   useful, in as few steps as possible. Write them before any code. If you can't, or the
   list is long, it isn't planned yet: go through `plan-feature` first. Leave the list out
   only when nothing changes for the user.
+- **On the screen:** when it shows up in the window, say in which part, using the names in
+  `docs/design.md`: left, top, middle, right or bottom.
 - **Checkboxes** are results that can be checked, not steps to take. About 4 to 8. The last
   one is always the guide, with the page and what it has to say: "The guide says which
   players read FLAC (`docs/wont-play.md`)". Write "Nothing changes in the guide" instead

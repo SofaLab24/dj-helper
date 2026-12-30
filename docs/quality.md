@@ -4,20 +4,42 @@
 
 A track is fake when the file claims more than it has. The usual case is a low quality MP3 or a YouTube rip that somebody saved again as MP3 320 or WAV. The file gets bigger, but the lost sound doesn't come back.
 
-| Tab | What it means | What to do |
+## Choosing what is good enough
+
+The sentence at the top says what a good track is. Choose **320k or better**, for example, and every track goes by what it's really worth:
+
+- a WAV that is only as good as MP3 320 is fine, because it still sounds good
+- an honest MP3 128 needs fixing, although it isn't fake
+
+With **as good as it says**, only tracks that claim too much need fixing. The second part of the sentence is about [your player](wont-play.md). The app remembers both.
+
+## What the tabs mean
+
+| Tab | What is in it | What to do |
 |---|---|---|
-| **Fake** | The sound stops where a much smaller file would stop | Replace it |
-| **Not sure** | Suspicious, but it could be real | Look at the picture and listen |
-| **Fine** | Nothing suspicious found | Play it |
-| **Won't play** | A CDJ or XDJ can refuse it. This has nothing to do with quality | See [Won't play](wont-play.md) |
-| **Missing** | rekordbox knows the track, but the file is gone | See [Missing tracks](problems.md#missing-tracks) |
-| **Couldn't read** | The file is damaged, or it isn't really audio | Try to play it, or download it again |
+| **To fix** | Worse than you want, won't play on your player, gone, or can't be read | [Replace it](replacing-tracks.md), or see below |
+| **Not sure** | May be worse than you want, or might not play | Look at the picture and listen |
+| **Good** | Everything else | Play it |
 
-The last two only show up when there are such tracks.
+A track can have more than one problem. The list shows the worst one, and the right side shows all of them.
 
-## Reading a row
+| Problem | What it means |
+|---|---|
+| **Sounds like 160k** | It's a fake. The sound stops where a much smaller file would stop |
+| **Only 192k** | It's honest about it, but you want more |
+| **Maybe 160k** | Suspicious, but it could be real |
+| **Hard to tell** | Too short, too quiet or too unusual to judge |
+| **Won't play**, **Might not play** | A CDJ or XDJ can refuse it. This has nothing to do with quality. See [Won't play](wont-play.md) |
+| **File is gone** | rekordbox knows the track, but the file isn't there. See [Missing tracks](problems.md#missing-tracks) |
+| **Can't be read** | The file is damaged, or it isn't really audio. See [A track can't be read](problems.md#a-track-cant-be-read) |
 
-Under **Really** you see what the track sounds like, and below it what the file claims. The bar shows how high the sound goes. The striped part is what's missing compared to a real file.
+## Reading the picture
+
+Click a track, and the right side shows its picture. Time goes from left to right, and high sounds are at the top. The louder the sound, the darker it is. With Windows set to dark it's the other way around.
+
+![A fake MP3 320, with dots above 16.8 kHz where the sound is missing](pictures/track.png)
+
+In a fake, everything above one height is missing, as if cut with a ruler. The dots show that part. It's missing for the whole track, also in the loudest parts. A real MP3 320 reaches about 20 kHz, and a real WAV goes to the top.
 
 These are the usual heights:
 
@@ -30,24 +52,6 @@ These are the usual heights:
 | 22 kHz | WAV, FLAC, AIFF: the whole range |
 
 Hardly anyone hears 20 kHz. It matters because it shows that the track was squeezed before, and that also hurts the parts you do hear, like cymbals and claps on a big system.
-
-## Reading the picture
-
-Click a track to open the picture. Time goes from left to right, and high sounds are at the top. Bright means loud.
-
-![A fake MP3 320, black above a dashed line at 16.8 kHz](pictures/track.png)
-
-In a fake, everything above one height is black, as if cut with a ruler. That holds for the whole track, also in the loudest parts. A real MP3 320 reaches about 20 kHz, and a real WAV goes to the top.
-
-## Showing only what's worth replacing
-
-The list next to the search box goes by what a track is really worth. Choose **Below 320k**, for example:
-
-- a WAV that is only as good as MP3 320 isn't shown, because it still sounds good
-- an honest MP3 128 is shown, although it isn't fake
-- missing tracks, and ones that can't be judged, always stay
-
-The app remembers your choice. Set it to **Any quality** to see everything again.
 
 ## When not to trust it
 

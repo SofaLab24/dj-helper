@@ -218,40 +218,36 @@ class BetterVersions(unittest.TestCase):
         self.api._results.append(r)
         self.api._paths.add(r['path'])
 
-    def wanted(self, below=0, player='', plays=False):
+    def wanted(self, below=0, player=''):
         """The names of the tracks that it looks for."""
         self.finder.start.reset_mock()
-        self.assertEqual(self.api.find([r['path'] for r in self.api._results], below, player, plays), '')
+        self.assertEqual(self.api.find([r['path'] for r in self.api._results], below, player), '')
         return [r['search'] for r in self.finder.start.call_args.args[0]]
 
     def test_leaves_out_tracks_that_are_fine(self):
-        self.assertEqual(self.wanted(), ['fake', 'unsure', 'small', 'gone', 'broken'])
+        self.assertEqual(self.wanted(player='CDJ-3000'), ['fake', 'unsure', 'maybe', 'gone', 'broken'])
         self.assertEqual(self.finder.start.call_args.args[1], 320)
+        self.assertIn('small', self.wanted(below=256))
 
     def test_the_chosen_quality_is_the_limit(self):
-        self.assertEqual(self.wanted(below=192), ['fake', 'unsure', 'gone', 'broken'])
+        self.assertEqual(self.wanted(below=192, player='CDJ-3000'), ['fake', 'maybe', 'gone', 'broken'])
         self.assertEqual(self.finder.start.call_args.args[1], 192)
 
     def test_a_fine_track_that_the_player_refuses_is_looked_for(self):
         self.assertIn('flac', self.wanted(player='CDJ-2000NXS'))
-        self.assertNotIn('maybe', self.wanted(player='CDJ-2000NXS'))
+        self.assertIn('flac', self.wanted(), 'without a player it has to play on all of them')
         self.assertNotIn('flac', self.wanted(player='CDJ-3000'))
 
-    def test_without_a_player_it_counts_only_in_the_tab_wont_play(self):
-        self.assertNotIn('flac', self.wanted())
-        self.assertIn('flac', self.wanted(plays=True))
-        self.assertNotIn('maybe', self.wanted(plays=True))
-
     def test_nothing_to_look_for(self):
-        self.assertEqual(self.api.find(['C:/good.mp3'], 0, '', False), 'nothing')
+        self.assertEqual(self.api.find(['C:/good.mp3'], 0, ''), 'nothing')
         self.finder.start.assert_not_called()
 
     def test_only_tracks_from_the_scan(self):
-        self.assertEqual(self.api.find(['C:/other.mp3'], 0, '', False), 'nothing')
+        self.assertEqual(self.api.find(['C:/other.mp3'], 0, ''), 'nothing')
 
     def test_nothing_starts_without_a_login(self):
         self.login = None
-        self.assertEqual(self.api.find(['C:/fake.mp3'], 0, '', False), 'login')
+        self.assertEqual(self.api.find(['C:/fake.mp3'], 0, ''), 'login')
         soulseek.Finder.assert_not_called()
 
     def test_flac_only_for_a_player_that_plays_it(self):
@@ -287,9 +283,8 @@ class BetterVersions(unittest.TestCase):
 
     def test_progress(self):
         self.wanted()
-        s = self.api.finding(False)
-        self.assertEqual((s['found'], s['tracks']), (1, []))
-        self.assertEqual(len(self.api.finding(True)['tracks']), 2)
+        s = self.api.finding()
+        self.assertEqual((s['found'], len(s['tracks'])), (1, 2))
 
     def test_shares_nothing_until_a_folder_is_chosen(self):
         self.wanted()
@@ -385,13 +380,13 @@ class Replacing(unittest.TestCase):
             return f.read()
 
     def row(self, path=None):
-        return next(t for t in self.api.finding(True)['tracks'] if t['path'] == (path or self.path))
+        return next(t for t in self.api.finding()['tracks'] if t['path'] == (path or self.path))
 
     def stays(self, path, text, offer):
         """It wasn't replaced, and the row says why."""
         self.assertTrue(self.content(path).startswith('old'))
         row = self.row(path)
-        self.assertIn(text, row['text'])
+        self.assertIn(text, row['note'])
         self.assertEqual((row['state'], row['offer']), ('found', offer))
         self.assertFalse(os.path.exists(os.path.join(self.new, 'Old files')))
 
@@ -412,7 +407,7 @@ class Replacing(unittest.TestCase):
         self.assertEqual((self.content(self.path), self.content(self.better)), ('old Song', 'new Song'))
         self.assertEqual(os.listdir(os.path.join(self.new, 'Old files')), [])
         self.assertEqual(self.api._results[0]['verdict'], app.q.FAKE)
-        self.assertEqual((self.row()['state'], self.row()['offer']), ('found', 'anyway'), 'not again with "Replace all"')
+        self.assertEqual((self.row()['state'], self.row()['offer']), ('found', 'anyway'), 'not again with the button at the bottom')
         self.assertTrue(self.api.replace(self.path, True))
         self.assertEqual(self.content(self.path), 'new Song')
 
@@ -433,11 +428,11 @@ class Replacing(unittest.TestCase):
         self.assertIsNone(app.Api().replace(self.path, True), 'nothing was looked for')
 
     def test_another_start_has_to_be_wanted(self):
-        for self.shift, text in ((350, 'Starts 0.35 s later than yours'), (-1200, 'Starts 1.20 s earlier than yours')):
+        for self.shift, text in ((350, 'Starts 0.35 s later, so'), (-1200, 'Starts 1.20 s earlier, so')):
             self.assertIsNone(self.api.replace(self.path, False))
             self.stays(self.path, text, 'anyway')
         self.assertTrue(self.api.replace(self.path, True))
-        self.assertEqual((self.content(self.path), self.row()['text']), ('new Song', 'MP3 320'))
+        self.assertEqual((self.content(self.path), self.row()['note']), ('new Song', ''))
 
     def test_ten_milliseconds_are_fine(self):
         self.shift = -10.0
@@ -446,26 +441,26 @@ class Replacing(unittest.TestCase):
     def test_another_version_or_unreadable_has_to_be_wanted(self):
         for self.shift in (None, ValueError('damaged')):
             self.assertIsNone(self.api.replace(self.path, False))
-            self.stays(self.path, 'This may be another version', 'anyway')
+            self.stays(self.path, 'May be another version', 'anyway')
 
     def test_open_in_another_program(self):
         with open(self.path):
             self.assertIsNone(self.api.replace(self.path, False))
         row = self.row()
-        self.assertIn('Another program is using this track', row['text'])
+        self.assertIn('Another program uses it', row['note'])
         self.assertEqual((self.content(self.path), row['offer']), ('old Song', 'replace'), 'it can be tried again')
         self.assertTrue(self.api.replace(self.path, False))
-        self.assertEqual(self.row()['text'], 'MP3 320')
+        self.assertEqual(self.row()['note'], '')
 
     def test_undo_while_it_is_open_in_another_program(self):
         self.api.replace(self.path, False)
         with open(self.path):
             self.assertIsNone(self.api.undo(self.path))
-        self.assertIn('Another program', self.row()['text'])
+        self.assertIn('Another program', self.row()['note'])
         self.assertEqual((self.content(self.path), self.row()['offer']), ('new Song', 'undo'))
 
     def test_another_type_never(self):
-        for old, new, text in (('.mp3', '.wav', 'This is a WAV and yours is an MP3'), ('.wav', '.flac', 'This is a FLAC and yours is a WAV')):
+        for old, new, text in (('.mp3', '.wav', "It's a WAV, but yours is an MP3"), ('.wav', '.flac', "It's a FLAC, but yours is a WAV")):
             path, _ = self.found('Type' + old, old, new)
             self.assertIsNone(self.api.replace(path, True))
             self.stays(path, text, '')
@@ -475,7 +470,7 @@ class Replacing(unittest.TestCase):
     def test_nothing_to_replace(self):
         os.remove(self.path)
         self.assertIsNone(self.api.replace(self.path, True))
-        self.assertIn('Your own file is gone', self.row()['text'])
+        self.assertIn('Your own file is gone', self.row()['note'])
         path, new = self.found('Other')
         os.remove(new)
         self.assertIsNone(self.api.replace(path, True))
@@ -498,7 +493,7 @@ class Replacing(unittest.TestCase):
         self.api.replace(self.path, False)
         self.api._results[0].update(verdict=app.q.FAKE)
         with mock.patch.object(soulseek, 'load_login', lambda: ('me', 'x')):
-            self.api.find([self.path], 0, '', False)
+            self.api.find([self.path], 0, '')
         self.assertEqual(self.api._replaced, {})
 
     def test_what_the_screen_says(self):

@@ -286,7 +286,7 @@ def sort_key(r):
 
 
 def spectrogram(path, width, height):
-    """Whole track as a height x width x 3 image, 0-22 kHz."""
+    """Whole track as a height x width image in grey, 0-22 kHz. Loud is black."""
     size, columns, buf, have = 2048, [], [], 0
     w = np.hanning(size).astype('f4')
     with av.open(path) as c:
@@ -307,10 +307,7 @@ def spectrogram(path, width, height):
     img = np.array(columns).T
     rows = (np.linspace(22000, 0, height) / (sr / 2) * (len(img) - 1)).round().astype(int).clip(0, len(img) - 1)
     cols = np.linspace(0, img.shape[1] - 1, width).round().astype(int)
-    v = ((img[rows][:, cols] + 115) / 80).clip(0, 1)
-    stops = [0, .3, .55, .8, 1]
-    return np.stack([np.interp(v, stops, ch) for ch in
-                     ([12, 70, 190, 250, 255], [12, 20, 50, 150, 245], [20, 110, 90, 50, 200])], -1).astype('u1')
+    return (255 * (1 - ((img[rows][:, cols] + 115) / 80).clip(0, 1))).astype('u1')
 
 
 def main():
