@@ -68,7 +68,7 @@ class Api:
         return self.scan(picked[0]) if picked else None
 
     def scan(self, folder):
-        def find():
+        def find(_):
             return {p: dict(folder=os.path.dirname(os.path.relpath(p, folder))) for p in q.find_audio(folder)}, []
         return self._start(os.path.normpath(folder), find)
 
@@ -80,7 +80,7 @@ class Api:
         return dict(path=rekordbox.find(), chosen=False)
 
     def choose_library(self):
-        """-> None if cancelled, otherwise what went wrong, or '' if it can be used"""
+        """For the next library(). -> None if cancelled, otherwise what went wrong, or '' if it can be used"""
         if why := self._getting():
             return why
         usual = rekordbox.find()
@@ -94,18 +94,23 @@ class Api:
             with self._replacing:
                 if why := self._getting():              # it started while the dialog was open
                     return why
-                was = self.which_library()['path']
                 settings.save(library=None if usual and files.same(path, usual) else path)
-                if not was or not files.same(path, was):
-                    self._list.changes, self._list.added, self._gig = {}, set(), None     # they belong to the other one
         except (RuntimeError, OSError) as e:
             return str(e)
         return ''
 
     def library(self):
-        def find():
+        """Reads the chosen one. While tracks are being changed it stays the same, whatever another window has chosen."""
+        def find(now):
             with self._replacing:               # a change that is just being made counts
-                tracks, playlists = self._copies().without(*rekordbox.read(self.which_library()['path']))
+                if self._list is not now:       # another check was started
+                    return {}, []
+                was = now.library
+                if not was or not self._getting():
+                    now.library = self.which_library()['path'] or was
+                    if was and not files.same(was, now.library):
+                        now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
+                tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
             return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
                     if ids or os.path.normcase(new.get(os.path.normcase(p), '')) not in here}, playlists
@@ -419,10 +424,18 @@ class Api:
             v['new'] = v['new'] if os.path.isfile(v['new']) else ''
         return found
 
+    def _library(self):
+        """-> the library of the list, which is the only one that may be changed"""
+        import replace
+        path = self._list.library
+        if not path or not os.path.isfile(path):
+            raise replace.NotThere("Your rekordbox library isn't there anymore. Is its drive plugged in?")
+        return path
+
     def _cues(self, path):
         """What the owner should know about them, or ''. Stops when rekordbox is open."""
         import replace
-        cues = replace.cues(self.which_library()['path'], path)
+        cues = replace.cues(self._library(), path)
         return '' if not cues else 'Has 1 cue, and it stays with the old track' if cues == 1 else f'Has {cues} cues, and they stay with the old track'
 
     def _same(self, path, new):
@@ -456,7 +469,7 @@ class Api:
         """Changes the library. fresh: the result for the new file. -> where the new file is now"""
         import replace
         now = self._list
-        new, added, places = replace.put(self.which_library()['path'], old, fresh['path'], settings.beside('Library copies'), playlists)
+        new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
         self._follow(fresh['path'], new)
         self._remember(old, new)
         if self._list is now:                   # otherwise another check was started, and that sees it by itself
@@ -485,7 +498,7 @@ class Api:
     def _take_back(self, now, r, c):
         import replace
         new, old = r['path'], c['old']
-        where, left = replace.take_back(self.which_library()['path'], new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
+        where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)
         rows = now.put_back(r, c, left)
         if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:

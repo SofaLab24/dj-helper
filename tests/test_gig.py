@@ -1237,6 +1237,77 @@ class Upgrade(Gig):
         self.assertEqual(said, ['DJ Helper is upgrading tracks. Wait until it is finished, or stop it'])
 
 
+class TwoLibraries(Gig):
+    """Another window of DJ Helper chooses the other one. Both have the same tracks."""
+
+    def setUp(self):
+        super().setUp()
+        settings.save(player=NEW)
+        self.second = self.twin()
+
+    def twin(self):
+        path = os.path.join(self.tmp, 'other.db')
+        shutil.copyfile(self.library, path)
+        return path
+
+    def up(self, path, meanwhile=lambda: None):
+        """meanwhile: happens once, while it is looking"""
+        todo = [meanwhile]
+        self.finder.meanwhile = lambda: todo and todo.pop()()
+        self.assertEqual(self.api.upgrade([path], None), '')
+        self.assertEqual(todo, [])
+        return self.api.getting_ready()['state']
+
+    def test_an_upgrade_stays_in_its_library(self):
+        was = content(self.second)
+        self.assertEqual(self.up(self.fake, lambda: settings.save(library=self.second)), 'done')
+        self.assertEqual((self.order('2'), content(self.second) == was), (['Song.wav', 'Better.flac'], True))
+        self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual((self.order('2'), content(self.second) == was), (['Song.wav', 'Fake.flac'], True))
+
+    def test_look_again_during_an_upgrade_stays_in_it_too(self):
+        was = content(self.second)
+
+        def meanwhile():
+            settings.save(library=self.second)
+            self.api.library()
+        self.assertEqual(self.up(self.fake, meanwhile), 'done')
+        self.assertEqual((self.order('2'), content(self.second) == was), (['Song.wav', 'Better.flac'], True))
+        self.assertIn(os.path.join(self.music, 'Better.flac'), self.shown()[1]['2'])
+        self.api.library()                          # now nothing is being changed anymore
+        self.assertIn(self.fake, self.shown()[1]['2'])
+
+    def test_a_folder_during_an_upgrade(self):
+        was = content(self.second)
+
+        def meanwhile():
+            settings.save(library=self.second)
+            self.api.scan(self.music)
+        self.assertEqual(self.up(self.fake, meanwhile), 'done')
+        self.assertEqual((self.order('2'), content(self.second) == was), (['Song.wav', 'Better.flac'], True))
+
+    def test_the_library_disappears(self):
+        """Its drive was unplugged."""
+        settings.save(library=self.second)
+        self.api.library()
+        was = content(self.library)
+        self.assertEqual(self.up(self.fake, lambda: os.remove(self.second)), 'done')
+        self.assertEqual((content(self.library) == was, self.row(self.fake)['state']), (True, 'ready'))
+        self.assertIn("Your rekordbox library isn't there anymore", self.row(self.fake)['text'])
+
+    def test_questions_and_undo_belong_to_the_old_one(self):
+        self.up(self.fake)
+        there = os.path.join(self.music, 'Better.flac')
+        self.second = self.twin()                   # it has the new file too
+        self.somebody('gone.mp3', 'Found.flac', 'flac')
+        self.assertEqual(self.up(self.gone), 'almost')
+        self.api.library()
+        self.assertEqual((self.waits(), self.api._list.rows[there]['undo']), ({'gone.mp3': 'new'}, [['1', '2']]), 'the same library')
+        settings.save(library=self.second)
+        self.api.library()
+        self.assertEqual((self.api.getting_ready(), self.api._list.rows[there]['undo'], self.api.undo(there, None)), (dict(state='idle'), [], []))
+
+
 class RealFinder(Gig):
     """With the finder of soulseek.py, a pretend Soulseek and its clock."""
 

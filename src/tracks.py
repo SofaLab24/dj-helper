@@ -22,13 +22,14 @@ class Tracks:
         self.found, self.news = [], []          # what the check found and what a run changed after that. The page has seen some of it
         self.total, self.state, self.error = 0, 'scanning' if folder else 'idle', ''
         self.stop = threading.Event()
+        self.library = before and before.library    # the path of the rekordbox library that is read, and the only one that gets changed
         self.changes = before.changes if before else {}     # new file -> what it replaced, for Undo. The last one is at the end
         self.added = before.added if before else set()      # new files that we put into the collection
 
     def check(self, find, checked):
-        """find() -> {path: extra facts about that track}, playlists. checked: the results of earlier checks"""
+        """find(self) -> {path: extra facts about that track}, playlists. checked: the results of earlier checks"""
         try:
-            found, playlists = find()
+            found, playlists = find(self)
             self.paths.update(found)
             self.total, self.playlists = len(found), playlists
             stamps, known = {p: files.stamp(p) for p in found}, checked.tracks()

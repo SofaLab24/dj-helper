@@ -158,6 +158,21 @@ class ChosenLibrary(unittest.TestCase):
         self.api._gig = mock.Mock(**{'working.return_value': working, 'upgrades.return_value': upgrades, 'status.return_value': dict(state='almost')})
         self.api._gig.name = 'Friday'
 
+    def look(self):
+        """As the page does after a choice."""
+        with mock.patch.object(threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+            self.api.library()
+
+    def asks(self):
+        """A gig waits for an answer, and there is something to undo."""
+        self.look()
+        self.gig(False)
+        self.api._list.changes['new.wav'] = ['what it replaced']
+
+    def left(self):
+        self.look()
+        return self.api.getting_ready()['state'], list(self.api._list.changes)
+
     def test_not_while_tracks_are_being_changed(self):
         for upgrades, reason in ((False, 'getting Friday ready'), (True, 'upgrading tracks')):
             self.gig(True, upgrades)
@@ -171,23 +186,29 @@ class ChosenLibrary(unittest.TestCase):
         self.assertTrue(self.api._gig)
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
-    def test_questions_about_the_old_library_are_gone(self):
-        self.gig(False)
+    def test_questions_and_undo_of_the_old_library_are_gone(self):
+        self.asks()
         self.assertEqual(self.choose(self.other), '')
-        self.assertEqual(self.api.getting_ready(), dict(state='idle'))
+        self.assertEqual(self.left(), ('idle', []))
 
     def test_the_same_library_again_changes_nothing(self):
-        self.gig(False)
-        self.api._list.changes = {'new.wav': ['what it replaced']}
+        self.asks()
         self.assertEqual(self.choose(self.usual.upper()), '')
-        self.assertEqual((self.api.getting_ready(), list(self.api._list.changes)), (dict(state='almost'), ['new.wav']))
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
 
     def test_questions_stay_when_nothing_was_chosen(self):
-        self.gig(False)
+        self.asks()
         self.assertIsNone(self.choose(None))
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
         with mock.patch.object(files, 'write', side_effect=OSError('disk full')):
             self.assertEqual(self.choose(self.other), 'disk full')
-        self.assertEqual(self.api.getting_ready(), dict(state='almost'))
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
+
+    def test_the_first_library_keeps_the_upgrade_of_a_folder(self):
+        self.gig(True, upgrades=True)
+        self.look()
+        self.assertEqual((self.api._list.library, self.api._list.error), (self.usual, ''))
+        self.assertTrue(self.api._gig)
 
 
 class Account(unittest.TestCase):
