@@ -12,6 +12,7 @@ import os
 import threading
 
 import copies
+import files
 import players
 import realquality as q
 import replace
@@ -123,25 +124,24 @@ class Memory:
             return {}
 
     def _save(self):
-        os.makedirs(os.path.dirname(self._path), exist_ok=True)
-        copies._write(self._path, json.dumps(self._all))
+        files.write(self._path, json.dumps(self._all))
 
     def get(self, old, how):
         """-> the new file, or None"""
         with self._lock:
             was, new, then = self._all.get(how, {}).get(os.path.normcase(old), (None, '', None))
-        return new if then and copies._stamp(new) == then and copies._stamp(old) == was else None
+        return new if then and files.stamp(new) == then and files.stamp(old) == was else None
 
     def keep(self, old, how, new):
         with self._lock:
             self._all = self._read() or self._all   # DJ Helper can be open twice
-            self._all.setdefault(how, {})[os.path.normcase(old)] = [copies._stamp(old), new, copies._stamp(new)]
+            self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
             self._save()
 
     def follow(self, before, now):
         """This file was moved."""
         with self._lock:
-            self._all, a, b, stamp = self._read() or self._all, os.path.normcase(before), os.path.normcase(now), copies._stamp(now)
+            self._all, a, b, stamp = self._read() or self._all, os.path.normcase(before), os.path.normcase(now), files.stamp(now)
             for found in self._all.values():
                 if a in found:
                     found[b] = [stamp, *found.pop(a)[1:]]

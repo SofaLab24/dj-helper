@@ -24,6 +24,7 @@ from mutagen import id3
 from mutagen.aiff import AIFF
 from mutagen.mp3 import MP3
 
+import files
 import players
 import realquality as q
 
@@ -197,7 +198,7 @@ def many(sources, home, stop, heard):
     def named(path, why):
         new = left[path]
         if not why:
-            _patiently(os.rename, new + '.part', new)
+            files.patiently(os.rename, new + '.part', new)
             del left[path]
         heard(path, new, why)
     try:
@@ -249,31 +250,6 @@ def _files(found, ending):
             if _fine(name) and name.endswith(ending) and isinstance(was, list) and len(was) == 3 and isinstance(was[0], str)}
 
 
-def _stamp(path):
-    with contextlib.suppress(OSError):
-        s = os.stat(path)
-        if os.path.isfile(path):
-            return [s.st_size, s.st_mtime_ns]
-
-
-def _patiently(do, *paths):
-    """A virus scanner may hold on to a new file for a moment."""
-    for _ in range(10):
-        with contextlib.suppress(PermissionError):
-            return do(*paths)
-        time.sleep(.05)
-    return do(*paths)
-
-
-def _write(path, text):
-    """In one step, so there is never half a file."""
-    with open(path + '.new', 'w', encoding='utf-8', newline='') as f:
-        f.write(text)
-        f.flush()
-        os.fsync(f.fileno())
-    _patiently(os.replace, path + '.new', path)
-
-
 _one_at_a_time = threading.RLock()                  # changes of the memory
 
 
@@ -309,8 +285,7 @@ class Copies:
                     files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
-        os.makedirs(os.path.dirname(self._memory), exist_ok=True)
-        _write(self._memory, json.dumps(dict(copies=copies)))
+        files.write(self._memory, json.dumps(dict(copies=copies)))
 
     def _keep(self, copy):
         """Writes down this one, and leaves the others."""
@@ -354,12 +329,12 @@ class Copies:
                 return ''
             if os.path.islink(path) or not os.path.isfile(path):
                 return 'odd'
-            if not os.path.isabs(original) or not (_stamp(original) or [0])[0]:
+            if not os.path.isabs(original) or not (files.stamp(original) or [0])[0]:
                 return 'original'
             inside = os.path.normcase(os.path.realpath(folder)) + os.sep
             if os.path.samefile(original, path) or os.path.normcase(os.path.realpath(original)).startswith(inside):
                 return 'original'                   # then this is the only one there is
-            _patiently(os.remove, path)
+            files.patiently(os.remove, path)
         except OSError:
             return 'used'
         return ''
@@ -401,7 +376,7 @@ class Copies:
         found = []
         for c in self._read():
             if not c['deleted'] and self._ours(c):
-                sizes = [s[0] for s in (_stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
+                sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
                 found.append(dict(folder=c['folder'], playlist=c['playlist'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
         return sorted(found, key=lambda c: -c['when'])
@@ -471,7 +446,7 @@ class Copies:
                     with open(self._list(c), encoding='utf-8', newline='') as f:
                         lines = f.read().split('\r\n')
                     if any(map(same, lines)) and self._ours(c):
-                        _write(self._list(c), '\r\n'.join(now if same(line) else line for line in lines))
+                        files.write(self._list(c), '\r\n'.join(now if same(line) else line for line in lines))
 
     def start(self, playlist, name, kind, tracks, into, keeps=False):
         """Writes down what will be made. tracks: the results of all tracks, in their order. into(r): the ending of what it's
@@ -531,7 +506,7 @@ class Copies:
                 continue
             ending, had = into(r), names.get(key, {})
             if ending or r['verdict'] == q.MISSING and had:
-                stamp, new = _stamp(r['path']), had.get(ending, '') if ending else next(iter(had.values()))
+                stamp, new = files.stamp(r['path']), had.get(ending, '') if ending else next(iter(had.values()))
                 if stamp and (new.lower() not in there or copy['files'][new][1:] != stamp):
                     new = new or _new_name(r['path'], folder, ending, taken)
                     copy['plan'][new] = [r['path'], *stamp]
@@ -614,7 +589,7 @@ class Run:
             if name not in copy['files']:
                 copy['files'][name] = copy['plan'][name]
                 self._copies._keep(copy)
-                _patiently(os.rename, path + '.part', path)
+                files.patiently(os.rename, path + '.part', path)
                 self._named.add(name)
 
     def _finish(self, results):
@@ -641,7 +616,7 @@ class Run:
             path = os.path.join(folder, name)
             try:
                 if name not in self._named:
-                    _patiently(os.replace, path + '.part', path)
+                    files.patiently(os.replace, path + '.part', path)
                 copy['files'][name] = was
             except OSError:                         # the one from before is playing somewhere. It stays
                 copies._remove(copy, name + '.part', was[0])
@@ -658,7 +633,7 @@ class Run:
         for name, was in list(copy['files'].items()):       # of tracks that left the playlist
             if name not in used and not copies._remove(copy, name, was[0]):
                 del copy['files'][name]
-        _write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
+        files.write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
         copy.update(plan={}, when=time.time())
         copies._keep(copy)
         for path in dict.fromkeys(path for path, *_ in self._items):

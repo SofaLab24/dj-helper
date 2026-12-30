@@ -22,8 +22,8 @@ import numpy as np
 from sqlcipher3 import dbapi2 as sqlite
 
 import realquality as q
+from files import patiently
 from rekordbox import KEY
-from soulseek import _patiently
 
 RATE = 11025                # enough to compare, and quick
 WINDOW, AROUND = 10 * RATE, RATE // 5       # what is compared, and how far around the expected place
@@ -116,23 +116,23 @@ def _copy(source, target):
         filecmp.clear_cache()
         if not filecmp.cmp(source, part, shallow=False):
             raise OSError(0, 'The copy is not the same')
-        _patiently(os.rename, part, target)
+        patiently(os.rename, part, target)
     except BaseException:
         with contextlib.suppress(OSError):
-            _patiently(os.remove, part)
+            patiently(os.remove, part)
         raise
 
 
 def _rename(source, target):
     """Also to another drive. On Windows os.rename never replaces a file."""
     try:
-        _patiently(os.rename, source, target)
+        patiently(os.rename, source, target)
     except OSError as e:
         if e.winerror != 17:                        # 17: it's on another drive
             raise
         _copy(source, target)
         try:
-            _patiently(os.remove, source)
+            patiently(os.remove, source)
         except OSError:
             os.remove(target)
             raise

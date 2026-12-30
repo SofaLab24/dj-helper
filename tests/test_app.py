@@ -148,6 +148,41 @@ class ChosenLibrary(unittest.TestCase):
             self.assertEqual(self.choose(self.other), "can't read")
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
+    def gig(self, working, upgrades=False):
+        self.api._gig = mock.Mock(**{'working.return_value': working, 'upgrades.return_value': upgrades, 'status.return_value': dict(state='almost')})
+        self.api._gig.name = 'Friday'
+
+    def test_not_while_tracks_are_being_changed(self):
+        for upgrades, reason in ((False, 'getting Friday ready'), (True, 'upgrading tracks')):
+            self.gig(True, upgrades)
+            self.assertIn(reason, self.choose(self.other))
+        self.api._window.create_file_dialog.assert_not_called()
+        self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
+
+    def test_not_when_tracks_are_being_changed_since_the_dialog_opened(self):
+        self.api._window.create_file_dialog.side_effect = lambda *_, **__: self.gig(True) or (self.other,)
+        self.assertIn('getting Friday ready', self.api.choose_library())
+        self.assertTrue(self.api._gig)
+        self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
+
+    def test_questions_about_the_old_library_are_gone(self):
+        self.gig(False)
+        self.assertEqual(self.choose(self.other), '')
+        self.assertEqual(self.api.getting_ready(), dict(state='idle'))
+
+    def test_the_same_library_again_changes_nothing(self):
+        self.gig(False)
+        self.api._changes = {'new.wav': ['what it replaced']}
+        self.assertEqual(self.choose(self.usual.upper()), '')
+        self.assertEqual((self.api.getting_ready(), list(self.api._changes)), (dict(state='almost'), ['new.wav']))
+
+    def test_questions_stay_when_nothing_was_chosen(self):
+        self.gig(False)
+        self.assertIsNone(self.choose(None))
+        with mock.patch.object(app.files, 'write', side_effect=OSError('disk full')):
+            self.assertEqual(self.choose(self.other), 'disk full')
+        self.assertEqual(self.api.getting_ready(), dict(state='almost'))
+
 
 class Account(unittest.TestCase):
     """What has to do with Soulseek, without a network and without the real login."""

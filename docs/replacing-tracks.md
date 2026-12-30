@@ -49,7 +49,7 @@ If a download is a fake, it's deleted and the next one gets its turn, up to five
 
 DJ Helper doesn't change or delete the old file. The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
 
-**Undo** puts the old track back into its playlists. It's in the row, and under **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**, with **Undo all**. It's there until you check your tracks again or close the app. rekordbox has to be closed for this too.
+**Undo** puts the old track back into its playlists. It's in the row, and under **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**, with **Undo all**. It's there until you close the app or choose another library. rekordbox has to be closed for this too.
 
 If you haven't analyzed the new track yet and no other playlist has it, **Undo** also takes it out of the collection, and its file goes back to `Music\DJ Helper`. Otherwise both stay.
 

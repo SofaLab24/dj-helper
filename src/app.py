@@ -7,7 +7,6 @@ import json
 import multiprocessing
 import os
 import re
-import stat
 import struct
 import subprocess
 import sys
@@ -20,6 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 import webview
 
 import copies
+import files
 import players
 import realquality as q
 import rekordbox
@@ -46,28 +46,12 @@ def beside(name):
     return os.path.join(os.path.dirname(SETTINGS), name)
 
 
-def load(path):
-    try:
-        with open(path, encoding='utf-8') as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
-
-
-def save(path, **changes):
-    """None takes one away."""
-    changed = {k: v for k, v in {**load(path), **changes}.items() if v is not None}
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(changed, f)
-
-
 def load_settings():
-    return load(SETTINGS)
+    return files.load(SETTINGS)
 
 
 def save_settings(**changes):
-    save(SETTINGS, **changes)
+    files.save(SETTINGS, **changes)
 
 
 def file_name(name):
@@ -93,15 +77,6 @@ def _in_windows(key_name, usual):
     return os.path.join(folder if os.path.isdir(folder) else os.path.join(os.path.expanduser('~'), usual), 'DJ Helper')
 
 
-def stamp(path):
-    """The size of a file and when it was changed last. None when it is gone."""
-    try:
-        s = os.stat(path)
-    except OSError:
-        return None
-    return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
-
-
 def _same(a, b):
     return os.path.normcase(a) == os.path.normcase(b)
 
@@ -113,7 +88,7 @@ def size(stamp):
 def judges():
     """What decides how tracks are judged. Different in every version of the app, without a number to keep up to date."""
     names = ('realquality.py', 'players.py', 'names.py')
-    return [stamp(p) for p in ([sys.executable] if hasattr(sys, 'frozen') else [os.path.join(HERE, n) for n in names])]
+    return [files.stamp(p) for p in ([sys.executable] if hasattr(sys, 'frozen') else [os.path.join(HERE, n) for n in names])]
 
 
 class Checked:
@@ -126,7 +101,7 @@ class Checked:
     def tracks(self):
         with self._lock:
             if self._tracks is None:
-                self._judges, was = judges(), load(beside('checked.json'))
+                self._judges, was = judges(), files.load(beside('checked.json'))
                 try:
                     self._tracks = dict(was['tracks']) if was['judges'] == self._judges else {}
                 except (KeyError, TypeError, ValueError):       # nothing there yet, or damaged
@@ -139,15 +114,11 @@ class Checked:
 
     def save(self):
         """In one step, so there is never half a file."""
-        path = beside('checked.json')
         with self._lock, contextlib.suppress(OSError):
             if self._new:
                 self._new = False
                 tracks = {p: t for p, t in self._tracks.copy().items() if os.path.isfile(p)}
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + '.new', 'w', encoding='utf-8') as f:
-                    f.write(json.dumps(dict(judges=self._judges, tracks=tracks)))
-                os.replace(path + '.new', path)
+                files.write(beside('checked.json'), json.dumps(dict(judges=self._judges, tracks=tracks)))
 
 
 def saved_on(path):
@@ -161,7 +132,7 @@ def saved_on(path):
 
 def about(path, r):
     """What the list wants to know about a file, besides the result of its check."""
-    return dict(name=os.path.basename(path), date=saved_on(path), size=size(stamp(path)), state=q.state(r), bars=q.bars(r))
+    return dict(name=os.path.basename(path), date=saved_on(path), size=size(files.stamp(path)), state=q.state(r), bars=q.bars(r))
 
 
 def apart(work, *args):
@@ -228,6 +199,8 @@ class Api:
 
     def choose_library(self):
         """-> None if cancelled, otherwise what went wrong, or '' if it can be used"""
+        if why := self._getting():
+            return why
         usual = rekordbox.find()
         picked = self._window.create_file_dialog(webview.FileDialog.OPEN, directory=os.path.dirname(usual or rekordbox.ROOT),
                                                  file_types=('rekordbox library (*.db)',))
@@ -236,8 +209,13 @@ class Api:
         path = os.path.normpath(picked[0])
         try:
             rekordbox.read(path)
-            self._changes, self._added = {}, set()      # they were made in the other one
-            save_settings(library=None if usual and os.path.normcase(path) == os.path.normcase(usual) else path)
+            with self._replacing:
+                if why := self._getting():              # it started while the dialog was open
+                    return why
+                was = self.which_library()['path']
+                save_settings(library=None if usual and _same(path, usual) else path)
+                if not was or not _same(path, was):
+                    self._changes, self._added, self._gig = {}, set(), None     # they belong to the other one
         except (RuntimeError, OSError) as e:
             return str(e)
         return ''
@@ -246,7 +224,7 @@ class Api:
         def find():
             with self._replacing:               # a change that is just being made counts
                 tracks, playlists = self._copies().without(*rekordbox.read(self.which_library()['path']))
-            here, new = {os.path.normcase(p) for p in tracks}, load(beside('replaced.json'))
+            here, new = {os.path.normcase(p) for p in tracks}, files.load(beside('replaced.json'))
             return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
                     if ids or os.path.normcase(new.get(os.path.normcase(p), '')) not in here}, playlists
         return self._start(LIBRARY, find)
@@ -265,7 +243,7 @@ class Api:
                 paths.update(found)
                 if self._stop is stop:
                     self._total, self._playlists = len(found), playlists
-                stamps, checked = {p: stamp(p) for p in found}, self._checked.tracks()
+                stamps, checked = {p: files.stamp(p) for p in found}, self._checked.tracks()
                 gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p, s in stamps.items() if not s]
                 same = {p: dict(checked[p][1]) for p, s in stamps.items() if s and p in checked and checked[p][0] == s}
                 for r in itertools.chain(gone, same.values(), q.scan([p for p, s in stamps.items() if s and p not in same], stop)):
@@ -315,7 +293,7 @@ class Api:
 
     def _result(self, path):
         """Of the check, for one file. It's only read when that isn't known yet."""
-        now, known = stamp(path), self._checked.tracks().get(path)
+        now, known = files.stamp(path), self._checked.tracks().get(path)
         if not now or not known or known[0] != now:
             known = now, list(q.scan([path]))[0]
             if known[1]['verdict'] not in (q.MISSING, q.ERROR):
@@ -434,7 +412,7 @@ class Api:
         """-> the result for the better version that is there already, or None. Without reading it"""
         new = self._memory().get(path, 'found')
         known = new and self._checked.tracks().get(new)
-        return {**known[1], 'size': size(known[0])} if known and known[0] == stamp(new) else None
+        return {**known[1], 'size': size(known[0])} if known and known[0] == files.stamp(new) else None
 
     def get_ready(self, playlist, goal=None, alone=False):
         """Starts. alone: without Soulseek. -> '', 'login' when that is needed first, or why it can't as text"""
@@ -450,7 +428,8 @@ class Api:
             if run.searches() and not alone and not self._logged_in():
                 return 'login'
             goals = load_settings().get('goals')
-            save_settings(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
+            with contextlib.suppress(OSError):      # then it's only not remembered
+                save_settings(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
             self._gig = run
         except copies.Problem as e:
             return str(e)
@@ -654,8 +633,8 @@ class Api:
 
     def _converted_before(self, old, player, ending):
         """-> the result for a file that was made from this one and can take its place again, or None"""
-        was, there = stamp(old), load(beside('replaced.json')).get(os.path.normcase(old))
-        if not was or there and (stamp(there) or was)[1] <= was[1]:     # the old one was changed after that
+        was, there = files.stamp(old), files.load(beside('replaced.json')).get(os.path.normcase(old))
+        if not was or there and (files.stamp(there) or was)[1] <= was[1]:     # the old one was changed after that
             there = None
         for new in (there, self._memory().get(old, ending)):
             if new and was and new.lower().endswith(ending):
@@ -717,7 +696,7 @@ class Api:
             self._in(was, plus=lists)
             if was not in results:
                 results.append(was)
-        if not r.get('lists') and load(beside('replaced.json')).get(os.path.normcase(old)) == new:
+        if not r.get('lists') and files.load(beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
         if left or 'lists' not in r:
             results.remove(r)
@@ -744,7 +723,7 @@ class Api:
     def _remember(self, path, new):
         """So that the old track isn't there again after the next check."""
         with contextlib.suppress(OSError):
-            save(beside('replaced.json'), **{os.path.normcase(path): new})
+            files.save(beside('replaced.json'), **{os.path.normcase(path): new})
 
     def stop_finding(self):
         if self._finder:
