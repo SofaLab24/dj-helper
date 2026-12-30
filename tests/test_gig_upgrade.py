@@ -12,7 +12,7 @@ import replace
 import settings
 import soulseek
 from tests.gigs import NEW, Gig, goal
-from tests.test_converting import CDJ, content
+from tests.test_one_playlist import CDJ, content
 
 
 class Upgrade(Gig):

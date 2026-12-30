@@ -11,7 +11,7 @@ import replace
 import settings
 from api import Api
 from tests.gigs import NEW, Gig, goal
-from tests.test_converting import CDJ, content, write
+from tests.test_one_playlist import CDJ, content, write
 
 
 class Stopping(Gig):

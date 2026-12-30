@@ -9,7 +9,7 @@ import realquality as q
 import settings
 import soulseek
 from tests.gigs import NEW, Gig, goal
-from tests.test_converting import CDJ, RATE
+from tests.test_one_playlist import CDJ, RATE
 
 
 class Rules(unittest.TestCase):

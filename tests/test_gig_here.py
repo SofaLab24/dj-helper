@@ -9,7 +9,7 @@ import replace
 import settings
 from tests import library
 from tests.gigs import NEW, Gig
-from tests.test_converting import content
+from tests.test_one_playlist import content
 
 
 class Here(Gig):

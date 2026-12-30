@@ -11,7 +11,7 @@ import realquality as q
 import settings
 import soulseek
 from tests.gigs import DULL, NEW, Gig, goal
-from tests.test_converting import CDJ, content
+from tests.test_one_playlist import CDJ, content
 from tests.test_soulseek import PretendNetwork, World, file
 
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
