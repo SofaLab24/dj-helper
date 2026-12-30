@@ -30,6 +30,37 @@ class Searching(ByHand):
         self.look('Artist - Song')
         self.assertEqual(len(self.world.what('search')), 2)
 
+    def test_same_text_again_keeps_what_became_of_its_versions(self):
+        self.has('a')
+        self.world.bad = dict(a=('FAKE', 128))
+        self.look('Artist - Song')
+        before = self.take('Artist - Song')
+        self.assertEqual(before[0]['versions'][0]['state'], 'only fakes')
+        self.world.time += memory.DAY - 1000
+        self.assertEqual(self.look('Artist - Song'), before)
+
+    def test_same_text_again_after_it_was_stopped(self):
+        self.during('search', lambda: self.look('Artist - Other', wait=False), lambda: (self.look('Artist - Song', wait=False), self.finder.stop()))
+        self.assertEqual((self.finder.status()['new'][0]['state'], self.world.what('search')), ('stopped', ['artist other']))
+        self.assertEqual((self.look('Artist - Song')[0]['state'], self.world.what('search')), ('done', ['artist other', 'artist song']))
+
+    def test_knows_only_what_it_can_show(self):
+        self.has('a')
+        self.assertIs(self.finder.knows('Artist - Song'), False)
+        seen = []
+
+        def second():
+            self.look('Artist - Other', wait=False)
+            seen.extend(self.finder.knows(text) for text in ('Artist - Song', 'Artist - Other'))
+            self.finder.stop()
+        self.during('search', lambda: self.look('Artist - Song', wait=False), second)
+        self.assertEqual((seen, self.finder.knows('Artist - Other')), ([False, False], False), 'while it searches and waits, and after it was stopped')
+        self.look('Artist - Song')
+        self.assertIs(self.finder.knows('ARTIST  song'), True)
+        os.remove(os.path.join(os.path.dirname(self.state), 'answers.json'))
+        again = self.opened()
+        self.assertEqual((self.look('Artist - Song', again)[0]['state'], again.knows('Artist - Song')), ('again', False))
+
     def test_also_after_nobody_had_it(self):
         for finder in (self.finder, self.finder, self.opened()):
             s, = self.look('Artist - Song', finder)
@@ -65,9 +96,9 @@ class Searching(ByHand):
 
     def test_stays_connected_for_five_minutes_only_after_a_search_by_hand(self):
         self.look('Artist - Song')
-        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], finder.LISTEN + finder.LINGER)
+        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], 12 + 5 * 60)
         self.run_all('Artist - Other')
-        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], finder.LISTEN)
+        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], 12)
 
     def test_logged_in_somewhere_else_while_only_connected(self):
         self.world.kick = [100]

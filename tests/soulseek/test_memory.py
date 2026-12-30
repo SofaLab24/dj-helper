@@ -49,7 +49,7 @@ class StateFile(Finding):
             f.write('{"sear')
         begun = self.world.time
         self.run_all('Artist - Song')
-        self.assertGreaterEqual(self.world.when('login')[0] - begun, 60)
+        self.assertEqual(self.world.when('login')[0] - begun, 60)
 
 
 class NextDay(ByHand):

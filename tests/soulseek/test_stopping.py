@@ -1,10 +1,11 @@
 """python -m unittest - stopping in the middle, which files it deletes, and keeping the PC awake."""
+import asyncio
 import os
 import threading
 from unittest import mock
 
 from soulseek import finder
-from tests.soulseek.world import Finding
+from tests.soulseek.world import Finding, PretendNetwork
 
 
 class Stopping(Finding):
@@ -38,6 +39,51 @@ class Stopping(Finding):
         self.has('a')
         self.world.bad = dict(a=('FAKE', 128))
         self.stop_at('check')
+
+    def slowly(self, name):
+        """The connection takes a moment for this. -> the patch, and an event when it begins"""
+        begun, real = threading.Event(), getattr(PretendNetwork, name)
+
+        async def slow(*args):
+            begun.set()
+            await asyncio.sleep(.3)
+            await real(*args)
+        return mock.patch.object(PretendNetwork, name, slow), begun
+
+    def one_after_the_other(self, first):
+        self.assertFalse(first.is_alive())
+        self.assertEqual([p for p, _, _ in self.world.log if p in ('login', 'close')], ['login', 'close'] * 2)
+        self.assertEqual(self.gaps('login'), [60])
+
+    def test_starting_again_while_it_still_stops(self):
+        self.has('a')
+        patch, begun = self.slowly('drop')
+        with patch:
+            self.world.freeze = 'download'
+            self.begin('Artist - Song')
+            self.assertTrue(self.world.frozen.wait(10))
+            first = self.finder._thread
+            stopping = threading.Thread(target=self.finder.stop)
+            stopping.start()
+            self.assertTrue(begun.wait(10))
+            self.world.freeze = ''
+            self.world.frozen.clear()
+            s = self.run_all('Artist - Song')
+            stopping.join()
+        self.assertEqual((s['state'], s['tracks'][0]['state']), ('done', 'found'))
+        self.one_after_the_other(first)
+
+    def test_starting_again_while_it_closes_the_connection(self):
+        patch, begun = self.slowly('close')
+        with patch:
+            self.begin('Artist - Song')
+            self.assertTrue(begun.wait(10))
+            first = self.finder._thread
+            self.begin('Artist - Other')
+            self.assertFalse(first.is_alive())
+            self.finder._thread.join(20)
+        self.assertEqual((self.finder.status()['state'], self.world.what('search')), ('done', ['artist song', 'artist other']))
+        self.one_after_the_other(first)
 
     def test_starting_twice_changes_nothing(self):
         self.world.freeze = 'search'

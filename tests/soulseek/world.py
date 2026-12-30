@@ -27,6 +27,7 @@ class World:
         self.waiting, self.checking = {}, 0
         self.slow, self.breaks_off, self.left_behind = {}, set(), []         # slow: seconds that a download takes
         self.late, self.refuses = {}, set()         # late: seconds until somebody starts to send
+        self.claims = {}            # what is really in the file of somebody, when its name says something else
         self.check_takes, self.checks, self.most_checks = 0, 0, 0
 
     # the clock. It only moves on when nobody has anything else to do
@@ -75,7 +76,8 @@ class World:
         with open(paths[0]) as f:
             name = f.read()
         verdict, level, *stops = self.bad.get(name, (q.OK, 320))
-        yield {**q.result(paths[0], verdict), 'level': level, 'claims': 'WAV lossless' if paths[0].endswith('.wav') else 'MP3 320', 'stops': sum(stops)}
+        claims = self.claims.get(name, 'WAV lossless' if paths[0].endswith('.wav') else 'MP3 320')
+        yield {**q.result(paths[0], verdict), 'level': level, 'claims': claims, 'stops': sum(stops)}
 
 
 class PretendNetwork:
@@ -161,6 +163,14 @@ class Finding(unittest.TestCase):
     def has(self, *users, line='artist song', name='Artist - Song.mp3', size=None):
         self.world.answers[line] = [file(name, user, size=size or 100 + i, speed=100 - i)
                                     for i, user in enumerate(users)]
+
+    def gaps(self, what='search'):
+        times = self.world.when(what)
+        return [round(b - a, 3) for a, b in zip(times, times[1:])]
+
+    def pauses(self):
+        """Seconds from each end of a connection to the next login."""
+        return [round(b - a, 3) for a, b in zip(self.world.when('close'), self.world.when('login')[1:])]
 
     def files(self):
         return sorted(os.path.relpath(os.path.join(d, f), self.folder) for d, _, fs in os.walk(self.folder) for f in fs)

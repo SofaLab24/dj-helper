@@ -77,6 +77,27 @@ class AskingSeveral(Finding):
         self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
         self.assertEqual(self.asked(), [('no', 0), ('no 2', .5), ('good', 1)])
 
+    def test_who_refuses_is_asked_once_and_taken_back_right_away(self):
+        self.has('no', 'no 2', 'late')
+        self.world.refuses, self.world.late = {'no', 'no 2'}, {'late': 40}
+        self.world.answers['artist other'] = [file('Artist - Other.mp3', u) for u in ('no', 'no 2')]
+        s = self.run_all('Artist - Song', 'Artist - Other')
+        self.assertEqual([(t['state'], t['text']) for t in s['tracks']], [('found', 'MP3 320'), ('not found', '2 did not arrive')])
+        self.assertEqual(self.world.what('download'), ['no', 'no 2', 'late', 'no', 'no 2'])
+        asked, back = self.world.when('download'), self.world.when('drop')
+        self.assertEqual([round(back[i] - asked[i], 3) for i in (0, 1)], [.5, .5])
+
+    def test_what_others_sent_is_deleted_right_away(self):
+        async def download(net, file, path, real=PretendNetwork.download):
+            open(path, 'w').close()
+            return await real(net, file, path)
+        self.has('no', 'late', 'good')
+        self.world.refuses, self.world.late = {'no'}, dict(late=99, good=5)
+        with mock.patch.object(PretendNetwork, 'download', download):
+            self.run_all('Artist - Song')
+        self.assertEqual(self.world.what('download'), ['no', 'late', 'good'])
+        self.assertEqual([len(there) for there in self.world.what('check')], [1])
+
     def test_one_who_was_taken_back_is_asked_again_after_a_fake(self):
         self.has('late', 'fake', 'silent')
         self.world.late, self.world.nobody_sends = {'late': 15}, {'silent'}
@@ -289,6 +310,18 @@ class SideBySide(Finding):
         with mock.patch.object(shutil, 'disk_usage', return_value=mock.Mock(free=2.6e9)):
             s = self.run_all(*self.SONGS)
         self.assertEqual((s['text'], len(self.world.what('download'))), ('The disk is almost full.', 2))
+
+    def test_disk_has_to_fit_only_the_rest_of_what_is_coming(self):
+        def progress(net, t):                       # after 20 of its 100 seconds, when the second one is asked, .8 GB are missing
+            age = self.world.time - t['begun']
+            open(t['path'], 'w').close()
+            return 'done' if age >= 100 else 'running', age * 10 ** 7
+        for i, song in enumerate(self.SONGS[:4]):
+            self.has(f'user {i}', line=choosing.spaced(song).lower(), name=f'{song}.mp3', size=10 ** 9)
+        # .8, 1 for the second one and .5 to spare
+        for free, text, songs in ((2.25e9, 'The disk is almost full.', self.SONGS[:2]), (2.35e9, '', self.SONGS[2:4])):
+            with mock.patch.object(shutil, 'disk_usage', return_value=mock.Mock(free=free)), mock.patch.object(PretendNetwork, 'progress', progress):
+                self.assertEqual(self.run_all(*songs)['text'], text)
 
     def two_large_ones(self, slow):
         for i, song in enumerate(self.SONGS[:2]):
