@@ -1,5 +1,5 @@
 # Builds PyAV with an FFmpeg that has only the audio parts. The result goes into vendor/ by hand.
-# Only needed for a new version of PyAV: Actions > Audio library > Run workflow, then download the wheel.
+# Only needed for a new version of PyAV: Actions > Audio library > Run workflow. Then download the wheel there.
 name: Audio library
 
 on:
