@@ -204,7 +204,7 @@ class World:
         with open(paths[0]) as f:
             name = f.read()
         verdict, level, *stops = self.bad.get(name, (soulseek.q.OK, 320))
-        yield {**soulseek.q.result(paths[0], verdict), 'level': level, 'claims': 'MP3 320', 'stops': sum(stops)}
+        yield {**soulseek.q.result(paths[0], verdict), 'level': level, 'claims': 'WAV lossless' if paths[0].endswith('.wav') else 'MP3 320', 'stops': sum(stops)}
 
 
 class PretendNetwork:
@@ -278,7 +278,7 @@ class Finding(unittest.TestCase):
         return soulseek.Finder(self.state, lambda: ('me', 'secret pass'), lambda: PretendNetwork(self.world), self.world)
 
     def begin(self, *lines, finder=None, **more):
-        wanted = [dict(path=f'C:/{line}.mp3', search=line, seconds=60) for line in lines]
+        wanted = [dict(path=f'C:/{line}.mp3', search=line, seconds=60, lossless=more.pop('lossless', False)) for line in lines]
         (finder or self.finder).start(wanted, more.pop('limit', 320), self.folder, **more)
 
     def run_all(self, *lines, finder=None, **more):
@@ -402,6 +402,14 @@ class Tracks(Finding):
         self.has('a')
         t = self.run_all('Artist - Song', refuse=lambda r: 'too modern')['tracks'][0]
         self.assertEqual((t['state'], t['text']), ('not found', "1 won't play on your player"))
+
+    def test_only_a_lossless_one_is_better_than_a_320(self):
+        self.has('mp3')
+        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['state'], 'not found')
+        self.world.answers['other song'] = [f._replace(path=f.path.replace('Artist', 'Other')) for f in self.world.answers['artist song'] + self.lossless('fake', 'real')]
+        self.world.bad = dict(fake=('FAKE', 320))
+        self.assertEqual(self.run_all('Other - Song', lossless=True)['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('download'), ['fake', 'real'])
 
     def test_never_replaces_a_file(self):
         self.has('a')
