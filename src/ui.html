@@ -171,7 +171,7 @@
   <p>Finds tracks that claim better quality than they really have.</p>
   <button class="btn main" data-do="library">Check my rekordbox library</button>
   <button class="btn" data-do="choose">Choose a folder</button>
-  <p id="startNote">Your rekordbox library is never changed, and your tracks only when you press Replace.</p>
+  <p id="startNote">Your music files are never changed, and your rekordbox library only when you press Replace.</p>
   <button id="other" class="link" data-do="other"></button>
 </section>
 
@@ -288,7 +288,7 @@ let below = 0, players = [], player = '';        // what is good enough. 0: as g
 let rows = [];                                   // the tracks in the list, in their order
 let picked = new Set(), anchor = null;           // the ticked ones, and the last one, for a range with Shift
 let cur = null;                                  // the one on the right
-let finding = { state: 'idle' }, asked = [];     // the search on Soulseek, and what it was asked to look for
+let finding = { state: 'idle' }, asked = [[]];   // the search on Soulseek, and what it was asked to look for
 let old = false;                                 // whether another list was chosen after it ended
 let replacing = false;                           // one at a time, so pressing twice does nothing twice
 const busy = () => ['connecting', 'working', 'pausing'].includes(finding.state);
@@ -381,10 +381,11 @@ function progress(r) {                           // -> the two lines in the list
 
 function story(r) {                              // the same for the right side, in sentences
   const t = r.hunt, stop = s => s && !/[.!?]$/.test(s) ? s + '.' : s;
-  if (t.state === 'found') return [`${t.text}, passed the check.`, stop(t.note) || 'Before it replaces yours, DJ Helper checks that both start at the same moment, so that your cues and beat grid stay right.'];
-  if (t.state === 'replaced') return [stop(t.note), r.same ? `Your track is ${t.text} now. It starts at the same moment as before, so your cues and beat grid stay right.`
-    : `Your track is ${t.text} now. Use Analyze Track in rekordbox and check your cues, because it may start at another moment.`,
-    'Is it on a USB stick already? Remove it there in rekordbox and export it again.', `Your old file is in ${finding.folder}\\Old files.`];
+  if (t.state === 'found') return [`${t.text}, passed the check.`, stop(t.note),
+    t.offer && 'Close rekordbox before you replace the old track. The new one goes into the same playlists, in the same places, and the old one comes out.'];
+  if (t.state === 'replaced') return [stop(t.note), `The new track is ${t.text}, and it's in the same playlists now.`,
+    'Open rekordbox, select it and choose Analyze Track. If the playlist is on a USB stick, export it again.',
+    "The old track stays in the collection, only not in playlists. DJ Helper didn't touch its file."];
   const [head, more] = progress(r) || [];
   if (t.state === 'only fakes') return [`There were files, but none were good enough: ${stop(t.text)}`];
   return [stop(t.text || head || '')];
@@ -555,6 +556,7 @@ function item(r) {
   };
   return box;
 }
+const current = r => r.file || r.path;             // after replacing it's the new file, and path is still the name of the row
 const title = r => r.name.replace(/\.\w{2,4}$/, '');
 const homes = r => (r.lists || []).map(i => playlists.find(p => p.id === i));
 
@@ -618,17 +620,18 @@ function info() {
   if (!r) open(false);
   clearTimeout(info.t); $('info').scrollTop = 0; offer();
   if (!r) return;
-  $('name').textContent = title(r); $('name').title = r.path;
+  $('name').textContent = title(r); $('name').title = current(r);
   $('about').textContent = (r.date ? `Added ${day.format(r.date * 1000)}. ` : '') + (r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}.` : 'Not in a playlist.') : r.folder ? `In ${r.folder}.` : '');
   wrongs();
   const file = !['MISSING', 'ERROR'].includes(r.verdict);
-  $('own').replaceChildren(...r.verdict === 'MISSING' ? [] : plays(r.path, 'Play', 'Show in folder'));
+  $('own').replaceChildren(...r.verdict === 'MISSING' ? [] : plays(current(r), 'Play', 'Show in folder'));
   $('spec').hidden = !file;
   if (!file) return;
   if (r.image) return drawing(r);
   $('spec').replaceChildren(el('p', '', 'Drawing the track'));
   info.t = setTimeout(async () => {              // not for every track while going through the list with the keys
-    const src = await pywebview.api.spectrogram(r.path);
+    const path = current(r), src = await pywebview.api.spectrogram(path);
+    if (path !== current(r)) return;               // it was replaced in the meantime
     if (src) r.image = src;
     if (cur !== r) return;
     if (src) drawing(r); else $('spec').replaceChildren(el('p', '', "This track can't be drawn."));
@@ -713,17 +716,18 @@ function attach() {                              // gives each track what the se
 }
 
 async function search() {
-  const problem = await pywebview.api.find(...asked);
+  const [tracks, ...good] = asked, problem = await pywebview.api.find(tracks.map(r => r.path), ...good);
   if (problem === 'nothing') return say('These tracks are good already.');
   if (problem === 'login') return login('');
+  for (const r of all) { r.path = current(r); r.file = ''; }      // app.py does the same
   finding = { ...finding, state: 'connecting', text: '' }; old = false;
   await follow();
 }
 
-async function swap(tracks) {                    // replaces them one by one, or takes one back. -> how many
-  if (replacing) return 0;
+async function swap(tracks) {                    // replaces them one by one, or takes one back. -> how many, and why it can't go on
+  if (replacing) return [0, ''];
   const list = all;
-  let n = 0;
+  let n = 0, stop = '';
   replacing = true;
   try {
     for (const r of tracks) {
@@ -734,17 +738,18 @@ async function swap(tracks) {                    // replaces them one by one, or
       paint(r); bar(); offer();
       const fresh = what === 'undo' ? await pywebview.api.undo(r.path) : await pywebview.api.replace(r.path, what === 'anyway');
       r.doing = '';
-      if (fresh) { n++; if (what === 'replace') r.same = true; renew(r, fresh); }
+      if (typeof fresh === 'string') stop = fresh; else if (fresh) { n++; renew(r, fresh); }
       await follow();
+      if (stop) { say(stop); break; }
     }
   } finally { replacing = false; bar(); offer(); }
-  return n;
+  return [n, stop];
 }
 
 function renew(r, fresh) {                       // the row says what the file is now, and stays where it is
   r.kept ||= r.now;
   Object.assign(r, fresh, { image: '' });
-  r.now = judge(r); paint(r);
+  r.now = judge(r); paint(r); r.box.children[1].title = current(r);
   numbers(); tabs();
   if (r === cur) info();
 }
@@ -796,7 +801,7 @@ $('unshare').onclick = () => sharing(pywebview.api.share_nothing);
 
 const actions = {
   better: () => {
-    asked = [chosen().map(r => r.path), below, player];
+    asked = [chosen(), below, player];
     return finding.state === 'login' ? login(finding.text) : search();
   },
   halt: async () => {
@@ -805,8 +810,10 @@ const actions = {
     $('halt').disabled = false; $('halt').textContent = 'Stop';
   },
   replace: async () => {
-    const tracks = ready(), n = await swap(tracks), left = tracks.length - n;
-    say(`${plural(n, 'track')} replaced` + (left ? `, ${left} need${left === 1 ? 's' : ''} a look` : ''));
+    const tracks = ready(), [n, stop] = await swap(tracks), left = tracks.length - n;
+    if (stop && !n) return;
+    say(`${plural(n, 'track')} replaced` + (left && !stop ? `, ${left} need${left === 1 ? 's' : ''} a look` : '')
+      + (n ? `. In rekordbox, choose Analyze Track for ${n === 1 ? 'it' : 'them'}` : '') + (stop && `. ${stop}`));
   },
   account: () => login(''),
   library: async () => { await pywebview.api.library(); begin(); },

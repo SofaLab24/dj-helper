@@ -38,38 +38,43 @@ Each track shows in its own row how far it is:
 
 You can go to other playlists in the meantime. **Better versions** on the left brings back all tracks of the last search. A new search starts a new list there. If you hadn't replaced some of the old ones, search for them again: they are found right away.
 
-The new files are in the folder `DJ Helper` in your Downloads. Your own files stay as they are until you press **Replace**. Listen to the new ones first, because [some fakes pass the check](quality.md#when-not-to-trust-it).
+The new files are in the folder `DJ Helper` in your Downloads. Nothing in rekordbox changes until you press **Replace**. Listen to the new ones first, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-A new file is never below the quality you chose. With **as good as it says**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. With **every CDJ and XDJ** it takes files that every player plays. It tries the type of your old file first, because an MP3 can only take the place of an MP3.
+A new file is never below the quality you chose. With **as good as it says**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. With **every CDJ and XDJ** it takes files that every player plays. It tries lossless files before MP3s, so your MP3 can end up as a WAV. If the first three lossless files it downloads are fakes, it goes on with the MP3s.
 
 ### The shared folder and logging out
 
 Click your Soulseek name at the bottom left. There you can change the shared folder, stop sharing, or press **Log out**. That stops the search and removes your name and password from this PC. DJ Helper only connects to Soulseek while it looks for tracks.
 
-## Put the new file in place of the old one
+## Put the new track in place of the old one
 
-Press **Replace** at the bottom. The number on it says how many tracks it will replace. For a single track, click it and press **Replace** on the right. That's all, and rekordbox can stay open. The track is still in the same playlists, with the same cues and beat grid.
+1. Close rekordbox.
+2. Tick the tracks you want to replace, or none for the whole list, and press **Replace** at the bottom. The number on it says how many it will replace. For a single track, click it and press **Replace** on the right.
+3. Open rekordbox. The new tracks are in the same playlists, in the same places. Sort the collection by the date added to find them at the top. Select them, right-click and choose **Analyze Track**. rekordbox doesn't do that by itself for these, even with **Auto Analysis** on.
 
-This works because the new sound goes into the file you already have. Its name, its folder and the day it was added stay the same, so for rekordbox it's still the same track.
+The new file moves into the folder of the old one. If that name is taken, it gets a number. If the folder is gone, the file stays in `DJ Helper` in your Downloads, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues. It can be another type of file, or a little longer or shorter.
 
-The old file goes to `DJ Helper\Old files` in your Downloads. **Undo** puts it back, as long as the app is open and the track is in the last search. Click the track to find the button. Later you can do it by hand: copy the old file over the new one and let Windows replace it. Delete the old files yourself when you don't need them anymore.
+DJ Helper doesn't change or delete the old file. The old track also stays in the collection, only not in playlists. DJ Helper doesn't show it anymore, unless you put it into a playlist again.
+
+**Undo** puts the old track back into its playlists. Click the track to find the button. It's there until you check your tracks again, start a new search or close the app. rekordbox has to be closed for this too. If you haven't analyzed the new track yet, it leaves the collection and its file goes back to `DJ Helper` in your Downloads. Otherwise both stay.
+
+Before it changes anything, DJ Helper makes a copy of your rekordbox library. [Get the old library back](problems.md#get-the-old-library-back) says how to use it.
 
 ### When it doesn't replace a track
 
-DJ Helper compares both files first. If something doesn't fit, the row says why and the track stays as it is. Click it to read more.
+The row says why, and the track stays as it is. Click it to read more. For the first three, **Replace anyway** on the right does it.
 
-- **It starts earlier or later than yours.** Your cues and beat grid would be off. You can press **Replace anyway**, and then use **Analyze Track** in rekordbox. Check the cues too, because they don't move along.
-- **It may be another version.** Listen to both. If it's the one you want, press **Replace anyway**, and then use **Analyze Track** as well. Tracks shorter than about half a minute always end up here, because there is too little to compare.
-- **Another program is using it.** The track may be loaded on a deck or in a music player. Close it there and press **Replace** again.
-- **It's another type of file**, like a WAV for your MP3. There is no button then. Import the new file into rekordbox yourself.
+- **It has cues.** They stay with the old track, so you would have to set them again on the new one.
+- **It may be another version.** Listen to both. Tracks shorter than about half a minute always end up here, because there is too little to compare.
+- **Your old file is gone**, so there is nothing to compare. Listen to the new one before you replace it. Cues stay with the old track here too, but the row doesn't say if there are any.
+- **Another program is using the new file.** It may be playing in a music player. Close it there and press **Replace** again.
+- **It isn't in your rekordbox library.** That happens when you checked a folder. Import the new file into rekordbox yourself.
 
-### In rekordbox
-
-rekordbox may go on showing the old bitrate, but it plays the new sound. **Reload Tag** updates that. It also brings in the title and comment of the new file, over your own.
+If rekordbox is open, nothing is replaced. The text at the bottom tells you to close it.
 
 ### On a USB stick
 
-If the track is already on a stick, remove it there in rekordbox and export it again. People report that rekordbox copies the music only the first time, so the old file would stay on the stick.
+Export the playlist to the stick again.
 
 ## Save list
 

@@ -49,9 +49,13 @@ STEPS = '''
   go(whole, 'fix'); await search(); await new Promise(done => setTimeout(done, 50));
   said.searching = [buttons(), seen('news'), names(all.filter(r => r.hunt)), batch.button.hidden, rows.map(r => [...r.box.lastChild.children].map(e => e.textContent).join(' ').trim())];
   go(batch); said.batch = [names(rows), tab];
-  go(whole); look(all[1]); finding.state = 'done'; answers.finding.state = 'done'; answers.finding.tracks[0] = { ...answers.finding.tracks[0], state: 'replaced', offer: 'undo' };
+  go(whole); look(all[1]); finding.state = 'done'; answers.finding.state = 'done'; answers.finding.tracks[0] = { ...answers.finding.tracks[0], state: 'replaced', offer: 'undo', new: 'D:/Music/new.wav' };
   const before = names(rows); await actions.replace(); render();     // as when typing in the search
+  $('own').children[0].click(); await new Promise(done => setTimeout(done, 400));
+  said.file = [played, drawn.at(-1), rows.find(r => r === all[1]).box.children[1].title];
   said.replaced = [before === names(rows), all[1].now.state, whole.counts.fix, $('offers').textContent, calls.at(-1), seen('said')];
+  answers.replace = 'Close rekordbox first'; answers.finding.tracks = [1, 3].map(i => ({ ...answers.finding.tracks[0], path: all[i].path, state: 'found', offer: 'replace' }));
+  await follow(); calls.length = 0; go(whole, 'all'); await actions.replace(); said.open = [calls.length, seen('said'), $('swap').disabled];
   go(whole, 'fix'); said.left = names(rows); said.remembered = remembered.slice(0, 2);
   document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
 '''
@@ -72,14 +76,14 @@ class Page(unittest.TestCase):
         answers = dict(
             settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
             status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False, results=rows, playlists=lists),
-            find='', replace=dict(path=rows[1]['path'], verdict=app.q.OK, level=320),
+            find='', replace=dict(path=rows[1]['path'], file='D:/Music/new.wav', verdict=app.q.OK, level=320),
             finding=dict(state='working', text='', total=2, done=1, found=1, folder='D:/', tracks=[
                 dict(found, path=rows[1]['path']), dict(path=rows[2]['path'], state='downloading', text='Downloading 45%', note='', offer='', new='')]))
         data = [json.dumps(x).replace('<', r'\u003c') for x in (answers, cls.combos)]
         script = f'''<script>
-          const answers = {data[0]}, calls = [], remembered = [];
+          const answers = {data[0]}, calls = [], remembered = [], played = [], drawn = [];
           window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-            if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args);
+            if (name === 'remember') remembered.push(args); else if (name === 'replace') calls.push(args); else if (name === 'play') played.push(...args); else if (name === 'spectrogram') drawn.push(...args);
             return structuredClone(answers[name]); }} }}) }};
           dispatchEvent(new Event('pywebviewready'));
           setTimeout(async () => {{ {STEPS.replace('COMBOS', data[1])} }}, 300);
@@ -152,5 +156,12 @@ class Page(unittest.TestCase):
 
     def test_a_replaced_track_stays_until_another_list(self):
         self.assertEqual(self.said['replaced'][:3], [True, 'good', 3])
-        self.assertEqual(self.said['replaced'][3:], ['Undo', [r'D:\Music\B fake.mp3', False], '1 track replaced'])
+        self.assertEqual(self.said['replaced'][3:], ['Undo', [r'D:\Music\B fake.mp3', False],
+                                                     '1 track replaced. In rekordbox, choose Analyze Track for it'])
         self.assertEqual(self.said['left'], 'ACF')
+
+    def test_a_replaced_track_plays_and_shows_the_new_file(self):
+        self.assertEqual(self.said['file'], [['D:/Music/new.wav']] + ['D:/Music/new.wav'] * 2)
+
+    def test_open_rekordbox_ends_the_whole_press(self):
+        self.assertEqual(self.said['open'], [1, 'Close rekordbox first', False])

@@ -33,7 +33,7 @@ GIVE_UP, NOBODY = 60, 160   # seconds without a start: after the last one was as
 STILL = 30                  # for a download that stands still
 PAUSE = 35 * 60             # a ban takes 30 minutes
 SOON = 10 * 60              # a connection that is lost within this time was lost right away
-TRIES = 5                   # downloads per track that really started
+TRIES, ON_LOSSLESS = 5, 3   # downloads per track that really started, and how many may be lossless while there are MP3s
 DOWNLOADS, CHECKS = 5, 2    # tracks at once. More checks would get in the way of DJ software
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
@@ -142,14 +142,14 @@ def fits(file, line, whole, seconds, limit, types):
             and not (seconds and file.seconds and abs(file.seconds - seconds) > 5))
 
 
-def same_type(a, b):
-    return _parts(a)[1].replace('.aiff', '.aif') == _parts(b)[1].replace('.aiff', '.aif')
+def is_lossless(file):
+    return _parts(file.path)[1] in LOSSLESS
 
 
-def order(file, seconds, old):
-    """The type of the old file goes first, because only that can take its place."""
+def order(file, seconds):
+    """The best version first, then who is likely to send it soon."""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return not same_type(file.path, old), not file.free, _parts(file.path)[1] not in LOSSLESS, file.queue, away, -file.speed
+    return not is_lossless(file), not file.free, file.queue, away, -file.speed
 
 
 def safe_name(path, longest=120):
@@ -359,7 +359,7 @@ class Finder:
         self._folder = os.path.abspath(folder)
         self._unfinished = os.path.join(self._folder, UNFINISHED)
         self._searched, self._finished = set(), set()       # paths
-        self._tries = {path: dict(count=0, waited=0, failed=set(), taken_back=set()) for path in self._tracks}
+        self._tries = {path: dict(count=0, lossless=0, waited=0, failed=set(), taken_back=set()) for path in self._tracks}
         self._net, self._losses, self._online_since = None, 0, 0
         self._places = DOWNLOADS                    # free ones, one for each track
         self._busy, self._needed = set(), {}        # who was asked for something, and how many bytes are still to come
@@ -540,7 +540,7 @@ class Finder:
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
             good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
             if good:
-                return sorted(good, key=lambda f: order(f, seconds, track['path']))
+                return sorted(good, key=lambda f: order(f, seconds))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words):
@@ -578,6 +578,8 @@ class Finder:
             bad = [(f, r) for f, r in checked if r and not self._is_good(r)]
             skip, sizes = tries['failed'] | {(f.user, f.path) for f, _ in bad}, {f.size for f, _ in bad}
             left = [f for f in files if (f.user, f.path) not in skip]
+            if tries['lossless'] >= ON_LOSSLESS:    # or a few fake WAVs would use up all tries
+                left = [f for f in left if not is_lossless(f)] or left
             if not left or tries['count'] >= TRIES or tries['waited'] >= NOBODY:
                 break
             # The same size may be the same fake, so those come last. All 320k MP3s of the same length have the same size.
@@ -626,7 +628,7 @@ class Finder:
                         await self._take_back(asked, [file])
                         due = now
                     elif got or state == 'done':
-                        tries.update(count=tries['count'] + 1, waited=0)
+                        tries.update(count=tries['count'] + 1, lossless=tries['lossless'] + is_lossless(file), waited=0)
                         others = [f for f in asked if f != file]
                         tries['taken_back'].update(others)
                         await self._take_back(asked, others)

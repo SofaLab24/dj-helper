@@ -64,14 +64,8 @@ class Choosing(unittest.TestCase):
         files = [file('a.mp3', 'busy', free=False, speed=99), file('a.mp3', 'queue', queue=3), file('a.mp3', 'slow'),
                  file('a.mp3', 'far', seconds=63, speed=99), file('a.wav', 'lossless', queue=9),
                  file('a.mp3', 'fast', speed=9), file('a.wav', 'busy lossless', free=False)]
-        for old, users in (('C:/old.flac', ['lossless', 'fast', 'slow', 'far', 'queue', 'busy lossless', 'busy']),
-                           ('C:/old.MP3', ['fast', 'slow', 'far', 'queue', 'busy', 'lossless', 'busy lossless']),
-                           ('C:/old.wav', ['lossless', 'busy lossless', 'fast', 'slow', 'far', 'queue', 'busy'])):
-            self.assertEqual([f.user for f in sorted(files, key=lambda f: soulseek.order(f, 60, old))], users, old)
-
-    def test_same_type(self):
-        self.assertTrue(soulseek.same_type('C:/a.AIF', r'Music\b.aiff'))
-        self.assertFalse(soulseek.same_type('C:/a.mp3', 'C:/a.wav'))
+        self.assertEqual([f.user for f in sorted(files, key=lambda f: soulseek.order(f, 60))],
+                         ['lossless', 'busy lossless', 'fast', 'slow', 'far', 'queue', 'busy'])
 
 
 class SearchText(unittest.TestCase):
@@ -331,10 +325,27 @@ class Tracks(Finding):
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
         self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))
 
-    def test_the_type_of_the_old_file_goes_first(self):
-        self.world.answers['artist song'] = [file('Artist - Song.wav', 'lossless'), file('Artist - Song.mp3', 'same', free=False)]
+    def test_the_best_version_goes_first(self):
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'quick', speed=99), file('Artist - Song.wav', 'lossless', free=False)]
         self.run_all('Artist - Song')
-        self.assertEqual(self.world.what('download'), ['same'])
+        self.assertEqual(self.world.what('download'), ['lossless'])
+
+    def lossless(self, *users):
+        return [file('Artist - Song.wav', u, size=200 + i, speed=100 - i) for i, u in enumerate(users)]
+
+    def test_fake_lossless_files_leave_two_tries_for_mp3(self):
+        self.has('mp3', 'other mp3', 'third mp3')
+        self.world.answers['artist song'] += self.lossless(*'abcde')
+        self.world.bad = {u: ('FAKE', 128) for u in [*'abcde', 'mp3', 'other mp3']}
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'only fakes')
+        self.assertEqual(self.world.what('download'), ['a', 'b', 'c', 'mp3', 'other mp3'])
+
+    def test_without_an_mp3_all_tries_are_for_lossless(self):
+        self.has('mp3')
+        self.world.answers['artist song'] += self.lossless(*'abcdef')
+        self.world.bad = {u: ('FAKE', 128) for u in [*'abcdef', 'mp3']}
+        self.run_all('Artist - Song')
+        self.assertEqual(self.world.what('download'), ['a', 'b', 'c', 'mp3', 'd'])
 
     def test_fake_leads_to_the_next_one_without_a_new_search(self):
         self.has('fake', 'unsure', 'low', 'good')
