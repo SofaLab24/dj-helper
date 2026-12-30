@@ -1,0 +1,47 @@
+"""python tests\\fast.py [name ...] - all tests, or those of test_name.py, with the classes side by side. Shows only what failed.
+
+python -m unittest runs the same ones, one after the other."""
+import os
+import subprocess
+import sys
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+
+MAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, MAIN)
+
+
+def classes(tests):
+    """-> how many tests each class has"""
+    found = {}
+    for t in tests:
+        for name, n in classes(t).items() if isinstance(t, unittest.TestSuite) else [('.'.join(t.id().split('.')[:3]), 1)]:
+            found[name] = found.get(name, 0) + n
+    return found
+
+
+def run(name):
+    start = time.monotonic()
+    p = subprocess.run([sys.executable, '-m', 'unittest', name], cwd=MAIN, capture_output=True, encoding='utf-8', errors='replace')
+    return name, time.monotonic() - start, p.returncode, p.stderr
+
+
+def main(files):
+    load = unittest.defaultTestLoader
+    found = classes(load.loadTestsFromNames([f'tests.test_{f}' for f in files]) if files else load.discover('tests', top_level_dir=MAIN))
+    start, failed = time.monotonic(), 0
+    with ThreadPoolExecutor(max(2, os.cpu_count() * 2 // 5)) as pool:      # leaves room for the DJ software that may be running
+        done = list(pool.map(run, sorted(found, key=found.get, reverse=True)))      # the large ones first
+    for name, _, code, said in done:
+        if code:
+            failed += 1
+            print(f'{"=" * 70}\n{name}\n{said}')
+    slowest = max(done, key=lambda d: d[1])
+    print(f'{sum(found.values())} tests, {failed} of {len(done)} classes failed, {time.monotonic() - start:.0f} s. The slowest: {slowest[0]}, {slowest[1]:.0f} s')
+    return bool(failed)
+
+
+if __name__ == '__main__':
+    os.chdir(MAIN)
+    sys.exit(main(sys.argv[1:]))
