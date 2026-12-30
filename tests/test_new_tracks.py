@@ -5,10 +5,12 @@ import time
 import unittest
 from unittest import mock
 
+import files
 import players
 import settings
 import soulseek
 from api import Api
+from tests.sounds import busy
 from tests.test_soulseek import Finding, PretendNetwork, file
 
 ALL = soulseek.TYPES + ('.flac',)
@@ -461,6 +463,13 @@ class NextDay(ByHand):
         self.look('Artist - Song', self.opened())
         self.assertEqual(self.world.what('search'), ['artist song', 'artist other', 'artist song'])
 
+    def test_a_file_that_is_in_use_for_a_moment(self):
+        self.has('a')
+        before = self.look('Artist - Song')
+        with busy(self.kept, 1):
+            self.assertEqual(self.look('Artist - Song', self.opened()), before)
+        self.assertEqual(len(self.world.what('search')), 1)
+
     def test_damaged_file(self):
         self.has('a')
         self.look('Artist - Song')
@@ -491,8 +500,8 @@ class NextDay(ByHand):
 
     def test_a_disk_that_is_full_only_forgets_them(self):
         self.has('a')
-        real = soulseek._write
-        with mock.patch.object(soulseek, '_write', lambda path, data: real(path, data) if path == self.state else self.full()):
+        real = files.write
+        with mock.patch.object(files, 'write', lambda path, text: real(path, text) if path == self.state else self.full()):
             self.assertEqual(self.look('Artist - Song')[0]['state'], 'done')
 
     def full(self):

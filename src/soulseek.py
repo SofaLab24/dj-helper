@@ -1,7 +1,7 @@
 """Finds better versions of tracks on Soulseek, and new tracks that the owner types in: search, download, check, and take
 the next one while it is a fake.
 
-There is no window here, app.py starts it and asks status(). It goes slowly on purpose, because Soulseek bans
+There is no window here, api.py starts it and asks status(). It goes slowly on purpose, because Soulseek bans
 people who search or log in too often. The only files it ever deletes are its own unfinished downloads.
 """
 import asyncio
@@ -370,7 +370,7 @@ class Memory(dict):
         super().__init__(search=0, login=0, pause=(0, 0), searches={}, tracks={})
         self._path = path
         try:
-            with open(path, encoding='utf-8') as f:
+            with files.patiently(lambda: open(path, encoding='utf-8')) as f:
                 self.update(json.load(f))
         except FileNotFoundError:
             pass
@@ -380,7 +380,7 @@ class Memory(dict):
     def save(self, **changes):
         """Next to the old one first, so that there is always a whole file."""
         self.update(changes)
-        _write(self._path, self)
+        files.write(self._path, json.dumps(self))
 
 
 class Answers(dict):
@@ -390,11 +390,9 @@ class Answers(dict):
     def __init__(self, path, now):
         super().__init__()
         self._path = path
-        with contextlib.suppress(OSError, ValueError, TypeError, KeyError, AttributeError):     # damaged: they are gone
-            with open(path, encoding='utf-8') as f:
-                was = json.load(f)
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):     # damaged: they are gone
             self.update({text: dict(when=a['when'], files=[self._file(f) for f in a['files']])
-                         for text, a in was.items() if abs(now - a['when']) < DAY})
+                         for text, a in files.read(path).items() if abs(now - a['when']) < DAY})
 
     @staticmethod
     def _file(f):
@@ -402,32 +400,13 @@ class Answers(dict):
             raise ValueError
         return File(*f)
 
-    def keep(self, text, when, files):
+    def keep(self, text, when, found):
         self.pop(text, None)
-        self[text] = dict(when=when, files=files)
+        self[text] = dict(when=when, files=found)
         for old in [t for t, a in self.items() if abs(when - a['when']) >= DAY] + list(self)[:-KEPT]:
             self.pop(old, None)
         with contextlib.suppress(OSError):          # then they are only there until the app closes
-            _write(self._path, self)
-
-
-def _write(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + '.new', 'w', encoding='utf-8') as f:
-        json.dump(data, f)
-        f.flush()
-        os.fsync(f.fileno())
-    _patiently(os.replace, path + '.new', path)
-
-
-def _patiently(do, *paths):
-    """A virus scanner may hold on to a new file for a moment."""
-    for _ in range(10):
-        try:
-            return do(*paths)
-        except PermissionError:
-            time.sleep(.05)
-    return do(*paths)
+            files.write(self._path, json.dumps(self))
 
 
 class Clock:
@@ -733,7 +712,7 @@ class Finder:
         """Only ever a download of our own."""
         if os.path.dirname(path) == self._unfinished and OURS.fullmatch(os.path.basename(path)):
             with contextlib.suppress(OSError):
-                _patiently(os.remove, path)
+                files.patiently(os.remove, path)
 
     # ------------------------------------------------ time and connection
 
@@ -1041,7 +1020,7 @@ class Finder:
             new = os.path.join(self._folder, f'{stem} ({n}){ext}' if n > 1 else stem + ext)
             try:
                 if not os.path.exists(new):
-                    _patiently(os.rename, path, new)        # on Windows this never replaces a file
+                    files.patiently(os.rename, path, new)       # on Windows this never replaces a file
                     return new
             except FileExistsError:
                 pass
