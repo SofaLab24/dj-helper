@@ -2,7 +2,7 @@
 same work without the converting.
 
 what() decides what happens to a track, plan() says it for a whole playlist, and a Run does it. The work itself is somewhere else:
-soulseek.py looks for better versions, copies.py converts and makes the copy, and app.py puts a file into the library.
+soulseek.py looks for better versions, copies.py converts and makes the copy, and api.py puts a file into the library.
 Like everywhere, the music is only read.
 """
 import contextlib
@@ -16,6 +16,7 @@ import files
 import players
 import realquality as q
 import replace
+import settings
 import soulseek
 
 SMALL, BETTER = copies.SMALL, '320+'        # the sounds to choose from
@@ -172,7 +173,7 @@ class _Track:
 class Run:
     """One playlist, or an upgrade of some tracks. For that one, playlist is only the place where the owner pressed the button.
     state: 'working', 'rekordbox' while it waits until that is closed, 'almost' while only the owner is left to decide something,
-    'done', 'stopped' or 'failed'. api: the Api of app.py, which has the library, the finder and the copies.
+    'done', 'stopped' or 'failed'. api: the Api of api.py, which has the library, the finder and the copies.
     alone: this time without Soulseek"""
 
     def __init__(self, api, playlist, tracks, goal, alone=False):
@@ -380,7 +381,7 @@ class Run:
 
     def _take(self, t, new):
         """A better version is here. Is it the same recording?"""
-        r = self._api._result(new)
+        r = self._api._checked.result(new)
         if self._useless(r) or self._picky(t) and q.bars(r) != '3':     # it was found for another player, or is damaged by now
             return
         t.new, t.broken, t.state, t.text = r, False, 'waiting', ''
@@ -484,7 +485,7 @@ class Run:
         """-> whether that's settled, one way or the other. Otherwise rekordbox or a check was started just now"""
         try:
             with self._api._replacing:
-                if self._api._state == 'scanning':
+                if self._api._list.state == 'scanning':
                     return False
                 self._put(t)
         except replace.Stop as e:
@@ -494,7 +495,7 @@ class Run:
         except replace.NotThere as e:
             t.state, t.text = 'ready', str(e) or "It isn't in your rekordbox library"
         except OSError as e:
-            t.state, t.text = 'ready', self._api._went_wrong(e)
+            t.state, t.text = 'ready', files.went_wrong(e)
         return True
 
     def _left(self):
@@ -523,8 +524,8 @@ class Run:
             elif not why:
                 jobs[path].state = 'waiting'
                 self._remember(path, os.path.splitext(new)[1], new)
-        copies.check_space(need, self._api._new_files())
-        copies.many({path: self._do(t)[1] == 'mp3' for path, t in jobs.items()}, self._api._new_files(), self._stop, heard)
+        copies.check_space(need, settings.new_files())
+        copies.many({path: self._do(t)[1] == 'mp3' for path, t in jobs.items()}, settings.new_files(), self._stop, heard)
         if full:
             raise _Failed('The disk is full. Make some space, then start again.')
 
@@ -534,7 +535,7 @@ class Run:
             if not replace.is_closed():
                 self.state, self.text = 'rekordbox', OPEN
                 self._stop.wait(LOOK)
-            elif self._api._state == 'scanning':
+            elif self._api._list.state == 'scanning':
                 self._stop.wait(.3)
             else:
                 break

@@ -1,4 +1,4 @@
-// Get gig-ready: the export window. app.py decides what happens to each track
+// Get gig-ready: the export window. gig.py decides what happens to each track
 
 const SOUNDS = [['MP3 320', '2'], ['320+', 'up']];
 const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 'to AIFF'], ['find', 'up', 'upgrade'], ['ask', '', 'for your ears']];

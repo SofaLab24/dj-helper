@@ -5,8 +5,10 @@ import time
 import unittest
 from unittest import mock
 
-import app
+import players
+import settings
 import soulseek
+from api import Api
 from tests.test_soulseek import Finding, PretendNetwork, file
 
 ALL = soulseek.TYPES + ('.flac',)
@@ -504,12 +506,12 @@ class Buttons(unittest.TestCase):
         self.login, self.finder = ('me', 'secret'), mock.Mock()
         self.finder.knows.return_value = False
         for target, name, value in ((soulseek, 'load_login', lambda: self.login), (soulseek, 'Finder', mock.Mock(return_value=self.finder)),
-                                    (app, 'new_files', lambda: 'C:/new'), (app, 'load_settings', lambda: dict(share='C:/share')),
-                                    (app.os, 'startfile', mock.Mock())):
+                                    (settings, 'new_files', lambda: 'C:/new'), (settings, 'load', lambda: dict(share='C:/share')),
+                                    (os, 'startfile', mock.Mock())):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = app.Api()
+        self.api = Api()
 
     def test_too_short(self):
         for text in ('', ' ', 'ab', 'a - b', '!!!!'):
@@ -529,15 +531,15 @@ class Buttons(unittest.TestCase):
         self.assertEqual(self.api.look('Kolm'), '')
 
     def test_the_player_decides(self):
-        for settings, flac in (({}, False), (dict(player='CDJ-2000NXS'), False), (dict(player='CDJ-3000'), True), (dict(player='XDJ-XZ'), True),
+        for goal, flac in (({}, False), (dict(player='CDJ-2000NXS'), False), (dict(player='CDJ-3000'), True), (dict(player='XDJ-XZ'), True),
                                (dict(player='CDJ-2000NXS', goal=dict(player='CDJ-3000')), True)):       # the last one of a gig
-            with mock.patch.object(app, 'load_settings', lambda: settings):
+            with mock.patch.object(settings, 'load', lambda: goal):
                 self.api.look('Kolm')
                 self.api.download(['x'])
             got, types = self.finder.good_enough.call_args.args
             self.assertEqual((got, '.flac' in types), (320, flac))
             refuse = self.finder.download.call_args.args[3]
-            self.assertEqual(refuse(dict(problems=app.players.problems('FLAC', 'flac', 44100, 16))), not flac)
+            self.assertEqual(refuse(dict(problems=players.problems('FLAC', 'flac', 44100, 16))), not flac)
 
     def test_plays_only_what_it_downloaded(self):
         new = dict(path='new: kolm', state='found', new=__file__)
@@ -546,4 +548,4 @@ class Buttons(unittest.TestCase):
         self.assertEqual([v['new'] for v in self.api.finding()['new'][0]['versions']], [__file__, ''])
         for path in ('C:/gone.mp3', '', 'C:/Windows/notepad.exe', __file__):
             self.api.play(path)
-        app.os.startfile.assert_called_once_with(__file__)
+        os.startfile.assert_called_once_with(__file__)

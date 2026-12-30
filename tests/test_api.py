@@ -3,11 +3,17 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
-import app
+import api
+import files
+import realquality as q
+import rekordbox
+import settings
 import soulseek
+from api import Api
 
 
 class SavedListName(unittest.TestCase):
@@ -18,15 +24,15 @@ class SavedListName(unittest.TestCase):
                            ('Two\nlines\tfake', 'Two-lines-fake.txt'),
                            (' ..Later... ', 'Later.txt'),
                            ('Šokiai 夜 fake', 'Šokiai 夜 fake.txt')):
-            self.assertEqual(app.file_name(name), file)
+            self.assertEqual(api.file_name(name), file)
 
     def test_long_name_keeps_the_quality(self):
-        name = app.file_name('Gigs / ' * 50 + 'Friday below 320k')
+        name = api.file_name('Gigs / ' * 50 + 'Friday below 320k')
         self.assertLess(len(name), 110)
         self.assertTrue(name.endswith('Friday below 320k.txt'))
 
     def test_is_suggested_when_saving(self):
-        api = app.Api()
+        api = Api()
         api._window = mock.Mock()
         api._window.create_file_dialog.return_value = None
         self.assertIsNone(api.export('Gigs / Friday below 320k', []))
@@ -38,11 +44,11 @@ class SavedList(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = os.path.join(tmp.name, 'list.txt')
-        patch = mock.patch.object(app.os, 'startfile')
+        patch = mock.patch.object(os, 'startfile')
         self.opened = patch.start()
         self.addCleanup(patch.stop)
-        self.api = app.Api()
-        self.api._results = [app.q.result(f'C:/{n}.mp3', app.q.OK) for n in ('b', 'Žąsis', 'a', 'B', 'c')]
+        self.api = Api()
+        self.api._list.results = [q.result(f'C:/{n}.mp3', q.OK) for n in ('b', 'Žąsis', 'a', 'B', 'c')]
 
     def save(self, *names, path=None):
         self.api._window = mock.Mock()
@@ -85,15 +91,15 @@ class SavedList(unittest.TestCase):
 
 class StoppedEarly(unittest.TestCase):
     def test_playlists_are_known_even_when_stopped_while_reading_the_library(self):
-        api = app.Api()
+        api = Api()
         lists = [dict(id='1', name='Friday', full='Friday', depth=0, folder=False, holds=['1'])]
 
         def read(path):
             api.cancel()
             return {'C:/gone.mp3': ['1']}, lists
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(app, 'SETTINGS', os.path.join(tmp, 'settings.json')), \
-                mock.patch.object(app.rekordbox, 'read', read), mock.patch.object(app.rekordbox, 'find', lambda: 'x'), \
-                mock.patch.object(app.threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(settings, 'SETTINGS', os.path.join(tmp, 'settings.json')), \
+                mock.patch.object(rekordbox, 'read', read), mock.patch.object(rekordbox, 'find', lambda: 'x'), \
+                mock.patch.object(threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
             api.library()
         self.assertEqual(api.status(0)['playlists'], lists)
 
@@ -105,12 +111,12 @@ class ChosenLibrary(unittest.TestCase):
         self.usual, self.other = (os.path.join(tmp.name, n) for n in ('master.db', 'other.db'))
         for path in (self.usual, self.other):
             open(path, 'w').close()
-        for target, name, value in ((app, 'SETTINGS', os.path.join(tmp.name, 'new folder', 'settings.json')),
-                                    (app.rekordbox, 'find', lambda: self.usual), (app.rekordbox, 'read', lambda path: ({}, []))):
+        for target, name, value in ((settings, 'SETTINGS', os.path.join(tmp.name, 'new folder', 'settings.json')),
+                                    (rekordbox, 'find', lambda: self.usual), (rekordbox, 'read', lambda path: ({}, []))):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = app.Api()
+        self.api = Api()
         self.api._window = mock.Mock()
 
     def choose(self, path):
@@ -118,7 +124,7 @@ class ChosenLibrary(unittest.TestCase):
         return self.api.choose_library()
 
     def used(self):
-        return app.Api().which_library()        # a new one, as after opening the app again
+        return Api().which_library()        # a new one, as after opening the app again
 
     def test_found_by_itself(self):
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
@@ -138,19 +144,34 @@ class ChosenLibrary(unittest.TestCase):
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
     def test_other_settings_are_kept(self):
-        app.save_settings(something=1)
+        settings.save(something=1)
         self.choose(self.other)
-        self.assertEqual(app.load_settings(), dict(something=1, library=self.other))
+        self.assertEqual(settings.load(), dict(something=1, library=self.other))
 
     def test_cancel_and_unreadable_files_change_nothing(self):
         self.assertIsNone(self.choose(None))
-        with mock.patch.object(app.rekordbox, 'read', side_effect=RuntimeError("can't read")):
+        with mock.patch.object(rekordbox, 'read', side_effect=RuntimeError("can't read")):
             self.assertEqual(self.choose(self.other), "can't read")
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
     def gig(self, working, upgrades=False):
         self.api._gig = mock.Mock(**{'working.return_value': working, 'upgrades.return_value': upgrades, 'status.return_value': dict(state='almost')})
         self.api._gig.name = 'Friday'
+
+    def look(self):
+        """As the page does after a choice."""
+        with mock.patch.object(threading, 'Thread', lambda target, daemon: mock.Mock(start=target)):
+            self.api.library()
+
+    def asks(self):
+        """A gig waits for an answer, and there is something to undo."""
+        self.look()
+        self.gig(False)
+        self.api._list.changes['new.wav'] = ['what it replaced']
+
+    def left(self):
+        self.look()
+        return self.api.getting_ready()['state'], list(self.api._list.changes)
 
     def test_not_while_tracks_are_being_changed(self):
         for upgrades, reason in ((False, 'getting Friday ready'), (True, 'upgrading tracks')):
@@ -165,23 +186,29 @@ class ChosenLibrary(unittest.TestCase):
         self.assertTrue(self.api._gig)
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
-    def test_questions_about_the_old_library_are_gone(self):
-        self.gig(False)
+    def test_questions_and_undo_of_the_old_library_are_gone(self):
+        self.asks()
         self.assertEqual(self.choose(self.other), '')
-        self.assertEqual(self.api.getting_ready(), dict(state='idle'))
+        self.assertEqual(self.left(), ('idle', []))
 
     def test_the_same_library_again_changes_nothing(self):
-        self.gig(False)
-        self.api._changes = {'new.wav': ['what it replaced']}
+        self.asks()
         self.assertEqual(self.choose(self.usual.upper()), '')
-        self.assertEqual((self.api.getting_ready(), list(self.api._changes)), (dict(state='almost'), ['new.wav']))
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
 
     def test_questions_stay_when_nothing_was_chosen(self):
-        self.gig(False)
+        self.asks()
         self.assertIsNone(self.choose(None))
-        with mock.patch.object(app.files, 'write', side_effect=OSError('disk full')):
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
+        with mock.patch.object(files, 'write', side_effect=OSError('disk full')):
             self.assertEqual(self.choose(self.other), 'disk full')
-        self.assertEqual(self.api.getting_ready(), dict(state='almost'))
+        self.assertEqual(self.left(), ('almost', ['new.wav']))
+
+    def test_the_first_library_keeps_the_upgrade_of_a_folder(self):
+        self.gig(True, upgrades=True)
+        self.look()
+        self.assertEqual((self.api._list.library, self.api._list.error), (self.usual, ''))
+        self.assertTrue(self.api._gig)
 
 
 class Account(unittest.TestCase):
@@ -193,15 +220,15 @@ class Account(unittest.TestCase):
         self.tmp, self.login = tmp.name, ('me', 'secret pass')
         self.finder = mock.Mock()
         self.finder.status.return_value = dict(state='idle', text='', new=[])
-        for target, name, value in ((app, 'SETTINGS', os.path.join(tmp.name, 'settings.json')),
+        for target, name, value in ((settings, 'SETTINGS', os.path.join(tmp.name, 'settings.json')),
                                     (soulseek, 'Finder', mock.Mock(return_value=self.finder)),
                                     (soulseek, 'load_login', lambda: self.login),
                                     (soulseek, 'save_login', mock.Mock()), (soulseek, 'forget_login', mock.Mock()),
-                                    (app.os, 'startfile', mock.Mock()), (app, 'subprocess', mock.Mock())):
+                                    (os, 'startfile', mock.Mock()), (api, 'subprocess', mock.Mock())):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = app.Api()
+        self.api = Api()
         self.api._window = mock.Mock()
 
     def shared(self):
@@ -211,18 +238,18 @@ class Account(unittest.TestCase):
 
     def test_play_and_show_only_known_files(self):
         self.api.play('C:/new/good.mp3')                # nothing was looked for yet
-        self.api._paths.add('C:/good.mp3')
+        self.api._list.paths.add('C:/good.mp3')
         self.api._gig = mock.Mock(status=lambda: dict(tracks=[dict(new=''), dict(new='C:/new/good.mp3')]))
         for path in ('C:/new/other.mp3', '', 'C:/Windows/notepad.exe'):
             self.api.play(path)
             self.api.reveal(path)
-        app.os.startfile.assert_not_called()
-        app.subprocess.Popen.assert_not_called()
+        os.startfile.assert_not_called()
+        api.subprocess.Popen.assert_not_called()
         self.api.play('C:/new/good.mp3')
         self.api.reveal('C:/new/good.mp3')
         self.api.play('C:/good.mp3')
-        self.assertEqual([c.args[0] for c in app.os.startfile.call_args_list], ['C:/new/good.mp3', 'C:/good.mp3'])
-        app.subprocess.Popen.assert_called_once()
+        self.assertEqual([c.args[0] for c in os.startfile.call_args_list], ['C:/new/good.mp3', 'C:/good.mp3'])
+        api.subprocess.Popen.assert_called_once()
 
     def test_shares_nothing_until_a_folder_is_chosen(self):
         self.assertEqual(self.shared(), '')
@@ -236,10 +263,10 @@ class Account(unittest.TestCase):
         self.assertEqual(self.api.account()['share'], '')
 
     def test_password_goes_nowhere_else(self):
-        app.save_settings(player='CDJ-3000')
+        settings.save(player='CDJ-3000')
         self.assertEqual(self.api.log_in(' me ', 'secret pass'), '')
         soulseek.save_login.assert_called_once_with('me', 'secret pass')
-        with open(app.SETTINGS) as f:
+        with open(settings.SETTINGS) as f:
             self.assertNotIn('secret', f.read())
         self.assertNotIn('secret pass', self.api.account().values())
         soulseek.save_login.side_effect = OSError('secret pass')
@@ -251,29 +278,29 @@ class Account(unittest.TestCase):
         soulseek.save_login.assert_not_called()
 
     def test_log_out_stops_first_and_forgets_the_login_and_the_folder(self):
-        app.save_settings(share=self.tmp, player='CDJ-3000')
+        settings.save(share=self.tmp, player='CDJ-3000')
         self.api._soulseek()
         order = mock.Mock()
         order.attach_mock(self.finder.stop, 'stop')
         order.attach_mock(soulseek.forget_login, 'forget')
         self.api.log_out()
         self.assertEqual([c[0] for c in order.mock_calls], ['stop', 'forget'])
-        self.assertEqual(app.load_settings(), dict(share='', player='CDJ-3000'))
+        self.assertEqual(settings.load(), dict(share='', player='CDJ-3000'))
 
     def test_the_real_folders(self):
-        with mock.patch.object(app.winreg, 'QueryValueEx', return_value=(self.tmp, 1)) as asked:
-            self.assertEqual((app.new_files(), app.old_files()), (os.path.join(self.tmp, 'DJ Helper'),) * 2)
+        with mock.patch.object(settings.winreg, 'QueryValueEx', return_value=(self.tmp, 1)) as asked:
+            self.assertEqual((settings.new_files(), settings.old_files()), (os.path.join(self.tmp, 'DJ Helper'),) * 2)
         self.assertEqual([c[0][1] for c in asked.call_args_list], ['My Music', '{374DE290-123F-4565-9164-39C4925E467B}'])
-        with mock.patch.object(app.winreg, 'QueryValueEx', side_effect=FileNotFoundError):
-            self.assertEqual((app.new_files(), app.old_files()), tuple(os.path.join(os.path.expanduser('~'), n, 'DJ Helper') for n in ('Music', 'Downloads')))
+        with mock.patch.object(settings.winreg, 'QueryValueEx', side_effect=FileNotFoundError):
+            self.assertEqual((settings.new_files(), settings.old_files()), tuple(os.path.join(os.path.expanduser('~'), n, 'DJ Helper') for n in ('Music', 'Downloads')))
 
     def test_opening_the_app_does_not_load_soulseek(self):
         code = "import sys, app; app.Api(); sys.exit('soulseek' in sys.modules or 'aioslsk' in sys.modules)"
-        subprocess.run([sys.executable, '-c', code], cwd=os.path.dirname(app.__file__), check=True)
+        subprocess.run([sys.executable, '-c', code], cwd=os.path.dirname(api.__file__), check=True)
 
 
 class WentWrong(unittest.TestCase):
     def test_what_the_screen_says(self):
         for e, text in ((OSError(28, 'No space left on device'), 'The disk is full'), (OSError(0, '', 'x', 5), 'into this folder'),
                         (OSError(0, '', 'C:/x.mp3', 2), 'gone: C:/x.mp3'), (OSError(5, 'Strange'), 'Nothing was changed: Strange')):
-            self.assertIn(text, app.went_wrong(e))
+            self.assertIn(text, files.went_wrong(e))

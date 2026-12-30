@@ -1,6 +1,7 @@
 """python -m unittest - a good track that the player doesn't take: it becomes an AIFF, only in the playlist that gets ready."""
 import os
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -9,14 +10,18 @@ import numpy as np
 from mutagen import id3
 from mutagen.wave import WAVE
 
-import app
+import api
 import copies
 import files
 import realquality as q
+import rekordbox
 import replace
+import settings
 import soulseek
+from api import Api
 from tests import library
 from tests.test_copies import Threads
+from tracks import Tracks
 
 RATE, CDJ = 44100, 'CDJ-2000'
 CONVERT = copies.convert                            # the tests count what goes through it
@@ -54,12 +59,12 @@ class Case(unittest.TestCase):
         self.music, self.home, self.library = (os.path.join(self.tmp, n) for n in ('Music', 'DJ Helper', 'master.db'))
         self.running, self.converted, self.finder = {'explorer.exe'}, [], mock.Mock()
         self.finder.status.return_value = dict(state='done', text='', better=False, done=0, total=0, new=[], tracks=[])
-        for target, name, value in ((app, 'new_files', lambda: self.home), (app, 'old_files', lambda: self.home), (app, 'apart', self.apart), (copies, 'convert', self.counted), (copies, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
-                                    (app, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json')), (app.rekordbox, 'find', lambda: self.library),
-                                    (app.rekordbox, 'KEY', library.QUICK), (replace, 'KEY', library.QUICK),
+        for target, name, value in ((settings, 'new_files', lambda: self.home), (settings, 'old_files', lambda: self.home), (api, 'apart', self.apart), (copies, 'convert', self.counted), (copies, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
+                                    (settings, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json')), (rekordbox, 'find', lambda: self.library),
+                                    (rekordbox, 'KEY', library.QUICK), (replace, 'KEY', library.QUICK),
                                     (replace, '_programs', lambda: self.running), (replace, '_covered', {}),
                                     (soulseek, 'Finder', mock.Mock(return_value=self.finder)), (soulseek, 'load_login', lambda: ('me', 'x')),
-                                    (app, 'threading', mock.Mock(wraps=app.threading, Thread=lambda target, daemon: mock.Mock(start=target)))):
+                                    (api, 'threading', mock.Mock(wraps=threading, Thread=lambda target, daemon: mock.Mock(start=target)))):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -73,7 +78,7 @@ class Case(unittest.TestCase):
         library.track(db, '12', self.gone, '1')
         db.commit()
         db.close()
-        self.api = app.Api()
+        self.api = Api()
         self.api.library()
 
     def apart(self, work, *args):
@@ -107,7 +112,7 @@ class Case(unittest.TestCase):
 
     def convert(self, playlist, player=CDJ):
         """Gets it ready. -> the tracks that are different now"""
-        seen = len(self.api._news)
+        seen = len(self.api._list.news)
         self.assertEqual(self.api.get_ready(playlist, dict(sound='320+', player=player, into='here')), '')
         return [r for change in self.api.changed(seen) for r in change['rows'] if not r.get('away')]
 
@@ -116,16 +121,16 @@ class Case(unittest.TestCase):
 
     def shown(self, api=None):
         api = api or self.api
-        return {r['path']: r['lists'] for r in api._results}, {p['id']: p['tracks'] for p in api._playlists}
+        return {r['path']: r['lists'] for r in api._list.results}, {p['id']: p['tracks'] for p in api._list.playlists}
 
     def right(self):
         """The list is what another check shows."""
-        fresh = app.Api()
+        fresh = Api()
         fresh.library()
         self.assertEqual(self.shown(), self.shown(fresh))
-        for path in {t for p in self.api._playlists for t in p['tracks']}:
-            self.assertEqual({k: self.api._rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')},
-                             {k: fresh._rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')})
+        for path in {t for p in self.api._list.playlists for t in p['tracks']}:
+            self.assertEqual({k: self.api._list.rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')},
+                             {k: fresh._list.rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')})
 
 
 class OnePlaylist(Case):
@@ -209,7 +214,7 @@ class TheFile(Case):
 
     def test_it_is_used_again(self):
         self.convert('1')
-        self.api = app.Api()                        # the app was closed in the meantime
+        self.api = Api()                        # the app was closed in the meantime
         self.api.library()
         self.convert('2')
         self.assertEqual((len(self.converted), self.orders()[:2]), (1, [['Good.wav', 'Song.aiff', 'gone.mp3'], ['Song.aiff']]))
@@ -230,7 +235,7 @@ class TheFile(Case):
 
     def test_one_that_does_not_play_is_not_used(self):
         other = write(os.path.join(self.music, 'other.wav'))
-        files.save(app.beside('replaced.json'), **{os.path.normcase(self.song): other})
+        files.save(settings.beside('replaced.json'), **{os.path.normcase(self.song): other})
         self.assertEqual(self.convert('1')[-1]['path'], self.aiff)
 
     def test_a_taken_name(self):
@@ -308,7 +313,7 @@ class Together(Case):
     def test_undo_after_another_check(self):
         self.convert('1')
         self.api.library()
-        self.assertEqual(self.api._rows[self.aiff]['undo'], [['1']])
+        self.assertEqual(self.api._list.rows[self.aiff]['undo'], [['1']])
         self.assertEqual(len(self.undo('1')), 2)
         self.assertEqual(self.order('1')[1], 'Song.wav')
         self.right()
@@ -317,16 +322,16 @@ class Together(Case):
         self.convert('1')
         path, self.api._window = os.path.join(self.tmp, 'list.txt'), mock.Mock()
         self.api._window.create_file_dialog.return_value = (path,)
-        with mock.patch.object(app.os, 'startfile'):
+        with mock.patch.object(os, 'startfile'):
             self.assertIn('1 track saved', self.api.export('x', [self.aiff]))
 
     def test_another_check_in_the_middle(self):
         real = replace.put
 
         def put(*args):
-            self.api._reset(app.LIBRARY)
-            self.api._state = 'done'
+            self.api._list = Tracks(api.LIBRARY, self.api._list)
+            self.api._list.state = 'done'
             return real(*args)
         with mock.patch.object(replace, 'put', put):
             self.assertEqual(self.convert('1'), [])
-        self.assertEqual((self.order('1')[1], self.api._results), ('Song.aiff', []), 'the new check finds it by itself')
+        self.assertEqual((self.order('1')[1], self.api._list.results), ('Song.aiff', []), 'the new check finds it by itself')

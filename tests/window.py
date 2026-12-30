@@ -1,4 +1,4 @@
-"""The page itself, in Edge without a window, for the tests of its parts: test_window_*.py. They look at what it shows, what it asks app.py for, and the keys."""
+"""The page itself, in Edge without a window, for the tests of its parts: test_window_*.py. They look at what it shows, what it asks api.py for, and the keys."""
 import json
 import os
 import re
@@ -8,20 +8,22 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
+import api
 import app
+import realquality as q
 
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
-FAKE, CHECK, OK, MISSING = app.q.FAKE, app.q.CHECK, app.q.OK, app.q.MISSING
+FAKE, CHECK, OK, MISSING = q.FAKE, q.CHECK, q.OK, q.MISSING
 IDLE = dict(state='idle')
 SIZES = (860, 560), (1240, 820)           # the smallest window, and the usual one
 OPEN = 'Close rekordbox, then it goes on by itself'
 
 
 def track(name, verdict=OK, claims='MP3 320', level=320, lists=(), size=0, kbps=320, **more):
-    r = app.q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
+    r = q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
     r.update(name=name, claims=claims, level=level, kbps=kbps, cutoff=16.8, expected=20, seconds=200, lists=list(lists), date=5, size=size, became='', was=None, undo=[])
     r.update(more)
-    return dict(r, state=app.q.state(r), bars=app.q.bars(r))
+    return dict(r, state=q.state(r), bars=q.bars(r))
 
 
 def playlists(rows, *all):
@@ -30,7 +32,7 @@ def playlists(rows, *all):
                  tracks=[] if h else [r['path'] for r in rows if i in r['lists']]) for i, n, d, h in all]
 
 
-def checked(rows, lists=(), folder=app.LIBRARY, **more):
+def checked(rows, lists=(), folder=api.LIBRARY, **more):
     return dict(dict(state='done', total=len(rows), error='', folder=folder, stopped=False, results=rows, playlists=list(lists)), **more)
 
 
