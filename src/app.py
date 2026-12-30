@@ -458,6 +458,11 @@ class Api:
         if self._gig:
             self._gig.stop()
 
+    def skip_soulseek(self):
+        """While a gig waits for it. The rest gets done without it."""
+        if self._gig and not self._gig.upgrades():
+            self._gig.alone = True
+
     def answer(self, path, what, alone=False):
         """For a track that waits for the owner: 'good' or 'fake', 'use' or 'keep'. -> the same as get_ready()"""
         with self._replacing:

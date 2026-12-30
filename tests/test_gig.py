@@ -823,6 +823,21 @@ class Stopping(Gig):
         self.assertEqual(self.api.get_ready('1', goal(), True), '')
         self.assertEqual((self.api.getting_ready()['state'], self.names()[-1]), ('done', 'Fake.aiff'))
 
+    def test_skip_while_soulseek_is_down(self):
+        texts = []
+
+        def meanwhile():
+            self.finder.state, self.finder.text = 'pausing', 'It goes on at 21:40.'
+            texts.append(self.api.getting_ready()['text'])
+            if len(texts) > 4:
+                self.api.skip_soulseek()
+        self.finder.meanwhile = meanwhile
+        s = self.ready()
+        self.assertEqual((s['state'], s['text'], texts[4], self.finder.stops), ('done', '', 'It goes on at 21:40.', 1))
+        self.assertEqual((self.row(self.fake)['text'], self.names()), ('Soulseek could not be reached', ['Good.wav', 'Song.aiff', 'Fake.aiff']))
+        self.finder.meanwhile, self.finder.text = lambda: None, ''
+        self.assertEqual((self.ready()['state'], self.names()[-1]), ('done', 'Better.aiff'))
+
     def test_soulseek_is_down(self):
         def meanwhile():
             self.finder.state, self.finder.text = 'problem', 'No connection to Soulseek.'

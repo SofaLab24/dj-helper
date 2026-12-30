@@ -349,6 +349,10 @@ class Run:
                 return finder.stop()
             if over:
                 break
+            if self.alone:                          # the owner doesn't want to wait for Soulseek
+                finder.stop()
+                s['text'] = 'Soulseek could not be reached'
+                break
             waits = self._soon() if self.upgrades() else ''
             self.state, self.text = 'rekordbox' if waits == OPEN else 'working', waits or (s['text'] if s['state'] == 'pausing' else '')
             self._stop.wait(ASK)

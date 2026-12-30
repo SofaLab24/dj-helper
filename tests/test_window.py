@@ -240,6 +240,7 @@ WORKING = GIG + r'''
   $('gigClose').click(); await wait(); said.away = [box(), text('toGig'), text('halt'), text('head').includes('Stop')]; take(); await open(); said.back = [box()[0], take()];
   said.rows = [names(), ...all.map(r => r.box.lastChild.textContent)].join('|') === before && !all.some(r => r.job);
   works('rekordbox', some, { text: OPEN }); await wait(1200); said.rekordbox = [$('gig').querySelector('.now.warn').textContent, text('banner')]; $('gigClose').click(); await wait(); said.outside = text('banner');
+  works('working', some, { text: 'It goes on at 21:40.' }); await wait(1200); await open(); press('Skip', $('gig')); await wait(); said.down = [box()[1], take()]; $('gigClose').click(); await wait();
   const asks_ = [job(path('B'), 'ready'), job(path('D'), 'ask', 'Nobody knows', 'sound'), job(path('F'), 'ask', 'May be another version', 'new', 'D:\\DJ\\f.wav')];
   works('almost', asks_); await wait(1200); said.ears = [text('said'), text('toGig'), kinds(), left()]; await open(); said.almost = [box(), [...$('gigBody').querySelectorAll('.none')].map(e => [...e.querySelectorAll('button')].map(b => b.textContent || b.title))]; take();
   line(0).querySelector('.play').click(); press('Old', line(1)); press('New', line(1)); said.played = take();
@@ -576,6 +577,9 @@ class Window(unittest.TestCase):
     def test_a_changed_playlist_is_ready(self):
         self.says('working', changed=[['Friday', 'Gig-ready1Open rekordbox2select the new tracks, analyze3export to your stickStart again'], 1])
         self.says('working', stays=['Gig-ready', True, 'Get Friday gig-ready', 'Gig-ready', 'Gig-ready'], undone='Get gig-ready', checked=['Gig-ready', 'Get gig-ready'])
+
+    def test_soulseek_is_down(self):
+        self.says('working', down=['1of 4Finding a better oneC fakeIt goes on at 21:40.StopSkip', [['skip_soulseek']]])
 
     def test_stopped_and_failed(self):
         self.says('working', stopping=True, stopped=[[['stop_getting_ready']], 'closed', 'Stopped. Start again to go on'],

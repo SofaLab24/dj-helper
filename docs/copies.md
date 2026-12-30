@@ -19,7 +19,7 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
 
 You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
 
-If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The same happens when Soulseek is down. The next **Start** looks for them again.
+If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The next **Start** looks for them again. When Soulseek is down, the app waits until it can try again. **Skip** is there too, next to **Stop**, if you don't have the time.
 
 With **Change it**, rekordbox has to be closed at the end. If it's open, DJ Helper says so, waits, and goes on by itself. **Undo** also waits until the playlist is ready.
 

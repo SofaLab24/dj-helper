@@ -1051,7 +1051,8 @@ function drawRun() {
   const doing = now ? { converting: 'Converting', checking: 'Checking' }[now.state] || 'Finding a better one' : over ? 'Almost there' : 'Preparing';
   const halt = button('big caps', 'stop', stopping ? 'Stopping' : 'Stop', stop), line = el('div', 'cut', now ? called(now.path) : '');
   halt.disabled = stopping; line.title = line.textContent;
-  return [name, node('div', 'run', ring, node('div', '', ...run.state === 'rekordbox' ? [] : [el('span', 'sm', doing), line], ...news, node('div', 'two', halt)))];
+  const skip = button('big caps', '', 'Skip', async () => { skip.disabled = true; await pywebview.api.skip_soulseek(); await follow(); });
+  return [name, node('div', 'run', ring, node('div', '', ...run.state === 'rekordbox' ? [] : [el('span', 'sm', doing), line], ...news, node('div', 'two', halt, ...run.state === 'working' && run.text && !stopping ? [skip] : [])))];        // it only says something then when Soulseek is down
 }
 function question(t) {                           // what only the owner can decide
   const name = called(t.path), old = known(t.path), listen = (word, path) => { const b = button('pill', 'play', word, () => pywebview.api.play(path)); b.setAttribute('aria-label', `${word}: ${name}`); return b; };
