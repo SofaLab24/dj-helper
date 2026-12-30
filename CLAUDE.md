@@ -83,7 +83,7 @@ deletes them. The one exception is a file that DJ Helper downloaded or converted
 an upgrade moves it into the folder of the old track, and Undo moves it back. The original of a converted
 track is only read.
 
-Only `copies.py` may delete finished music files (`soulseek/finder.py` throws away downloads that fail
+Only `copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
@@ -126,7 +126,7 @@ files needs the owner's yes first.
   `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Music\DJ Helper`, with a folder in it for each copy of a playlist. Copies from before that are in
   `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `replace.py`.
-- Never loosen the pace in `soulseek/finder.py`: the pauses are what keeps Soulseek from banning the owner.
+- Never loosen the pace in `soulseek/pace.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.
 - The scan runs in several processes. In the .exe that only works because

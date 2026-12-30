@@ -3,7 +3,7 @@ import os
 import shutil
 from unittest import mock
 
-from soulseek import finder
+from soulseek import downloads
 from tests.soulseek.world import Finding, file
 
 
@@ -20,7 +20,7 @@ class Tracks(Finding):
         self.assertEqual(s, dict(state='done', text='', until=0, total=1, searched=1, done=1, found=1, downloading=0, better=False, new=[], tracks=[
             dict(path='C:/Artist - Song.mp3', search='Artist - Song', state='found', text='MP3 320', new=new)]))
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
-        self.assertFalse(os.path.exists(os.path.join(self.folder, finder.UNFINISHED)))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
 
     def test_the_best_version_goes_first(self):
         self.world.answers['artist song'] = [file('Artist - Song.mp3', 'quick', speed=99), file('Artist - Song.wav', 'lossless', free=False)]
@@ -107,6 +107,33 @@ class Tracks(Finding):
         self.world.bad = dict(fake=('FAKE', 320))
         self.assertEqual(self.run_all('Other - Song', lossless=True)['tracks'][0]['state'], 'found')
         self.assertEqual(self.world.what('download'), ['fake', 'real'])
+
+    def test_an_mp3_with_the_name_of_a_wav_is_no_better_than_a_320(self):
+        self.world.answers['artist song'] = self.lossless('mp3 inside', 'real')
+        self.world.claims = {'mp3 inside': 'MP3 320'}
+        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'WAV lossless')
+        self.assertEqual(self.world.what('download'), ['mp3 inside', 'real'])
+
+    def test_an_mp3_that_was_found_before_is_no_better_than_a_320(self):
+        self.has('mp3')
+        self.world.answers['artist song'] += self.lossless('real')
+        self.run_all('Artist - Song', types=('.mp3',))
+        self.assertEqual(self.files(), ['Artist - Song.mp3'])
+        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'WAV lossless')
+
+    def test_a_lossless_one_that_the_player_refuses_is_no_better_than_a_320(self):
+        self.world.answers['artist song'] = self.lossless('too modern', 'good')
+        t = self.run_all('Artist - Song', lossless=True, refuse=lambda r: len(self.world.what('check')) == 1)['tracks'][0]
+        self.assertEqual((t['state'], self.world.what('download')), ('found', ['too modern', 'good']))
+
+    def test_a_long_folder_gets_short_names(self):
+        self.folder = os.path.join(self.folder, 'x' * (188 - len(self.folder)))
+        name = 'Artist - Song ' + 'very ' * 40
+        for i in range(2):
+            line = f'{name}{i}'
+            self.world.answers[line.lower().replace(' - ', ' ')] = [file(f'{line}.mp3', f'u{i}')]
+            self.assertLess(len(self.run_all(line)['tracks'][0]['new']), 260)
+        self.assertEqual(len(self.files()), 2)
 
     def test_never_replaces_a_file(self):
         self.has('a')
