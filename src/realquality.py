@@ -6,6 +6,7 @@ Usage: python src/realquality.py folder [--csv out.csv] [--all]
 Audio files are only ever read, never modified.
 """
 import argparse
+import contextlib
 import csv
 import os
 import re
@@ -26,6 +27,8 @@ N = 4096                    # FFT size
 BAND = 250                  # Hz per analysis band
 SPOTS, SPOT_SEC = 16, 3.0   # parts of the track that get sampled
 NO_WALL = 22.05
+CUT = 3                     # seconds that have to be missing before a track counts as cut off
+UNKNOWN = 0x7ef00000        # bytes. Programs that don't know the length yet write about this much or more
 # sound that stops at or below this kHz: what it looks like, and the MP3 bitrate it is worth
 LOOKS = ((16.4, '~128k', 128), (17.6, '~160k', 160), (19.3, '~192k', 192), (19.6, '~256k', 256),
          (20.6, '~320k / Opus', 320), (99, 'full range', 320))
@@ -158,9 +161,10 @@ def should_reach(lossless, kbps):
 
 def result(path, verdict, reason=''):
     """level 0: nobody knows what it is worth. search: what to search for to download it again.
-    problems: why some players won't play it. seconds 0: nobody knows how long it is. bits 0: it isn't lossless"""
+    problems: why some players won't play it. seconds 0: nobody knows how long it is. bits 0: it isn't lossless.
+    stops: the second at which the sound ends too early. 0: the track is complete, or nobody can tell"""
     return dict(path=path, verdict=verdict, claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason=reason,
-                search=search_name(path), problems=[], seconds=0, rate=0, channels=0, bits=0)
+                search=search_name(path), problems=[], seconds=0, stops=0, rate=0, channels=0, bits=0)
 
 
 def _tag(name, *places):
@@ -169,19 +173,53 @@ def _tag(name, *places):
                  if k.lower() == name and v.strip() and not re.search('[\ud800-\udfff\ufffd]', v)), '')
 
 
+def _parts(path):
+    """What a WAV is made of: name, size, and the file at the place where that part begins. Decoding hides this."""
+    with contextlib.suppress(OSError, struct.error), open(path, 'rb') as f:
+        at = 12
+        for _ in range(50):                     # an odd file has no end of them
+            f.seek(at)
+            name, size = struct.unpack('<4sI', f.read(8))
+            yield name, size, f
+            at += 8 + size + size % 2
+
+
 def _extensible(path):
-    """Whether a WAV has the "extensible" kind of header. Decoding hides that, so it is read here."""
-    try:
-        with open(path, 'rb') as f:
-            f.seek(12)
-            for _ in range(50):                 # the parts before the sound. An odd file has no end of them
-                name, size = struct.unpack('<4sI', f.read(8))
-                if name == b'fmt ':
-                    return f.read(2) == b'\xfe\xff'
-                f.seek(size + size % 2, 1)
-    except (OSError, struct.error):
-        pass
-    return False
+    """Whether a WAV has the "extensible" kind of header."""
+    return next((f.read(2) == b'\xfe\xff' for name, _, f in _parts(path) if name == b'fmt '), False)
+
+
+def _missing(path, a_second):
+    """How many seconds of sound a WAV has less than it says. FFmpeg doesn't tell. a_second: bytes"""
+    return next(((f.tell() + size - os.path.getsize(path)) / a_second for name, size, f in _parts(path)
+                 if name == b'data' and size < UNKNOWN), 0)
+
+
+def _end(path, start=0, a_second=0):
+    """The second at which the sound ends, without decoding it. a_second: bytes, when the size counts too"""
+    end = size = 0
+    with contextlib.suppress(av.error.FFmpegError), av.open(path) as c:
+        if start:
+            c.seek(int(start * 1e6))
+        for p in c.demux(c.streams.audio[0]):
+            size += p.size
+            if p.pts is not None and p.duration:
+                end = max(end, float((p.pts + p.duration) * p.time_base))
+    return max(end, size / a_second if a_second else 0)
+
+
+def _length(path, container, says, a_second):
+    """-> how long the track should be, and at which second it stops when that is too early, otherwise 0"""
+    if container == 'wav':
+        missing = _missing(path, a_second) if a_second else 0
+        return (says + missing, says) if missing > CUT and says + missing > 10 else (says, 0)
+    if says * a_second >= UNKNOWN:
+        return _end(path), 0
+    if says <= 10 or says - _end(path, says - 5) <= CUT:
+        return says, 0
+    # Without a length in the file, FFmpeg guesses one from the size. Then all of that size is there
+    end = _end(path, a_second=a_second if container in ('mp3', 'aac') else 0)
+    return says, end if says - end > CUT else 0
 
 
 def _facts(path, container, cc, codec):
@@ -219,7 +257,8 @@ def analyze(path):
             r['expected'] = should_reach(lossless, kbps)
             facts = _facts(path, c.format.name, cc, codec)
             r.update(problems=problems(*facts), rate=sr, channels=cc.channels, bits=facts[3])
-            r['seconds'] = duration = (c.duration or 0) / 1e6
+            r['seconds'], r['stops'] = _length(path, c.format.name, (c.duration or 0) / 1e6, (cc.bit_rate or 0) / 8)
+            duration = r['stops'] or r['seconds']
             if duration > SPOTS * SPOT_SEC * 1.5:
                 parts = []
                 for i in range(SPOTS):
@@ -241,7 +280,7 @@ def analyze(path):
         r['verdict'], r['cutoff'], r['looks'], r['reason'] = judge(lossless, kbps, m, codec)
         r['level'] = level(lossless, kbps, codec, r['verdict'], r['cutoff'])
     except Exception as e:
-        r.update(reason=f"This file could not be read ({getattr(e, 'strerror', None) or e})", problems=[], seconds=0)
+        r.update(reason=f"This file could not be read ({getattr(e, 'strerror', None) or e})", problems=[], seconds=0, stops=0)
     return r
 
 
@@ -277,7 +316,7 @@ def scan(paths, stop=None):
 
 def write_csv(path, rows):
     with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason'], extrasaction='ignore')
+        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason', 'stops'], extrasaction='ignore')
         w.writeheader()
         w.writerows(rows)
 
@@ -320,8 +359,9 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     rows = sorted(scan(find_audio(a.folder)), key=sort_key)
     for r in rows:
-        if a.all or r['verdict'] != OK:
-            print(f"{r['verdict']:5}  {r['cutoff']:5.1f} kHz  {r['claims']:14} looks {r['looks']:13} {os.path.basename(r['path'])}")
+        if a.all or r['verdict'] != OK or r['stops']:
+            cut = f"  (stops after {r['stops']:.0f} of {r['seconds']:.0f} seconds)" if r['stops'] else ''
+            print(f"{r['verdict']:5}  {r['cutoff']:5.1f} kHz  {r['claims']:14} looks {r['looks']:13} {os.path.basename(r['path'])}{cut}")
     print('\n' + ', '.join(f"{sum(r['verdict'] == v for r in rows)} {v}" for v in ORDER))
     if a.csv:
         write_csv(a.csv, rows)

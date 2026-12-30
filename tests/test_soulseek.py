@@ -203,8 +203,8 @@ class World:
         self.checks -= 1
         with open(paths[0]) as f:
             name = f.read()
-        verdict, level = self.bad.get(name, (soulseek.q.OK, 320))
-        yield {**soulseek.q.result(paths[0], verdict), 'level': level, 'claims': 'MP3 320'}
+        verdict, level, *stops = self.bad.get(name, (soulseek.q.OK, 320))
+        yield {**soulseek.q.result(paths[0], verdict), 'level': level, 'claims': 'MP3 320', 'stops': sum(stops)}
 
 
 class PretendNetwork:
@@ -378,6 +378,18 @@ class Tracks(Finding):
         self.assertEqual((t['state'], t['text']), ('only fakes', '5 not good enough'))
         self.assertEqual(self.world.what('download'), list('abcde'))
         self.assertEqual(self.files(), [])
+
+    def test_a_cut_off_file_is_thrown_away(self):
+        self.has('cut', 'whole')
+        self.world.bad = dict(cut=('OK', 320, 201.6))
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual((self.world.what('download'), self.files()), (['cut', 'whole'], ['Artist - Song.mp3']))
+
+    def test_only_cut_off_files(self):
+        self.has('a', 'b')
+        self.world.bad = {u: ('OK', 320, 201.6) for u in 'ab'}
+        t = self.run_all('Artist - Song')['tracks'][0]
+        self.assertEqual((t['state'], t['text'], self.files()), ('only fakes', '2 not good enough', []))
 
     def test_player_can_refuse(self):
         self.has('a')

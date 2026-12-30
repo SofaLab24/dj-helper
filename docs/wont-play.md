@@ -9,7 +9,7 @@ A track can sound perfect and still refuse to load on the player. Choose your pl
 
 Click a track to see which players refuse it, and why.
 
-![The tab To fix with the CDJ-2000NXS chosen and three tracks that won't play on it](pictures/wont-play.png)
+![The tab To fix with the CDJ-2000NXS chosen, a track that stops in the middle, and two that won't play](pictures/wont-play.png)
 
 ## What the players play
 

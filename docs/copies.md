@@ -25,7 +25,7 @@ Title, artist, album, genre, year, label, key, BPM, comment and cover come along
 When the copy is ready, it also names the tracks that need a look:
 
 - A track that can't be converted is in the copy with its original file.
-- A track that stops in the middle is in the copy too. The original is cut off, so download it again.
+- A track that stops in the middle is in the copy too. Your own file is cut off, so [replace it](replacing-tracks.md) and make the copy again.
 - A track whose file is gone isn't in the copy.
 
 ## Delete it after the export

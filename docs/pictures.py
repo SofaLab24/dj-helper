@@ -39,7 +39,7 @@ TRACKS = [
     ('Nightbus - Last Stop.aiff', (3,), 2, 'OK', 'AIFF lossless', 'full range', 22.05, 22, ('AIFF', 'aiff', 44100, 16)),
     ('Hale & Rook - Second Wind.mp3', (2,), 8, 'OK', 'MP3 320', 'as claimed', 20.0, 20, MP3),
     ('Kolm - Signal Hill.mp3', (1, 3), 27, 'OK', 'MP3 320', 'as claimed', 20.0, 20, MP3)]
-
+CUT = 'Tin Parade - Overpass.wav'             # this one stops in the middle
 
 # what the search says about the first ones: state, text, note, button
 SEARCHED = [('found', 'MP3 320', '', 'replace'), ('found', 'WAV lossless', '', 'replace'), ('downloading', 'Downloading 45%', '', ''),
@@ -88,6 +88,7 @@ def page(drawing, found):
         r.update(name=name, claims=claims, looks=looks, cutoff=stops, expected=real, level=int(re.search(r'\d{3}|$', looks)[0] or 320),
                  date=1772000000 + day * 86400, size=(9 + day // 3 if claims.startswith('MP3') else 38 + day) * 2 ** 20, lists=[str(i) for i in ids], problems=players.problems(*facts))
         rows.append(r)
+    next(r for r in rows if r['name'] == CUT).update(stops=201, seconds=288)
     rows[0].update({k: found[k] for k in ('claims', 'looks', 'level', 'cutoff', 'expected', 'reason')})
     looking = [dict(path=r['path'], state=state, text=text, note=note, offer=offer, new=offer and r['path'])
                for r, (state, text, note, offer) in zip(rows, SEARCHED)]
@@ -98,7 +99,7 @@ def page(drawing, found):
         for name, seconds, kind, people, state, text in VERSIONS])
     ready = dict(folder='Peak time (MP3 320)', when=1774500000, tracks=4, size=52 * 2 ** 20, state='')
     copying = dict(state='done', folder=ready['folder'], file=r'C:\Users\You\Downloads\DJ Helper\Peak time (MP3 320)\Peak time (MP3 320).m3u8',
-                   total=4, done=4, text='', lost=dict(cut=['Tin Parade - Overpass.wav']))
+                   total=4, done=4, text='', lost=dict(cut=[CUT]))
     answers = dict(typed=typed, copies=[], ready=ready, copying=copying, account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
                    players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
                    remember=None, spectrogram=drawing,
@@ -142,7 +143,7 @@ def main():
                 ('better-versions', 1240, 640, "search().then(() => { track('Nightbus - Harbour'); pick(rows[3]); pick(rows[5], true) })"),
                 ('new-tracks', 1240, 560, "answers.finding.new = [answers.typed]; answers.finding.better = false; answers.finding.tracks = []; "
                                           "follow().then(() => { go(fresh); look(rows[2]); pick(rows[1]) })"),
-                ('copies', 1240, 480, "answers.finding = { state: 'idle' }; answers.copies = [answers.ready]; follow().then(keepUp)"))))
+                ('copies', 1240, 480, "answers.finding = { state: 'idle' }; answers.copies = [answers.ready]; follow().then(() => keepUp(at))"))))
 
 
 if __name__ == '__main__':

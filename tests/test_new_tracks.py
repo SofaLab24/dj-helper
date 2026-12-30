@@ -298,6 +298,13 @@ class Downloading(ByHand):
         self.assertEqual((self.world.what('download'), self.files()), (['fake', 'mp3'], ['Artist - Song.mp3']))
         self.assertEqual(self.finder.status()['done'], 0, 'the better versions are something else')
 
+    def test_the_next_one_after_a_cut_off_file(self):
+        self.has('cut', 'whole')
+        self.world.bad = dict(cut=('OK', 320, 201.6))
+        self.look('Artist - Song')
+        self.assertEqual(self.take('Artist - Song')[0]['versions'][0]['state'], 'found')
+        self.assertEqual((self.world.what('download'), self.files()), (['cut', 'whole'], ['Artist - Song.mp3']))
+
     def test_a_higher_bitrate_goes_first(self):
         self.finder.good_enough(192, ALL)
         self.world.answers['artist song'] = [file('Artist - Song.mp3', 'small', kbps=192, speed=99), file('Artist - Song.mp3', 'large')]

@@ -240,6 +240,13 @@ class BetterVersions(unittest.TestCase):
         self.assertIn('flac', self.wanted(), 'without a player it has to play on all of them')
         self.assertNotIn('flac', self.wanted(player='CDJ-3000'))
 
+    def test_a_cut_off_track_is_looked_for_with_its_full_length(self):
+        self.add('cut', app.q.OK, 320)
+        self.api._results[-1]['stops'] = 100
+        for below in (0, 128, 320):
+            self.assertIn('cut', self.wanted(below, 'CDJ-3000'), below)
+        self.assertEqual(self.finder.start.call_args.args[0][-1]['seconds'], 200)
+
     def test_nothing_to_look_for(self):
         self.assertEqual(self.api.find(['C:/good.mp3'], 0, ''), 'nothing')
         self.finder.start.assert_not_called()
