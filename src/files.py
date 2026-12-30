@@ -1,5 +1,6 @@
 """Small things around files that several parts need."""
 import contextlib
+import ctypes
 import errno
 import json
 import os
@@ -7,8 +8,15 @@ import re
 import stat
 import threading
 import time
+import zlib
+from ctypes import wintypes
 
 _saving = threading.Lock()
+
+_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+_kernel.CreateMutexW.restype = wintypes.HANDLE
+_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 def stamp(path):
@@ -52,6 +60,29 @@ def patiently(do, *paths):
     return do(*paths)
 
 
+def _first(name):
+    """-> the handle, or None when somebody else has it. Nobody owns it, so another thread may close it."""
+    handle = _kernel.CreateMutexW(None, False, name)
+    if handle and ctypes.get_last_error() == 183:       # it was there already
+        _kernel.CloseHandle(handle)
+        return None
+    return handle                                       # None too when the other window runs as administrator
+
+
+@contextlib.contextmanager
+def alone(path, wait=0):
+    """For all windows of DJ Helper on this PC. path: the file that it's about. -> whether nobody else is in here. wait: for that many seconds at most"""
+    name = f'DJ Helper {zlib.crc32(os.path.normcase(os.path.abspath(path)).encode())}'
+    until = time.monotonic() + wait
+    while not (handle := _first(name)) and time.monotonic() < until:
+        time.sleep(.02)
+    try:
+        yield bool(handle)
+    finally:
+        if handle:
+            _kernel.CloseHandle(handle)
+
+
 def write(path, text):
     """In one step, so there is never half a file. Makes the folder too."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -62,7 +93,7 @@ def write(path, text):
     patiently(os.replace, path + '.new', path)
 
 
-def _read(path):
+def read(path):
     """A missing or damaged file counts as empty. OSError when it is there but can't be read."""
     try:
         with patiently(lambda: open(path, encoding='utf-8')) as f:
@@ -74,15 +105,15 @@ def _read(path):
 
 def load(path):
     try:
-        return _read(path)
+        return read(path)
     except OSError:
         return {}
 
 
 def save(path, **changes):
     """None takes one away. OSError when it can't, and then the file is as it was."""
-    with _saving:
-        write(path, json.dumps({k: v for k, v in {**_read(path), **changes}.items() if v is not None}))
+    with _saving, alone(path, 2):       # a window that hangs doesn't stop the owner from saving
+        write(path, json.dumps({k: v for k, v in {**read(path), **changes}.items() if v is not None}))
 
 
 def went_wrong(e):

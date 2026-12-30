@@ -10,6 +10,7 @@ from unittest import mock
 
 import soulseek
 from soulseek import File, safe_name, shorter
+from tests.sounds import busy
 
 
 def file(name, user='anna', size=100, kbps=320, seconds=60, free=True, queue=0, speed=1):
@@ -985,6 +986,21 @@ class StateFile(Finding):
         self.assertEqual((s['state'], s['text']), ('problem', 'Could not save: No space left'))
         self.assertEqual(self.saved(), before)
         self.assertEqual(len(self.world.what('search')), 1, 'not saved, so not sent')
+
+    def test_in_use_for_a_moment(self):
+        self.run_all('Artist - Song')
+        before = self.saved()['searches']
+        with busy(self.state, 1):
+            self.assertEqual(self.run_all('Artist - Other', finder=self.opened())['state'], 'done')
+        self.assertEqual({**self.saved()['searches'], **before}, self.saved()['searches'], 'it still knows the first search')
+
+    def test_nothing_is_sent_while_it_stays_in_use(self):
+        self.run_all('Artist - Song')
+        before, sent = self.saved(), len(self.world.what('login') + self.world.what('search'))
+        with busy(self.state):
+            s = self.run_all('Artist - Other', finder=self.opened())
+        self.assertEqual((s['state'], s['text']), ('problem', 'Could not save: Permission denied'))
+        self.assertEqual((self.saved(), len(self.world.what('login') + self.world.what('search'))), (before, sent))
 
     def test_unreadable_one_counts_as_just_searched(self):
         os.makedirs(os.path.dirname(self.state))

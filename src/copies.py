@@ -4,25 +4,17 @@ This is the only code that deletes finished music files, and only those that it 
 directly in the folder of that copy, and only while the original is there. See Copies._remove. Originals are only ever read.
 """
 import contextlib
-import ctypes
 import json
 import multiprocessing
 import os
 import threading
 import time
-import zlib
-from ctypes import wintypes
 
 import convert
 import files
 import realquality as q
 
 SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
-
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-_kernel.CreateMutexW.restype = wintypes.HANDLE
-_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 class Problem(Exception):
@@ -58,12 +50,17 @@ class Copies:
     # ------------------------------------------------ the memory
 
     def _read(self):
+        """OSError when it is there but can't be read. Whoever wants to change it has to stop then, or the other copies are forgotten."""
         try:
-            with open(self._memory, encoding='utf-8') as f:
-                found = json.load(f)['copies']
-            return [self._entry(c) for c in found if isinstance(c, dict) and _fine(c.get('folder'))]
-        except (OSError, ValueError, KeyError, TypeError):      # nothing there yet, or damaged
+            return [self._entry(c) for c in files.read(self._memory)['copies'] if isinstance(c, dict) and _fine(c.get('folder'))]
+        except (KeyError, TypeError):               # nothing there yet, or damaged
             return []
+
+    def _seen(self):
+        """Only to show something, never to change the memory."""
+        with contextlib.suppress(OSError):
+            return self._read()
+        return []
 
     @staticmethod
     def _entry(c):
@@ -81,16 +78,6 @@ class Copies:
         """Writes down this one, and leaves the others."""
         others = [c for c in self._read() if c['folder'].lower() != copy['folder'].lower()]
         self._save([*others, copy])
-
-    @contextlib.contextmanager
-    def _alone(self):
-        """-> whether no copy is being made right now, also not in another window of DJ Helper"""
-        handle = _kernel.CreateMutexW(None, False, f'DJ Helper copies {zlib.crc32(os.path.normcase(os.path.abspath(self._memory)).encode())}')
-        alone = ctypes.get_last_error() != 183
-        try:
-            yield alone
-        finally:
-            _kernel.CloseHandle(handle)
 
     # ------------------------------------------------ the folders
 
@@ -152,7 +139,7 @@ class Copies:
 
     def _tidy(self):
         """After the PC went off in the middle."""
-        with _one_at_a_time, self._alone() as alone:
+        with _one_at_a_time, files.alone(self._memory) as alone:      # otherwise a copy is being made, maybe in another window
             for copy in self._read() if alone else ():
                 if copy['plan']:
                     self._take_back(copy)
@@ -164,7 +151,7 @@ class Copies:
         with contextlib.suppress(OSError):
             self._tidy()
         found = []
-        for c in self._read():
+        for c in self._seen():
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
@@ -174,19 +161,19 @@ class Copies:
     def asks(self, folder, yes):
         """Writes down whether tracks in it still wait for the owner."""
         with _one_at_a_time:
-            copy = next((c for c in self._read() if c['folder'] == folder), None)
+            copy = next((c for c in self._seen() if c['folder'] == folder), None)
             if copy and copy['asks'] != yes:
                 self._keep({**copy, 'asks': yes})
 
     def place(self, folder):
         """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
-        c = next((c for c in self._read() if c['folder'] == folder and self._ours(c)), None)
+        c = next((c for c in self._seen() if c['folder'] == folder and self._ours(c)), None)
         return c and next((p for p in (self._list(c), self._folder(c)) if os.path.exists(p)), None)
 
     def without(self, tracks, playlists):
         """The library without the copies that were imported. A playlist of the owner with a converted track in it stays, without
         that track. tracks, playlists: from rekordbox.read()"""
-        copies = self._read()
+        copies = self._seen()
         if not copies:
             return tracks, playlists
         places = {os.path.normcase(os.path.normpath(os.path.join(home, c['folder']))): c for c in copies for home in (self._before, self._home)}
@@ -243,7 +230,7 @@ class Copies:
         converted into, or ''. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
         with _one_at_a_time:
             self._tidy()
-            alone = self._alone()
+            alone = files.alone(self._memory)
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')
@@ -254,11 +241,11 @@ class Copies:
 
     def called(self, playlist, name, kind):
         """What the folder and the playlist of this copy are called, or will be."""
-        return self._one(self._read(), str(playlist), name, kind)['folder']
+        return self._one(self._seen(), str(playlist), name, kind)['folder']
 
     def tracks(self, folder):
         """-> its tracks in their order, as the path and the original. That is '' for one that wasn't converted"""
-        c = next((c for c in self._read() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
+        c = next((c for c in self._seen() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
         try:
             with open(self._list(c), encoding='utf-8', newline='') as f:
                 paths = [line for line in f.read().split('\r\n') if line and line[0] != '#']

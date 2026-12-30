@@ -1,4 +1,6 @@
 """What the tests share that need sound: files with noise in them, a folder for the copies, and threads in place of processes."""
+import contextlib
+import itertools
 import json
 import os
 import tempfile
@@ -66,6 +68,19 @@ def into(r, kind, player=''):
     if r['verdict'] in (q.MISSING, q.ERROR) or not (lossless or odd if kind == copies.SMALL else players.refused(r, player, False)):
         return ''
     return '.mp3' if kind == copies.SMALL else '.aiff'
+
+
+@contextlib.contextmanager
+def busy(path, times=10 ** 6, after=0):
+    """A virus scanner holds on to this file when it's read: that often, and not yet at the first ones. Nobody waits for it here."""
+    real, reads = open, itertools.count()
+
+    def opened(file, mode='r', *more, **how):
+        if mode == 'r' and file == path and after <= next(reads) < after + times:
+            raise PermissionError(13, 'Permission denied')
+        return real(file, mode, *more, **how)
+    with mock.patch('builtins.open', opened), mock.patch('time.sleep'):
+        yield
 
 
 class Case(unittest.TestCase):

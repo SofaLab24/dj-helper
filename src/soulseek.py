@@ -1,7 +1,7 @@
 """Finds better versions of tracks on Soulseek, and new tracks that the owner types in: search, download, check, and take
 the next one while it is a fake.
 
-There is no window here, app.py starts it and asks status(). It goes slowly on purpose, because Soulseek bans
+There is no window here, api.py starts it and asks status(). It goes slowly on purpose, because Soulseek bans
 people who search or log in too often. The only files it ever deletes are its own unfinished downloads.
 """
 import asyncio
@@ -17,12 +17,12 @@ import threading
 import time
 import unicodedata
 import uuid
-import zlib
 from collections import Counter, defaultdict, namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from functools import partial
 
+import files
 import names
 import realquality as q
 
@@ -82,10 +82,7 @@ _windows.CredReadW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
                                ctypes.POINTER(ctypes.POINTER(_Credential))]
 _windows.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
 _windows.CredFree.argtypes = [ctypes.c_void_p]
-_kernel = ctypes.WinDLL('kernel32', use_last_error=True)
-_kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-_kernel.CreateMutexW.restype = wintypes.HANDLE
-_kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel = ctypes.WinDLL('kernel32')
 _kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
 
 
@@ -373,7 +370,7 @@ class Memory(dict):
         super().__init__(search=0, login=0, pause=(0, 0), searches={}, tracks={})
         self._path = path
         try:
-            with open(path, encoding='utf-8') as f:
+            with files.patiently(lambda: open(path, encoding='utf-8')) as f:
                 self.update(json.load(f))
         except FileNotFoundError:
             pass
@@ -383,7 +380,7 @@ class Memory(dict):
     def save(self, **changes):
         """Next to the old one first, so that there is always a whole file."""
         self.update(changes)
-        _write(self._path, self)
+        files.write(self._path, json.dumps(self))
 
 
 class Answers(dict):
@@ -393,11 +390,9 @@ class Answers(dict):
     def __init__(self, path, now):
         super().__init__()
         self._path = path
-        with contextlib.suppress(OSError, ValueError, TypeError, KeyError, AttributeError):     # damaged: they are gone
-            with open(path, encoding='utf-8') as f:
-                was = json.load(f)
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError):     # damaged: they are gone
             self.update({text: dict(when=a['when'], files=[self._file(f) for f in a['files']])
-                         for text, a in was.items() if abs(now - a['when']) < DAY})
+                         for text, a in files.read(path).items() if abs(now - a['when']) < DAY})
 
     @staticmethod
     def _file(f):
@@ -405,45 +400,13 @@ class Answers(dict):
             raise ValueError
         return File(*f)
 
-    def keep(self, text, when, files):
+    def keep(self, text, when, found):
         self.pop(text, None)
-        self[text] = dict(when=when, files=files)
+        self[text] = dict(when=when, files=found)
         for old in [t for t, a in self.items() if abs(when - a['when']) >= DAY] + list(self)[:-KEPT]:
             self.pop(old, None)
         with contextlib.suppress(OSError):          # then they are only there until the app closes
-            _write(self._path, self)
-
-
-def _write(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + '.new', 'w', encoding='utf-8') as f:
-        json.dump(data, f)
-        f.flush()
-        os.fsync(f.fileno())
-    _patiently(os.replace, path + '.new', path)
-
-
-def _patiently(do, *paths):
-    """A virus scanner may hold on to a new file for a moment."""
-    for _ in range(10):
-        try:
-            return do(*paths)
-        except PermissionError:
-            time.sleep(.05)
-    return do(*paths)
-
-
-@contextlib.contextmanager
-def _alone(path):
-    """DJ Helper can be open twice, but two of these would search twice as fast."""
-    handle = _kernel.CreateMutexW(None, False, f'DJ Helper {zlib.crc32(os.path.normcase(os.path.abspath(path)).encode())}')
-    taken = ctypes.get_last_error() == 183
-    try:
-        if taken:
-            raise Problem('DJ Helper is already looking for tracks in another window.')
-        yield
-    finally:
-        _kernel.CloseHandle(handle)
+            files.write(self._path, json.dumps(self))
 
 
 class Clock:
@@ -617,7 +580,9 @@ class Finder:
         try:
             if self._stopping:
                 raise asyncio.CancelledError
-            with _alone(self._file):
+            with files.alone(self._file) as alone:      # DJ Helper can be open twice, but two of these would search twice as fast
+                if not alone:
+                    raise Problem('DJ Helper is already looking for tracks in another window.')
                 await self._all()
         except asyncio.CancelledError:
             end = self._shown if self._shown[0] == 'done' else ('stopped', '')      # done: it was only still connected
@@ -747,7 +712,7 @@ class Finder:
         """Only ever a download of our own."""
         if os.path.dirname(path) == self._unfinished and OURS.fullmatch(os.path.basename(path)):
             with contextlib.suppress(OSError):
-                _patiently(os.remove, path)
+                files.patiently(os.remove, path)
 
     # ------------------------------------------------ time and connection
 
@@ -1055,7 +1020,7 @@ class Finder:
             new = os.path.join(self._folder, f'{stem} ({n}){ext}' if n > 1 else stem + ext)
             try:
                 if not os.path.exists(new):
-                    _patiently(os.rename, path, new)        # on Windows this never replaces a file
+                    files.patiently(os.rename, path, new)       # on Windows this never replaces a file
                     return new
             except FileExistsError:
                 pass

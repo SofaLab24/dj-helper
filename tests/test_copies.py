@@ -17,7 +17,7 @@ import rekordbox
 import settings
 from api import Api
 from tests import library
-from tests.sounds import NOISE, Case, content, facts, into, write
+from tests.sounds import NOISE, Case, busy, content, facts, into, write
 
 
 class ThePlaylistFile(Case):
@@ -277,6 +277,76 @@ class PowerCut(Case):
             run.work()
         self.assertEqual((self.states(), self.there()), ([(0, 'unfinished')], []))
         self.assertEqual((self.make(self.path('a.wav')).ready, self.there()), ({self.path('a.wav')}, ['Friday (MP3 320).m3u8', 'a.mp3']))
+
+
+class BusyMemory(Case):
+    """A virus scanner has the memory open. No copy may be forgotten because of that."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ('Friday', 'Saturday'):
+            self.make(self.wav(), name=name, playlist=name)
+        self.before = content(self.memory)
+
+    def known(self):
+        return {c['name']: c['deleted'] for c in self.remembered()}
+
+    def test_making_one_while_it_is_in_use_for_a_moment(self):
+        for n in range(7):                          # that's how often it is read
+            with self.subTest(n), busy(self.memory, 1, after=n):
+                self.assertEqual(self.make(self.wav(), name=f'New {n}', playlist='new').state, 'done')
+            self.assertEqual(self.known(), dict.fromkeys(['Friday', 'Saturday', *(f'New {i}' for i in range(n + 1))], False))
+
+    def test_making_one_while_it_stays_in_use(self):
+        for n, error in enumerate((OSError, OSError, copies.Problem)):
+            with self.subTest(n), busy(self.memory, after=n):
+                self.assertRaisesRegex(error, 'Permission denied', self.start, self.wav(), name='New')
+            self.assertEqual((content(self.memory), self.there('New (MP3 320)')), (self.before, None))
+        self.assertEqual(self.make(self.wav(), name='New').state, 'done', 'and it works again after that')
+
+    def test_it_gets_busy_while_one_is_made(self):
+        run = self.start(self.wav(), name='New')
+        with busy(self.memory):
+            run.work()
+        self.assertEqual((run.state, run.text), ('failed', 'The copy could not be made: Permission denied'))
+        self.assertEqual(self.known(), dict(Friday=False, Saturday=False, New=False))
+        self.assertEqual(self.make(self.wav(), name='New').state, 'done')
+
+    def test_deleting_one_while_it_is_in_use_for_a_moment(self):
+        for n, name in enumerate(('Friday', 'Saturday')):
+            with busy(self.memory, 1, after=n):
+                self.assertEqual(self.copies.delete(f'{name} (MP3 320)'), {})
+            self.assertEqual(self.known(), dict(Friday=True, Saturday=n == 1))
+
+    def test_deleting_one_while_it_stays_in_use(self):
+        there = self.there()
+        with busy(self.memory):
+            self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
+        self.assertEqual((content(self.memory), self.there()), (self.before, there), 'nothing is deleted')
+        with busy(self.memory, after=1):
+            self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
+        self.assertEqual((content(self.memory), self.there()), (self.before, None))
+        self.assertEqual(self.copies.delete('Friday (MP3 320)'), {})
+        self.assertEqual(self.known(), dict(Friday=True, Saturday=False))
+
+    def test_other_changes_while_it_stays_in_use(self):
+        with busy(self.memory):
+            self.assertRaises(OSError, self.copies.follow, self.path('a.wav'), self.path('b.wav'))
+        with busy(self.memory, after=1):
+            self.assertRaises(OSError, self.copies.asks, 'Friday (MP3 320)', True)
+        self.assertEqual(content(self.memory), self.before)
+        self.copies.delete('Friday (MP3 320)')
+        with busy(self.memory, after=1):
+            self.copies.without({}, [])
+        self.assertEqual(self.known(), dict(Friday=True, Saturday=False), 'not even the deleted one that rekordbox forgot')
+
+    def test_what_is_only_shown_is_empty_then(self):
+        with busy(self.memory):
+            self.assertEqual((self.copies.rows(), self.copies.place('Friday (MP3 320)'), self.copies.tracks('Friday (MP3 320)')), ([], None, []))
+            self.copies.asks('Friday (MP3 320)', True)
+            self.assertEqual(self.copies.without({'a': []}, []), ({'a': []}, []))
+            self.assertEqual(self.copies.called('5', 'New', copies.SMALL), 'New (MP3 320)')
+        self.assertEqual(content(self.memory), self.before)
 
 
 class Again(Case):
