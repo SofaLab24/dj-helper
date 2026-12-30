@@ -9,6 +9,7 @@ from unittest import mock
 
 import numpy as np
 
+import facts
 import realquality as q
 from tests.sounds import SR, read, write
 
@@ -82,8 +83,10 @@ class StopsInTheMiddle(unittest.TestCase):
             at, form, step = {'wav': (data.find(b'data') + 4, '<I', SR * 4), 'flac': (22, '>I', SR), 'mp3': (data.find(b'Info') + 8, '>I', SR / 1152)}[ext]
             return data[:at] + struct.pack(form, struct.unpack_from(form, data, at)[0] + int(seconds * step)) + data[at + 4:]
         for ext in ('wav', 'flac', 'mp3'):
-            self.assertEqual(self.check(ext, longer(ext, 2))['stops'], 0, ext)
-            self.assertStops(self.check(ext, longer(ext, 5)), 25, 30)
+            self.assertEqual(self.check(ext, longer(ext, 3))['stops'], 0, ext)
+            for missing in (3.5, 5):
+                with self.subTest(ext, missing=missing):
+                    self.assertStops(self.check(ext, longer(ext, missing)), 25, 25 + missing)
 
     def test_an_mp3_that_does_not_say_how_long_it_is(self):
         plain = dict(how=dict(write_xing='0', id3v2_version='0'))
@@ -116,8 +119,23 @@ class StopsInTheMiddle(unittest.TestCase):
         self.assertEqual(self.check('wav', data[:4] + struct.pack('<I', len(data) + 2000000) + data[8:] + cover)['stops'], 0)
 
     def test_short_files(self):
-        data = self.file('short.flac', 'flac', audio=self.noise[:, :SR * 9])
-        self.assertEqual(self.check('flac', data[:len(data) // 2])['stops'], 0)
+        """Up to 10 seconds it never says that one stops too early."""
+        for ext, codec in (('flac', 'flac'), ('wav', 'pcm_s16le')):
+            for seconds, stops in ((9, 0), (10, 0), (10.5, 5.25)):
+                with self.subTest(ext, seconds=seconds):
+                    data = self.file('short.' + ext, codec, audio=self.noise[:, :int(SR * seconds)])
+                    self.assertAlmostEqual(self.check(ext, data[:len(data) // 2])['stops'], stops, delta=.3 if stops else 0)
+
+    def test_a_complete_file_is_only_looked_at_near_its_end(self):
+        """Reading all of each file would make the check of a whole library take far longer."""
+        for ext, data in self.whole.items():
+            with self.subTest(ext), mock.patch.object(facts, '_end', wraps=facts._end) as end:
+                self.check(ext, data)
+                self.assertEqual(end.call_count, 0 if ext == 'wav' else 1)
+                if end.called:
+                    path, start = end.call_args.args
+                    self.assertAlmostEqual(start, 20, delta=.1, msg='5 seconds before the end')
+                    self.assertLess(facts._end(path, start, a_second=1), len(data) * .3, 'bytes it had to read')
 
     def test_on_the_command_line(self):
         self.check('flac', self.whole['flac'][:len(self.whole['flac']) // 2])
