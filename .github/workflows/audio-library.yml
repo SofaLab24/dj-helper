@@ -40,11 +40,11 @@ jobs:
       - name: PyAV
         shell: bash
         run: |
-          echo "av==$AV --hash=sha256:$AV_SHA256" > av.txt
-          pip download -q --no-deps --no-binary av --no-build-isolation --require-hashes -r av.txt -d . || \
-            curl -fsSLO "https://files.pythonhosted.org/packages/source/a/av/av-$AV.tar.gz"
+          curl -fsSLO "https://files.pythonhosted.org/packages/source/a/av/av-$AV.tar.gz"
           echo "$AV_SHA256  av-$AV.tar.gz" | sha256sum -c
           tar -xf "av-$AV.tar.gz"
+          sed -i "s/$AV/$AV+audio/" "av-$AV/av/about.py"      # so that pip doesn't take it for the usual one
+          grep "$AV+audio" "av-$AV/av/about.py"
           pip install -q "setuptools>=78" "cython>=3.3.0,<4" wheel delvewheel
           cd "av-$AV"
           python setup.py --ffmpeg-dir="$(cygpath -m "$GITHUB_WORKSPACE/ffmpeg")" bdist_wheel
