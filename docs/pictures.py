@@ -5,9 +5,12 @@ The page is the real one, with made-up tracks in it. Edge takes the pictures wit
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import wave
+from concurrent.futures import ThreadPoolExecutor
 
 import av
 import numpy as np
@@ -38,14 +41,13 @@ TRACKS = [
     ('Kolm - Signal Hill.mp3', (1, 3), 27, 'OK', 'MP3 320', 'as claimed', 20.0, 20, MP3)]
 
 
-SEARCHED = [('replaced', 'MP3 320', 'undo'), ('found', 'WAV lossless', 'replace'),
-            ('found', 'MP3 320. Starts 0.35 s later than yours, so cues and the beat grid would be off', 'anyway'),
-            ('only fakes', '3 not good enough', ''), ('downloading', 'Downloading 45%', ''),
-            ('not found', 'Nobody has a file that fits', ''), ('looking', 'Waiting for the next search', ''), ('waiting', '', '')]
+# what the search says about the first ones: state, text, note, button
+SEARCHED = [('found', 'MP3 320', '', 'replace'), ('found', 'WAV lossless', '', 'replace'), ('downloading', 'Downloading 45%', '', ''),
+            ('looking', 'Searching', '', ''), ('only fakes', '5 not good enough', '', '')]
 
 
-def fake_track(folder):
-    """A minute of beats, saved as a 128k MP3 and then as a 320k one."""
+def tracks(folder):
+    """A minute of beats, saved as a WAV, then as a 128k MP3 and that one as a 320k one. -> the first and the last"""
     sr, rnd = 44100, np.random.default_rng(3)
     t = np.arange(sr * 60) / sr
     beat, half = t % .5, (t + .25) % .5
@@ -54,6 +56,10 @@ def fake_track(folder):
     pad = sum(np.sign(np.sin(2 * np.pi * f * t)) for f in (110, 165, 220.5)) * .05 * (1 + np.sin(t / 4))
     quiet = (t > 26) & (t < 34)
     sound = ((drums * ~quiet + hats * np.where(quiet, .1, 1) + pad) * .4).astype('f4')
+    real = os.path.join(folder, 'real.wav')
+    with wave.open(real, 'wb') as w:
+        w.setparams((2, 2, sr, 0, 'NONE', ''))
+        w.writeframes((sound.T.clip(-1, 1) * 32767).astype('<i2').tobytes())
     for kbps in (128, 320):
         path = os.path.join(folder, f'{kbps}.mp3')
         with av.open(path, 'w') as c:
@@ -65,7 +71,7 @@ def fake_track(folder):
             c.mux(s.encode(None))
         with av.open(path) as c:
             sound = np.concatenate([f.to_ndarray() for f in c.decode(audio=0)], 1)
-    return path
+    return real, path
 
 
 def page(drawing, found):
@@ -75,47 +81,55 @@ def page(drawing, found):
     rows = []
     for name, ids, day, verdict, claims, looks, stops, real, facts in TRACKS:
         r = q.result(rf'D:\Music\{name}', verdict, {'CHECK': 'It only rarely reaches 19.6 kHz'}.get(verdict, ''))
-        r.update(name=name, claims=claims, looks=looks, cutoff=stops, expected=real, level=320, date=1772000000 + day * 86400,
-                 lists=[str(i) for i in ids], playlists=', '.join(lists[i]['full'] for i in ids), problems=players.problems(*facts))
+        r.update(name=name, claims=claims, looks=looks, cutoff=stops, expected=real, level=int(re.search(r'\d{3}|$', looks)[0] or 320),
+                 date=1772000000 + day * 86400, lists=[str(i) for i in ids], problems=players.problems(*facts))
         rows.append(r)
-    rows[0].update({k: found[k] for k in ('claims', 'looks', 'cutoff', 'expected', 'reason')})
-    looking = [dict(path=r['path'], search=r['name'].rsplit('.', 1)[0], state=state, text=text, offer=offer, new=offer and r['path'])
-               for r, (state, text, offer) in zip(rows, SEARCHED)]
-    finding = dict(state='working', text='', until=0, total=len(looking), searched=6, done=5, found=3, downloading=1,
+    rows[0].update({k: found[k] for k in ('claims', 'looks', 'level', 'cutoff', 'expected', 'reason')})
+    looking = [dict(path=r['path'], state=state, text=text, note=note, offer=offer, new=offer and r['path'])
+               for r, (state, text, note, offer) in zip(rows, SEARCHED)]
+    finding = dict(state='working', text='', total=len(looking), done=3, found=2,
                    folder=r'C:\Users\You\Downloads\DJ Helper', tracks=looking)
-    answers = dict(account=dict(name='', share=''), find='', finding=finding, replace=None, undo=None, settings=dict(below=0, player=''), players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
+    answers = dict(account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
+                   players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
                    remember=None, spectrogram=drawing,
                    status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False,
                                results=rows, playlists=lists))
     with open(os.path.join(SRC, 'ui.html'), encoding='utf-8') as f:
         html = f.read()
-    return html.replace('</html>', f'''<script>
+    return html.replace('</html>', f"""<script>
       const answers = {json.dumps(answers).replace('<', chr(92) + 'u003c')};
-      window.pywebview = {{ api: Object.fromEntries(Object.keys(answers).map(k => [k, async () => answers[k]])) }};
-      const open = name => all.find(r => r.name.startsWith(name)).box.firstChild.click();
-      const go = name => [...document.querySelectorAll('.tab')].find(b => b.textContent.startsWith(name)).click();
+      window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, k) => async () => answers[k] }}) }};
+      const list = name => [...document.querySelectorAll('.list')].find(b => b.textContent.startsWith(name)).click();
+      const track = name => rows.find(r => r.name.startsWith(name)).box.click();
       dispatchEvent(new Event('pywebviewready'));
       setTimeout(() => {{ STEPS }}, 500);
-    </script></html>''')
+    </script></html>""")
 
 
 def main():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        fake = fake_track(tmp)
+        real, fake = tracks(tmp)
         found = q.analyze(fake)
         assert found['verdict'] == q.FAKE, found
-        drawing = 'data:image/png;base64,' + base64.b64encode(app.png(q.spectrogram(fake, 1200, 220))).decode()
-        html = page(drawing, found)
-        for name, height, steps in (('playlists', 500, ''), ('track', 760, "open('Nightbus - Harbour')"),
-                                    ('wont-play', 500, '''go("Won't"); $('player').value = 'CDJ-2000NXS'; $('player').onchange()'''),
-                                    ('better-versions', 680, "$('account').textContent = 'second_me'; $('account').hidden = false; look(); $('see').onclick()")):
+        real, fake = ('data:image/png;base64,' + base64.b64encode(app.png(q.spectrogram(p, 640, 336))).decode() for p in (real, fake))
+        html = page(fake, found)
+        only_right = ("document.head.append(el('style', '', '#window { display: block } #window > :not(#info), #close { display: none } "
+                      "#info { display: block; width: auto; border: 0 }'))")
+
+        def draw(name, width, height, steps):
             source, target = os.path.join(tmp, name + '.html'), os.path.join(HERE, 'pictures', name + '.png')
             with open(source, 'w', encoding='utf-8') as f:
                 f.write(html.replace('STEPS', steps))
-            subprocess.run([EDGE, '--headless', '--disable-gpu', '--hide-scrollbars', f'--user-data-dir={tmp}\\edge',
-                            f'--window-size=1240,{height}', '--virtual-time-budget=4000', f'--screenshot={target}', source],
+            subprocess.run([EDGE, '--headless', '--disable-gpu', '--hide-scrollbars', '--blink-settings=preferredColorScheme=1',
+                            f'--user-data-dir={tmp}\\{name}', f'--window-size={width},{height}', '--virtual-time-budget=4000', f'--screenshot={target}', source],
                            check=True, capture_output=True, timeout=60)
             print(target)
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(lambda job: draw(*job), (
+                ('window', 1240, 640, "list('Friday'); track('Nightbus - Harbour')"),
+                ('track', 520, 390, f"track('Nightbus - Harbour'); {only_right}"),
+                ('wont-play', 1240, 560, f"answers.spectrogram = '{real}'; track('Selma')"),
+                ('better-versions', 1240, 640, "search().then(() => { track('Nightbus - Harbour'); pick(rows[3]); pick(rows[5], true) })"))))
 
 
 if __name__ == '__main__':

@@ -27,12 +27,13 @@ REMEMBERED = ('below', 'player')    # the choices on the page that are still the
 
 
 def png(img):
-    h, w, _ = img.shape
+    """One grey value per point."""
+    h, w = img.shape
     rows = b''.join(b'\0' + row.tobytes() for row in img)
 
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
-    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0))
             + chunk(b'IDAT', zlib.compress(rows, 3)) + chunk(b'IEND', b''))
 
 
@@ -65,9 +66,15 @@ def new_files():
     return os.path.join(folder if os.path.isdir(folder) else os.path.expanduser(r'~\Downloads'), 'DJ Helper')
 
 
-def refused(r, player):
-    """Whether it won't play for sure on this player, or on any of them when none is chosen."""
-    return any(p['sure'] and (not player or list(players.PLAYERS).index(player) in p['players']) for p in r['problems'])
+def refused(r, player, sure=True):
+    """Whether it won't play for sure on this player, or on any of them when none is chosen. Not sure: it might not."""
+    return any((p['sure'] or not sure) and (not player or list(players.PLAYERS).index(player) in p['players']) for p in r['problems'])
+
+
+def not_good(r, below, player):
+    """Whether it is "To fix" or "Not sure". The page sorts by the same rules, in judge()."""
+    worse = r['level'] < below if below else r['verdict'] != q.OK       # level 0: nobody knows
+    return worse or r['verdict'] in (q.MISSING, q.ERROR) or bool(refused(r, player, False))
 
 
 def added(path):
@@ -102,7 +109,7 @@ def went_wrong(e):
     if not isinstance(e, OSError):
         return str(e)
     if e.winerror in (32, 33):
-        return 'Another program is using this track. Close it and try again'
+        return 'Another program uses it. Close the track there and try again'
     if e.errno == errno.ENOSPC:
         return 'The disk is full, so nothing was changed'
     if isinstance(e, FileNotFoundError):
@@ -171,8 +178,7 @@ class Api:
     def library(self):
         def find():
             tracks, playlists = rekordbox.read(self.which_library()['path'])
-            names = {p['id']: p['full'] for p in playlists}
-            return {p: dict(lists=ids, playlists=', '.join(names[i] for i in ids)) for p, ids in tracks.items()}, playlists
+            return {p: dict(lists=ids) for p, ids in tracks.items()}, playlists
         return self._start('your rekordbox library', find)
 
     def _start(self, folder, find):
@@ -214,7 +220,7 @@ class Api:
         if path not in self._paths:
             return None
         try:
-            return 'data:image/png;base64,' + base64.b64encode(png(q.spectrogram(path, 1200, 220))).decode()
+            return 'data:image/png;base64,' + base64.b64encode(png(q.spectrogram(path, 640, 336))).decode()
         except Exception:
             return None
 
@@ -284,14 +290,14 @@ class Api:
     def share_nothing(self):
         save_settings(share='')
 
-    def find(self, paths, below, player, plays):
-        """Looks for better versions of these. plays: whether they were chosen because they won't play.
+    def find(self, paths, below, player):
+        """Looks for better versions of these.
         -> 'login' when that is needed first, 'nothing' when there is nothing to look for, or ''"""
         import soulseek
         with self._replacing:                   # a track that is being replaced is fine in a moment
             limit, known = below or 320, {r['path']: r for r in self._results}
         wanted = [known[p] for p in paths if p in known]
-        wanted = [r for r in wanted if r['verdict'] != q.OK or r['level'] < limit or (player or plays) and refused(r, player)]
+        wanted = [r for r in wanted if not_good(r, below, player)]
         if not wanted:
             return 'nothing'
         if not soulseek.load_login():
@@ -305,13 +311,14 @@ class Api:
                            lambda r: refused(r, player))
         return ''
 
-    def finding(self, everything):
-        """How far it is. everything: also each track."""
-        s = self._finder.status()
-        return dict(s, folder=new_files(), tracks=self._found() if everything else [])
+    def finding(self):
+        """How far it is, and each track."""
+        return dict(self._finder.status(), folder=new_files(), tracks=self._found())
 
     def _found(self):
-        """The tracks of the search, and what became of them here. offer: the button, which is replace, anyway, undo or none"""
+        """The tracks of the search, and what became of them here. offer: the button, which is replace, anyway, undo or none.
+        note: why it can't be replaced, or what the owner should know first. The list only shows it up to the first comma,
+        colon or full stop"""
         tracks = self._finder.status()['tracks'] if self._finder else []
         for t in tracks:
             note, anyway = self._notes.get(t['path'], ('', False))
@@ -321,8 +328,7 @@ class Api:
             elif t['state'] == 'found':
                 never = self._never(t)
                 note, t['offer'] = never or note, '' if never else 'anyway' if anyway else 'replace'
-            if note:
-                t['text'] += f'. {note}'
+            t['note'] = note
         return tracks
 
     def _never(self, t):
@@ -333,7 +339,7 @@ class Api:
         if not os.path.isfile(t['new']):
             return 'The new file is gone'
         if not soulseek.same_type(t['new'], t['path']):
-            return f"This is {a_type(t['new'])} and yours is {a_type(t['path'])}, so it can't take its place"
+            return f"It's {a_type(t['new'])}, but yours is {a_type(t['path'])}, so it can't take its place"
         return ''
 
     def _doubt(self, path, new):
@@ -344,10 +350,10 @@ class Api:
         except Exception:                       # one of them can't be read
             shift = None
         if shift is None:
-            return 'This may be another version. Listen before you replace it'
+            return 'May be another version. Listen before you replace it'
         if abs(shift) > 10:                     # milliseconds
-            return (f"Starts {abs(shift) / 1000:.2f} s {'later' if shift > 0 else 'earlier'} than yours, "
-                    'so cues and the beat grid would be off')
+            return (f"Starts {abs(shift) / 1000:.2f} s {'later' if shift > 0 else 'earlier'}, "
+                    'so your cues and beat grid would be off')
         return ''
 
     def replace(self, path, anyway):
@@ -375,7 +381,7 @@ class Api:
             new, old = self._replaced[path]
             if not self._put(old, path, free_name(new), False):
                 return None
-            self._notes[path] = 'Your old file is back', True       # so "Replace all" leaves it alone
+            self._notes[path] = 'Your old file is back', True       # so the button at the bottom leaves it alone
             del self._replaced[path]
             return self._again(path)
 
@@ -401,9 +407,14 @@ class Api:
         if self._finder:
             self._finder.stop()
 
-    def open_new_files(self):
-        os.makedirs(new_files(), exist_ok=True)
-        os.startfile(new_files())
+
+def paper():
+    """The background of the page, which is there before the page is. Follows Windows, like the page."""
+    with contextlib.suppress(OSError), winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
+        if not winreg.QueryValueEx(key, 'AppsUseLightTheme')[0]:
+            return '#121212'
+    return '#f6f6f6'
 
 
 def create():
@@ -411,7 +422,7 @@ def create():
     with open(os.path.join(HERE, 'ui.html'), encoding='utf-8') as f:
         page = f.read()
     api._window = webview.create_window('DJ Helper', html=page, js_api=api, width=1240, height=820,
-                                        min_size=(860, 560), background_color='#17151c')
+                                        min_size=(860, 560), background_color=paper())
     api._window.events.closing += lambda: api._stop.set()
     return api
 

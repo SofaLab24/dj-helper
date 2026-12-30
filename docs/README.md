@@ -3,13 +3,13 @@
 DJ Helper checks your tracks before a gig. It finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them in the place of the bad ones. It only changes a track when you press **Replace**, and keeps the old file. It never changes your rekordbox library.
 
 - [First check](first-check.md): get the app and check your library or a folder
-- [Fakes and quality](quality.md): what the results mean, and when not to trust them
+- [Fakes and quality](quality.md): choose what is good enough, what the results mean, and when not to trust them
 - [Won't play](wont-play.md): which files each CDJ and XDJ plays
 - [Replacing bad tracks](replacing-tracks.md): let it find better versions and put them in all the same playlists, or make a list to search for
 - [When something doesn't work](problems.md)
 
 Working on the app itself? See [For developers](development.md).
 
-![The window with playlists on the left and four fake tracks](pictures/playlists.png)
+![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](pictures/window.png)
 
 *The tracks in these pictures are made up.*

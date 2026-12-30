@@ -16,30 +16,31 @@ ENDINGS = {'MP3': ('mp3',), 'AAC': ('m4a', 'aac', 'mp4'), 'Apple Lossless': ('m4
 
 
 def _problem(player, kind, ending, rate, bits, extensible):
-    """-> text, sure. Only the first one: another type of file also solves the rest."""
+    """-> what it is, text, sure. Only the first one: another type of file also solves the rest."""
     limit, types = PLAYERS[player]
     small = kind in ('MP3', 'AAC')
     khz = f'{rate / 1000:g} kHz'
     if not small and kind not in ('WAV', 'AIFF', *types):
-        return f"{kind} doesn't play on {{}}", True
+        return kind, f"{kind} doesn't play on {{}}", True
     if not small and bits not in (0, 16, 24):
-        return f"{bits}-bit {kind} doesn't play on {{}}", True
+        return f'{bits}-bit {kind}', f"{bits}-bit {kind} doesn't play on {{}}", True
     if rate > (48 if small else limit) * 1000:
-        return f'{khz} is too high for {{}}', True
+        return khz, f'{khz} is too high for {{}}', True
     if rate < 44100 and (not small or rate == 32000 and player in NO_32_KHZ):
-        return f'{khz} is too low for {{}}', True
+        return khz, f'{khz} is too low for {{}}', True
     if rate not in (32000, 44100, 48000, 88200, 96000) and rate > 32000:
-        return f"{khz} doesn't play on {{}}", True
+        return khz, f"{khz} doesn't play on {{}}", True
     if ending not in ENDINGS[kind]:
-        return f'{kind} called .{ending} might not play on {{}}', False
+        return f'{kind} called .{ending}', f'{kind} called .{ending} might not play on {{}}', False
     if extensible:
-        return f'Some players refuse the way this {kind} was saved', False
+        return f'Oddly saved {kind}', f'Some players refuse the way this {kind} was saved', False
     if rate < 32000:
-        return f'{khz} might not play on {{}}', False
+        return khz, f'{khz} might not play on {{}}', False
 
 
 def problems(kind, ending, rate, bits=0, extensible=False):
     """What stops a file from playing. The players are their places in PLAYERS, and go where the text has {}.
+    short: only what is wrong with the file, like "32-bit WAV", for the list.
 
     bits is 0 when it isn't known or doesn't matter. Each player is in one problem at most.
     """
@@ -48,4 +49,4 @@ def problems(kind, ending, rate, bits=0, extensible=False):
         problem = _problem(player, kind, ending, rate, bits, extensible)
         if problem:
             found.setdefault(problem, []).append(i)
-    return [dict(text=text, sure=sure, players=players) for (text, sure), players in found.items()]
+    return [dict(short=short, text=text, sure=sure, players=players) for (short, text, sure), players in found.items()]

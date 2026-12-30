@@ -4,7 +4,7 @@ Finds tracks that sound worse than their file claims, like a YouTube rip saved a
 
 It can look for better versions on Soulseek and put them in the place of your bad files, so they stay in the same playlists. It only changes a track when you press **Replace**, and keeps the old file. It never changes your rekordbox library.
 
-![The window with playlists on the left and four fake tracks](docs/pictures/playlists.png)
+![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](docs/pictures/window.png)
 
 ## Use it
 

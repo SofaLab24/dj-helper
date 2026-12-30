@@ -23,7 +23,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `names.py` - turns tags and file names into the lines of a saved list
   - `soulseek.py` - looks for better versions on Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
   - `replace.py` - compares a new file with the old one and puts it in its place. Nothing else changes music files
-- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek
+- `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
 - `docs/` - this guide. [How the window is designed](design.md) says where new things go and how they look
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases
 - `CLAUDE.md` and `.claude/` - instructions for Claude

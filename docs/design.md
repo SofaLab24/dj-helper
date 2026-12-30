@@ -39,7 +39,7 @@ A track with several problems shows the worst one in its row: gone, can't be rea
 
 It's a photocopied rave flyer: black on white, with one fluorescent ink.
 
-- **The ink is a highlighter.** It only marks what is **To fix**: the problem in a row, the counts, the place in the picture where the sound stops. Never use it for buttons, links, the mouse or decoration. The text on it is always black.
+- **The ink is a highlighter.** It only marks what is **To fix**: the problem in a row, the counts, the place in the picture where the sound stops (black on white if the track isn't to fix). Never use it for buttons, links, the mouse or decoration. The text on it is always black.
 - **Everything else is black, white and grey.** **Not sure** has a dotted line under it. Good tracks have nothing.
 - **Black blocks** show where you are: the chosen playlist, the chosen tab, the bar at the bottom.
 - **Dots,** like in a coarse print, stand for sound that is missing.
@@ -73,9 +73,11 @@ Everything is set in Bahnschrift, which is part of Windows. It has a narrow cut,
 ## How it behaves
 
 - Clicking a track shows it on the right. The list never jumps or opens up.
-- Ticking picks tracks for the buttons: one by one, a range with Shift, or all of them. Going to another list or tab takes the ticks away.
-- After replacing, a track stays in its row until you go somewhere else, so that **Undo** is still there.
-- Up and Down go through the list, Space ticks, Ctrl+A ticks all, Ctrl+F searches, Esc closes what is open.
+- Ticking picks tracks for the buttons: one by one, a range with Shift, or all of them. Going to another list or tab takes the ticks away, and so does another quality or player. Searching keeps them, so you can search for one track, tick it, and search for the next.
+- After replacing, a track stays in its row until you go somewhere else or change the sentence at the top, so that **Undo** is still there. The counts change right away.
+- The app answers in small letters at the bottom, like "3 tracks replaced". Nothing pops up over the list.
+- Up and Down go through the list, Space ticks, Enter shows the track on the right in a small window, Ctrl+A ticks all, Ctrl+F searches, Esc closes what is open.
+- The day a track was added makes room for **Better version** when the list is narrow.
 - Below 1100 pixels the right side lies over the list and can be closed. The smallest window is 860 by 560, and everything has to work there.
 - Things only move when they show progress.
 

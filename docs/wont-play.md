@@ -2,12 +2,14 @@
 
 [Back to the guide](README.md)
 
-A track can sound perfect and still refuse to load on the player. Open the tab **Won't play** and choose your player next to the search box. The app remembers it. Without a player, you see every track that at least one of them refuses.
+A track can sound perfect and still refuse to load on the player. Choose your player in the sentence at the top. The app remembers it. If you leave it at **every CDJ and XDJ**, a track is only good when all of them play it.
 
-- **Red** tracks won't play.
-- **Yellow** tracks might not. It depends on the player and its firmware, so try them before the gig.
+- **Won't play** tracks are in the tab **To fix**.
+- **Might not play** tracks are in **Not sure**. It depends on the player and its firmware, so try them before the gig.
 
-![The tab Won't play with the CDJ-2000NXS chosen](pictures/wont-play.png)
+Click a track to see which players refuse it, and why.
+
+![The tab To fix with the CDJ-2000NXS chosen and three tracks that won't play on it](pictures/wont-play.png)
 
 ## What the players play
 
