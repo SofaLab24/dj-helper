@@ -1,2 +1,3 @@
 # The shell can't run a hook with Windows line endings
 .githooks/* text eol=lf
+vendor/ffmpeg.sh text eol=lf
