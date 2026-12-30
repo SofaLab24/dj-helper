@@ -142,9 +142,14 @@ def fits(file, line, whole, seconds, limit, types):
             and not (seconds and file.seconds and abs(file.seconds - seconds) > 5))
 
 
-def order(file, seconds):
+def same_type(a, b):
+    return _parts(a)[1].replace('.aiff', '.aif') == _parts(b)[1].replace('.aiff', '.aif')
+
+
+def order(file, seconds, old):
+    """The type of the old file goes first, because only that can take its place."""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return not file.free, _parts(file.path)[1] not in LOSSLESS, file.queue, away, -file.speed
+    return not same_type(file.path, old), not file.free, _parts(file.path)[1] not in LOSSLESS, file.queue, away, -file.speed
 
 
 def safe_name(path, longest=120):
@@ -535,7 +540,7 @@ class Finder:
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
             good = [f for f in files if fits(f, line, whole, seconds, self._limit, self._types)]
             if good:
-                return sorted(good, key=lambda f: order(f, seconds))
+                return sorted(good, key=lambda f: order(f, seconds, track['path']))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words):

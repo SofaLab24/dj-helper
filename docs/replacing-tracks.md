@@ -36,13 +36,38 @@ Press **See results** to see each track:
 - **Only fakes**: there were files, but none were good enough.
 - **Not found**: nobody had a file that fits, or it didn't arrive.
 
-The new files are in the folder `DJ Helper` in your Downloads. Your own files are never replaced. Listen to the new ones before you import them into rekordbox, because [some fakes pass the check](quality.md#when-not-to-trust-it).
+The new files are in the folder `DJ Helper` in your Downloads. Your own files stay as they are until you press **Replace**. Listen to the new ones first, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-A new file is never below the quality you chose. With **Any quality**, and in the tab **Won't play**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. Without a player it takes files that every player plays.
+A new file is never below the quality you chose. With **Any quality**, and in the tab **Won't play**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. Without a player it takes files that every player plays. It tries the type of your old file first, because an MP3 can only take the place of an MP3.
 
 ### The shared folder and logging out
 
 Click your Soulseek name below the tracks. There you can change the shared folder, stop sharing, or press **Log out**. That stops the search and removes your name and password from this PC. DJ Helper only connects to Soulseek while it looks for tracks.
+
+## Put the new file in place of the old one
+
+Press **Replace** next to a track, or **Replace all** at the top. That's all, and rekordbox can stay open. The track is still in the same playlists, with the same cues and beat grid.
+
+This works because the new sound goes into the file you already have. Its name, its folder and the day it was added stay the same, so for rekordbox it's still the same track.
+
+The old file goes to `DJ Helper\Old files` in your Downloads. **Undo** puts it back, as long as the app is open and the track is in the results. Later you can do it by hand: copy the old file over the new one and let Windows replace it. Delete the old files yourself when you don't need them anymore.
+
+### When it doesn't replace a track
+
+DJ Helper compares both files first. If something doesn't fit, the row says why, and **Replace all** leaves that track out.
+
+- **It starts earlier or later than yours.** Your cues and beat grid would be off. You can press **Replace anyway**, and then use **Analyze Track** in rekordbox. Check the cues too, because they don't move along.
+- **It may be another version.** Listen to both. If it's the one you want, press **Replace anyway**, and then use **Analyze Track** as well. Tracks shorter than about half a minute always end up here, because there is too little to compare.
+- **Another program is using it.** The track may be loaded on a deck or in a music player. Close it there and press **Replace** again.
+- **It's another type of file**, like a WAV for your MP3. There is no button then. Import the new file into rekordbox yourself.
+
+### In rekordbox
+
+rekordbox may go on showing the old bitrate, but it plays the new sound. **Reload Tag** updates that. It also brings in the title and comment of the new file, over your own.
+
+### On a USB stick
+
+If the track is already on a stick, remove it there in rekordbox and export it again. People report that rekordbox copies the music only the first time, so the old file would stay on the stick.
 
 ## Save list
 

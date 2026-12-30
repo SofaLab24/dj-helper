@@ -53,8 +53,12 @@ The setup here follows the owner's `homeserver` repo, except that tickets get a 
 ## Never touch the music
 
 The app and every script here only read music files. Nothing renames, moves, repairs or
-deletes them, and nothing writes to rekordbox's folder (`%APPDATA%\Pioneer`). A feature
-that would change files needs the owner's yes first.
+deletes them, and nothing writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other
+feature that would change files needs the owner's yes first.
+
+The one exception is `replace.py`: only when the owner presses Replace or Undo, only after a
+verified copy of the old file, and into the same file. rekordbox stores the Windows file ID,
+and `os.replace` would give it another one.
 
 ## Testing
 
@@ -82,7 +86,8 @@ that would change files needs the owner's yes first.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
 - The app writes `settings.json` and `soulseek.json` in `%APPDATA%\DJ Helper`, the Soulseek login in
-  the Windows Credential Manager, and new files in `Downloads\DJ Helper`. Nothing else.
+  the Windows Credential Manager, new files in `Downloads\DJ Helper`, and replaced
+  ones in its `Old files`. Nothing else, apart from `replace.py`.
 - Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.
