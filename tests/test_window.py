@@ -358,6 +358,14 @@ def pages():
         checking=('''await wait(400); said.now = [text('title'), text('about'), text('halt'), text('toNew'), names(), $('line').firstChild.style.width]; press('Stop'); said.calls = take(); const first = row('B').box;
           answers.status.results.push(answers.more); await wait(400); said.more = [names(), first === row('B').box]; answers.status.state = 'done'; answers.status.stopped = true; await wait(400); said.done = [text('about'), text('halt'), text('toNew')]''',
                   dict(status=checked(some[:2], few, state='scanning', total=8), more=some[3])),
+        another=('''await wait(400); const real = pywebview.api; let late, asked = 0;
+          pywebview.api = new Proxy(real, { get: (_, name) => name === 'status' ? () => new Promise(done => late = done) : real[name] }); await wait(400);
+          const old = { ...answers.status, results: [answers.more] }; said.before = [names(), Boolean(late)];
+          pywebview.api = new Proxy(real, { get: (_, name) => { if (name === 'status') asked++; return real[name]; } });
+          answers.status = answers.house; $('settings').click(); press('Check a folder'); await wait(); late(old); await wait(1000);
+          said.after = [text('title'), names(), all.length]; asked = 0; await wait(1000); said.asked = asked''',
+                 dict(status=checked(some[:2], few, state='scanning', total=8), more=some[3], choose=True,
+                      house=checked([track('E.mp3'), track('F.mp3')], folder=r'D:\Music\House', state='scanning', total=8))),
         start=("said.start = [$('start').hidden, $('start').innerText.toUpperCase()]", dict(which_library=dict(path='', chosen=False), status=checked([], state='idle', folder=''))),
         broken=("said.start = [$('start').hidden, $('note').textContent]", dict(status=checked([], error='The library cannot be read'))),
         many=('''list('Friday').click(); const t = performance.now(); type('search', '7'); type('search', ''); press('Fake 145'); press('All 1300'); $('head').children[3].firstChild.click(); $('rows').offsetHeight;
@@ -640,6 +648,10 @@ class Window(unittest.TestCase):
     def test_a_check(self):
         self.says('checking', now=['All tracks', '2 of 8 tracks checked', 'Stop', '', 'BC', '25%'], calls=[['cancel']], more=['BCE', True],
                   done=['3 tracks, 0 MB. 3 of 8 checked', '', 'Find new tracks'])
+
+    def test_another_folder_during_a_check(self):
+        self.says('another', before=['BC', True], after=['House', 'EF', 2])
+        self.assertIn(self.said['another']['asked'], (3, 4))     # one every 300 ms, and not two next to each other
 
     def test_the_start(self):
         hidden, text = self.said['start']['start']

@@ -10,8 +10,8 @@ function begin(stay) {                           // stay: the playlist to go bac
 }
 
 async function poll() {
-  const s = await pywebview.api.status(got);
-  if (!scan) return;
+  const asked = scan, s = await pywebview.api.status(got);
+  if (scan !== asked) return;                    // it's over, or another check has started by now
   folder = s.folder; scan.total = s.total; scan.stopped = s.stopped; got += s.results.length;
   whole.name = whole.full = folder === LIBRARY ? 'All tracks' : folder.split('\\').filter(Boolean).at(-1) || folder;
   if (s.playlists.length && !playlists.length) { playlists = s.playlists; for (const r of s.results) settle(r); sidebar(); }
