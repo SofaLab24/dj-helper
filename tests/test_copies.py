@@ -6,6 +6,7 @@ import threading
 from concurrent.futures import ProcessPoolExecutor
 from unittest import mock
 
+import _winapi
 import numpy as np
 
 import api
@@ -134,6 +135,17 @@ class Trouble(Case):
         self.assertEqual((self.there(), self.copies.rows()), (None, []))
         self.assertEqual(self.make(path).state, 'done', 'and it can start again')
 
+    def test_another_window_can_start_after_one_that_failed(self):
+        kept = None                                 # with everything in it, so that Python doesn't clean up the lock by itself
+        with mock.patch.object(convert, 'check_space', side_effect=OSError(28, 'No space')):
+            try:
+                self.start(self.wav())
+            except copies.Problem as e:
+                kept = e
+        self.assertIn('No space', str(kept))
+        self.copies = copies.Copies(self.memory, self.home)
+        self.assertEqual(self.make(self.path('a.wav')).state, 'done')
+
     def test_the_disk_is_full_in_the_middle(self):
         with mock.patch.object(convert, '_tags', side_effect=OSError(28, 'No space')):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
@@ -186,6 +198,29 @@ class Stopping(Case):
         run.work()
         self.assertEqual((run.state, self.there()), ('stopped', ['Friday (MP3 320).m3u8', 'a.mp3']))
         self.assertEqual((self.remembered(), content(self.folder('a.mp3')), self.lines()), before)
+
+    def test_a_half_file_that_is_in_use(self):
+        a = self.wav()
+        run = self.start(a)
+        with open(self.folder('a.mp3.part'), 'wb') as f:
+            f.write(b'half')
+        run.stop()
+        with open(self.folder('a.mp3.part'), 'rb'):
+            run.work()
+        self.assertEqual((run.state, self.there()), ('stopped', ['a.mp3.part']))
+        self.assertEqual(self.remembered()[0]['files'], {'a.mp3': [a, *files.stamp(a)]}, "it isn't forgotten")
+        self.assertEqual((self.copies.delete(run.folder), self.there()), ({}, None))
+
+    def test_stop_a_copy_in_which_nothing_was_converted(self):
+        b = self.encoded('b.mp3', 'libmp3lame', kbps=320)
+        self.make(b)
+        before = self.lines()
+        self.assertEqual((self.there(), self.listed()), (['Friday (MP3 320).m3u8'], [r'Music\b.mp3']))
+        run = self.start(b, self.wav())
+        run.stop()
+        run.work()
+        self.assertEqual((run.state, self.there()), ('stopped', ['Friday (MP3 320).m3u8']))
+        self.assertEqual((self.lines(), self.states(), self.remembered()[0]['deleted']), (before, [(0, '')], False))
 
     def test_only_one_at_a_time(self):
         run = self.start(self.wav())
@@ -269,6 +304,21 @@ class PowerCut(Case):
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'c.mp3'])
         for n in 'abc':
             self.assertAlmostEqual(facts(self.folder(f'{n}.mp3'))[3], 4, delta=.1)
+
+    def test_after_a_new_version_took_the_place_of_an_old_one(self):
+        """The memory can't say yet which version it is. The new file has its name already, and isn't converted again."""
+        self.make(self.wav('a.wav'))
+        a, b = self.wav('a.wav', seconds=4), self.wav('b.wav')
+        run, real = self.start(a, b), os.replace
+
+        def replace(old, new):
+            real(old, new)
+            if new.endswith('.mp3'):
+                raise SystemExit
+        with mock.patch.object(files.os, 'replace', replace), self.assertRaises(SystemExit):
+            run.work()
+        self.assertEqual(self.remembered()[0]['files'], {'a.mp3': [a, 0, 0], 'b.mp3': [b, *files.stamp(b)]})
+        self.assertEqual(self.make(a, b).ready, {a})
 
     def test_while_a_new_file_gets_its_name(self):
         """The memory knows it already, but it isn't there."""
@@ -385,10 +435,108 @@ class Again(Case):
         self.assertEqual((run.state, run.why, self.there()), ('done', {self.path('a.wav'): 'used'}, ['Friday (MP3 320).m3u8', 'a.mp3']))
         self.assertEqual(len(self.make(self.path('a.wav')).ready), 1, 'and the next time it is converted')
 
+    def test_a_track_that_left_the_playlist(self):
+        a, b = self.wav('a.wav'), self.wav('b.wav')
+        for later in (lambda: self.make(a), lambda: self.copies.delete('Friday (MP3 320)')):
+            self.make(a, b)
+            with open(self.folder('b.mp3'), 'rb'):
+                self.make(a)
+            self.assertEqual((self.there(), sorted(self.remembered()[0]['files'])), (['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3'], ['a.mp3', 'b.mp3']),
+                             'it is playing, so it stays and is still known')
+            self.assertEqual(len(self.listed()), 1)
+            later()
+            self.assertNotIn('b.mp3', self.there() or [])
+            self.assertNotIn('b.mp3', self.remembered()[0]['files'])
+
+    def test_a_copy_for_a_player_after_opening_the_app_again(self):
+        self.make(self.encoded('a.flac', 'flac'), kind='CDJ-2000', player='CDJ-2000')
+        self.copies = copies.Copies(self.memory, self.home)
+        self.assertEqual(self.there('Friday (CDJ-2000)'), ['Friday (CDJ-2000).m3u8', 'a.aiff'])
+        self.assertEqual((self.states(), list(self.remembered()[0]['files'])), ([(1, '')], ['a.aiff']))
+
     def test_after_deleting(self):
         self.make(self.wav())
         self.copies.delete('Friday (MP3 320)')
         self.assertEqual((self.make(self.path('a.wav')).folder, self.there()), ('Friday (MP3 320)', ['Friday (MP3 320).m3u8', 'a.mp3']))
+
+
+class MovedOriginals(Case):
+    """DJ Helper moved a file that two copies may use. "Friday" has a.mp3, made from a.wav, and m.mp3 as it is. "Saturday" has b.mp3."""
+
+    def setUp(self):
+        super().setUp()
+        self.a, self.m = self.wav('a.wav'), self.encoded('m.mp3', 'libmp3lame', kbps=320)
+        self.make(self.a, self.m)
+        self.make(self.wav('b.wav'), name='Saturday', playlist='2')
+        self.lists = [self.folder(f'{n} (MP3 320).m3u8', of=f'{n} (MP3 320)') for n in ('Friday', 'Saturday')]
+
+    def move(self, old):
+        """-> where it is now, and the files that were written"""
+        new = self.path('moved/' + os.path.basename(old))
+        os.rename(old, new)
+        with mock.patch.object(files, 'write', wraps=files.write) as write:
+            self.copies.follow(old.upper(), new)
+        return new, [c.args[0] for c in write.call_args_list]
+
+    def test_one_that_was_converted(self):
+        memory, lists = self.remembered(), [content(p) for p in self.lists]
+        new, written = self.move(self.a)
+        memory[0]['files']['a.mp3'][0] = new        # and the size, the time and everything else as before
+        self.assertEqual((self.remembered(), written), (memory, [self.memory]))
+        self.assertEqual([content(p) for p in self.lists], lists)
+        self.assertEqual((self.copies.delete('Friday (MP3 320)'), self.there()), ({}, None), 'it still knows its original')
+
+    def test_one_that_is_in_the_copy_as_it_is(self):
+        memory, (friday, saturday) = content(self.memory), [content(p) for p in self.lists]
+        new, written = self.move(self.m)
+        self.assertEqual([content(p) for p in self.lists], [friday.replace(self.m.encode(), new.encode()), saturday])
+        self.assertIn(new, self.lines())
+        self.assertEqual((content(self.memory), written), (memory, self.lists[:1]))
+
+    def test_one_that_no_copy_uses(self):
+        before = [content(p) for p in (self.memory, *self.lists)]
+        self.assertEqual(self.move(self.wav('other.wav'))[1], [])
+        self.assertEqual([content(p) for p in (self.memory, *self.lists)], before)
+
+    def test_a_folder_that_is_a_link(self):
+        others = self.path('others')
+        os.rename(self.folder(), others)
+        _winapi.CreateJunction(others, self.folder())
+        self.addCleanup(os.rmdir, self.folder())
+        before = content(self.lists[0])
+        self.assertEqual(self.move(self.m)[1], [])
+        self.assertEqual(content(self.lists[0]), before)
+
+
+class Several(Case):
+    """Three copies, with one track each."""
+
+    def setUp(self):
+        super().setUp()
+        self.names = [self.make(self.wav(f'{n}.wav'), name=n, playlist=n).folder for n in 'abc']
+
+    def test_each_has_its_own_tracks(self):
+        a, b, c = self.names
+        self.copies.delete(c)
+        self.assertEqual([self.copies.tracks(n) for n in (a, b, c, 'nothing')],
+                         [[(self.folder('a.mp3', of=a), self.path('a.wav'))], [(self.folder('b.mp3', of=b), self.path('b.wav'))], [], []])
+
+    def test_only_one_still_waits_for_the_owner(self):
+        for yes, state in ((True, 'unfinished'), (False, '')):
+            self.copies.asks(self.names[1], yes)
+            self.assertEqual({r['folder']: r['state'] for r in self.copies.rows()}, dict(zip(self.names, ('', state, ''))))
+
+    def test_rekordbox_forgot_a_deleted_one(self):
+        a, b, c = self.names
+        for n in (a, b):
+            self.copies.delete(n)
+        known = {self.folder('b.mp3', of=b): ['1']}, []
+        left = [m for m in self.remembered() if m['folder'] != a]
+        self.copies.without(*known)
+        self.assertEqual(self.remembered(), left, 'b is still in rekordbox, and c is still there')
+        with mock.patch.object(files, 'write') as write:
+            self.copies.without(*known)
+        write.assert_not_called()
 
 
 class InTheLibrary(Case):

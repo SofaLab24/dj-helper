@@ -1,4 +1,5 @@
 """python -m unittest - makes small rekordbox libraries and reads them."""
+import contextlib
 import json
 import os
 import shutil
@@ -39,6 +40,24 @@ class Library(unittest.TestCase):
             self.assertEqual(rekordbox.program(), new)
         with mock.patch.object(rekordbox, '_installed', dict):
             self.assertEqual(rekordbox.program(), '')
+
+    def test_what_windows_knows_about_programs(self):
+        place = r'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+        programs = {'Another one': dict(DisplayIcon='other.exe', DisplayVersion='1.0'), 'rekordbox 6.8.6': dict(DisplayIcon='6.exe'),
+                    'rekordbox 7.2.19': dict(DisplayIcon='7.exe', DisplayVersion='7.2.19.0342')}
+        keys = {place: programs, **{rf'{place}\{name}': values for name, values in programs.items()}}
+
+        def look(found, name):
+            if name not in found:
+                raise FileNotFoundError(name)
+            return found[name]
+        registry = mock.Mock(HKEY_LOCAL_MACHINE='all users', QueryInfoKey=lambda key: (len(key), 1, 2), EnumKey=lambda key, i: list(key)[i],
+                             OpenKey=lambda root, path: contextlib.nullcontext(look(keys if root == 'all users' else {}, path)),
+                             QueryValueEx=lambda key, name: (look(key, name), 1))
+        with mock.patch.object(rekordbox, 'winreg', registry):
+            self.assertEqual(rekordbox._installed(), {'7.exe': '7.2.19.0342'})
+            del keys[place]
+            self.assertEqual(rekordbox._installed(), {})
 
     def test_playlists_keep_order_and_folders(self):
         self.playlist('2', 'Last', seq=2)

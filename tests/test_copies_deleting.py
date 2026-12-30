@@ -120,11 +120,12 @@ class Deleting(Case):
         self.assertTrue(os.path.exists(self.folder('a.mp3', 'mine.wav')))
 
     def test_files_of_another_type(self):
-        """A copy as MP3 never has a WAV in it."""
-        library.sound(self.folder('mine.wav'))
-        self.remember(files={'mine.wav': [self.path('a.wav'), 1, 1]})
-        self.assertEqual(self.delete(), {})
-        self.assertIn('mine.wav', self.there())
+        """A copy as MP3 never has a WAV or an AIFF in it."""
+        for name in ('mine.wav', 'mine.aiff'):
+            library.sound(self.folder(name))
+            self.remember(files={name: [self.path('a.wav'), 1, 1]}, deleted=False)
+            self.assertEqual(self.delete(), {})
+            self.assertIn(name, self.there())
 
     def test_the_memory_of_an_older_version(self):
         old = self.remembered()[0]
