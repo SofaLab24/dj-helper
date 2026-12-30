@@ -31,6 +31,8 @@ place that says how far it is.
   texts too. Build a ticket on `feature/<issue-name>`, like `feature/wont-play-on-cdj`, and
   keep the branch short-lived. Split a large ticket into several pull requests that each
   work by themselves. There are no release branches.
+- **The tests run before the merge, not again on `main`.** So bring the branch up to date with `main` first, and
+  merge only when GitHub is green for its last commit that changes the code.
 - **GitHub doesn't enforce that**, because protecting a branch of a private repo needs a paid
   plan. The hook in `.githooks` stops pushes to `main`, but a red pull request can still be
   merged by hand. Never do that, and never get around the hook with `--no-verify`.

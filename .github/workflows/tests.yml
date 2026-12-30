@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches-ignore: [main]     # only what was tested on its branch gets there, and a release runs them again
     paths: [src/**, tests/**, vendor/**, requirements.txt, .github/workflows/tests.yml]
 
 permissions:
