@@ -9,6 +9,7 @@ from unittest import mock
 import numpy as np
 
 import app
+import files
 from tests import library
 from tests.test_realquality import SR, write
 
@@ -61,7 +62,7 @@ class CheckedBefore(Case):
         for _ in range(2):      # from the check, then from checked.json
             self.check()
             self.assertEqual([r['size'] for r in self.status['results']], [os.path.getsize(self.a), os.path.getsize(self.b)])
-        for _, r in app.load(app.beside('checked.json'))['tracks'].values():
+        for _, r in files.load(app.beside('checked.json'))['tracks'].values():
             self.assertNotIn('size', r)
 
     def test_a_missing_file_has_no_size(self):
@@ -136,7 +137,7 @@ class CheckedBefore(Case):
     def test_a_crash_while_saving_keeps_the_old_file(self):
         self.check()
         os.utime(self.a, (1, 1))
-        with mock.patch.object(app.os, 'replace', side_effect=OSError('no power')):
+        with mock.patch.object(files.os, 'replace', side_effect=OSError('no power')):
             self.check()
         self.assertEqual(self.check(), ['a.wav'])
 
@@ -145,7 +146,7 @@ class CheckedBefore(Case):
         os.remove(self.a)
         os.utime(self.b, (1, 1))
         self.check()
-        self.assertEqual(list(app.load(app.beside('checked.json'))['tracks']), [self.b])
+        self.assertEqual(list(files.load(app.beside('checked.json'))['tracks']), [self.b])
 
     def test_a_stopped_check_keeps_what_it_finished(self):
         def one(paths, stop):
@@ -160,7 +161,7 @@ class CheckedBefore(Case):
         def closed(paths, stop):
             yield next(self.scan(paths))
             api._checked.save()
-            self.kept = list(app.load(app.beside('checked.json'))['tracks'])
+            self.kept = list(files.load(app.beside('checked.json'))['tracks'])
         with mock.patch.object(app.q, 'scan', closed):
             first = self.check(api)
         self.assertEqual([os.path.basename(p) for p in self.kept], first)
@@ -189,7 +190,7 @@ class CheckedBefore(Case):
             go_on.set()
             threads[0].join(10)
         self.assertEqual([r['name'] for r in api.status(0)['results']], ['c.wav'])
-        self.assertEqual({os.path.basename(p) for p in app.load(app.beside('checked.json'))['tracks']}, {'a.wav', 'b.wav', 'c.wav'})
+        self.assertEqual({os.path.basename(p) for p in files.load(app.beside('checked.json'))['tracks']}, {'a.wav', 'b.wav', 'c.wav'})
         self.assertEqual(self.check(), [])
 
     def test_every_fact_is_the_same_as_from_a_full_check(self):

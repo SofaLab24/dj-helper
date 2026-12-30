@@ -10,6 +10,7 @@ import numpy as np
 
 import app
 import copies
+import files
 import gig
 import realquality as q
 import replace
@@ -1212,7 +1213,7 @@ class Upgrade(Gig):
         self.flac()
         self.up()
         self.api.undo(os.path.join(self.music, 'Better.flac'), None)
-        self.assertEqual(app.load(app.beside('replaced.json')), {})
+        self.assertEqual(files.load(app.beside('replaced.json')), {})
 
     def test_play_and_show_the_new_file(self):
         self.flac()

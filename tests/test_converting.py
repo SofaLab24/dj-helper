@@ -11,6 +11,7 @@ from mutagen.wave import WAVE
 
 import app
 import copies
+import files
 import realquality as q
 import replace
 import soulseek
@@ -229,7 +230,7 @@ class TheFile(Case):
 
     def test_one_that_does_not_play_is_not_used(self):
         other = write(os.path.join(self.music, 'other.wav'))
-        app.save(app.beside('replaced.json'), **{os.path.normcase(self.song): other})
+        files.save(app.beside('replaced.json'), **{os.path.normcase(self.song): other})
         self.assertEqual(self.convert('1')[-1]['path'], self.aiff)
 
     def test_a_taken_name(self):

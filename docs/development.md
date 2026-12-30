@@ -31,6 +31,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
   - `realquality.py` - the analysis and command line
   - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
+  - `files.py` - saves the app's own files in one step, and other small things that several parts need
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
   - `soulseek.py` - searches, downloads and checks files on Soulseek, for upgrades and new tracks, with [aioslsk](https://github.com/JurgenR/aioslsk)

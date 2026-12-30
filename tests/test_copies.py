@@ -22,6 +22,7 @@ from mutagen.mp4 import MP4Cover, MP4FreeForm
 
 import app
 import copies
+import files
 import realquality as q
 from players import PLAYERS
 from tests import library
@@ -481,7 +482,7 @@ class PowerCut(Case):
                     raise SystemExit
                 done.append(b)
             real(a, b)
-        with mock.patch.object(copies.os, 'replace', replace), contextlib.suppress(SystemExit):
+        with mock.patch.object(files.os, 'replace', replace), contextlib.suppress(SystemExit):
             run.work()
         self.assertEqual([(r['tracks'], r['state']) for r in self.copies.rows()], [(1, 'unfinished')])
         self.assertEqual(len(self.there()), 1)
