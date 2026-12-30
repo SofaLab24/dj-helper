@@ -121,6 +121,9 @@ class Case(unittest.TestCase):
     def remembered(self):
         return json.loads(content(self.memory))['copies']
 
+    def states(self):
+        return [(r['tracks'], r['state']) for r in self.copies.rows()]
+
     def remember(self, **changes):
         """Somebody edits the memory of the only copy."""
         text = json.dumps(dict(copies=[{**self.remembered()[0], **changes}]))
@@ -139,7 +142,7 @@ class Small(Case):
         self.encoded('g.m4a', 'aac', kbps=256)
         self.wav('h.wav')
         run = self.make(*(self.path(n) for n in sorted(os.listdir(self.music))))
-        self.assertEqual((run.state, run.lost, run.done, run.total), ('done', {}, 6, 6))
+        self.assertEqual((run.state, run.why, len(run.ready)), ('done', {}, 6))
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'c.mp3', 'd.mp3', 'e.mp3', 'h.mp3'])
         self.assertEqual([os.path.split(p)[1] for p in self.listed()], ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3', 'e.mp3', 'f.mp3', 'g.m4a', 'h.mp3'])
         self.assertEqual(self.listed()[5], r'Music\f.mp3')
@@ -165,7 +168,7 @@ class ForAPlayer(Case):
 
     def test_only_what_does_not_play_there(self):
         run = self.for_player(self.encoded('a.flac', 'flac'), self.wav('b.wav'), self.encoded('c.wav', 'pcm_s32le'), self.encoded('d.mp3', 'libmp3lame'))
-        self.assertEqual((run.state, run.lost), ('done', {}))
+        self.assertEqual((run.state, run.why), ('done', {}))
         self.assertEqual(self.there(self.OF), ['Friday (CDJ-2000).m3u8', 'a.aiff', 'c.aiff'])
         self.assertEqual(self.listed(self.OF), [rf'Downloads\DJ Helper\{self.OF}\a.aiff', r'Music\b.wav', rf'Downloads\DJ Helper\{self.OF}\c.aiff', r'Music\d.mp3'])
 
@@ -174,7 +177,7 @@ class ForAPlayer(Case):
                                         ('48.flac', dict(flac='s32', sr=48000), 'pcm_s24be', 48000), ('88.flac', dict(sr=88200), 'pcm_s16be', 44100),
                                         ('96.flac', dict(flac='s32', sr=96000), 'pcm_s24be', 48000), ('176.flac', dict(sr=176400), 'pcm_s16be', 44100)):
             source = self.encoded(name, 'flac', **more)
-            self.assertEqual(self.for_player(source).lost, {}, name)
+            self.assertEqual(self.for_player(source).why, {}, name)
             made = facts(self.folder(name.replace('flac', 'aiff'), of=self.OF))
             self.assertEqual(made[:2], (codec, rate), name)
             self.assertAlmostEqual(made[3], facts(source)[3], delta=.1)
@@ -194,7 +197,7 @@ class ForAPlayer(Case):
         for player in PLAYERS:
             os.makedirs(self.home, exist_ok=True)
             run = self.for_player(*sources, player=player)
-            self.assertEqual((run.state, run.lost), ('done', {}), player)
+            self.assertEqual((run.state, run.why), ('done', {}), player)
             for path in self.listed(f'Friday ({player})'):
                 self.assertFalse(players.refused(q.analyze(os.path.join(self.tmp, path)), player, False), (player, path))
             self.copies.delete(f'Friday ({player})')
@@ -208,7 +211,7 @@ class ThePlaylistFile(Case):
     def test_the_same_order_and_twice_is_twice(self):
         a, b, c = self.wav('a.wav'), self.encoded('b.mp3', 'libmp3lame', artist='Kolm', title='Žąsis'), self.wav('c.wav', seconds=3)
         run = self.make(c, b, a, c)
-        self.assertEqual(run.total, 2)
+        self.assertEqual(run.ready, {a, c})
         self.assertEqual(self.lines(), ['#EXTM3U', '#EXTINF:3,c', self.folder('c.mp3'), '#EXTINF:2,Kolm - Žąsis', b,
                                         '#EXTINF:2,a', self.folder('a.mp3'), '#EXTINF:3,c', self.folder('c.mp3'), ''])
 
@@ -225,8 +228,8 @@ class ThePlaylistFile(Case):
 
     def test_long_names(self):
         run = self.make(self.wav('🎧' * 60 + 'x.wav'), name='Friday ' * 60)
-        self.assertEqual((run.state, run.text, run.lost), ('done', '', {}))
-        for path in self.listed(run.folder) + [run.file]:
+        self.assertEqual((run.state, run.text, run.why), ('done', '', {}))
+        for path in self.listed(run.folder) + [self.copies.place(run.folder)]:
             self.assertLess(len(path.encode('utf-16-le')) // 2, 250)
 
     def test_another_playlist_with_the_same_name_gets_its_own_folder(self):
@@ -246,7 +249,7 @@ class Tags(Case):
     def check(self, source, *more, kinds=(copies.SMALL, 'CDJ-2000'), genre='House;Techno'):
         for kind, type_, ending in ((copies.SMALL, MP3, 'mp3'), ('CDJ-2000', AIFF, 'aiff')):
             if kind in kinds:
-                self.assertEqual(self.make(source, kind=kind, player='CDJ-2000').lost, {})
+                self.assertEqual(self.make(source, kind=kind, player='CDJ-2000').why, {})
                 t = type_(self.folder(f'a.{ending}', of=f'Friday ({kind})')).tags
                 self.assertEqual(t.version, (2, 3, 0), 'older CDJs')
                 self.assertEqual([str(t[n]) for n in ('TIT2', 'TPE1', 'TALB', 'TCON', *more)],
@@ -331,9 +334,9 @@ class Trouble(Case):
         write(self.path(name), codec, np.tile(NOISE, 6))
         return self.path(name)
 
-    def test_a_track_that_stops_in_the_middle_is_named_and_still_in_the_copy(self):
+    def test_a_track_that_stops_in_the_middle_is_still_in_the_copy(self):
         run = self.make(self.cut(self.long('a.flac')), self.cut(self.long('b.wav', 'pcm_s16le')), self.cut(self.long('c.mp3', 'libmp3lame')), self.long('d.wav', 'pcm_s16le'))
-        self.assertEqual((run.state, run.lost), ('done', dict(cut=['a.flac', 'b.wav', 'c.mp3'])))
+        self.assertEqual((run.state, run.why), ('done', {}))
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3'])
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'd.mp3'], 'the MP3 is not converted')
         self.assertAlmostEqual(facts(self.folder('b.mp3'))[3], 6, delta=.1)
@@ -344,7 +347,7 @@ class Trouble(Case):
             f.seek(os.path.getsize(path) // 2)
             f.write(b'\0' * 3000)
         run = self.make(path)
-        self.assertEqual((run.state, run.lost), ('done', {}))
+        self.assertEqual((run.state, run.why), ('done', {}))
         self.assertGreater(facts(self.folder('a.mp3'))[3], 11)
 
     def test_what_can_not_be_converted_stays_as_it_is(self):
@@ -356,7 +359,7 @@ class Trouble(Case):
             f.write(b'fLaC' + b'\0' * 5000)         # damaged after the check
         run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: into(r, copies.SMALL))
         run.work()
-        self.assertEqual((run.state, run.lost), ('done', dict(broken=['bad.flac', 'none.wav'])))
+        self.assertEqual((run.state, run.why), ('done', {bad: 'broken'}))
         self.assertEqual(self.listed(), [r'Music\bad.flac', r'Downloads\DJ Helper\Friday (MP3 320)\good.mp3', r'Music\none.wav'])
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'good.mp3'], 'nothing half converted')
 
@@ -366,15 +369,17 @@ class Trouble(Case):
             f.write(b'x')
         run = self.copies.start('1', 'Friday', copies.SMALL, tracks, lambda r: into(r, copies.SMALL))
         run.work()
-        self.assertEqual((run.state, 'None of these' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
+        self.assertEqual((run.state, run.why, self.there()), ('done', {self.path('a.wav'): 'broken'}, ['Friday (MP3 320).m3u8']))
+        self.assertEqual(self.listed(), [r'Music\a.wav'], 'it goes along as it is')
 
     def test_a_result_with_another_length_does_not_count(self):
         with mock.patch.object(convert, '_sound', side_effect=lambda s, t, small, real=convert._sound: real(s, t, small) + 1):
-            self.assertEqual(self.make(self.wav()).state, 'failed')
+            self.assertEqual(self.make(self.wav()).why, {self.path('a.wav'): 'broken'})
+        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8'])
 
     def test_a_missing_track_is_left_out(self):
         run = self.make(self.wav(), self.path('gone.wav'), self.path('gone.mp3'))
-        self.assertEqual((run.lost, self.listed()), (dict(missing=['gone.wav', 'gone.mp3']), [r'Downloads\DJ Helper\Friday (MP3 320)\a.mp3']))
+        self.assertEqual((run.why, self.listed()), ({self.path(n): 'missing' for n in ('gone.wav', 'gone.mp3')}, [r'Downloads\DJ Helper\Friday (MP3 320)\a.mp3']))
 
     def test_a_file_that_crashes_the_reader_does_not_stop_the_others(self):
         broken, wanted = convert.BrokenProcessPool, convert.one
@@ -386,7 +391,7 @@ class Trouble(Case):
             return wanted(source, target, small)
         with mock.patch.object(convert, 'one', one):
             run = self.make(self.wav('bad.wav'), self.wav('a.wav'), self.wav('b.wav'))
-        self.assertEqual((run.state, run.lost, self.there()), ('done', dict(broken=['bad.wav']), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3']))
+        self.assertEqual((run.state, run.why, self.there()), ('done', {self.path('bad.wav'): 'broken'}, ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3']))
 
     def test_not_enough_space(self):
         path = self.wav(seconds=100)
@@ -401,20 +406,33 @@ class Trouble(Case):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
         self.assertEqual((run.state, 'full' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 
+    def test_what_was_finished_before_the_disk_was_full_stays(self):
+        a, b = self.wav('a.wav'), self.wav('b.wav')
+        with mock.patch.object(convert, '_tags', side_effect=[[], OSError(28, 'No space')]), mock.patch.object(q, 'WORKERS', 1):
+            run = self.make(a, b)
+        self.assertEqual((run.state, run.text), ('failed', 'The disk is full. Make some space, then start again.'))
+        self.assertEqual((self.there(), self.remembered()[0]['plan'], self.states()), (['a.mp3'], {}, [(1, 'unfinished')]))
+        self.assertEqual((self.make(a, b).ready, self.there()), ({b}, ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3']), 'the next one uses it')
+
 
 class Stopping(Case):
-    def test_stop_removes_what_was_converted(self):
-        run = self.start(*(self.wav(f'{n}.wav') for n in range(30)))
+    def test_stop_keeps_what_was_converted(self):
+        paths = [self.wav(f'{n}.wav') for n in range(30)]
+        run = self.start(*paths)
         real = convert.one
 
         def one(*job):
-            if run.done >= 3:
+            if len(run.ready) >= 3:
                 run.stop()
             return real(*job)
         with mock.patch.object(convert, 'one', one), mock.patch.object(q, 'WORKERS', 2):
             run.work()
-        self.assertEqual((run.state, self.there(), self.copies.rows()), ('stopped', None, []))
-        self.assertLess(run.done, 30)
+        done = sorted(os.path.basename(p).replace('wav', 'mp3') for p in run.ready)
+        self.assertEqual((run.state, self.there(), self.remembered()[0]['plan']), ('stopped', done, {}), 'and nothing half converted')
+        self.assertIn(len(done), range(3, 30))
+        self.assertEqual(self.states(), [(len(done), 'unfinished')])
+        again = self.make(*paths)
+        self.assertEqual((again.state, again.ready, len(self.there())), ('done', set(paths) - run.ready, 31), 'the next one uses them')
         self.assertEqual(len(os.listdir(self.music)), 30)
 
     def test_stop_in_the_middle_of_a_track(self):
@@ -447,7 +465,7 @@ class Stopping(Case):
     def test_with_real_processes(self):
         with mock.patch.object(convert, 'ProcessPoolExecutor', ProcessPoolExecutor):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
-            self.assertEqual((run.state, run.lost, run.done), ('done', {}, 2))
+            self.assertEqual((run.state, run.why, len(run.ready)), ('done', {}, 2))
             run = self.start(*(self.wav(f'{n}.wav', seconds=60) for n in range(20)), name='Long')
             run.stop()
             run.work()
@@ -460,7 +478,27 @@ class PowerCut(Case):
     def off(self, run):
         run._alone.__exit__(None, None, None)
 
+    def cut_off(self, run):
+        """While it converts b.wav. The tracks before that are finished."""
+        real = convert.one
+
+        def one(source, target, small):
+            if source == self.path('b.wav'):
+                with open(target + '.part', 'wb') as f:
+                    f.write(b'half')
+                raise SystemExit
+            return real(source, target, small)
+        with mock.patch.object(convert, 'one', one), mock.patch.object(q, 'WORKERS', 1), self.assertRaises(SystemExit):
+            run.work()
+
     def test_in_the_middle_of_a_new_copy(self):
+        self.cut_off(self.start(self.wav('a.wav'), self.wav('b.wav')))
+        self.assertEqual(self.there(), ['a.mp3', 'b.mp3.part'])
+        self.assertEqual((self.states(), self.there()), ([(1, 'unfinished')], ['a.mp3']))
+        self.assertEqual(self.make(self.path('a.wav'), self.path('b.wav')).ready, {self.path('b.wav')})
+        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3'])
+
+    def test_before_anything_has_its_name(self):
         run = self.start(self.wav('a.wav'), self.wav('b.wav'))
         convert.one(self.path('a.wav'), self.folder('a.mp3'), True)
         with open(self.folder('b.mp3.part'), 'wb') as f:
@@ -472,15 +510,16 @@ class PowerCut(Case):
 
     def test_in_the_middle_of_an_update(self):
         self.make(self.wav('a.wav'))
-        run = self.start(self.path('a.wav'), self.wav('b.wav'))
-        convert.one(self.path('b.wav'), self.folder('b.mp3'), True)
-        self.off(run)
-        self.assertEqual([(r['tracks'], r['state']) for r in self.copies.rows()], [(1, '')])
-        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3'])
+        before, paths = self.lines(), [self.path('a.wav'), self.wav('c.wav'), self.wav('b.wav')]
+        self.cut_off(self.start(*paths))
+        self.assertEqual((self.states(), self.lines()), ([(2, '')], before), 'the playlist file is the one from before')
+        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'c.mp3'])
+        self.assertEqual(self.make(*paths).ready, {self.path('b.wav')})
 
     def test_at_the_very_end(self):
-        """While the files get their names. What is there is still known, and the next copy finishes it."""
-        run = self.start(*(self.wav(f'{n}.wav') for n in 'abc'))
+        """While the new files take the place of those from before. All of them are still known, and the next copy finishes it."""
+        self.make(*(self.wav(f'{n}.wav') for n in 'abc'))
+        run = self.start(*(self.wav(f'{n}.wav', seconds=4) for n in 'abc'))
         real, done = os.replace, []
 
         def replace(a, b):
@@ -491,10 +530,20 @@ class PowerCut(Case):
             real(a, b)
         with mock.patch.object(files.os, 'replace', replace), contextlib.suppress(SystemExit):
             run.work()
-        self.assertEqual([(r['tracks'], r['state']) for r in self.copies.rows()], [(1, 'unfinished')])
-        self.assertEqual(len(self.there()), 1)
-        self.assertEqual(self.make(*(self.path(f'{n}.wav') for n in 'abc')).total, 3)
+        self.assertEqual(self.states(), [(3, 'unfinished')])
+        self.assertEqual(self.there(), ['a.mp3', 'b.mp3', 'c.mp3'])
+        self.assertEqual(len(self.make(*(self.path(f'{n}.wav') for n in 'abc')).ready), 3)
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'c.mp3'])
+        for n in 'abc':
+            self.assertAlmostEqual(facts(self.folder(f'{n}.mp3'))[3], 4, delta=.1)
+
+    def test_while_a_new_file_gets_its_name(self):
+        """The memory knows it already, but it isn't there."""
+        run = self.start(self.wav())
+        with mock.patch.object(os, 'rename', side_effect=SystemExit), self.assertRaises(SystemExit):
+            run.work()
+        self.assertEqual((self.states(), self.there()), ([(0, 'unfinished')], []))
+        self.assertEqual((self.make(self.path('a.wav')).ready, self.there()), ({self.path('a.wav')}, ['Friday (MP3 320).m3u8', 'a.mp3']))
 
 
 class Again(Case):
@@ -506,7 +555,7 @@ class Again(Case):
         before = os.stat(self.folder('a.mp3')).st_mtime_ns
         self.wav('b.wav', seconds=4)
         run = self.make(c, b, a)
-        self.assertEqual((run.total, run.lost), (2, {}))
+        self.assertEqual((run.ready, run.why), ({b, c}, {}))
         self.assertEqual(os.stat(self.folder('a.mp3')).st_mtime_ns, before)
         self.assertAlmostEqual(facts(self.folder('b.mp3'))[3], 4, delta=.1)
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'c.mp3'])
@@ -517,21 +566,21 @@ class Again(Case):
     def test_a_converted_file_that_was_deleted_is_made_again(self):
         self.make(self.wav())
         os.remove(self.folder('a.mp3'))
-        self.assertEqual((self.make(self.path('a.wav')).total, self.there()), (1, ['Friday (MP3 320).m3u8', 'a.mp3']))
+        self.assertEqual((len(self.make(self.path('a.wav')).ready), self.there()), (1, ['Friday (MP3 320).m3u8', 'a.mp3']))
 
     def test_an_original_that_is_gone_now(self):
         self.make(self.wav('a.wav'), self.wav('b.wav'))
         os.remove(self.path('a.wav'))
         run = self.make(self.path('a.wav'), self.path('b.wav'))
-        self.assertEqual((run.lost, len(self.listed())), ({}, 2), 'the converted one is still there')
+        self.assertEqual((run.why, len(self.listed())), ({}, 2), 'the converted one is still there')
 
     def test_a_converted_file_that_is_playing_stays(self):
         self.make(self.wav())
         self.wav(seconds=4)
         with open(self.folder('a.mp3'), 'rb'):
             run = self.make(self.path('a.wav'))
-        self.assertEqual((run.state, run.lost, self.there()), ('done', dict(used=['a.wav']), ['Friday (MP3 320).m3u8', 'a.mp3']))
-        self.assertEqual(self.make(self.path('a.wav')).total, 1, 'and the next time it is converted')
+        self.assertEqual((run.state, run.why, self.there()), ('done', {self.path('a.wav'): 'used'}, ['Friday (MP3 320).m3u8', 'a.mp3']))
+        self.assertEqual(len(self.make(self.path('a.wav')).ready), 1, 'and the next time it is converted')
 
     def test_after_deleting(self):
         self.make(self.wav())
@@ -570,7 +619,7 @@ class Deleting(Case):
         stay = self.copies.delete('Friday (MP3 320)')
         self.assertEqual(sorted(os.listdir(self.music)), ['a.wav', 'b.wav', 'other.mp3', 'others'])
         self.assertEqual(len(os.listdir(self.others)), 3)
-        return stay
+        return stay and {why: sorted(names) for why, names in stay.items()}
 
     def test_all_of_it(self):
         self.assertEqual((self.delete(), self.there(), self.copies.rows()), ({}, None, []))
@@ -704,7 +753,7 @@ class Moved(Case):
         self.assertEqual(self.copies.tracks(self.name), [(os.path.join(self.old, self.name, 'a.mp3'), self.a), (self.b, '')])
         c = self.wav('c.wav')
         run = self.make(self.a, self.b, c)
-        self.assertEqual((run.state, run.total, self.in_old(), self.there()), ('done', 1, [*both, 'c.mp3'], None), 'rekordbox may know the old path')
+        self.assertEqual((run.state, len(run.ready), self.in_old(), self.there()), ('done', 1, [*both, 'c.mp3'], None), 'rekordbox may know the old path')
 
     def test_the_next_one_after_deleting_it_is_in_the_music(self):
         self.assertEqual((self.copies.delete(self.name), self.in_old(), os.path.exists(self.a)), ({}, None, True))

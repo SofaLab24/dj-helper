@@ -324,7 +324,7 @@ class Copy(Gig):
         self.assertEqual((s['state'], s['done'], s['total'], s['text']), ('done', 3, 3, ''))
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Better.aiff'], 'the order of Friday')
         self.assertEqual(self.listed()[0], r'Music\Good.wav')
-        self.assertEqual((s['folder'], os.path.basename(s['file'])), (f'Friday ({CDJ})', f'Friday ({CDJ}).m3u8'))
+        self.assertEqual(s['folder'], f'Friday ({CDJ})')
         self.assertEqual((content(self.library), {p: content(os.path.join(self.music, p)) for p in os.listdir(self.music)}), (before, music))
         for path in self.listed():
             r = q.analyze(os.path.join(self.tmp, path))

@@ -189,7 +189,7 @@ class Run:
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
         self.login = False                          # whether it failed because of the login
-        self.state, self.text, self.file = 'working', '', ''
+        self.state, self.text = 'working', ''
         self.folder = api._copies().called(self._id, self.name, kind(goal)) if goal['into'] == COPY else ''
 
     # ------------------------------------------------ for the window
@@ -223,11 +223,11 @@ class Run:
         """tracks: only those with something to do. do: like in what(). state: waiting, looking, downloading or checking like in
         soulseek.py, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
-        file: its playlist file, when it's ready. login: only a new login helps"""
+        login: only a new login helps"""
         tracks = [t for t in self._all() if t.do]
         rows = [dict(path=t.path, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]
-        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, file=self.file, folder=self.folder, login=self.login,
+        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder, login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
 
     def _finished(self, t):
@@ -412,7 +412,7 @@ class Run:
         into = {os.path.normcase(r['path']): ENDINGS.get(do, '') for _, r, do in tracks}
         try:
             run = self._api._copies().start(self._id, self.name, kind(self._goal), [r for _, r, _ in tracks],
-                                            lambda r: into[os.path.normcase(r['path'])], keeps=True)
+                                            lambda r: into[os.path.normcase(r['path'])])
         except copies.Problem as e:
             raise _Failed(str(e)) from e
         for t, _, do in tracks:
@@ -426,7 +426,7 @@ class Run:
             raise _Failed(run.text)
         if run.state != 'done':
             return
-        self.file, self.folder = run.file, run.folder
+        self.folder = run.folder
         for t, r, do in tracks:
             why = run.why.get(r['path'])
             if do in ENDINGS and why == 'broken':

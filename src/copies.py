@@ -238,16 +238,16 @@ class Copies:
                     if any(map(same, lines)) and self._ours(c):
                         files.write(self._list(c), '\r\n'.join(now if same(line) else line for line in lines))
 
-    def start(self, playlist, name, kind, tracks, into, keeps=False):
+    def start(self, playlist, name, kind, tracks, into):
         """Writes down what will be made. tracks: the results of all tracks, in their order. into(r): the ending of what it's
-        converted into, or ''. keeps: what is converted stays when it's stopped, and the next one uses it. -> a Run"""
+        converted into, or ''. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
         with _one_at_a_time:
             self._tidy()
             alone = self._alone()
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')
-                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into), keeps)
+                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into))
             except BaseException:
                 alone.__exit__(None, None, None)
                 raise
@@ -315,15 +315,14 @@ class Copies:
 
 class Run:
     """One copy that is being made. state: 'working', then 'done', 'stopped' or 'failed'. text: why it failed.
-    lost: the names of the tracks that need a look, by the reason: 'broken', 'cut', 'missing', 'used'. why: the same as path -> reason.
-    ready: the paths of the originals that are converted"""
+    why: path -> what went wrong with this track: 'broken', 'missing' or 'used'. ready: the paths of the originals that are converted"""
 
-    def __init__(self, copies, alone, copy, items, keeps):
-        self._copies, self._alone, self._copy, self._items, self._keeps = copies, alone, copy, items, keeps
+    def __init__(self, copies, alone, copy, items):
+        self._copies, self._alone, self._copy, self._items = copies, alone, copy, items
         self._named = set()                         # the converted files that have their name already
         self._stop = multiprocessing.Event()
-        self.folder, self.file, self.total, self.done = copy['folder'], copies._list(copy), len(copy['plan']), 0
-        self.state, self.text, self.lost, self.why, self.ready = 'working', '', {}, {}, set()
+        self.folder = copy['folder']
+        self.state, self.text, self.why, self.ready = 'working', '', {}, set()
 
     def stop(self):
         self._stop.set()
@@ -339,8 +338,9 @@ class Run:
                     state = 'stopped'
                 elif 'full' in results.values():
                     self._copies._take_back(self._copy)
-                    self.text = 'The disk is full. Make some space, then start again.' if self._keeps else 'The disk is full, so this run was taken back.'
-                elif self._finish(results):
+                    self.text = 'The disk is full. Make some space, then start again.'
+                else:
+                    self._finish(results)
                     state = 'done'
         except Exception as e:
             self.text = f'The copy could not be made: {getattr(e, "strerror", None) or e}'
@@ -354,10 +354,8 @@ class Run:
 
         def heard(name, why):
             results[name] = why
-            self.done = len(results)
             if not why:
-                if self._keeps:
-                    self._name(name)
+                self._name(name)
                 self.ready.add(self._copy['plan'][name][0])
         convert.several({name: (was[0], os.path.join(folder, name), name.endswith('.mp3')) for name, was in self._copy['plan'].items()}, self._stop, heard)
         return results
@@ -375,21 +373,15 @@ class Run:
                 self._named.add(name)
 
     def _finish(self, results):
-        """All of them get their names, and the playlist file is written. When the PC goes off in the middle of this, the
-        playlist file is missing, and the originals have no time in the memory, so that they are converted again.
-        -> whether there is a copy now"""
+        """Those that take the place of one from before get their names, and the playlist file is written. When the PC goes off
+        in the middle of this, the playlist file is missing, and the originals have no time in the memory, so that they are converted again."""
         copies, copy = self._copies, self._copy
         folder, plan, before = copies._folder(copy), copy['plan'], copy['files']
-        lost = {path: 'broken' if r['verdict'] == q.ERROR else 'cut' for path, r, _ in self._items if r['verdict'] == q.ERROR or r['stops']}
         for name, why in results.items():
             if why:
-                lost[plan[name][0]] = 'broken'
+                self.why[plan[name][0]] = 'broken'
                 copies._remove(copy, name + '.part', plan[name][0])     # still there after a crash
         made = {name: was for name, was in plan.items() if not results[name]}
-        if not made and not before and not self._keeps:
-            copies._take_back(copy)
-            self.text = 'None of these tracks could be converted, so there is no copy.'
-            return False
         copy['files'] = {**before, **{name: [was[0], 0, 0] for name, was in made.items() if name not in self._named}}
         with contextlib.suppress(FileNotFoundError):
             os.remove(copies._list(copy))
@@ -402,12 +394,12 @@ class Run:
                 copy['files'][name] = was
             except OSError:                         # the one from before is playing somewhere. It stays
                 copies._remove(copy, name + '.part', was[0])
-                lost[was[0]] = 'used'
+                self.why[was[0]] = 'used'
         lines, used = ['#EXTM3U'], set()
         for path, r, name in self._items:
             here = name and name in copy['files'] and (name not in plan or name in made) and os.path.isfile(os.path.join(folder, name))
             if not here and not os.path.isfile(path):
-                lost[path] = 'missing'
+                self.why[path] = 'missing'
                 continue
             if here:
                 used.add(name)
@@ -418,8 +410,3 @@ class Run:
         files.write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
         copy.update(plan={}, when=time.time())
         copies._keep(copy)
-        for path in dict.fromkeys(path for path, *_ in self._items):
-            if path in lost:
-                self.why[path] = lost[path]
-                self.lost.setdefault(lost[path], []).append(os.path.basename(path))
-        return True
