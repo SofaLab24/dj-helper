@@ -18,3 +18,5 @@ You need Windows 11, and rekordbox 6 or 7 for the playlists.
 ## Work on it
 
 [For developers](docs/development.md) says how to run, test and release it. What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).
+
+DJ Helper is under the [GPL-3.0](LICENSE). You may use, change and share it, but a changed version that you share has to be under the same license. Every release comes with the licenses of the parts inside it.

@@ -7,8 +7,6 @@ folders come second. It is growing into a general helper for a DJ library. The g
 The [issues](https://github.com/SofaLab24/dj-helper/issues) are the task board and the
 only list of what is left to do.
 
-The setup here follows the owner's `homeserver` repo, except that tickets get a branch.
-
 ## How the owner likes to work
 
 - **Commit, push and open pull requests without asking.** This repo is private. Ask first
@@ -70,8 +68,7 @@ files needs the owner's yes first.
 - Tests and checks never open the owner's real library with SQLite. Try things on a copy in a
   temporary folder, and also give the app other places for its settings and downloads.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
-  and compare every verdict. On 29 December 2026 `Documents\Soulseek Downloads\complete` had
-  698 tracks: 40 fake, 14 not sure, 644 fine.
+  and compare every verdict.
 - Look at the real window after a change to `ui.html`, as the end of `docs/design.md` says.
 - The owner tests by hand on their PC and on real players. Tell them exactly what to click
   and what should happen, and say what was not tested.
@@ -81,8 +78,6 @@ files needs the owner's yes first.
 - The owner uses `DJ Helper.exe`, which isn't in Git. Run `build.bat` after a change, or
   they won't see it. It can't replace the .exe while the app is open: ask, don't close
   their window.
-- The project folder on the owner's PC is still called `audio-real-quality-checker`. Orca
-  finds it by that path, so leave it.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
   through `_frames` in `realquality.py`, which skips them.
 - rekordbox's database is read through `rekordbox.py`, which works on a copy. `replace.py` opens

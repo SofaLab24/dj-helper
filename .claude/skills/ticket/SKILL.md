@@ -9,8 +9,6 @@ The board is how the user sees progress without reading code or chat, and how a 
 session finds out what is going on. A ticket that says something untrue is worse than
 no ticket, so update it in the same go as the work.
 
-The user's `homeserver` repo works the same way, only without branches.
-
 ## Columns
 
 Every ticket has exactly one of these labels, closed ones too.
