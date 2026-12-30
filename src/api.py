@@ -1,4 +1,4 @@
-"""What the page can ask for: everything behind the buttons. gig.py, soulseek.py, copies.py and replace.py do the long work."""
+"""What the page can ask for: everything behind the buttons. gig.py, soulseek.py, convert.py, copies.py and replace.py do the long work."""
 import base64
 import contextlib
 import os

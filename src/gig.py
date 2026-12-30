@@ -2,7 +2,7 @@
 same work without the converting.
 
 what() decides what happens to a track, plan() says it for a whole playlist, and a Run does it. The work itself is somewhere else:
-soulseek.py looks for better versions, copies.py converts and makes the copy, and api.py puts a file into the library.
+soulseek.py looks for better versions, convert.py converts, copies.py makes the copy, and api.py puts a file into the library.
 Like everywhere, the music is only read.
 """
 import contextlib
@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import threading
 
+import convert
 import copies
 import files
 import players
@@ -77,7 +78,7 @@ def kind(goal):
 
 def turned(r, path):
     """The result for a file that was converted from the one of r, without reading it. It isn't worth more than before."""
-    small, rate, channels = path.lower().endswith('.mp3'), copies._rate(r['rate']), min(2, r['channels'])
+    small, rate, channels = path.lower().endswith('.mp3'), convert.rate_for(r['rate']), min(2, r['channels'])
     bits = 0 if small else 24 if r['bits'] > 16 else 16
     return {**r, 'path': path, 'claims': 'MP3 320' if small else 'AIFF lossless', 'kbps': 320 if small else round(rate * bits * channels / 1000),
             'rate': rate, 'channels': channels, 'bits': bits, 'problems': [],
@@ -100,7 +101,7 @@ def plan(tracks, goal, found):
                 size += int((r['seconds'] or LENGTH) * (40000 if goal['sound'] == SMALL else LOSSLESS))
                 continue
             r, do = new, what(new, goal)
-        size += copies.will_take(r, do == 'mp3') if do in ENDINGS else r['size']
+        size += convert.will_take(r, do == 'mp3') if do in ENDINGS else r['size']
         work += r['seconds'] * WORK.get(do, 0)
     seconds = searches * soulseek.SEARCH_GAP + (LOGIN if searches else 0) + work / max(1, q.WORKERS / 2)
     return dict(tracks=rows, size=size, seconds=round(seconds))
@@ -302,7 +303,7 @@ class Run:
                     return
         except _Failed as e:
             self.text = str(e)
-        except copies.NoSpace as e:
+        except convert.NoSpace as e:
             self.text = f'There is not enough space on the disk. It needs {e.need / 1e9:.1f} GB, and {e.free / 1e9:.1f} GB are free'
         except Exception as e:
             self.text = f'It could not be finished: {getattr(e, "strerror", None) or e}'
@@ -508,7 +509,7 @@ class Run:
             r, do = self._do(t)
             if do in ENDINGS and not self._stop.is_set() and not self._api._converted_before(r['path'], self._goal['player'], ENDINGS[do]):
                 jobs[r['path']] = t
-                need += copies.will_take(r, do == 'mp3')
+                need += convert.will_take(r, do == 'mp3')
                 t.state = 'converting'
         if not jobs or self._stop.is_set():
             return
@@ -524,8 +525,8 @@ class Run:
             elif not why:
                 jobs[path].state = 'waiting'
                 self._remember(path, os.path.splitext(new)[1], new)
-        copies.check_space(need, settings.new_files())
-        copies.many({path: self._do(t)[1] == 'mp3' for path, t in jobs.items()}, settings.new_files(), self._stop, heard)
+        convert.check_space(need, settings.new_files())
+        convert.many({path: self._do(t)[1] == 'mp3' for path, t in jobs.items()}, settings.new_files(), self._stop, heard)
         if full:
             raise _Failed('The disk is full. Make some space, then start again.')
 

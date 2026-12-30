@@ -11,7 +11,7 @@ from mutagen import id3
 from mutagen.wave import WAVE
 
 import api
-import copies
+import convert
 import files
 import realquality as q
 import rekordbox
@@ -24,7 +24,7 @@ from tests.test_copies import Threads
 from tracks import Tracks
 
 RATE, CDJ = 44100, 'CDJ-2000'
-CONVERT = copies.convert                            # the tests count what goes through it
+CONVERT = convert.one                               # the tests count what goes through it
 
 
 def write(path, bits=32, rate=RATE, seconds=5, seed=1, kind='wav'):
@@ -59,7 +59,7 @@ class Case(unittest.TestCase):
         self.music, self.home, self.library = (os.path.join(self.tmp, n) for n in ('Music', 'DJ Helper', 'master.db'))
         self.running, self.converted, self.finder = {'explorer.exe'}, [], mock.Mock()
         self.finder.status.return_value = dict(state='done', text='', better=False, done=0, total=0, new=[], tracks=[])
-        for target, name, value in ((settings, 'new_files', lambda: self.home), (settings, 'old_files', lambda: self.home), (api, 'apart', self.apart), (copies, 'convert', self.counted), (copies, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
+        for target, name, value in ((settings, 'new_files', lambda: self.home), (settings, 'old_files', lambda: self.home), (api, 'apart', self.apart), (convert, 'one', self.counted), (convert, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
                                     (settings, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json')), (rekordbox, 'find', lambda: self.library),
                                     (rekordbox, 'KEY', library.QUICK), (replace, 'KEY', library.QUICK),
                                     (replace, '_programs', lambda: self.running), (replace, '_covered', {}),

@@ -3,6 +3,7 @@ import contextlib
 import errno
 import json
 import os
+import re
 import stat
 import threading
 import time
@@ -26,6 +27,20 @@ def size(stamp):
 def same(a, b):
     """Whether it's the same path."""
     return os.path.normcase(a) == os.path.normcase(b)
+
+
+def clean(name, length=255):
+    """A name that Windows accepts. It counts an emoji as two letters."""
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name).strip(' .')
+    return name.encode('utf-16-le', 'ignore')[:2 * length].decode('utf-16-le', 'ignore').strip(' .')
+
+
+def free(stem, end, taken):
+    """The first name that isn't taken: as it is, or with a number."""
+    name, n = stem + end, 2
+    while taken(name):
+        name, n = f'{stem} ({n}){end}' if end.startswith('.') else f'{stem}{end} ({n})', n + 1
+    return name
 
 
 def patiently(do, *paths):

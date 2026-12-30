@@ -23,6 +23,7 @@ from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4Cover, MP4FreeForm
 
 import api
+import convert
 import copies
 import files
 import players
@@ -42,7 +43,7 @@ class Threads(ThreadPoolExecutor):
     """In place of processes, which take a second to start."""
 
     def __init__(self, workers, initializer, initargs):
-        copies._stop = initargs[0]
+        convert._stop = initargs[0]
         super().__init__(workers)
 
 
@@ -74,7 +75,7 @@ class Case(unittest.TestCase):
         self.music, self.home, self.memory = (os.path.join(self.tmp, *n) for n in (('Music',), ('Downloads', 'DJ Helper'), ('app', 'copies.json')))
         os.makedirs(self.music)
         self.copies = copies.Copies(self.memory, self.home)
-        self.patch(copies, 'ProcessPoolExecutor', Threads)
+        self.patch(convert, 'ProcessPoolExecutor', Threads)
 
     def patch(self, *what, **how):
         patch = mock.patch.object(*what, **how)
@@ -368,7 +369,7 @@ class Trouble(Case):
         self.assertEqual((run.state, 'None of these' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 
     def test_a_result_with_another_length_does_not_count(self):
-        with mock.patch.object(copies, '_sound', side_effect=lambda s, t, small, real=copies._sound: real(s, t, small) + 1):
+        with mock.patch.object(convert, '_sound', side_effect=lambda s, t, small, real=convert._sound: real(s, t, small) + 1):
             self.assertEqual(self.make(self.wav()).state, 'failed')
 
     def test_a_missing_track_is_left_out(self):
@@ -376,27 +377,27 @@ class Trouble(Case):
         self.assertEqual((run.lost, self.listed()), (dict(missing=['gone.wav', 'gone.mp3']), [r'Downloads\DJ Helper\Friday (MP3 320)\a.mp3']))
 
     def test_a_file_that_crashes_the_reader_does_not_stop_the_others(self):
-        broken, wanted = copies.BrokenProcessPool, copies.convert
+        broken, wanted = convert.BrokenProcessPool, convert.one
 
-        def convert(source, target, small):
+        def one(source, target, small):
             if 'bad' in source:
                 with open(target + '.part', 'w'):
                     raise broken
             return wanted(source, target, small)
-        with mock.patch.object(copies, 'convert', convert):
+        with mock.patch.object(convert, 'one', one):
             run = self.make(self.wav('bad.wav'), self.wav('a.wav'), self.wav('b.wav'))
         self.assertEqual((run.state, run.lost, self.there()), ('done', dict(broken=['bad.wav']), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3']))
 
     def test_not_enough_space(self):
         path = self.wav(seconds=100)
-        with mock.patch.object(copies.shutil, 'disk_usage', return_value=mock.Mock(free=copies.SPARE + 4000000)), self.assertRaises(copies.NoSpace) as e:
+        with mock.patch.object(convert.shutil, 'disk_usage', return_value=mock.Mock(free=convert.SPARE + 4000000)), self.assertRaises(convert.NoSpace) as e:
             self.make(path)
-        self.assertEqual((e.exception.need, e.exception.free), (copies.SPARE + 4080000, copies.SPARE + 4000000))
+        self.assertEqual((e.exception.need, e.exception.free), (convert.SPARE + 4080000, convert.SPARE + 4000000))
         self.assertEqual((self.there(), self.copies.rows()), (None, []))
         self.assertEqual(self.make(path).state, 'done', 'and it can start again')
 
     def test_the_disk_is_full_in_the_middle(self):
-        with mock.patch.object(copies, '_tags', side_effect=OSError(28, 'No space')):
+        with mock.patch.object(convert, '_tags', side_effect=OSError(28, 'No space')):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
         self.assertEqual((run.state, 'full' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 
@@ -404,13 +405,13 @@ class Trouble(Case):
 class Stopping(Case):
     def test_stop_removes_what_was_converted(self):
         run = self.start(*(self.wav(f'{n}.wav') for n in range(30)))
-        real = copies.convert
+        real = convert.one
 
-        def convert(*job):
+        def one(*job):
             if run.done >= 3:
                 run.stop()
             return real(*job)
-        with mock.patch.object(copies, 'convert', convert), mock.patch.object(q, 'WORKERS', 2):
+        with mock.patch.object(convert, 'one', one), mock.patch.object(q, 'WORKERS', 2):
             run.work()
         self.assertEqual((run.state, self.there(), self.copies.rows()), ('stopped', None, []))
         self.assertLess(run.done, 30)
@@ -419,9 +420,9 @@ class Stopping(Case):
     def test_stop_in_the_middle_of_a_track(self):
         run = self.start(self.wav(seconds=30))
         run.stop()
-        with mock.patch.object(copies, '_begin'):
-            copies._stop = run._stop
-            self.assertEqual(copies.convert(self.path('a.wav'), self.folder('a.mp3'), True), 'stopped')
+        with mock.patch.object(convert, '_begin'):
+            convert._stop = run._stop
+            self.assertEqual(convert.one(self.path('a.wav'), self.folder('a.mp3'), True), 'stopped')
         self.assertEqual(self.there(), [])
         run.work()
 
@@ -444,7 +445,7 @@ class Stopping(Case):
         self.assertEqual([r['state'] for r in self.copies.rows()], [''])
 
     def test_with_real_processes(self):
-        with mock.patch.object(copies, 'ProcessPoolExecutor', ProcessPoolExecutor):
+        with mock.patch.object(convert, 'ProcessPoolExecutor', ProcessPoolExecutor):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
             self.assertEqual((run.state, run.lost, run.done), ('done', {}, 2))
             run = self.start(*(self.wav(f'{n}.wav', seconds=60) for n in range(20)), name='Long')
@@ -461,7 +462,7 @@ class PowerCut(Case):
 
     def test_in_the_middle_of_a_new_copy(self):
         run = self.start(self.wav('a.wav'), self.wav('b.wav'))
-        copies.convert(self.path('a.wav'), self.folder('a.mp3'), True)
+        convert.one(self.path('a.wav'), self.folder('a.mp3'), True)
         with open(self.folder('b.mp3.part'), 'wb') as f:
             f.write(b'half')
         self.off(run)
@@ -472,7 +473,7 @@ class PowerCut(Case):
     def test_in_the_middle_of_an_update(self):
         self.make(self.wav('a.wav'))
         run = self.start(self.path('a.wav'), self.wav('b.wav'))
-        copies.convert(self.path('b.wav'), self.folder('b.mp3'), True)
+        convert.one(self.path('b.wav'), self.folder('b.mp3'), True)
         self.off(run)
         self.assertEqual([(r['tracks'], r['state']) for r in self.copies.rows()], [(1, '')])
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3'])
@@ -847,7 +848,7 @@ class InTheLibrary(Case):
 
     def test_no_space(self):
         self.look()
-        with mock.patch.object(copies.shutil, 'disk_usage', return_value=mock.Mock(free=5)):
+        with mock.patch.object(convert.shutil, 'disk_usage', return_value=mock.Mock(free=5)):
             self.copy()
         self.assertIn('not enough space', self.api.getting_ready()['text'])
 

@@ -10,6 +10,7 @@ from unittest import mock
 import numpy as np
 
 import api
+import convert
 import copies
 import files
 import gig
@@ -177,7 +178,7 @@ class Gig(Case):
         soulseek.Finder.return_value = self.finder
         self.login = ('me', 'x')
         self.other, self.compared = False, []
-        for target, name, value in ((copies, 'ProcessPoolExecutor', Threads), (soulseek, 'load_login', lambda: self.login), (gig, 'LOOK', 0), (gig, 'ASK', 0)):
+        for target, name, value in ((convert, 'ProcessPoolExecutor', Threads), (soulseek, 'load_login', lambda: self.login), (gig, 'LOOK', 0), (gig, 'ASK', 0)):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -449,12 +450,12 @@ class Copy(Gig):
         self.assertEqual((self.ready('3')['state'], self.names(of=f'Sunday ({CDJ})')), ('done', ['Better.aiff', 'Song.aiff', 'Unsure.aiff']))
 
     def test_an_answer_while_it_makes_the_copy(self):
-        self.other, real = True, copies.convert
+        self.other, real = True, convert.one
 
-        def convert(*job):
+        def one(*job):
             self.api.answer(self.fake, 'use')
             return real(*job)
-        with mock.patch.object(copies, 'convert', convert):
+        with mock.patch.object(convert, 'one', one):
             self.assertEqual(self.ready()['state'], 'done')
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Better.aiff'])
 
@@ -484,7 +485,7 @@ class Copy(Gig):
 
     def test_again_only_does_what_is_new(self):
         self.ready()
-        with mock.patch.object(copies, 'convert', side_effect=AssertionError):
+        with mock.patch.object(convert, 'one', side_effect=AssertionError):
             self.assertEqual(self.ready()['state'], 'done')
             self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac', 'gone.mp3'], 'only what nobody had')
         os.utime(self.fake)
@@ -493,17 +494,17 @@ class Copy(Gig):
 
     def test_a_broken_file_is_looked_for(self):
         self.somebody('Song.wav', 'Song from somebody.wav', 'pcm_s16le')
-        real = copies.convert
+        real = convert.one
 
-        def convert(source, *more):
+        def one(source, *more):
             return 'broken' if source == self.song else real(source, *more)
-        with mock.patch.object(copies, 'convert', convert):
+        with mock.patch.object(convert, 'one', one):
             s = self.ready()
         self.assertEqual((s['state'], self.names()), ('done', ['Good.wav', 'Song from somebody.wav', 'Better.aiff']))
         self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac', 'Song.wav'])
 
     def test_a_broken_file_that_nobody_has(self):
-        with mock.patch.object(copies, 'convert', return_value='broken'):
+        with mock.patch.object(convert, 'one', return_value='broken'):
             s = self.ready()
         self.assertEqual((s['state'], s['done'], self.names()), ('done', 3, ['Good.wav', 'Song.wav', 'Better.flac']))
         self.assertIn("can't be converted", self.row(self.fake)['text'])
@@ -526,7 +527,7 @@ class Here(Gig):
         self.assertEqual(sorted(os.listdir(self.home)), ['Better.aiff', 'Better.flac', 'Song.aiff'])
         self.right()
         self.finder.asked.clear()
-        with mock.patch.object(copies, 'convert', side_effect=AssertionError):
+        with mock.patch.object(convert, 'one', side_effect=AssertionError):
             self.ready(into='here')
         self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['gone.mp3']), 'the same files again')
 
@@ -632,7 +633,7 @@ class Here(Gig):
         self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac'])
         self.reopened()
         self.finder.asked.clear()
-        with mock.patch.object(copies, 'convert', side_effect=AssertionError):
+        with mock.patch.object(convert, 'one', side_effect=AssertionError):
             self.ready(into='here')
         self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['gone.mp3']))
 
@@ -661,13 +662,13 @@ class Here(Gig):
 
     def test_a_broken_file_is_looked_for(self):
         self.somebody('Song.wav', 'Whole.wav', 'pcm_s16le')
-        real = copies.convert
-        with mock.patch.object(copies, 'convert', lambda source, *more: 'broken' if source == self.song else real(source, *more)):
+        real = convert.one
+        with mock.patch.object(convert, 'one', lambda source, *more: 'broken' if source == self.song else real(source, *more)):
             self.ready(into='here')
         self.assertEqual(self.orders()[:2], [['Good.wav', 'Whole.wav', 'gone.mp3', 'Better.aiff'], ['Whole.wav', 'Better.flac']])
 
     def test_a_better_one_that_can_not_be_converted(self):
-        with mock.patch.object(copies, 'convert', return_value='broken'):
+        with mock.patch.object(convert, 'one', return_value='broken'):
             self.assertEqual(self.ready(into='here')['state'], 'done')
         self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'gone.mp3', 'Better.flac'])
         self.assertIn("can't be converted", self.row(self.fake)['text'])
@@ -696,20 +697,20 @@ class Stopping(Gig):
     def test_while_it_converts(self):
         for into in ('copy', 'here'):
             with self.subTest(into):
-                real, done = copies.convert, []
+                real, done = convert.one, []
 
-                def convert(source, *more):
+                def one(source, *more):
                     why = real(source, *more)
                     done.append(source)
                     self.api.stop_getting_ready()
                     return why
-                with mock.patch.object(copies, 'convert', convert), mock.patch.object(q, 'WORKERS', 1):
+                with mock.patch.object(convert, 'one', one), mock.patch.object(q, 'WORKERS', 1):
                     self.assertEqual(self.ready(into=into)['state'], 'stopped')
                 self.assertEqual((self.listed(), self.halves()), (None, []))
                 self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac'])
                 self.reopened()
                 again = []
-                with mock.patch.object(copies, 'convert', lambda source, *more: again.append(source) or real(source, *more)):
+                with mock.patch.object(convert, 'one', lambda source, *more: again.append(source) or real(source, *more)):
                     self.assertEqual(self.ready(into=into)['state'], 'done')
                 self.assertFalse(set(again) & set(done[:1]), 'the first one is not converted again')
                 self.assertEqual(self.names() if into == 'copy' else self.order('1'), ['Good.wav', 'Song.aiff', 'Better.aiff'] if into == 'copy' else
@@ -723,12 +724,12 @@ class Stopping(Gig):
         self.change("UPDATE djmdSongPlaylist SET ContentID = 'Fake.flac' WHERE ID = '3-1'")
         write(self.song, seconds=7)
         self.api.library()
-        real = copies.convert
+        real = convert.one
 
-        def convert(*job):
+        def one(*job):
             self.api.stop_getting_ready()
             return real(*job)
-        with mock.patch.object(copies, 'convert', convert):
+        with mock.patch.object(convert, 'one', one):
             self.assertEqual(self.ready('3')['state'], 'stopped')
         self.assertEqual((self.listed(of=of), content(os.path.join(self.home, of, 'Song.aiff')), self.halves()), (*before, []))
         self.ready('3')
@@ -750,7 +751,7 @@ class Stopping(Gig):
 
     def test_the_pc_goes_off(self):
         """In the middle of a copy: what has its name already is used."""
-        real = copies._several
+        real = convert.several
 
         def off(jobs, stop, heard):
             first, *others = jobs
@@ -759,13 +760,13 @@ class Stopping(Gig):
                 with open(jobs[name][1] + '.part', 'wb') as f:
                     f.write(b'half')
             raise SystemExit
-        with mock.patch.object(copies, '_several', off), self.assertRaises(SystemExit):
+        with mock.patch.object(convert, 'several', off), self.assertRaises(SystemExit):
             self.ready()
         self.reopened()
         self.assertEqual((self.listed(), [c['state'] for c in self.api.copies()], self.halves()), (None, ['unfinished'], []))
         again = []
-        convert = copies.convert
-        with mock.patch.object(copies, 'convert', lambda source, *more: again.append(source) or convert(source, *more)):
+        one = convert.one
+        with mock.patch.object(convert, 'one', lambda source, *more: again.append(source) or one(source, *more)):
             self.ready()
         self.assertEqual((len(again), self.names()), (1, ['Good.wav', 'Song.aiff', 'Better.aiff']))
 
@@ -773,9 +774,9 @@ class Stopping(Gig):
         """Stopped before anybody heard of it: then it doesn't stay behind without a name."""
         def unheard(jobs, stop, heard):
             for job in jobs.values():
-                self.assertEqual(copies.convert(*job), '')
+                self.assertEqual(convert.one(*job), '')
             self.api.stop_getting_ready()
-        with mock.patch.object(copies, '_several', unheard):
+        with mock.patch.object(convert, 'several', unheard):
             self.assertEqual([self.ready(into=into)['state'] for into in ('copy', 'here')], ['stopped'] * 2)
         self.assertEqual((self.halves(), os.listdir(self.home)), ([], ['Better.flac']))
 
@@ -798,13 +799,13 @@ class Stopping(Gig):
         self.assertEqual((self.api.getting_ready()['state'], state()), ('done', ['']))
 
     def test_stopped_after_an_answer_that_is_not_in_the_copy_yet(self):
-        path, real = self.unsure(), copies.convert
+        path, real = self.unsure(), convert.one
 
-        def convert(*job):
+        def one(*job):
             self.api.answer(path, 'fake')
             return real(*job)
         self.finder.meanwhile = self.api.stop_getting_ready
-        with mock.patch.object(copies, 'convert', convert):
+        with mock.patch.object(convert, 'one', one):
             self.assertEqual(self.ready('3')['state'], 'stopped')
         self.assertEqual([c['state'] for c in self.api.copies()], ['unfinished'])
 
@@ -814,10 +815,10 @@ class Stopping(Gig):
 
     def test_a_full_disk(self):
         for into in ('copy', 'here'):
-            with mock.patch.object(copies, '_tags', side_effect=OSError(28, 'No space')):
+            with mock.patch.object(convert, '_tags', side_effect=OSError(28, 'No space')):
                 s = self.ready(into=into)
             self.assertEqual((s['state'], 'disk is full' in s['text'], self.listed(), self.halves()), ('failed', True, None, []))
-            with mock.patch.object(copies.shutil, 'disk_usage', return_value=mock.Mock(free=5)):
+            with mock.patch.object(convert.shutil, 'disk_usage', return_value=mock.Mock(free=5)):
                 s = self.ready(into=into)
             self.assertEqual((s['state'], 'not enough space' in s['text'], self.listed()), ('failed', True, None))
             self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac'])
