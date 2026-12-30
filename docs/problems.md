@@ -39,7 +39,7 @@ Click the track, and the right side says why. [When there is no better one](repl
 
 ## A playlist doesn't get gig-ready
 
-- **There is not enough space on the disk:** the new files go to your Downloads folder, so make space on that drive and press **Try again**.
+- **There is not enough space on the disk:** the new files go to your Music folder, so make space on that drive and press **Try again**.
 - **This playlist was only checked in part:** you stopped the check. Press **Settings > Look again** and let it finish.
 - **DJ Helper is getting another playlist ready:** it does one at a time. Wait for it, or stop it.
 - **It says Almost:** some tracks need your answer. [Almost](copies.md#almost) says what to do.

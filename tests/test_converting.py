@@ -53,7 +53,7 @@ class Case(unittest.TestCase):
         self.music, self.home, self.library = (os.path.join(self.tmp, n) for n in ('Music', 'DJ Helper', 'master.db'))
         self.running, self.converted, self.finder = {'explorer.exe'}, [], mock.Mock()
         self.finder.status.return_value = dict(state='done', text='', better=False, done=0, total=0, new=[], tracks=[])
-        for target, name, value in ((app, 'new_files', lambda: self.home), (app, 'apart', self.apart), (copies, 'convert', self.counted), (copies, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
+        for target, name, value in ((app, 'new_files', lambda: self.home), (app, 'old_files', lambda: self.home), (app, 'apart', self.apart), (copies, 'convert', self.counted), (copies, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
                                     (app, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json')), (app.rekordbox, 'find', lambda: self.library),
                                     (app.rekordbox, 'KEY', library.QUICK), (replace, 'KEY', library.QUICK),
                                     (replace, '_programs', lambda: self.running), (replace, '_covered', {}),

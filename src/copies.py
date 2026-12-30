@@ -282,10 +282,12 @@ class Copies:
 
     In the memory, each copy has: playlist (its ID), name, kind, folder (only its name), when, deleted,
     files {name of the converted file: [original, size and time of the original]}, and plan, which is the same for
-    those that are being made. A deleted copy stays in there as long as rekordbox still knows its tracks."""
+    those that are being made. A deleted copy stays in there as long as rekordbox still knows its tracks.
+    music: whether it's in home. Without that it's from when they were all in before, and stays there until it's deleted, because
+    rekordbox may know its tracks by that path."""
 
-    def __init__(self, memory, home):
-        self._memory, self._home = memory, home
+    def __init__(self, memory, home, before=''):
+        self._memory, self._home, self._before = memory, home, before or home
 
     # ------------------------------------------------ the memory
 
@@ -303,6 +305,7 @@ class Copies:
         when = c.get('when')
         return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
                     when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')), asks=bool(c.get('asks')),
+                    music=bool(c.get('music')),
                     files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
@@ -327,7 +330,7 @@ class Copies:
     # ------------------------------------------------ the folders
 
     def _folder(self, copy):
-        return os.path.join(self._home, copy['folder'])
+        return os.path.join(self._home if copy['music'] else self._before, copy['folder'])
 
     def _list(self, copy):
         return os.path.join(self._folder(copy), copy['folder'] + '.m3u8')
@@ -421,7 +424,7 @@ class Copies:
         copies = self._read()
         if not copies:
             return tracks, playlists
-        places = {os.path.normcase(os.path.normpath(self._folder(c))): c for c in copies}
+        places = {os.path.normcase(os.path.normpath(os.path.join(home, c['folder']))): c for c in copies for home in (self._before, self._home)}
         known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
         hidden = {p['id'] for p in playlists if any(known[t] and p['name'].startswith(known[t]['folder']) for t in p['tracks'])}
         names = {p['name'] for p in playlists}      # nothing in a copy has to be converted, so its name tells too
@@ -502,12 +505,14 @@ class Copies:
     def _one(self, copies, playlist, name, kind):
         """-> this copy: the one from before, or a new one that isn't in the memory yet"""
         copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
+        if copy and (copy['deleted'] or not os.path.lexists(self._folder(copy))):
+            copy['music'] = True                    # nothing is left in the old place
         if copy and os.path.lexists(self._folder(copy)) and not self._ours(copy):
             copy = None
         if not copy:
             stem, end, taken = _clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = _free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
-            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, files={}, plan={})
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, music=True, files={}, plan={})
         return copy
 
     def _plan(self, playlist, name, kind, tracks, into):
@@ -534,12 +539,12 @@ class Copies:
             done[key] = r['path'], r, new
             items.append(done[key])
         try:
-            check_space(need, self._home)
+            check_space(need, os.path.dirname(folder))
             copy['deleted'] = False
             self._keep(copy)
             os.makedirs(folder, exist_ok=True)
         except OSError as e:
-            raise Problem(f"DJ Helper can't write into {self._home}: {e.strerror}") from e
+            raise Problem(f"DJ Helper can't write into {os.path.dirname(folder)}: {e.strerror}") from e
         return copy, items
 
 

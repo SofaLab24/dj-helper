@@ -35,6 +35,6 @@ The sizes are counted like in Windows Explorer, so you can compare them with the
 
 Press **Settings > Check a folder**, or drop a folder on the .exe. The app also checks the folders inside. This is handy for new downloads, before you import them. **Settings > My rekordbox library** goes back.
 
-In a folder, the button for a bad track is **Download** instead of **Upgrade**. The better version goes to the folder `DJ Helper` in your Downloads, and you import it yourself. There is no **Get gig-ready**, because there is no playlist.
+In a folder, the button for a bad track is **Download** instead of **Upgrade**. The better version goes to `Music\DJ Helper`, and you import it yourself. There is no **Get gig-ready**, because there is no playlist.
 
 It reads MP3, WAV, FLAC, AIFF, M4A, AAC, OGG, Opus and WMA.

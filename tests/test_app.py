@@ -225,11 +225,12 @@ class Account(unittest.TestCase):
         self.assertEqual([c[0] for c in order.mock_calls], ['stop', 'forget'])
         self.assertEqual(app.load_settings(), dict(share='', player='CDJ-3000'))
 
-    def test_the_real_downloads_folder(self):
-        with mock.patch.object(app.winreg, 'QueryValueEx', return_value=(self.tmp, 1)):
-            self.assertEqual(app.new_files(), os.path.join(self.tmp, 'DJ Helper'))
+    def test_the_real_folders(self):
+        with mock.patch.object(app.winreg, 'QueryValueEx', return_value=(self.tmp, 1)) as asked:
+            self.assertEqual((app.new_files(), app.old_files()), (os.path.join(self.tmp, 'DJ Helper'),) * 2)
+        self.assertEqual([c[0][1] for c in asked.call_args_list], ['My Music', '{374DE290-123F-4565-9164-39C4925E467B}'])
         with mock.patch.object(app.winreg, 'QueryValueEx', side_effect=FileNotFoundError):
-            self.assertEqual(app.new_files(), os.path.join(os.path.expanduser('~'), 'Downloads', 'DJ Helper'))
+            self.assertEqual((app.new_files(), app.old_files()), tuple(os.path.join(os.path.expanduser('~'), n, 'DJ Helper') for n in ('Music', 'Downloads')))
 
     def test_opening_the_app_does_not_load_soulseek(self):
         code = "import sys, app; app.Api(); sys.exit('soulseek' in sys.modules or 'aioslsk' in sys.modules)"

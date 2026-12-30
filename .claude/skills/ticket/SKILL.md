@@ -17,7 +17,7 @@ Every ticket has exactly one of these labels, closed ones too.
 |---|---|
 | `todo` | Next, not started |
 | `in progress` | Being worked on now |
-| `needs testing` | Built, and the pull request is open. Only a test on the user's PC or on a real player is left |
+| `needs testing` | Built, and the pull request is open. Only a test on the user's PC is left |
 | `to refine` | Not thought through yet. Leave it alone until the user brings it up, then plan it with `plan-feature` before it becomes `todo` |
 | `done` | Closed: finished |
 | `rejected` | Closed: not wanted anymore, or replaced before it was built |
@@ -55,7 +55,7 @@ First look for an existing ticket that covers it: `gh issue list --state all`.
   players read FLAC (`docs/wont-play.md`)". Write "Nothing changes in the guide" instead
   when that's so.
 - **"To test by hand:"** is a separate list for what only the user can do, on their PC,
-  in rekordbox or on a real player. Keep it to one to three things they would do in normal
+  in rekordbox or with a USB stick. The user has no CDJ. Keep it to one to three things they would do in normal
   use anyway, and leave edge cases to automated tests.
 - **Rules and warnings** ("never change a music file") aren't checkboxes, because nobody
   can ever tick them. Write them as a sentence.

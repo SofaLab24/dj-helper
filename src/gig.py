@@ -19,7 +19,7 @@ import soulseek
 
 SMALL, BETTER = copies.SMALL, '320+'        # the sounds to choose from
 UPGRADE = 'upgrade'                         # in the place of a sound: only bad tracks get a better one, and nothing is converted
-COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes into the downloads
+COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes to the new files
 OPEN = 'Close rekordbox, then it goes on by itself'
 ENDINGS = {'mp3': '.mp3', 'aiff': '.aiff'}
 TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted

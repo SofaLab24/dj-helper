@@ -7,7 +7,7 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file before
 1. Click a playlist and press **Find new tracks**. You can also type into **Tracks** above a list, and press **Find "..." as a new track** below it.
 2. Type an artist or a title and press Enter. The first time it asks for a [Soulseek login](replacing-tracks.md#the-first-time).
 3. After about 15 seconds you see the versions that people have. Press **Download** next to the one you want.
-4. Play it in its row when it's there. **Show the file** opens its folder, `DJ Helper` in your Downloads.
+4. Play it in its row when it's there. **Show the file** opens its folder, `Music\DJ Helper`.
 5. Drag the file into the playlist in rekordbox. DJ Helper doesn't do that yet.
 
 **Done** goes back to the playlist.
