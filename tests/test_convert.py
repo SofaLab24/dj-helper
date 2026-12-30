@@ -12,11 +12,12 @@ from mutagen.flac import Picture
 from mutagen.mp3 import MP3
 from mutagen.mp4 import MP4Cover, MP4FreeForm
 
+import convert
 import copies
 import players
 import realquality as q
 from players import PLAYERS
-from tests.sounds import SR, Case, facts
+from tests.sounds import NOISE, SR, Case, facts, read, with_mono_bits
 
 PNG = b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\2\0\0\0' + b'x' * 300
 
@@ -91,6 +92,19 @@ class ForAPlayer(Case):
             for path in self.listed(f'Friday ({player})'):
                 self.assertFalse(players.refused(q.analyze(os.path.join(self.tmp, path)), player, False), (player, path))
             self.copies.delete(f'Friday ({player})')
+
+    def test_a_few_mono_frames_in_a_stereo_mp3(self):
+        source = self.path('a.mp3')
+        whole = with_mono_bits(source, np.tile(NOISE, 5))
+        for small, codec in ((True, 'mp3float'), (False, 'pcm_s16be')):
+            target = os.path.join(self.tmp, 'made' + ('.mp3' if small else '.aiff'))
+            self.assertEqual(convert.one(source, target, small), '')
+            made = facts(target + '.part')
+            self.assertEqual(made[:3], (codec, SR, 2))
+            self.assertAlmostEqual(made[3], facts(whole)[3], delta=.2)
+            sound = read(target + '.part')
+            for at in (1, 8):                       # in both halves
+                self.assertGreater(np.abs(sound[:, at * SR:(at + 1) * SR]).mean(), .03, 'not silent')
 
     def test_every_player_when_none_is_chosen(self):
         self.make(self.encoded('a.flac', 'flac'), kind=copies.ANY)

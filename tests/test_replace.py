@@ -12,7 +12,7 @@ import numpy as np
 import realquality as q
 import rekordbox
 import replace
-from tests import library
+from tests import library, sounds
 
 SR = 44100
 PROGRAMS = replace._programs
@@ -87,6 +87,15 @@ class SameRecording(unittest.TestCase):
         write(self.new, gap)
         self.assertIsNone(replace.compare(self.new, self.new), 'almost only silence')
 
+    def test_a_few_mono_frames_in_a_stereo_mp3(self):
+        mixed = os.path.join(os.path.dirname(self.old), 'mixed.mp3')
+        whole = sounds.with_mono_bits(mixed, np.stack([self.sound, self.sound]))
+        for old, new in ((whole, mixed), (mixed, whole)):
+            self.assertAlmostEqual(replace.compare(old, new), 0, delta=1)
+        write(self.new, music(seed=2))
+        self.assertIsNone(replace.compare(mixed, self.new))
+        self.assertIsNone(replace.compare(self.new, mixed))
+
     def test_too_short_to_be_sure(self):
         write(self.new, self.sound[:12 * SR])
         self.assertIsNone(replace.compare(self.new, self.new))
@@ -101,6 +110,58 @@ class SameRecording(unittest.TestCase):
             f.write(b'nothing to hear' * 1000)
         with self.assertRaises((av.error.FFmpegError, ValueError, IndexError)):
             replace.compare(self.old, self.new)
+
+
+class HowSure(unittest.TestCase):
+    """The limits of the comparison, with sound that doesn't go through a file. In 110 seconds it compares five places, 10 seconds each."""
+    PLACES = 11, 33, 55, 77, 99
+
+    def setUp(self):
+        self.sound, self.other = np.random.default_rng(1).uniform(-.5, .5, (2, 110 * replace.RATE)).astype('f4')
+
+    def compare(self, old, new):
+        with mock.patch.object(replace, '_sound', dict(old=old, new=new).get):
+            return replace.compare('old', 'new')
+
+    def part(self, start, seconds=10):
+        return slice(int(start * replace.RATE), int((start + seconds) * replace.RATE))
+
+    def test_something_else_mixed_in(self):
+        self.assertEqual(self.compare(self.sound, self.sound + self.other * .8), 0)     # fits .77
+        self.assertIsNone(self.compare(self.sound, self.sound + self.other * 1.05))     # fits .68
+
+    def test_each_place_has_to_fit(self):
+        for start in self.PLACES:
+            new = self.sound.copy()
+            new[self.part(start)] = self.other[self.part(start)]
+            self.assertIsNone(self.compare(self.sound, new), start)
+
+    def test_a_part_that_comes_a_little_later(self):
+        for ms, result in ((4, 0), (6, None)):
+            gap = np.zeros(replace.RATE * ms // 1000, 'f4')
+            for new in (np.concatenate([self.sound[self.part(0, 70)], gap, self.sound[self.part(70, 40)]]),
+                        np.concatenate([self.sound[self.part(0, 70)], self.sound[self.part(70, 40)][len(gap):]])):
+                self.assertEqual(self.compare(self.sound, new), result, ms)
+
+    def test_three_places_are_enough_and_two_are_not(self):
+        for silent, result in ((self.PLACES[:2], 0), (self.PLACES[2:4], 0), (self.PLACES[:3], None), (self.PLACES[2:], None)):
+            sound = self.sound.copy()
+            for start in silent:
+                sound[self.part(start)] = 0
+            self.assertEqual(self.compare(sound, sound), result, silent)
+
+    def test_what_counts_as_silence(self):
+        for loud, result in ((.0028, 0), (.0032, None)):
+            old, new = self.sound.copy(), self.sound.copy()
+            old[self.part(33)], new[self.part(33)] = self.sound[self.part(33)] * loud * 2, self.other[self.part(33)] * loud * 2
+            self.assertEqual(self.compare(old, new), result, loud)
+
+    def test_a_place_that_the_new_one_does_not_have(self):
+        """The third place is from 55 to 65, and it needs .2 seconds more on both sides."""
+        self.assertEqual(self.compare(self.sound, self.sound[self.part(0, 65.3)]), 0, 'it ends earlier, and three places fit')
+        self.assertIsNone(self.compare(self.sound, self.sound[self.part(0, 65.1)]), 'only two places')
+        self.assertAlmostEqual(self.compare(self.sound, self.sound[self.part(54.7, 55.3)]), -54700, delta=1, msg='it begins later, and three places fit')
+        self.assertIsNone(self.compare(self.sound, self.sound[self.part(54.9, 55.1)]), 'only two places')
 
 
 class Changing(unittest.TestCase):

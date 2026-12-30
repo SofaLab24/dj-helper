@@ -37,6 +37,19 @@ def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, layout='stere
         out.mux(s.encode(None))
 
 
+def with_mono_bits(path, audio):
+    """A stereo MP3 with a few mono frames in the middle, as long as before. -> the same without them, next to it"""
+    good = path + '.whole.mp3'
+    for name, layout in ((good, 'stereo'), (path, 'mono')):
+        write(name, 'libmp3lame', audio, 320, layout=layout)
+    stereo, mono = content(good), content(path)     # at 320 the frames of both start at the same places
+    start = stereo.index(b'\xff\xfb', len(stereo) // 2)
+    end = stereo.index(b'\xff\xfb', start + 6000)
+    with open(path, 'wb') as f:
+        f.write(stereo[:start] + mono[start:end] + stereo[end:])
+    return good
+
+
 def read(path):
     with av.open(path) as c:
         return np.ascontiguousarray(q._read(c, c.streams.audio[0], 999))

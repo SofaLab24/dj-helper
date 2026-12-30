@@ -58,6 +58,21 @@ def _frames(container, stream):
         yield from frames
 
 
+def resampled(frames, *to):
+    """The sound in another format. to: for av.AudioResampler. A damaged file can change between stereo and mono, and a resampler only takes one kind."""
+    kind = resampler = None
+    for frame in frames:
+        now = frame.format.name, frame.layout.name, frame.sample_rate
+        if now != kind:
+            if resampler:
+                yield from resampler.resample(None)
+            kind, resampler = now, av.AudioResampler(*to)
+        frame.pts = None                            # damaged bits leave gaps, and the times would keep them
+        yield from resampler.resample(frame)
+    if resampler:
+        yield from resampler.resample(None)
+
+
 def _read(container, stream, seconds):
     got, n, want = [], 0, seconds * stream.codec_context.sample_rate
     for frame in _frames(container, stream):
