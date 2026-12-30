@@ -91,7 +91,7 @@ def refused(r, player, sure=True):
 def not_good(r, below, player):
     """Whether it is "To fix" or "Not sure". The page sorts by the same rules, in judge()."""
     worse = r['level'] < below if below else r['verdict'] != q.OK       # level 0: nobody knows
-    return worse or r['verdict'] in (q.MISSING, q.ERROR) or bool(refused(r, player, False))
+    return worse or r['verdict'] in (q.MISSING, q.ERROR) or bool(r['stops'] or refused(r, player, False))
 
 
 def stamp(path):

@@ -9,6 +9,7 @@ from unittest import mock
 import av
 import numpy as np
 
+import realquality as q
 import rekordbox
 import replace
 from tests import library
@@ -58,6 +59,14 @@ class SameRecording(unittest.TestCase):
 
     def test_starts_earlier(self):
         self.assertAlmostEqual(self.shift(self.sound[2 * SR:]), -2000, delta=1)
+
+    def test_the_old_one_stops_in_the_middle(self):
+        write(self.new, self.sound)
+        cut = os.path.join(os.path.dirname(self.old), 'cut.mp3')
+        with open(self.old, 'rb') as f, open(cut, 'wb') as g:
+            g.write(f.read(int(os.path.getsize(self.old) * .6)))
+        self.assertAlmostEqual(q.analyze(cut)['stops'], 27, delta=.5)
+        self.assertAlmostEqual(replace.compare(cut, self.new), 0, delta=1)
 
     def test_a_little_faster(self):
         at = np.arange(0, len(self.sound) - 1, 1.002)

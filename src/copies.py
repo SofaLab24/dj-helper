@@ -11,7 +11,6 @@ import multiprocessing
 import os
 import re
 import shutil
-import struct
 import threading
 import time
 import zlib
@@ -30,7 +29,6 @@ import realquality as q
 
 SMALL, ANY = 'MP3 320', 'every CDJ and XDJ'         # the kinds of copies. The others are called like the player
 NOWHERE = 'OGG', 'Opus', 'WMA', 'This file type'    # what no player plays, as players.py calls it
-CUT = 3                     # seconds that have to be missing before a track counts as cut off
 SPARE = 20 * 2 ** 20        # bytes that stay free on the disk
 WRONG = 'TLEN', 'MLLT', 'TSIZ', 'TFLT', 'TSSE', 'ASPI', 'SEEK', 'AENC'      # tags about the old file, not about the track
 TAGS = dict(title=id3.TIT2, artist=id3.TPE1, album=id3.TALB, album_artist=id3.TPE2, genre=id3.TCON, track=id3.TRCK, disc=id3.TPOS,
@@ -63,16 +61,6 @@ def _begin(stop):
     _kernel.SetPriorityClass(_kernel.GetCurrentProcess(), 0x4000)       # below normal, so DJ software comes first
 
 
-def _missing(path, bytes_per_second):
-    """How many seconds a WAV or AIFF is shorter than it says at its start. FFmpeg doesn't tell for WAV."""
-    with open(path, 'rb') as f:
-        head = f.read(8)
-    if head[:4] not in (b'RIFF', b'FORM') or len(head) < 8 or not bytes_per_second:
-        return 0
-    says = struct.unpack('<I' if head[:4] == b'RIFF' else '>I', head[4:])[0]
-    return 0 if says >= 0x7fffff00 else (says + 8 - os.path.getsize(path)) / bytes_per_second      # as large as possible: it wasn't known
-
-
 def _about(path, container):
     """-> kind, ending, rate, bits (0 when it isn't lossless), and whether a WAV was saved oddly"""
     cc = container.streams.audio[0].codec_context
@@ -85,7 +73,7 @@ def _rate(rate):
 
 
 def _sound(source, target, small):
-    """-> how many seconds of sound there are, and how many are missing at the end"""
+    """-> how many seconds of sound there are"""
     with av.open(source) as i:
         s = i.streams.audio[0]
         cc = s.codec_context
@@ -107,7 +95,7 @@ def _sound(source, target, small):
             for f in to.resample(None):
                 o.mux(out.encode(f))
             o.mux(out.encode(None))
-        return seconds, max((i.duration or 0) / 1e6 - seconds, _missing(source, rate * cc.channels * bits // 8))
+        return seconds
 
 
 def _tags(source):
@@ -148,11 +136,11 @@ def _check(source, target, name, seconds):
 
 def convert(source, target, small):
     """target only gets its name when it's complete. Until then it has .part at the end.
-    -> what went wrong: '', 'broken', 'full' or 'stopped', and whether the original stops in the middle"""
+    -> what went wrong: '', 'broken', 'full' or 'stopped'"""
     part = target + '.part'
     try:
         av.logging.set_level(av.logging.PANIC)
-        seconds, missing = _sound(source, part, small)
+        seconds = _sound(source, part, small)
         new = (MP3 if small else AIFF)(part)
         if new.tags is None:
             new.add_tags()
@@ -163,12 +151,12 @@ def convert(source, target, small):
         _check(source, part, target, seconds)
         with open(part, 'r+b') as f:
             os.fsync(f.fileno())
-        return '', missing > CUT
+        return ''
     except Exception as e:
         with contextlib.suppress(OSError):          # what this has just made, and nobody else has seen
             os.remove(part)
         full = getattr(e, 'errno', 0) == errno.ENOSPC or shutil.disk_usage(os.path.dirname(target)).free < 2 ** 20
-        return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken', False
+        return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken'
 
 
 # ---------------------------------------------------------------- what is planned
@@ -490,7 +478,7 @@ class Run:
                 if self._stop.is_set():
                     self._copies._take_back(self._copy)
                     state = 'stopped'
-                elif any(why == 'full' for why, _ in results.values()):
+                elif 'full' in results.values():
                     self._copies._take_back(self._copy)
                     self.text = 'The disk is full, so this run was taken back.'
                 elif self._finish(results):
@@ -512,7 +500,7 @@ class Run:
                 for f in as_completed(asked := {pool.submit(convert, *jobs[n]): n for n in names}):
                     results[asked[f]] = f.result()
                     self.done = len(results)
-                    if self._stop.is_set() or results[asked[f]][0] == 'full':
+                    if self._stop.is_set() or results[asked[f]] == 'full':
                         return pool.shutdown(cancel_futures=True)
         try:
             if jobs:
@@ -524,7 +512,7 @@ class Run:
                 try:
                     run([name], 1)
                 except BrokenProcessPool:
-                    results[name] = 'broken', False
+                    results[name] = 'broken'
         return results
 
     def _finish(self, results):
@@ -533,13 +521,12 @@ class Run:
         -> whether there is a copy now"""
         copies, copy = self._copies, self._copy
         folder, plan, before = copies._folder(copy), copy['plan'], copy['files']
-        lost = {path: 'broken' for path, r, _ in self._items if r['verdict'] == q.ERROR}
-        for name, (why, cut) in results.items():
-            if why or cut:
-                lost[plan[name][0]] = 'broken' if why else 'cut'
+        lost = {path: 'broken' if r['verdict'] == q.ERROR else 'cut' for path, r, _ in self._items if r['verdict'] == q.ERROR or r['stops']}
+        for name, why in results.items():
             if why:
+                lost[plan[name][0]] = 'broken'
                 copies._remove(copy, name + '.part', plan[name][0])     # still there after a crash
-        made = {name: was for name, was in plan.items() if not results[name][0]}
+        made = {name: was for name, was in plan.items() if not results[name]}
         if not made and not before:
             copies._take_back(copy)
             self.text = 'None of these tracks could be converted, so there is no copy.'

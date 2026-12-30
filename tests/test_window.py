@@ -83,6 +83,7 @@ STEPS = '''
   said.replaced = [before === names(rows), all[1].now.state, whole.counts.fix, $('offers').textContent, calls.at(-1), seen('said')];
   answers.replace = 'Close rekordbox first'; answers.finding.tracks = [1, 3].map(i => ({ ...answers.finding.tracks[0], path: all[i].path, state: 'found', offer: 'replace' }));
   await follow(); calls.length = 0; go(whole, 'all'); await actions.replace(); said.open = [calls.length, seen('said'), $('swap').disabled];
+  said.cut = ['OK', 'FAKE'].map(verdict => { cur = { ...rows[0], verdict, level: verdict === 'OK' ? 320 : 160, claims: 'MP3 320', reason: '', stops: 201.3, seconds: 287.7 }; cur.now = judge(cur); wrongs(); return [...$('wrongs').children].map(p => p.textContent); });
   go(whole, 'fix'); said.left = names(rows); said.remembered = remembered.slice(0, 2);
   document.body.append(Object.assign(el('pre'), { id: 'said', textContent: JSON.stringify(said) }));
 '''
@@ -99,6 +100,7 @@ class Page(unittest.TestCase):
             ((app.q.MISSING, ''), (app.q.ERROR, ''), (app.q.FAKE, 'WAV lossless'), (app.q.CHECK, 'MP3 320'), (app.q.OK, 'MP3 192')),
             (0, 160, 320), ([], FLAC, ODD))]
         cls.combos = [(r, below, player) for r in kinds for below in (0, 192, 320) for player in ('', 'CDJ-2000NXS', 'CDJ-3000')]
+        cls.combos += [(dict(r, stops=201.3, seconds=287.7), *more) for r, *more in cls.combos if r['verdict'] not in (app.q.MISSING, app.q.ERROR)]
         found = dict(state='found', text='MP3 320', note='', offer='replace', new='D:/new.mp3')
         answers = dict(
             settings=dict(below=320, player=''), players=list(PLAYERS), which_library=dict(path='x', chosen=False), account=dict(name='', share=''),
@@ -133,6 +135,16 @@ class Page(unittest.TestCase):
     def test_missing_and_unreadable(self):
         self.assertEqual(self.judged(app.q.MISSING, 0), ['fix', 'File is gone', 'was in Music'])
         self.assertEqual(self.judged(app.q.ERROR, 0), ['fix', "Can't be read", ''])
+
+    def test_stops_in_the_middle(self):
+        cut = [said for (r, *_), said in zip(self.combos, self.said['sorted']) if r['stops']]
+        self.assertGreater(len(cut), 200, 'with every quality, player and other problem')
+        self.assertEqual({tuple(said) for said in cut}, {('fix', 'Stops after 3:21', 'should be 4:48')})
+
+    def test_what_the_right_side_says_about_a_cut_off_track(self):
+        good, fake = self.said['cut']
+        self.assertEqual(good, ["It stops after 3:21, but should be 4:48 long, so the file isn't complete."])
+        self.assertEqual((fake[0], len(fake), 'like a 160k file' in fake[1]), (good[0], 2, True))
 
     def test_the_search_goes_by_the_same_rules(self):
         for (r, below, player), (state, *_) in zip(self.combos, self.said['sorted']):
@@ -451,7 +463,7 @@ class Copies(unittest.TestCase):
         self.assertEqual((name, rest), ('Copies', ['2 copies, 120 MB', '2 copies, 120 MB', '', 'Copies120 MB', True, True, None]))
         self.assertEqual(lead, ['Friday (MP3 320) is ready', 'In rekordbox, choose File > Import > Import Playlist and open this file:', r'D:\DJ Helper\Friday (MP3 320).m3u8',
                                 'Then export the playlist to your USB stick as usual. After that, press Delete here.',
-                                "These couldn't be converted, so the copy has the original:", '<b>x</b>.flac', 'These stop in the middle, in the original too:', 'y.wav'])
+                                "These couldn't be converted, so the copy has the original:", '<b>x</b>.flac', 'Your files of these stop in the middle, so the copy does too:', 'y.wav'])
         self.assertEqual(first, ['Friday (MP3 320)', '25 Feb 2026, 12 tracks converted, 100 MB', 'Show in folder', 'Delete'])
         self.assertEqual(second[:2], ['<i>Old</i>', "Isn't finished. Make it again from the playlist, or delete it"])
 

@@ -31,11 +31,11 @@ If a feature fits nowhere here, think about the feature again before you add a p
 
 Every track is in exactly one of them. The sentence at the top decides.
 
-- **To fix:** worse than you want, won't play on the player, gone, or can't be read.
+- **To fix:** worse than you want, stops in the middle, won't play on the player, gone, or can't be read.
 - **Not sure:** it may be worse than you want, or it might not play.
 - **Good:** everything else. A WAV that is really worth 320k is good when you asked for 320k. The right side still says that it isn't lossless.
 
-A track with several problems shows the worst one in its row: gone, can't be read, won't play, quality, might not play. The right side shows all of them.
+A track with several problems shows the worst one in its row: gone, can't be read, stops in the middle, won't play, quality, might not play. The right side shows all of them.
 
 ## New tracks
 

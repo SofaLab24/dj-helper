@@ -319,21 +319,15 @@ class Trouble(Case):
         return path
 
     def long(self, name, codec='flac'):
-        write(self.path(name), codec, np.tile(NOISE, 5))
+        write(self.path(name), codec, np.tile(NOISE, 6))
         return self.path(name)
 
     def test_a_track_that_stops_in_the_middle_is_named_and_still_in_the_copy(self):
-        run = self.make(self.cut(self.long('a.flac')), self.cut(self.long('b.wav', 'pcm_s16le')), self.cut(self.long('c.aiff', 'pcm_s16be')), self.long('d.wav', 'pcm_s16le'))
-        self.assertEqual((run.state, run.lost), ('done', dict(cut=['a.flac', 'b.wav', 'c.aiff'])))
-        self.assertEqual(len(self.listed()), 4)
-        self.assertAlmostEqual(facts(self.folder('b.mp3'))[3], 5, delta=.1)
-
-    def test_a_wav_that_does_not_say_how_long_it_is(self):
-        data = content(self.long('a.wav', 'pcm_s16le'))
-        at = data.index(b'data') + 4
-        with open(self.path('a.wav'), 'wb') as f:
-            f.write(data[:4] + b'\xff' * 4 + data[8:at] + b'\xff' * 4 + data[at + 4:])
-        self.assertEqual(self.make(self.path('a.wav')).lost, {})
+        run = self.make(self.cut(self.long('a.flac')), self.cut(self.long('b.wav', 'pcm_s16le')), self.cut(self.long('c.mp3', 'libmp3lame')), self.long('d.wav', 'pcm_s16le'))
+        self.assertEqual((run.state, run.lost), ('done', dict(cut=['a.flac', 'b.wav', 'c.mp3'])))
+        self.assertEqual([os.path.basename(p) for p in self.listed()], ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3'])
+        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'd.mp3'], 'the MP3 is not converted')
+        self.assertAlmostEqual(facts(self.folder('b.mp3'))[3], 6, delta=.1)
 
     def test_damaged_bits_in_the_middle(self):
         path = self.long('a.flac')
@@ -342,7 +336,7 @@ class Trouble(Case):
             f.write(b'\0' * 3000)
         run = self.make(path)
         self.assertEqual((run.state, run.lost), ('done', {}))
-        self.assertGreater(facts(self.folder('a.mp3'))[3], 9)
+        self.assertGreater(facts(self.folder('a.mp3'))[3], 11)
 
     def test_what_can_not_be_converted_stays_as_it_is(self):
         bad, good, unreadable = self.encoded('bad.flac', 'flac'), self.wav('good.wav'), self.path('none.wav')
@@ -366,7 +360,7 @@ class Trouble(Case):
         self.assertEqual((run.state, 'None of these' in run.text, self.there(), self.copies.rows()), ('failed', True, None, []))
 
     def test_a_result_with_another_length_does_not_count(self):
-        with mock.patch.object(copies, '_sound', side_effect=lambda s, t, small, real=copies._sound: (real(s, t, small)[0] + 1, 0)):
+        with mock.patch.object(copies, '_sound', side_effect=lambda s, t, small, real=copies._sound: real(s, t, small) + 1):
             self.assertEqual(self.make(self.wav()).state, 'failed')
 
     def test_a_missing_track_is_left_out(self):
@@ -419,7 +413,7 @@ class Stopping(Case):
         run.stop()
         with mock.patch.object(copies, '_begin'):
             copies._stop = run._stop
-            self.assertEqual(copies.convert(self.path('a.wav'), self.folder('a.mp3'), True), ('stopped', False))
+            self.assertEqual(copies.convert(self.path('a.wav'), self.folder('a.mp3'), True), 'stopped')
         self.assertEqual(self.there(), [])
         run.work()
 

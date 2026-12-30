@@ -36,6 +36,8 @@ MP3 and similar formats cut everything above a certain height: about 16 kHz at 1
 
 It only looks at the 30% of moments with the most treble. A real 320 also drops *quiet* highs above 16 kHz, so the average of a whole track would cause false alarms.
 
+To find files that stop in the middle, it jumps to 5 seconds before the end that the file promises. If nothing is there, it reads the whole file to see where it stops. More than 3 seconds have to be missing.
+
 ## Making a change
 
 Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own `feature/` branch and gets to `main` through a pull request with green tests. The page of this guide that it changes is part of the same pull request.

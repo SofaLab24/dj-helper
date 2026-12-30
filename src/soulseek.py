@@ -900,7 +900,7 @@ class Finder:
         tries, (limit, refuse) = self._tries[track['path']], self._rules[track['path']]
 
         def honest(r):
-            return r['verdict'] == q.OK and r['level'] >= limit
+            return r['verdict'] == q.OK and r['level'] >= limit and not r['stops']
 
         def is_good(r):
             return honest(r) and not (refuse and refuse(r))

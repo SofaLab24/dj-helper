@@ -366,13 +366,14 @@ function judge(r) {
   const says = r.claims && `says ${kind(r.claims)}`, no = refusals(r), never = no.filter(p => p.sure);
   if (r.verdict === 'MISSING') return is('fix', 0, 'File is gone', `was in ${r.path.split('\\').at(-2)}`);
   if (r.verdict === 'ERROR') return is('fix', 1, "Can't be read");
-  if (never.length) return is('fix', 2, "Won't play", where(never));
+  if (r.stops) return is('fix', 2, `Stops after ${length(r.stops)}`, `should be ${length(r.seconds)}`);
+  if (never.length) return is('fix', 3, "Won't play", where(never));
   if (below ? r.level < below : r.verdict !== 'OK') {      // level 0: nobody knows
-    if (r.verdict === 'CHECK' || !r.level) return is('unsure', 4, r.level ? `Maybe ${r.level}k` : 'Hard to tell', says);
-    return r.verdict === 'FAKE' ? is('fix', 3, `Sounds like ${r.level}k`, says) : is('fix', 3, `Only ${r.level}k`, kind(r.claims));
+    if (r.verdict === 'CHECK' || !r.level) return is('unsure', 5, r.level ? `Maybe ${r.level}k` : 'Hard to tell', says);
+    return r.verdict === 'FAKE' ? is('fix', 4, `Sounds like ${r.level}k`, says) : is('fix', 4, `Only ${r.level}k`, kind(r.claims));
   }
-  if (no.length) return is('unsure', 5, 'Might not play', where(no));
-  return is('good', 6, kind(r.claims), { FAKE: `sounds like ${r.level}k`, CHECK: `maybe ${r.level}k` }[r.verdict]);
+  if (no.length) return is('unsure', 6, 'Might not play', where(no));
+  return is('good', 7, kind(r.claims), { FAKE: `sounds like ${r.level}k`, CHECK: `maybe ${r.level}k` }[r.verdict]);
 }
 
 function where(problems) {                       // like "FLAC on 11 players"
@@ -393,7 +394,7 @@ function sound(r) {
     + (lossless(r) ? " So it isn't really lossless." : '') + (r.now.state === 'good' ? " It's still as good as you want." : '');
   if (r.verdict === 'CHECK') return (r.cutoff ? `${real} This one mostly ${stops}. ` : '') + `${r.reason}. Listen before you replace it.`;
   if (below && r.level < below) return `This really is ${r.claims}, but you want ${below}k or better.`;
-  return `${r.reason || 'The sound is as good as the file says'}.`;
+  return r.stops && !r.reason ? '' : `${r.reason || 'The sound is as good as the file says'}.`;
 }
 
 // ---------------------------------------------- what became of the search for a track
@@ -695,8 +696,8 @@ function info() {
 }
 
 function wrongs() {                              // everything that is wrong, the worst first
-  const no = refusals(cur);
-  $('wrongs').replaceChildren(...[...no.filter(p => p.sure).map(why), sound(cur), ...no.filter(p => !p.sure).map(why)].map(s => el('p', '', s)));
+  const no = refusals(cur), cut = cur.stops && `It stops after ${length(cur.stops)}, but should be ${length(cur.seconds)} long, so the file isn't complete.`;
+  $('wrongs').replaceChildren(...[cut, ...no.filter(p => p.sure).map(why), sound(cur), ...no.filter(p => !p.sure).map(why)].filter(Boolean).map(s => el('p', '', s)));
 }
 
 function drawing(r) {
@@ -803,7 +804,7 @@ async function keepUp(list) {                    // until it's ready. Then its l
   told = [`${s.folder} is ready`, ['In rekordbox, choose File > Import > Import Playlist and open this file:', s.file],
     ['Then export the playlist to your USB stick as usual. After that, press Delete here.'],
     s.lost.broken && ["These couldn't be converted, so the copy has the original:", ...s.lost.broken],
-    s.lost.cut && ['These stop in the middle, in the original too:', ...s.lost.cut],
+    s.lost.cut && ['Your files of these stop in the middle, so the copy does too:', ...s.lost.cut],
     s.lost.missing && ["The file of these is gone, so they aren't in the copy:", ...s.lost.missing],
     s.lost.used && ['Another program is using the converted file of these, so it is still the old one. Close it there and make the copy again:', ...s.lost.used]];
   if ([list, stash].includes(at) && !picked.size) go(stash); else say(`${s.folder} is ready. Click Copies on the left`);
@@ -855,7 +856,7 @@ async function discard(c, button) {
 
 // ---------------------------------------------- new tracks: the versions that people have
 
-const length = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+const length = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
 const wanted = () => rows.filter(v => picked.has(v) && !v.active && !(v.state === 'found' && v.new));
 const wordsOf = s => plain(s.replace(/['\u2019\u2018\u0060\u00b4]/g, '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
