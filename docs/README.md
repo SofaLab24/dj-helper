@@ -1,6 +1,12 @@
 # DJ Helper guide
 
-DJ Helper checks your tracks before a gig. It finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them into the same playlists, in the place of the bad ones. It also finds tracks you don't have yet, and makes a copy of a playlist for one export. It never changes or deletes your music files. It only changes your rekordbox library when you press **Replace** or **Undo**, and makes a copy of it first.
+DJ Helper is for the evening before a gig, and for when you look for new music.
+
+**Before a gig** it finds files that sound worse than they claim, and files that your CDJ won't play. It can look for better versions and put them into the same playlists, in the place of the bad ones. It can also make a smaller copy of a playlist for one export.
+
+**For new music** you search Soulseek in the app, choose a version, and get a file that passed the check.
+
+It never changes or deletes your music files. It only changes your rekordbox library when you press **Replace** or **Undo**, and makes a copy of it first.
 
 - [First check](first-check.md): get the app and check your library or a folder
 - [Fakes and quality](quality.md): choose what is good enough, what the results mean, and when not to trust them

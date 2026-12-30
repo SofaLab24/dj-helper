@@ -115,8 +115,17 @@ gh issue create --title "..." --label "todo" --label "feature" --body-file body.
    If there is something new, read what it changed, bring it in with `git merge origin/main`, and go
    through "Fit it into the app" in `plan-feature` for both together. Run the tests and look at the
    window again. If nothing is new, still use the finished feature next to the ones around it.
-   Fix what doesn't fit in this pull request, or write a ticket when it's bigger. Add a line to
-   the text of the pull request about what you looked at.
+   Then hand it to the `fresh-eyes` agent, if the pull request changes what the app does or shows.
+   Give it only the number of the pull request and the paths of new pictures of the window: where
+   you start, each step of "What you do", and the end. Don't explain anything, because what it
+   can't see is what it should find. For each gap it reports:
+   - **before merging:** fix a small one yourself and give the others to the `builder` in one go
+   - **ticket:** write one, or add it to the one that is there
+   - if you don't agree, say why in the pull request
+
+   Send the fix back to the same agent with `SendMessage`, so that it only checks its gaps. After
+   the third round, stop and ask the owner about what is left. Add a line to the text of the pull
+   request about what was looked at and what changed.
 7. **The user reports a test:** tick that box with what they saw. A failed test puts
    the ticket back to `in progress`, with a new box for the problem. The fix goes on the
    same branch.
