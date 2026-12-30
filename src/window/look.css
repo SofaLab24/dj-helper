@@ -118,6 +118,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .head { position: sticky; top: 0; z-index: 1; height: 34px; background: var(--bg); color: var(--grey); border-radius: 0; content-visibility: visible; }
 .head button { color: inherit; white-space: nowrap; text-align: left; }
 .head button:hover, .head .on { color: var(--text); }
+.head button svg { width: 16px; height: 16px; }
 .head .on::after { content: ' \2191'; }
 .head .on.down::after { content: ' \2193'; }
 .head .pill { color: var(--text); }
