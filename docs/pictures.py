@@ -96,7 +96,10 @@ def page(drawing, found):
     typed = dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[
         dict(path=name, name=name, seconds=seconds, kind=kind, people=people, state=state, text=text, new='x' if state == 'found' else '')
         for name, seconds, kind, people, state, text in VERSIONS])
-    answers = dict(typed=typed, account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
+    ready = dict(folder='Peak time (MP3 320)', when=1774500000, tracks=4, size=52 * 2 ** 20, state='')
+    copying = dict(state='done', folder=ready['folder'], file=r'C:\Users\You\Downloads\DJ Helper\Peak time (MP3 320)\Peak time (MP3 320).m3u8',
+                   total=4, done=4, text='', lost=dict(cut=['Tin Parade - Overpass.wav']))
+    answers = dict(typed=typed, copies=[], ready=ready, copying=copying, account=dict(name='second_me', share=''), find='', finding=finding, settings=dict(below=320, player='CDJ-2000NXS'),
                    players=list(players.PLAYERS), which_library=dict(path='x', chosen=False),
                    remember=None, spectrogram=drawing,
                    status=dict(state='done', total=len(rows), error='', folder='your rekordbox library', stopped=False,
@@ -138,7 +141,8 @@ def main():
                 ('wont-play', 1240, 560, f"answers.spectrogram = '{real}'; track('Selma')"),
                 ('better-versions', 1240, 640, "search().then(() => { track('Nightbus - Harbour'); pick(rows[3]); pick(rows[5], true) })"),
                 ('new-tracks', 1240, 560, "answers.finding.new = [answers.typed]; answers.finding.better = false; answers.finding.tracks = []; "
-                                          "follow().then(() => { go(fresh); look(rows[2]); pick(rows[1]) })"))))
+                                          "follow().then(() => { go(fresh); look(rows[2]); pick(rows[1]) })"),
+                ('copies', 1240, 480, "answers.finding = { state: 'idle' }; answers.copies = [answers.ready]; follow().then(keepUp)"))))
 
 
 if __name__ == '__main__':

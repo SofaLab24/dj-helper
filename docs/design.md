@@ -8,7 +8,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** the whole library, a playlist, a folder, the tracks it found better versions for, or **New tracks**, which are your own searches on Soulseek. What you set up once is at the bottom |
+| Left | **Where you look:** the whole library, a playlist, a folder, the tracks it found better versions for, **New tracks**, which are your own searches on Soulseek, or **Copies** of playlists for an export. What you set up once is at the bottom |
 | Top | **What is good enough:** the quality and the player, in one sentence. Then how many tracks there are, how much space they take, and how many need fixing |
 | Middle | **The tracks:** one problem each, and what is happening to it |
 | Right | **One track:** everything about the one you clicked |
@@ -17,11 +17,12 @@ Read this before you change the window or plan a feature that shows up in it. It
 ## Where a new feature goes
 
 - **Something that can be wrong with a track** is a new text in **Problem**. It makes the track **To fix** or **Not sure**.
-- **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most.
+- **Something you can do with tracks** is a button at the bottom. It says what it does, and it works for one track and for a thousand. Only buttons that make sense right now are there, three at most. **Make a copy** is only there for a playlist, always takes all of it, and leaves its place to **Replace**: the better versions come first.
+- **A choice that a button needs** takes the place of the buttons, in the same bar, with **Back** and Esc as the way out. Each choice says what comes out, and one that changes nothing isn't there.
 - **Something to know about one track** is a new part on the right.
 - **Another place to look for tracks**, like a USB stick, is a new line on the left.
 - **A track that isn't there yet** starts in **Search tracks**. The line with **Look on Soulseek** is under the list, and stays at the bottom when the list is long. The versions are in **New tracks**.
-- **Something that takes long** shows its progress in the row of each track and in a few words at the bottom. The rest keeps working, and there is a **Stop**.
+- **Something that takes long** shows its progress in the row of each track and in a few words at the bottom. The rest keeps working, and there is a **Stop**. When two things run at once, it stops the one that the bar talks about.
 - **A choice** belongs in the sentence at the top if it changes what is good enough. If it's made only once, it goes to the bottom left.
 
 If a feature fits nowhere here, think about the feature again before you add a place. There are no new tabs, no screens on top of the list, no settings page and no window that asks "Are you sure?". Offer **Undo** instead.
@@ -42,6 +43,13 @@ A track with several problems shows the worst one in its row: gone, can't be rea
 - A row is one version: name, length, best file and how many people have it, then how far the download is.
 - When another search starts, the older ones only keep what was downloaded. Until then no row goes away.
 - There are no tabs, no pink and no **Replace** in here, because nothing is to fix.
+
+## Copies
+
+- The line on the left is only there while there is a copy, with the space that all of them take.
+- A row is one copy, with its own **Show in folder** and **Delete**. They are in the row because there are few copies, and picking one first would be a click more.
+- Above the rows it says what to do next: how to import a copy that is ready, and what to clean up in rekordbox after deleting. It stays there until you go somewhere else.
+- **Delete** has no **Undo**, because the copy can be made again.
 
 ## The look
 

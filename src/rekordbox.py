@@ -42,13 +42,14 @@ def _query(path):
                 'SELECT ID, Name, ParentID, Attribute FROM djmdPlaylist'
                 f' WHERE rb_local_deleted = 0 AND Attribute IN (0, {FOLDER}) ORDER BY Seq',
                 'SELECT ID, FolderPath FROM djmdContent WHERE rb_local_deleted = 0',
-                'SELECT ContentID, PlaylistID FROM djmdSongPlaylist WHERE rb_local_deleted = 0')]
+                'SELECT ContentID, PlaylistID FROM djmdSongPlaylist WHERE rb_local_deleted = 0 ORDER BY TrackNo')]
         finally:
             db.close()
 
 
 def read(path):
-    """-> {track path: [playlist ids]}, and the playlists and folders in the order rekordbox shows them"""
+    """-> {track path: [playlist ids]}, and the playlists and folders in the order rekordbox shows them.
+    tracks: the paths in a playlist, in its order. One that is in it twice is there twice"""
     try:
         lists, content, entries = _query(path)
     except (sqlite.Error, OSError) as e:
@@ -60,7 +61,7 @@ def read(path):
         for i, name, p, kind in lists:
             if p == parent:
                 inside = walk(i, depth + 1, f'{above}{name} / ') if kind == FOLDER else []
-                found.append(dict(id=i, name=name, full=above + name, depth=depth, folder=kind == FOLDER,
+                found.append(dict(id=i, name=name, full=above + name, depth=depth, folder=kind == FOLDER, tracks=[],
                                   holds=[i] + [x['id'] for x in inside]))
                 found += inside
         return found
@@ -71,8 +72,12 @@ def read(path):
     for track, playlist in entries:
         if playlist in order:
             member.setdefault(track, set()).add(playlist)
-    tracks = {}
+    tracks, files = {}, {}
     for i, p in content:
         if p and LOCAL.match(p) and (i in member or not SAMPLES.search(p)):
-            tracks.setdefault(os.path.normpath(p), set()).update(member.get(i, ()))
+            files[i] = os.path.normpath(p)
+            tracks.setdefault(files[i], set()).update(member.get(i, ()))
+    for track, playlist in entries:
+        if playlist in order and track in files:
+            playlists[order[playlist]]['tracks'].append(files[track])
     return {p: sorted(ids, key=order.get) for p, ids in tracks.items()}, playlists

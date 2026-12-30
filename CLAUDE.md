@@ -56,6 +56,11 @@ The app and every script here only read music files. Nothing renames, moves, rep
 deletes them. The one exception is a file that DJ Helper downloaded itself: Replace moves it
 into the folder of the old track, and Undo moves it back.
 
+Only `copies.py` may delete finished music files (`soulseek.py` throws away downloads that fail
+the check), and only those that it converted itself for a copy of a playlist: listed in
+`copies.json`, directly in the folder of that copy, and while the original is still there.
+`Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
+
 Only `replace.py` may change the rekordbox library: only when the owner presses Replace or
 Undo, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
@@ -86,9 +91,10 @@ files needs the owner's yes first.
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json` and
-  `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager, and new files in
-  `Downloads\DJ Helper`. Nothing else, apart from `replace.py`.
+- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json`,
+  `copies.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
+  and new files in `Downloads\DJ Helper`, with a folder in it for each copy of a playlist. Nothing else, apart from
+  `replace.py`.
 - Never loosen the pace in `soulseek.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.

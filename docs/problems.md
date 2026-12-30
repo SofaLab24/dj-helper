@@ -22,6 +22,7 @@ rekordbox knows these, but the file isn't where it was. If they are on an extern
 
 - Intelligent playlists aren't shown, because rekordbox only saves their rules.
 - Tracks from streaming services aren't shown, because there is no file to check.
+- A playlist with a track in it that DJ Helper converted for a [copy](copies.md) isn't shown. If it's one of your own, take that track out in rekordbox and press **Again**.
 
 ## A track can't be read
 
@@ -36,6 +37,14 @@ Sometimes no track can be replaced. Then the text at the bottom says why:
 - **Close rekordbox first:** it's still open. Close it and press the button again.
 - **rekordbox didn't close properly**, or **another program uses your library:** open rekordbox, close it and try again.
 - **Your library looks different than expected:** a rekordbox update may have changed how it gets saved. Nothing was changed, and DJ Helper needs an update before it can replace tracks.
+
+## A copy can't be made or deleted
+
+- **Not enough space:** the copy goes to your Downloads folder, so make space on that drive.
+- **This playlist was only checked in part:** you stopped the check. Press **Again** at the top left and let it finish.
+- **DJ Helper is making another copy:** it makes one at a time. It may be running in another window.
+- **A copy isn't finished:** the PC went off just before it was ready. Make the same copy again, or delete it.
+- **Some files stay after Delete:** [What DJ Helper deletes](copies.md#what-dj-helper-deletes) says why.
 
 ## Get the old library back
 
@@ -67,4 +76,4 @@ For [new tracks](new-tracks.md) it keeps the answers, so you can type the same t
 
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds the quality and player you chose, the folder you share, and the library if you chose one by hand.
 
-`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again. `answers.json` holds what your last searches for new tracks found, and you can delete it. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again.
+`soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you replaced. Without it, the old ones show up again. `answers.json` holds what your last searches for new tracks found, and you can delete it. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again. `copies.json` holds which files belong to your [copies](copies.md). Leave it there: without it, DJ Helper can't delete them, and copies that you imported show up as playlists.
