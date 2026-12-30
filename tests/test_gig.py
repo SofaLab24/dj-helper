@@ -1291,9 +1291,18 @@ class TwoLibraries(Gig):
         settings.save(library=self.second)
         self.api.library()
         was = content(self.library)
-        self.assertEqual(self.up(self.fake, lambda: os.remove(self.second)), 'done')
-        self.assertEqual((content(self.library) == was, self.row(self.fake)['state']), (True, 'ready'))
-        self.assertIn("Your rekordbox library isn't there anymore", self.row(self.fake)['text'])
+        self.assertEqual(self.up(self.fake, lambda: os.remove(self.second)), 'failed')
+        self.assertEqual(content(self.library), was)
+        self.assertIn("Your rekordbox library isn't there anymore", self.api.getting_ready()['text'])
+
+    def test_a_gig_is_not_ready_without_its_library(self):
+        settings.save(library=self.second)
+        self.api.library()
+        was = content(self.library)
+        self.finder.meanwhile = lambda: os.path.exists(self.second) and os.remove(self.second)
+        s = self.ready(into='here')
+        self.assertEqual((s['state'], content(self.library) == was), ('failed', True))
+        self.assertIn("Your rekordbox library isn't there anymore", s['text'])
 
     def test_questions_and_undo_belong_to_the_old_one(self):
         self.up(self.fake)

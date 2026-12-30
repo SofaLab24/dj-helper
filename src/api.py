@@ -429,7 +429,7 @@ class Api:
         import replace
         path = self._list.library
         if not path or not os.path.isfile(path):
-            raise replace.NotThere("Your rekordbox library isn't there anymore. Is its drive plugged in?")
+            raise replace.Stop("Your rekordbox library isn't there anymore. Is its drive plugged in?")
         return path
 
     def _cues(self, path):
