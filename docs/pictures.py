@@ -19,8 +19,8 @@ SRC = os.path.join(os.path.dirname(HERE), 'src')
 sys.path.insert(0, SRC)
 import api
 import app
-import players
-import realquality as q
+from check import players
+from check import realquality as q
 
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
 PLAYLISTS = [('Gigs', 0, True), ('Friday', 1, False), ('Warm-up', 1, False), ('Peak time', 1, False), ('Classics', 0, False), ('New', 0, False)]

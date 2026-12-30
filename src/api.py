@@ -1,4 +1,4 @@
-"""What the page can ask for: everything behind the buttons. gig.py, soulseek/, convert.py, copies.py and replace.py do the long work."""
+"""What the page can ask for: everything behind the buttons. gig/, soulseek/ and library/replace.py do the long work."""
 import base64
 import contextlib
 import os
@@ -219,7 +219,7 @@ class Api:
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
-    # a playlist that gets ready for a gig. plan.py decides, and gig.py does it. goal: a dict with sound, player and into
+    # a playlist that gets ready for a gig. gig/plan.py decides, and gig/run.py does it. goal: a dict with sound, player and into
 
     def _memory(self):
         from gig.run import Memory
@@ -283,7 +283,7 @@ class Api:
         return ''
 
     def getting_ready(self):
-        """How far it is, see gig.Run.status()."""
+        """How far it is, see Run.status() in gig/run.py."""
         return self._gig.status() if self._gig else dict(state='idle')
 
     def stop_getting_ready(self):

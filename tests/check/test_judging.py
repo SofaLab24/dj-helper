@@ -191,11 +191,6 @@ class Results(unittest.TestCase):
             path='C:/Music/01 - gone.mp3', verdict='MISSING', claims='', cutoff=0.0, expected=0.0, looks='', level=0, reason='', search='gone',
             problems=[], kbps=0, seconds=0, stops=0, rate=0, channels=0, bits=0))
 
-    def test_the_worst_comes_first(self):
-        rows = [dict(verdict=verdict, cutoff=khz, path=path) for verdict, khz, path in (
-            (q.FAKE, 16.0, 'z'), (q.FAKE, 19.0, 'a'), (q.CHECK, 15.0, 'a'), (q.CHECK, 15.0, 'B'), (q.CHECK, 15.0, 'c'), (q.ERROR, 0.0, 'a'), (q.OK, 0.0, 'a'))]
-        self.assertEqual(sorted(rows[::-1], key=q.sort_key), rows)
-
 
 class Marks(unittest.TestCase):
     """What the list shows for a result."""

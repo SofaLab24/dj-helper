@@ -1,15 +1,11 @@
 """The quality check - finds tracks whose real audio quality is lower than the file claims.
 
-This listens to the sound and judges it, for the app and on the command line. What a file says about itself is in facts.py.
-Usage: python src/realquality.py folder [--csv out.csv] [--all]
+This listens to the sound and judges it. What a file says about itself is in facts.py, and the command line is src/report.py.
 
 Audio files are only ever read, never modified.
 """
-import argparse
 import contextlib
-import csv
 import os
-import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
@@ -294,17 +290,6 @@ def scan(paths, stop=None):
         alone = not alone
 
 
-def write_csv(path, rows):
-    with open(path, 'w', newline='', encoding='utf-8-sig') as f:
-        w = csv.DictWriter(f, ['verdict', 'path', 'claims', 'looks', 'cutoff', 'reason', 'stops'], extrasaction='ignore')
-        w.writeheader()
-        w.writerows(rows)
-
-
-def sort_key(r):
-    return ORDER[r['verdict']], r['cutoff'], r['path'].lower()
-
-
 def spectrogram(path, width, height):
     """Whole track as a height x width image in grey, 0-22 kHz. Loud is black."""
     size, columns, buf, have = 2048, [], [], 0
@@ -331,24 +316,3 @@ def spectrogram(path, width, height):
     img = img[rows][:, cols]
     img[hz > sr / 2] = -np.inf          # a low sample rate has nothing up there
     return (255 * (1 - ((img + 115) / 80).clip(0, 1))).astype('u1')
-
-
-def main():
-    ap = argparse.ArgumentParser(description='Find tracks whose real quality is lower than claimed.')
-    ap.add_argument('folder')
-    ap.add_argument('--csv', help='save every result to this CSV file')
-    ap.add_argument('--all', action='store_true', help='also print the OK files')
-    a = ap.parse_args()
-    sys.stdout.reconfigure(encoding='utf-8')
-    rows = sorted(scan(find_audio(a.folder)), key=sort_key)
-    for r in rows:
-        if a.all or r['verdict'] != OK or r['stops']:
-            cut = f"  (stops after {r['stops']:.0f} of {r['seconds']:.0f} seconds)" if r['stops'] else ''
-            print(f"{r['verdict']:5}  {r['cutoff']:5.1f} kHz  {r['claims']:14} looks {r['looks']:13} {os.path.basename(r['path'])}{cut}")
-    print('\n' + ', '.join(f"{sum(r['verdict'] == v for r in rows)} {v}" for v in ORDER))
-    if a.csv:
-        write_csv(a.csv, rows)
-
-
-if __name__ == '__main__':
-    main()

@@ -1,7 +1,7 @@
 """python tests\\fast.py [name ...] - all tests, or only some, with the classes side by side. Shows only what failed.
 
-A name means every file that starts with it: window runs all of test_window_*.py, and window_gig only that one. It can also be a folder:
-soulseek runs everything in tests/soulseek, and soulseek/pace only test_pace.py in there.
+A folder means everything in it: window runs all of tests/window, and gig all of tests/gig. In a folder or without one, a name means every
+file that starts with it: window/gig runs test_gig.py in tests/window, soulseek/pace runs test_pace.py in tests/soulseek, and api runs test_api*.py.
 
 python -m unittest runs the same ones, one after the other."""
 import glob

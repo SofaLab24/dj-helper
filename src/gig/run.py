@@ -19,6 +19,7 @@ from check import realquality as q
 from library import replace
 
 from . import convert, copies, plan
+
 OPEN = 'Close rekordbox, then it goes on by itself'
 TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is

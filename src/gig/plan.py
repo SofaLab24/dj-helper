@@ -1,4 +1,4 @@
-"""What a playlist needs before a gig, and what an upgrade needs. Decides only, and changes nothing: gig.py has it done.
+"""What a playlist needs before a gig, and what an upgrade needs. Decides only, and changes nothing: run.py has it done.
 
 what() decides what happens to a track, playlist() says it for a whole playlist, with its size and how long it takes, and goal() is
 what the playlist should become.

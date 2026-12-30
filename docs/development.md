@@ -7,8 +7,8 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
 .venv\Scripts\python tests\fast.py                                    the tests, side by side
-.venv\Scripts\python tests\mistakes.py names                          small mistakes in one file, and which of them no test notices
-.venv\Scripts\python src\realquality.py "D:\Music" --csv report.csv   check a folder from the command line
+.venv\Scripts\python tests\mistakes.py check/names                    small mistakes in one file, and which of them no test notices
+.venv\Scripts\python src\report.py "D:\Music" --csv report.csv        check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
 ```
 
@@ -16,12 +16,35 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 
 ## Where things are
 
-- `src/` - the app:
+- `src/` - the app. What everybody uses is at the top, and each part has a folder:
   - `app.py` - starts the window
   - `api.py` - does what the buttons ask for
+  - `report.py` - the check on the command line
   - `tracks.py` - what is in the list, and what changes in it after an upgrade or an Undo
-  - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again
   - `settings.py` - where the settings are, and the folders for new files
+  - `files.py` - saves the app's own files in one step, and other small things that several parts need
+  - `check/` - listens to tracks and says how good they really are
+    - `realquality.py` - listens to the sound and judges it, and draws the picture of a track
+    - `facts.py` - what a file says about itself: tags, format and length. It also notices when the sound stops too early
+    - `players.py` - which files each CDJ and XDJ plays
+    - `names.py` - turns tags and file names into the lines of a saved list
+    - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again
+  - `gig/` - gets a playlist ready for a gig
+    - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
+    - `run.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
+    - `convert.py` - turns tracks into MP3 320 or AIFF, with PyAV and [mutagen](https://github.com/quodlibet/mutagen)
+    - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files
+  - `library/` - the rekordbox library
+    - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
+    - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
+  - `soulseek/` - everything about Soulseek, for upgrades and new tracks
+    - `finder.py` - decides what is searched, downloaded and checked, and when
+    - `pace.py` - makes the pauses that keep Soulseek from banning you
+    - `downloads.py` - asks people for a file, follows whoever sends first, and deletes what is no use
+    - `choosing.py` - decides which files are the right track, and which one to try first
+    - `network.py` - the connection to Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
+    - `memory.py` - what it still knows after the app was closed
+    - `login.py` - keeps the name and password in the Windows Credential Manager
   - `window/` - the window itself. [How the window is designed](design.md) says where new things go. `app.py` puts these files together into one page
     - `index.html` - the icons, the parts of the window and the dialogs. A new file has to be named in here
     - `look.css` - the colours, and how everything looks apart from the export window
@@ -34,26 +57,12 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `gig.js` - the export window, from its settings to the finished copy
     - `new.js` - the search for new tracks and their downloads
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
-  - `realquality.py` - listens to the sound and judges it, draws the picture of a track, and is the command line
-  - `facts.py` - what a file says about itself: tags, format and length. It also notices when the sound stops too early
-  - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
-  - `files.py` - saves the app's own files in one step, and other small things that several parts need
-  - `players.py` - which files each CDJ and XDJ plays
-  - `names.py` - turns tags and file names into the lines of a saved list
-  - `soulseek/` - everything about Soulseek, for upgrades and new tracks
-    - `finder.py` - decides what is searched, downloaded and checked, and when
-    - `pace.py` - makes the pauses that keep Soulseek from banning you
-    - `downloads.py` - asks people for a file, follows whoever sends first, and deletes what is no use
-    - `choosing.py` - decides which files are the right track, and which one to try first
-    - `network.py` - the connection to Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
-    - `memory.py` - what it still knows after the app was closed
-    - `login.py` - keeps the name and password in the Windows Credential Manager
-  - `convert.py` - turns tracks into MP3 320 or AIFF, with PyAV and [mutagen](https://github.com/quodlibet/mutagen)
-  - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files
-  - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
-  - `gig.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
-  - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
-- `tests/` - they make their own audio and their own rekordbox library. `test_window_*.py` try the page in Edge, without opening a window: one file for each part of it, and `window.py` has what they share. `test_gig_*.py` get whole playlists ready, and share `gigs.py`. `soulseek/` tests the folder of the same name, and `world.py` in there is the pretend Soulseek. `sounds.py` writes the audio files, and has what the tests of converting and copying share
+- `tests/` - a folder for each one in `src/`, and the tests of the files at the top. What the tests of a folder share is in its `world.py`. They make their own audio with `sounds.py`
+  - `check/` - fakes, broken files, and what each player takes
+  - `gig/` - converting, copies, and whole playlists from start to finish
+  - `library/` - with a small rekordbox library that they make themselves
+  - `soulseek/` - with a pretend Soulseek
+  - `window/` - the page in Edge, without opening a window. There is one file for each part of it
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`

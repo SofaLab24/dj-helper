@@ -1,4 +1,4 @@
-"""The page itself, in Edge without a window, for the tests of its parts: test_window_*.py. They look at what it shows, what it asks api.py for, and the keys."""
+"""The page itself, in Edge without a window, for the tests of its parts. They look at what it shows, what it asks api.py for, and the keys."""
 import json
 import os
 import re

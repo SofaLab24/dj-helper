@@ -83,23 +83,23 @@ deletes them. The one exception is a file that DJ Helper downloaded or converted
 an upgrade moves it into the folder of the old track, and Undo moves it back. The original of a converted
 track is only read.
 
-Only `copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
+Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
-Only `replace.py` may change the rekordbox library: only when the owner presses
+Only `library/replace.py` may change the rekordbox library: only when the owner presses
 **Upgrade**, **Use it**, **Undo**, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
 files needs the owner's yes first.
 
 ## Testing
 
-- `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds. With `window_gig` behind it, only
+- `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds. With `window/gig` behind it, only
   that part runs. `python -m unittest` runs the same ones one after the other, and that's what GitHub does. The tests make
   their own audio and their own rekordbox library, so nothing of the owner's goes into the repo.
 - **The tests are there so that a cheaper model can change the app safely.** So a test has to fail when its code is wrong,
-  and say what is wrong. Try new ones with `.venv\Scripts\python tests\mistakes.py plan 23-40 --tests plan`: it breaks those
+  and say what is wrong. Try new ones with `.venv\Scripts\python tests\mistakes.py gig/plan 23-40 --tests gig/plan`: it breaks those
   lines on purpose, in a copy, and lists what no test noticed. Look at each of them, because not all of them matter.
 - Tests and checks never open the owner's real library with SQLite. Try things on a copy in a
   temporary folder, and also give the app other places for its settings and downloads.
@@ -115,17 +115,17 @@ files needs the owner's yes first.
   they won't see it. It can't replace the .exe while the app is open: ask, don't close
   their window.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
-  through `_frames` in `realquality.py`, which skips them.
-- rekordbox's database is read through `rekordbox.py`, which works on a copy. `replace.py` opens
+  through `_frames` in `check/realquality.py`, which skips them.
+- rekordbox's database is read through `library/rekordbox.py`, which works on a copy. `library/replace.py` opens
   the real one, and refuses when a table has other columns than it knows. The
   key in there is the same for every rekordbox. If an update changes it, look at how
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
-- The formats in `players.py` come from the manuals, under "Supported file formats". A new
+- The formats in `check/players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
 - The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json`,
   `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Music\DJ Helper`, with a folder in it for each copy of a playlist. Copies from before that are in
-  `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `replace.py`.
+  `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `library/replace.py`.
 - Never loosen the pace in `soulseek/pace.py`: the pauses are what keeps Soulseek from banning the owner.
 - Tests and checks never touch the real Soulseek, only a pretend one or 127.0.0.1.
 - File names come from strangers. They go into the page as text, never as HTML.

@@ -113,15 +113,20 @@ class CheckedBefore(Case):
 
     def test_everything_that_judges_a_track_counts(self):
         """The check itself, and every file of the app that it imports, also through another one."""
-        src, found, new = os.path.dirname(q.__file__), set(), {'realquality.py'}
+        src, found, new = os.path.dirname(os.path.dirname(q.__file__)), set(), {'check/realquality.py'}
         while new:
             name = new.pop()
             found.add(name)
             with open(os.path.join(src, name), encoding='utf-8') as f:
                 nodes = list(ast.walk(ast.parse(f.read())))
-            names = [a.name for n in nodes if isinstance(n, ast.Import) for a in n.names] + [n.module for n in nodes if isinstance(n, ast.ImportFrom)]
-            new |= {f'{n}.py' for n in names if os.path.isfile(os.path.join(src, f'{n}.py'))} - found
-        with mock.patch.object(files, 'stamp', os.path.basename):
+            names = [a.name for n in nodes if isinstance(n, ast.Import) for a in n.names]
+            for n in nodes:
+                if isinstance(n, ast.ImportFrom):       # a dot is the folder of this file, and what comes from a folder can be a file in it
+                    module = '.'.join(filter(None, [os.path.dirname(name) if n.level else '', n.module]))
+                    names += [module, *(f'{module}.{a.name}' for a in n.names)]
+            paths = {n.replace('.', '/') + '.py' for n in names}
+            new |= {p for p in paths if os.path.isfile(os.path.join(src, p))} - found
+        with mock.patch.object(files, 'stamp', lambda path: os.path.relpath(path, src).replace(os.sep, '/')):
             self.assertEqual(sorted(checked.judges()), sorted(found))
 
     def test_the_exe_and_the_code_are_the_version(self):
