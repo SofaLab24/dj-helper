@@ -217,6 +217,14 @@ class Changing(unittest.TestCase):
     def undo(self, where, added=True):
         return replace.take_back(self.library, where, self.places, added, self.home, self.copies)[0]
 
+    def in_a_already(self):
+        """The new track is the fourth one of A."""
+        self.change(f"""INSERT INTO djmdContent (ID, FolderPath, created_at, updated_at) VALUES ('9', '{self.new.replace(chr(92), '/')}', 'x', 'x')""")
+        db = library.connect(self.library)
+        library.add(db, 'djmdSongPlaylist', ID='x', PlaylistID='A', ContentID='9', TrackNo=4)
+        db.commit()
+        db.close()
+
     def refused(self, error, text='', do=None):
         """Nothing is different after it."""
         before = self.everything()
@@ -285,12 +293,26 @@ class Playlists(Changing):
         self.assertEqual(self.ask("SELECT FileType, BitRate, BitDepth, SampleRate FROM djmdContent WHERE FileNameL = 'new.mp3'"), [(1, 320, 16, 44100)])
         self.assertEqual(self.order('A')[1], (2, 'new.mp3'))
 
+    def test_a_flac_with_24_bits(self):
+        self.new = os.path.join(self.home, 'new.flac')
+        for samples, bits in (('s32', 24), ('s16', 16)):
+            sounds.write(self.new, 'flac', sounds.NOISE, sr=48000, flac=samples)
+            where, _ = self.put()
+            self.assertEqual(self.ask("SELECT FileType, BitDepth, BitRate, SampleRate, Length FROM djmdContent WHERE FileNameL = 'new.flac'"),
+                             [(5, bits, 0, 48000, 1)])
+            self.undo(where)
+
+    def test_the_id_of_a_new_track(self):
+        self.change("UPDATE djmdContent SET ID = '105' WHERE ID = '1'")
+        for what, random, new in (('the smallest', lambda n: 0, '100'), ('the largest', lambda n: n - 1, '268435455'),
+                                  ('the first one is taken', [5, 6], '106')):
+            with self.subTest(what), mock.patch.object(replace.secrets, 'randbelow', side_effect=random):
+                where, _ = self.put()
+                self.assertEqual(self.ask("SELECT ID FROM djmdContent WHERE FileNameL LIKE 'New%'"), [(new,)])
+                self.undo(where)
+
     def test_the_new_track_is_in_one_of_them_already(self):
-        self.change(f"""INSERT INTO djmdContent (ID, FolderPath, created_at, updated_at) VALUES ('9', '{self.new.replace(chr(92), '/')}', 'x', 'x')""")
-        db = library.connect(self.library)
-        library.add(db, 'djmdSongPlaylist', ID='x', PlaylistID='A', ContentID='9', TrackNo=4)
-        db.commit()
-        db.close()
+        self.in_a_already()
         self.assertEqual(self.put(), (self.new, False), 'rekordbox knows where it is, so it stays there')
         self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'last.mp3'), (3, 'New Žąsis.wav')])
         self.assertEqual(self.order('B')[1], (2, 'New Žąsis.wav'))
@@ -348,6 +370,40 @@ class Undo(Changing):
         self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID = 'A' AND TrackNo = 2")
         self.undo(where)
         self.assertEqual((self.order('A'), self.order('B')[1]), ([(1, 'first.mp3'), (3, 'last.mp3')], (2, 'Šokiai.wav')))
+
+    def test_the_new_track_was_in_the_playlist_already(self):
+        self.in_a_already()
+        self.put()
+        self.undo(self.new, False)
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'last.mp3'), (4, 'New Žąsis.wav')])
+        self.assertEqual(self.order('B'), [(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'last.mp3')])
+
+    def test_the_playlist_got_shorter_in_the_meantime(self):
+        self.in_a_already()
+        self.change("UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE ID = 'A-2'", "UPDATE djmdSongPlaylist SET TrackNo = 2 WHERE ID = 'A-3'")
+        self.put()
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'last.mp3'), (3, 'New Žąsis.wav')])
+        self.change("DELETE FROM djmdSongPlaylist WHERE ID IN ('A-1', 'A-3')", "UPDATE djmdSongPlaylist SET TrackNo = 1 WHERE ID = 'x'")
+        self.undo(self.new, False)
+        self.assertEqual(self.order('A'), [(1, 'New Žąsis.wav'), (2, 'Šokiai.wav')], 'no hole in the numbers')
+
+    def test_another_playlist_changes_by_mistake(self):
+        where, _ = self.put()
+        before = self.everything(), os.listdir(self.music), os.listdir(self.home)
+        insert = replace._insert
+
+        def wrong(db, table, row):
+            insert(db, table, row)
+            db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'C-1'")
+        with mock.patch.object(replace, '_insert', wrong), self.assertRaisesRegex(replace.Stop, 'looks different'):
+            self.undo(where)
+        self.assertEqual((self.everything(), os.listdir(self.music), os.listdir(self.home)), before)
+
+    def test_the_folder_for_new_files_is_gone(self):
+        where, _ = self.put()
+        os.rmdir(self.home)
+        self.assertEqual(self.undo(where), self.new)
+        self.assertTrue(os.path.isfile(self.new))
 
     def test_the_old_track_left_the_collection(self):
         where, _ = self.put()
@@ -469,6 +525,29 @@ class Files(Changing):
         with open(self.new, 'rb'):
             self.assertEqual(self.refused(PermissionError).winerror, 32)
 
+    def test_an_error_that_is_not_another_drive_makes_no_copy(self):
+        self.put_copy_first()
+        rename = os.rename
+
+        def denied(a, b):
+            if a == self.new:
+                raise OSError(0, 'Access is denied', a, 5, b)
+            rename(a, b)
+        with mock.patch.object(replace.os, 'rename', denied), mock.patch.object(replace.shutil, 'copyfile') as copy:
+            self.refused(PermissionError)
+        copy.assert_not_called()
+
+    def test_a_very_long_name_in_a_long_folder(self):
+        name = 'long name ' * 15           # more, and Windows can't make the file in a longer temporary folder
+        for long, left in ((150, 90), (230, 20)):
+            with self.subTest(long):
+                folder = os.path.join(self.music, 'x' * (long - len(self.music) - 1))
+                os.mkdir(folder)
+                where = replace._move(library.sound(os.path.join(os.path.dirname(self.music), name + '.wav')), folder)
+                self.assertEqual(where, os.path.join(folder, name[:left] + '.wav'))
+                self.assertLess(len(where), 260, 'too long for Windows')
+                self.assertEqual(os.listdir(folder), [os.path.basename(where)])
+
     def test_the_old_file_may_be_playing(self):
         with open(self.old, 'rb'):
             self.put()
@@ -558,3 +637,8 @@ class LibraryCopies(Changing):
         self.assertEqual(self.copied(), [])
         with mock.patch.object(replace.shutil, 'copyfile', side_effect=OSError(28, 'No space left on device')):
             self.refused(replace.Stop, "couldn't copy")
+
+    def test_the_disk_is_full_when_the_copy_is_really_written(self):
+        with mock.patch.object(replace.os, 'fsync', side_effect=OSError(28, 'No space left on device')):
+            self.refused(replace.Stop, "couldn't copy")
+        self.assertEqual(self.copied(), [], 'half a copy is left')
