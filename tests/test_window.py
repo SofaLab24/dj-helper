@@ -12,8 +12,10 @@ import app
 
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
 PAGE = os.path.join(os.path.dirname(app.__file__), 'ui.html')
+DESIGN = os.path.join(os.path.dirname(os.path.dirname(app.__file__)), 'docs', 'design.md')
 FAKE, CHECK, OK, MISSING, ERROR = app.q.FAKE, app.q.CHECK, app.q.OK, app.q.MISSING, app.q.ERROR
 IDLE = dict(state='idle')
+SIZES = (860, 560), (1240, 820)           # the smallest window, and the usual one
 OPEN = 'Close rekordbox, then it goes on by itself'
 
 
@@ -38,8 +40,9 @@ def data(x):
     return json.dumps(x).replace('<', r'\u003c')
 
 
-def run(steps, **answers):
-    """Opens the page with these answers from the app, does the steps and returns what they put into said."""
+def run(steps, size=None, **answers):
+    """Opens the page with these answers from the app, does the steps and returns what they put into said.
+    size: of the page. Without it, Edge takes something off for a window that nobody sees"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
                       changed=[], upgrade='', answer='', undo=[], look='', download='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
                       get_ready='', delete_copy={}), **answers}
@@ -61,7 +64,7 @@ def run(steps, **answers):
       const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
       const list = name => [whole, ...playlists].find(p => p.name === name).button;
       const take = () => calls.splice(0);
-      const put_ = x => document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
+      const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
       dispatchEvent(new Event('pywebviewready'));
       setTimeout(async () => {{ {steps}; put_(said); }}, 100);
@@ -70,6 +73,11 @@ def run(steps, **answers):
         path = os.path.join(tmp, 'page.html')
         with open(path, 'w', encoding='utf-8') as page:
             page.write(f.read().replace('</html>', script))
+        if size:                                # in a frame it has exactly this size
+            path = os.path.join(tmp, 'frame.html')
+            with open(path, 'w', encoding='utf-8') as page:
+                page.write('''<iframe src="page.html" style="border: 0; width: %spx; height: %spx"></iframe><script>
+                  onmessage = e => document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(e.data) }))</script>''' % size)
         dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1040,700', '--virtual-time-budget=20000', '--dump-dom', path],
                              check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
     answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
@@ -259,6 +267,55 @@ COPIES = GIG + r'''
   answers.delete_copy = { used: ['a.mp3'], original: ['b.mp3', 'c.mp3'] }; copy('Old party (CDJ-3000)').button.click(); await wait(); answers.copies.pop(); $('toss').click(); await wait(60); said.stay = [text('title'), text('said')];
   copy('<b>Friday</b>').button.click(); await wait(); said.unfinished = [text('title'), text('toGig')]; answers.delete_copy = 'It could not be written down'; $('toss').click(); await wait(60); said.cannot = [text('title'), text('said')];
 '''
+# Every state with as much in it as there can be. look() writes down what docs/design.md has limits for
+FULL = GIG + r'''
+  said.size = [innerWidth, innerHeight]; said.seen = {};
+  const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
+  const worded = b => (b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+  const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
+    return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > words(next).left; };      // a heading of a column only has to end before the next one
+  const look = name => {
+    const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
+    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => e.textContent.includes('Keep old');
+    said.seen[name] = { header: count(document.querySelector('.top')), chips: count($('chips').querySelector('#kinds')), row: most(ends.filter(e => !question(e)).map(count)), asks: most(ends.filter(question).map(count)),
+      sizes: [...new Set([...document.querySelectorAll('body *')].filter(e => shown(e) && (e.matches('input, select') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))).map(e => parseFloat(getComputedStyle(e).fontSize)))],
+      words: [...new Set(buttons.map(worded))],
+      cut: [...top.querySelectorAll('button, h1, h2, h3, [role=columnheader], .stamp, .what > *, .tile > .caps')].filter(e => shown(e) && !e.matches(NAMES) && !e.matches('#lists *') && cut(e)).map(e => e.textContent || e.title) }; };
+  const show = async (name, act) => { await act(); await wait(); look(name); };
+  const ask = [job(path('D'), 'ask', 'Nobody knows', 'sound'), job(path('F'), 'ask', 'May be another version', 'new', 'D:\\DJ\\f.wav')], busy_ = [job(path('B'), 'downloading', 'Downloading 45%'), job(path('C'), 'looking'), ask[1]];
+  const upgrades = state => { works(state, busy_, { goal: { sound: 'upgrade' }, folder: '', text: state === 'rekordbox' ? OPEN : '' }); return follow(); };
+  await show('all tracks', () => 0);
+  await show('playlist', () => list('Friday').click());
+  for (const i of [1, 2, 3, 4, 5, 6]) await show('sorted by ' + i, () => $('head').children[i].querySelector('button').click()); sort = '';
+  for (const k of ['fake', 'unsure', 'low', 'broken', 'up', 'conv']) await show(k, () => go(at, k));
+  await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
+  await show('fake on the right', () => row('B').box.click());
+  await show('upgraded on the right', () => row('U').box.click()); shut();
+  await show('settings', () => $('settings').click()); settings(false);
+  await show('upgrade', () => upgrades('working'));
+  await show('rekordbox is open', () => upgrades('rekordbox'));
+  await show('question on the right', () => row('F').box.click()); shut();
+  await show('stopping', () => { stopping = true; bar(); banner(); }); works('idle', []); await follow(); go(at);
+  await show('new tracks', () => { $('toNew').click(); return follow(); }); $('done').click();
+  await show('account', () => login('')); $('cancel').click();
+  await show('login', () => login('Wrong name or password')); $('cancel').click();
+  plan(['find', 'mp3', 'aiff', 'ask', '', 'find']); await show('choices', open);
+  answers.plan = 'This playlist was only checked in part. Press Look again in the settings first.'; await show('no choices', () => choose(at, {})); shutGig();
+  works('working', [job(path('B'), 'downloading', 'Downloading 45%')]); await follow(); await show('gig', open); $('gigClose').click();
+  await show('gig without its window', () => 0);
+  works('almost', ask); await follow(); await show('almost', open); shutGig(); await show('almost without its window', () => 0);
+  works('failed', ask, { text: 'The disk is full. Make some space, then start again.' }); gig = null; openGig({ view: 'run' }); await follow(); await show('failed', () => 0); shutGig();
+  answers.copies = [made_(COPY, '1')]; works('done', [job(path('L'), 'ready', 'Nobody has a better one')]); await follow(); await copies(); await show('copy', () => copy(COPY).button.click());
+  await show('gig-ready', open); shutGig(); works('idle', []); answers.copies = []; await follow(); await copies();
+  await show('checking', () => { answers.status.state = 'scanning'; answers.status.total = 1300; begin(); return wait(100); });
+  await show('folder', () => { answers.status.state = 'done'; answers.status.folder = 'D:\\Music\\House'; answers.status.playlists = []; clearTimeout(timer); answers.status.results = answers.status.results.slice(0, 3); begin(); return wait(100); });
+  await show('fakes of a folder', () => go(whole, 'fake'));
+  await show('settings of a folder', () => $('settings').click());
+  await show('start', () => { screen('start'); return showLibrary(); });
+  await show('start without rekordbox', () => { answers.which_library = { path: '', chosen: false }; return showLibrary(); });
+'''
 
 
 def pages():
@@ -278,8 +335,13 @@ def pages():
     made = [dict(folder=n, playlist=p, when=1, tracks=1, size=1, state=s) for n, p, s in (('Friday (CDJ-2000)', '1', ''), ('<b>Friday</b>', '1', 'unfinished'), ('Old party (CDJ-3000)', '9', ''))]
     copied = [{k: v for k, v in track(n, **more).items() if k not in ('lists', 'undo')} for n, more in (
         ('G fake.mp3', dict(verdict=FAKE, level=128, size=2 ** 20)), ('E <i>odd</i>.mp3', dict(size=2 ** 20)), ('B fake.aiff', dict(verdict=FAKE, claims='AIFF lossless', level=160)))]
+    full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track('G good.flac', claims='FLAC lossless', lists='1', kbps=900), *(dict(r, size=2 ** 28) for r in some), track('L low.mp3', claims='MP3 128', level=128, kbps=128, lists='1'),
+            *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted')))]
+    typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new) for n, k, b, st, t, new in (
+        ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', ''), ('Oru - Copper Wire', 'WAV', 1411, '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x'), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', ''))])]
+    limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'))
     many = [track(f'{i:04} track.mp3', FAKE if i % 9 == 0 else OK, lists='1') for i in range(1300)]
-    return dict(
+    return {size: (f'const OPEN = {data(OPEN)};' + FULL, dict(limits, size=size)) for size in SIZES} | dict(
         list=(LIST, dict(status=checked(rows, lists))), keys=(KEYS, dict(status=checked(rows, lists))),
         upgrade=(f'const OPEN = {data(OPEN)};' + UPGRADE, dict(status=checked(some, few))),
         converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
@@ -306,6 +368,42 @@ class Window(unittest.TestCase):
         for step, expected in steps.items():
             with self.subTest(step):
                 self.assertEqual(self.said[page][step], expected)
+
+    # what docs/design.md allows
+
+    @staticmethod
+    def allowed(what):
+        """The numbers behind what in the table of limits"""
+        with open(DESIGN, encoding='utf-8') as f:
+            return [int(n) for n in re.search(rf'^\| {what} \| ([\d, ]+) \|$', f.read(), re.M)[1].split(',')]
+
+    def states(self, wrong):
+        """-> where something is wrong, and what"""
+        return {(size, state): bad for size in SIZES for state, seen in self.said[size]['seen'].items() if (bad := wrong(seen))}
+
+    def test_the_size_of_the_page(self):
+        self.assertEqual([self.said[size]['size'] for size in SIZES], [list(size) for size in SIZES])
+
+    def test_not_too_many_buttons_and_chips(self):
+        for what, words in dict(header='Large buttons in the header', chips='Chips above the list', row='Buttons at the end of a row', asks='Buttons at the end of a row with a question').items():
+            with self.subTest(words):
+                limit, = self.allowed(words)
+                self.assertEqual(self.states(lambda seen: seen[what] > limit and seen[what]), {})
+                self.assertTrue(self.states(lambda seen: seen[what] == limit), 'the page was not at its fullest')
+
+    def test_only_the_sizes_of_letters_on_the_list(self):
+        self.assertEqual(self.states(lambda seen: set(seen['sizes']) - set(self.allowed('Sizes of letters'))), {})
+
+    def test_no_button_or_heading_is_cut_off(self):
+        self.assertEqual(self.states(lambda seen: seen['cut']), {})
+
+    def test_the_words_on_buttons_are_the_ones_on_the_list(self):
+        with open(DESIGN, encoding='utf-8') as f:
+            table = f.read().split('## Words on buttons')[1].split('\n## ')[0]
+        words = {w for line in table.splitlines() if line.startswith('| **') for w in re.findall(r'\*\*(.+?)\*\*', line.split('|')[1])}
+        self.assertEqual(self.states(lambda seen: set(seen['words']) - words), {})
+        used = {w for size in SIZES for seen in self.said[size]['seen'].values() for w in seen['words']}
+        self.assertEqual(words - used, {'Download all'}, 'on the list, but on no button')        # there is only one fake in the folder
 
     # the list
 

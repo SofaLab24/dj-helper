@@ -85,8 +85,8 @@ the check), and only those that it converted itself for a copy of a playlist: li
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
-Only `replace.py` may change the rekordbox library: only when the owner presses Replace,
-Undo or **Change this playlist** (or **these** or **all playlists**), only while rekordbox is closed, after a copy, and in one transaction. Nothing else
+Only `replace.py` may change the rekordbox library: only when the owner presses
+**Upgrade**, **Use it**, **Undo**, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
 files needs the owner's yes first.
 

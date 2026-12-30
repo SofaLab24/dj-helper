@@ -6,43 +6,36 @@ A track is fake when the file claims more than it has. The usual case is a low q
 
 A file that stops in the middle is a fake too. It says how long the track is, but the end is missing because a download or a copy broke off.
 
-## Choosing what is good enough
+## The marks
 
-The sentence at the top says what a good track is. Choose **320k or better**, for example, and every track goes by what it's really worth:
-
-- a WAV that is only as good as MP3 320 is fine, because it still sounds good
-- an honest MP3 128 needs fixing, although it isn't fake
-
-With **as good as it says**, only tracks that claim too much need fixing. The second part of the sentence is about [your player](wont-play.md). The app remembers both.
-
-## What the tabs mean
-
-| Tab | What is in it | What to do |
+| Mark | What it means | What to do |
 |---|---|---|
-| **To fix** | Worse than you want, stops in the middle, won't play on your player, gone, or can't be read | [Replace or convert it](replacing-tracks.md), or see below |
-| **Not sure** | May be worse than you want, or might not play | Look at the picture and listen |
-| **Good** | Everything else | Play it |
+| Green check | Good. It's what it says, and 320 or better | Play it |
+| Grey check | It's honest, but below 320 | [Upgrade it](replacing-tracks.md) if you want more |
+| Orange **?** | Not sure. It may be a fake, or it's too short, too quiet or too unusual to judge | Look at the picture and listen |
+| Red **x** | Fake. It isn't what it says, or it stops in the middle | [Upgrade it](replacing-tracks.md) |
+| Red **!** | Broken. The file is [gone](problems.md#missing-tracks) or [can't be read](problems.md#a-track-cant-be-read) | Find the file, or upgrade it |
 
-A track can have more than one problem. The list shows the worst one, and the right side shows all of them.
+The same marks are above the list, each with its number. Click one to see only those tracks.
 
-| Problem | What it means |
-|---|---|
-| **Sounds like 160k** | It's a fake. The sound stops where a much smaller file would stop |
-| **Only 192k** | It's honest about it, but you want more |
-| **Maybe 160k** | Suspicious, but it could be real |
-| **Hard to tell** | Too short, too quiet or too unusual to judge |
-| **Stops after 3:21** | The rest of the file is missing, and below it you see how long it should be. Until then it can sound fine, so look for a better version, or download it again |
-| **Won't play**, **Might not play** | A CDJ or XDJ can refuse it. This has nothing to do with quality. See [Won't play](wont-play.md) |
-| **File is gone** | rekordbox knows the track, but the file isn't there. See [Missing tracks](problems.md#missing-tracks) |
-| **Can't be read** | The file is damaged, or it isn't really audio. See [A track can't be read](problems.md#a-track-cant-be-read) |
+## Quality, format and bit rate
+
+The bars under **Quality** are what a track is really worth:
+
+- three green bars: lossless
+- two white or black bars: 320
+- one red bar: below 320
+- hollow orange bars: not sure
+
+**Format** and **Bit rate** are what the file says. The bit rate of a fake is red. A WAV that only sounds like a 320 has a red x and two bars. The right side says "Says lossless, sounds like 320". It still sounds good, so [Get gig-ready](copies.md) doesn't look for a better one.
 
 ## Reading the picture
 
-Click a track, and the right side shows its picture. Time goes from left to right, and high sounds are at the top. The louder the sound, the darker it is. With Windows set to dark it's the other way around.
+Click a track to see its picture on the right. Time goes from left to right, and high sounds are at the top. The louder the sound, the darker it is. With Windows set to dark it's the other way around.
 
-![A fake MP3 320, with dots above 16.8 kHz where the sound is missing](pictures/track.png)
+![The right side with a fake MP3 320, and dots in its picture where the sound is missing](pictures/track.png)
 
-When the quality is fake, everything above one height is missing, as if cut with a ruler. The dots show that part. It's missing for the whole track, also in the loudest parts. A real MP3 320 reaches about 20 kHz, and a real WAV goes to the top.
+When the quality is fake, everything above one height is missing, as if cut with a ruler. The dots show that part. Hold the mouse over the picture to see at how many kHz the sound stops. It's missing for the whole track, also in the loudest parts. A real MP3 320 reaches about 20 kHz, and a real WAV goes to the top.
 
 These are the usual heights:
 
@@ -61,4 +54,4 @@ Hardly anyone hears 20 kHz. It matters because it shows that the track was squee
 - **YouTube to MP3 320 can look fine.** YouTube's own sound (Opus) goes up to 20 kHz, just like a real MP3 320. Saved as WAV or FLAC, it usually gets caught.
 - **Edits and bootlegs** made from MP3 samples can be marked, even when no better version exists.
 - **Some MP3s don't say how long they should be.** If one of those stops in the middle, DJ Helper can't tell.
-- **Old or quiet recordings** with little treble are hard to judge, and can end up in **Not sure**.
+- **Old or quiet recordings** with little treble are hard to judge, and can end up under **Not sure**.
