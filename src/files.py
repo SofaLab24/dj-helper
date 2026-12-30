@@ -23,6 +23,11 @@ def size(stamp):
     return stamp[0] if stamp else 0
 
 
+def same(a, b):
+    """Whether it's the same path."""
+    return os.path.normcase(a) == os.path.normcase(b)
+
+
 def patiently(do, *paths):
     """A virus scanner may hold on to a new file for a moment."""
     for _ in range(10):

@@ -17,7 +17,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
 
 - `src/` - the app:
   - `app.py` - starts the window
-  - `api.py` - does what the buttons ask for, and knows what is in the list
+  - `api.py` - does what the buttons ask for
+  - `tracks.py` - what is in the list, and what changes in it after an upgrade or an Undo
   - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again
   - `settings.py` - where the settings are, and the folders for new files
   - `window/` - the window itself. [How the window is designed](design.md) says where new things go. `app.py` puts these files together into one page

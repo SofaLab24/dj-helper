@@ -21,6 +21,7 @@ import soulseek
 from api import Api
 from tests import library
 from tests.test_copies import Threads
+from tracks import Tracks
 
 RATE, CDJ = 44100, 'CDJ-2000'
 CONVERT = copies.convert                            # the tests count what goes through it
@@ -111,7 +112,7 @@ class Case(unittest.TestCase):
 
     def convert(self, playlist, player=CDJ):
         """Gets it ready. -> the tracks that are different now"""
-        seen = len(self.api._news)
+        seen = len(self.api._list.news)
         self.assertEqual(self.api.get_ready(playlist, dict(sound='320+', player=player, into='here')), '')
         return [r for change in self.api.changed(seen) for r in change['rows'] if not r.get('away')]
 
@@ -120,16 +121,16 @@ class Case(unittest.TestCase):
 
     def shown(self, api=None):
         api = api or self.api
-        return {r['path']: r['lists'] for r in api._results}, {p['id']: p['tracks'] for p in api._playlists}
+        return {r['path']: r['lists'] for r in api._list.results}, {p['id']: p['tracks'] for p in api._list.playlists}
 
     def right(self):
         """The list is what another check shows."""
         fresh = Api()
         fresh.library()
         self.assertEqual(self.shown(), self.shown(fresh))
-        for path in {t for p in self.api._playlists for t in p['tracks']}:
-            self.assertEqual({k: self.api._rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')},
-                             {k: fresh._rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')})
+        for path in {t for p in self.api._list.playlists for t in p['tracks']}:
+            self.assertEqual({k: self.api._list.rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')},
+                             {k: fresh._list.rows[path][k] for k in ('path', 'claims', 'size', 'name', 'level')})
 
 
 class OnePlaylist(Case):
@@ -312,7 +313,7 @@ class Together(Case):
     def test_undo_after_another_check(self):
         self.convert('1')
         self.api.library()
-        self.assertEqual(self.api._rows[self.aiff]['undo'], [['1']])
+        self.assertEqual(self.api._list.rows[self.aiff]['undo'], [['1']])
         self.assertEqual(len(self.undo('1')), 2)
         self.assertEqual(self.order('1')[1], 'Song.wav')
         self.right()
@@ -328,9 +329,9 @@ class Together(Case):
         real = replace.put
 
         def put(*args):
-            self.api._reset(api.LIBRARY)
-            self.api._state = 'done'
+            self.api._list = Tracks(api.LIBRARY, self.api._list)
+            self.api._list.state = 'done'
             return real(*args)
         with mock.patch.object(replace, 'put', put):
             self.assertEqual(self.convert('1'), [])
-        self.assertEqual((self.order('1')[1], self.api._results), ('Song.aiff', []), 'the new check finds it by itself')
+        self.assertEqual((self.order('1')[1], self.api._list.results), ('Song.aiff', []), 'the new check finds it by itself')

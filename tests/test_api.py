@@ -48,7 +48,7 @@ class SavedList(unittest.TestCase):
         self.opened = patch.start()
         self.addCleanup(patch.stop)
         self.api = Api()
-        self.api._results = [q.result(f'C:/{n}.mp3', q.OK) for n in ('b', 'Žąsis', 'a', 'B', 'c')]
+        self.api._list.results = [q.result(f'C:/{n}.mp3', q.OK) for n in ('b', 'Žąsis', 'a', 'B', 'c')]
 
     def save(self, *names, path=None):
         self.api._window = mock.Mock()
@@ -178,9 +178,9 @@ class ChosenLibrary(unittest.TestCase):
 
     def test_the_same_library_again_changes_nothing(self):
         self.gig(False)
-        self.api._changes = {'new.wav': ['what it replaced']}
+        self.api._list.changes = {'new.wav': ['what it replaced']}
         self.assertEqual(self.choose(self.usual.upper()), '')
-        self.assertEqual((self.api.getting_ready(), list(self.api._changes)), (dict(state='almost'), ['new.wav']))
+        self.assertEqual((self.api.getting_ready(), list(self.api._list.changes)), (dict(state='almost'), ['new.wav']))
 
     def test_questions_stay_when_nothing_was_chosen(self):
         self.gig(False)
@@ -217,7 +217,7 @@ class Account(unittest.TestCase):
 
     def test_play_and_show_only_known_files(self):
         self.api.play('C:/new/good.mp3')                # nothing was looked for yet
-        self.api._paths.add('C:/good.mp3')
+        self.api._list.paths.add('C:/good.mp3')
         self.api._gig = mock.Mock(status=lambda: dict(tracks=[dict(new=''), dict(new='C:/new/good.mp3')]))
         for path in ('C:/new/other.mp3', '', 'C:/Windows/notepad.exe'):
             self.api.play(path)

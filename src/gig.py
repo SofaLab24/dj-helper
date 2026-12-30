@@ -485,7 +485,7 @@ class Run:
         """-> whether that's settled, one way or the other. Otherwise rekordbox or a check was started just now"""
         try:
             with self._api._replacing:
-                if self._api._state == 'scanning':
+                if self._api._list.state == 'scanning':
                     return False
                 self._put(t)
         except replace.Stop as e:
@@ -535,7 +535,7 @@ class Run:
             if not replace.is_closed():
                 self.state, self.text = 'rekordbox', OPEN
                 self._stop.wait(LOOK)
-            elif self._api._state == 'scanning':
+            elif self._api._list.state == 'scanning':
                 self._stop.wait(.3)
             else:
                 break

@@ -1,7 +1,6 @@
 """What the page can ask for: everything behind the buttons. gig.py, soulseek.py, copies.py and replace.py do the long work."""
 import base64
 import contextlib
-import itertools
 import os
 import re
 import struct
@@ -21,8 +20,7 @@ import rekordbox
 import settings
 from checked import Checked, about
 from players import refused
-
-LIBRARY = 'your rekordbox library'      # what the page calls it too. Anything else is the path of a folder
+from tracks import LIBRARY, Tracks
 
 
 def png(img):
@@ -41,10 +39,6 @@ def file_name(name):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name)[-100:].strip(' .') + '.txt'
 
 
-def _same(a, b):
-    return os.path.normcase(a) == os.path.normcase(b)
-
-
 def apart(work, *args):
     """In another process, because a damaged file can crash the one that reads it."""
     with ProcessPoolExecutor(1) as pool:
@@ -57,19 +51,10 @@ class Api:
     def __init__(self):
         self._window = self._finder = None
         self._replacing = threading.Lock()      # one file at a time
-        self._changes = {}                      # new file -> what it replaced, for Undo. The last one is at the end
-        self._added = set()                     # new files that we put into the collection
         self._checked = Checked()
         self._kept = None                       # the memory of what was found and converted
         self._gig = None                        # the playlist that is getting ready for a gig or the upgrade, now or the last time
-        self._stop = threading.Event()
-        self._reset('')
-
-    def _reset(self, folder):
-        self._folder, self._results, self._paths, self._playlists = folder, [], set(), []
-        self._rows = {}                         # path -> the result, also for tracks that were replaced
-        self._found, self._news = [], []        # what the check found and what a run changed after that. The page has seen some of it
-        self._total, self._state, self._error = 0, 'scanning' if folder else 'idle', ''
+        self._list = Tracks()
 
     def _open(self, dropped=''):
         """What is there without a click: the folder that was dropped on the .exe, or the library. Without them, the start screen."""
@@ -110,9 +95,9 @@ class Api:
                 if why := self._getting():              # it started while the dialog was open
                     return why
                 was = self.which_library()['path']
-                settings.save(library=None if usual and _same(path, usual) else path)
-                if not was or not _same(path, was):
-                    self._changes, self._added, self._gig = {}, set(), None     # they belong to the other one
+                settings.save(library=None if usual and files.same(path, usual) else path)
+                if not was or not files.same(path, was):
+                    self._list.changes, self._list.added, self._gig = {}, set(), None     # they belong to the other one
         except (RuntimeError, OSError) as e:
             return str(e)
         return ''
@@ -127,55 +112,29 @@ class Api:
         return self._start(LIBRARY, find)
 
     def _start(self, folder, find):
-        """find() -> {path: extra facts about that track}, playlists"""
-        self._stop.set()
-        self._stop = stop = threading.Event()
-        self._reset(folder)
-        results, paths, rows, seen = self._results, self._paths, self._rows, self._found
-
-        def work():
-            error = ''
-            try:
-                found, playlists = find()
-                paths.update(found)
-                if self._stop is stop:
-                    self._total, self._playlists = len(found), playlists
-                stamps, checked = {p: files.stamp(p) for p in found}, self._checked.tracks()
-                gone = [q.result(p, q.MISSING, f'This file is gone. It was at {p}') for p, s in stamps.items() if not s]
-                same = {p: dict(checked[p][1]) for p, s in stamps.items() if s and p in checked and checked[p][0] == s}
-                for r in itertools.chain(gone, same.values(), q.scan([p for p, s in stamps.items() if s and p not in same], stop)):
-                    if r['path'] not in same and r['verdict'] not in (q.MISSING, q.ERROR):
-                        self._checked.add(stamps[r['path']], r)
-                    r.update(found[r['path']], **about(r['path'], r))
-                    if folder == LIBRARY:
-                        self._can_undo(r)
-                    rows[r['path']] = r
-                    results.append(r)
-                    seen.append(r)
-            except Exception as e:
-                error = str(e)
-            if self._stop is stop:      # not replaced by a newer scan
-                self._error, self._state = error, 'done'
-            self._checked.save()
-        threading.Thread(target=work, daemon=True).start()
-        return self._folder
+        """find: for Tracks.check()"""
+        self._list.stop.set()
+        self._list = new = Tracks(folder, self._list)
+        threading.Thread(target=lambda: new.check(find, self._checked), daemon=True).start()
+        return folder
 
     def cancel(self):
-        self._stop.set()
+        self._list.stop.set()
 
     def status(self, seen):
         """seen: how many results the page has. The playlists come with the first ones."""
-        state, results = self._state, self._found[seen:]        # in this order, so 'done' never misses any
-        return dict(state=state, total=self._total, error=self._error, folder=self._folder, stopped=self._stop.is_set(),
-                    results=results, playlists=[] if seen else self._playlists)
+        now = self._list
+        state, results = now.state, now.found[seen:]            # in this order, so 'done' never misses any
+        return dict(state=state, total=now.total, error=now.error, folder=now.folder, stopped=now.stop.is_set(),
+                    results=results, playlists=[] if seen else now.playlists)
 
     def changed(self, seen):
         """What a run changed in the list since the page looked the last time: the path of the old track, and the tracks that are
         different now. Those that are gone have away"""
-        return self._news[seen:]
+        return self._list.news[seen:]
 
     def spectrogram(self, path):
-        if path not in self._paths:
+        if path not in self._list.paths:
             return None
         try:
             return 'data:image/png;base64,' + base64.b64encode(png(q.spectrogram(path, 640, 336))).decode()
@@ -183,7 +142,7 @@ class Api:
             return None
 
     def _known(self, path):
-        return bool(path) and (path in self._paths or bool(self._gig) and any(t['new'] == path for t in self._gig.status()['tracks'])
+        return bool(path) and (path in self._list.paths or bool(self._gig) and any(t['new'] == path for t in self._gig.status()['tracks'])
                                or bool(self._finder) and any(v['new'] == path for v in self._new_tracks(self._finder.status())))
 
     def play(self, path):
@@ -203,7 +162,7 @@ class Api:
         path = picked if isinstance(picked, str) else picked[0]
         if not path.lower().endswith('.txt'):   # it gets opened, so it has to be a text file
             path += '.txt'
-        names = {r['path']: r['search'] for r in self._results}
+        names = {r['path']: r['search'] for r in self._list.results}
         lines = {}
         for p in paths:
             if p in names:
@@ -224,8 +183,8 @@ class Api:
 
     def _whole(self, playlist):
         """-> the playlist, and what is known about its tracks now, in their order"""
-        p = next(p for p in self._playlists if p['id'] == playlist)
-        rows = [self._rows.get(t) for t in p['tracks']]
+        p = next(p for p in self._list.playlists if p['id'] == playlist)
+        rows = [self._list.rows.get(t) for t in p['tracks']]
         if None in rows:
             raise copies.Problem('This playlist was only checked in part. Press Look again in the settings first.')
         return p, rows
@@ -238,9 +197,9 @@ class Api:
         import gig
         found = []
         for path, original in self._copies().tracks(folder):
-            was = original and (self._rows.get(original) or self._checked.result(original))
-            r = self._rows.get(path) or was and q.state(was) != 'broken' and gig.turned(was, path) or self._checked.result(path)
-            self._paths.add(path)
+            was = original and (self._list.rows.get(original) or self._checked.result(original))
+            r = self._list.rows.get(path) or was and q.state(was) != 'broken' and gig.turned(was, path) or self._checked.result(path)
+            self._list.paths.add(path)
             found.append({**{k: r[k] for k in q.result('', '')}, **about(path, r)})
         return found
 
@@ -354,8 +313,8 @@ class Api:
         while self._gig and self._gig.upgrades() and self._gig.stopping():
             time.sleep(.05)                     # it only cleans up
         with self._replacing:                   # a track that is just being replaced is fine in a moment
-            goal, wanted = gig.upgrade(settings.load(), self._folder == LIBRARY), set(paths)
-            tracks = [r for r in self._results if r['path'] in wanted and r['search'] and gig.what(r, goal) == 'find']
+            goal, wanted = gig.upgrade(settings.load(), self._list.folder == LIBRARY), set(paths)
+            tracks = [r for r in self._list.results if r['path'] in wanted and r['search'] and gig.what(r, goal) == 'find']
             if not tracks:
                 return ''
             if any(not self._memory().get(r['path'], 'found') for r in tracks) and not self._logged_in():
@@ -474,9 +433,6 @@ class Api:
         except Exception:                       # one of them can't be read
             return False
 
-    # what is in the list is always what another check would show: a track that was replaced only has the playlists that are
-    # left, without any it is gone, and the new one is a track of its own
-
     def undo(self, path, playlists):
         """Takes back the last change that put this new track into one of these playlists, or into any for None.
         -> the tracks that are different now, and those that are gone have away. Or why it can't, as text"""
@@ -484,12 +440,13 @@ class Api:
         with self._replacing:
             if self._gig and not self._gig.upgrades() and (why := self._getting()):     # it may need this file
                 return why
-            r = next((r for r in self._results if r['path'] == path), None)
-            c = next((c for c in reversed(self._changes.get(path, [])) if playlists is None or c['lists'] & set(playlists)), None)
+            now = self._list
+            r = next((r for r in now.results if r['path'] == path), None)
+            c = next((c for c in reversed(now.changes.get(path, [])) if playlists is None or c['lists'] & set(playlists)), None)
             if not r or not c:
                 return []
             try:
-                return self._take_back(r, c)
+                return self._take_back(now, r, c)
             except (replace.Stop, replace.NotThere) as e:
                 return str(e) or "It isn't in your rekordbox library"
             except OSError as e:
@@ -498,11 +455,12 @@ class Api:
     def _swap(self, old, fresh, playlists, how):
         """Changes the library. fresh: the result for the new file. -> where the new file is now"""
         import replace
-        results = self._results
+        now = self._list
         new, added, places = replace.put(self.which_library()['path'], old, fresh['path'], settings.beside('Library copies'), playlists)
         self._follow(fresh['path'], new)
-        if rows := self._now_is(results, old, {**fresh, 'path': new}, added, places, how):
-            self._news.append(dict(old=old, rows=rows))
+        self._remember(old, new)
+        if self._list is now:                   # otherwise another check was started, and that sees it by itself
+            now.now_is(old, {**fresh, 'path': new}, added, places, how)
         return new
 
     def _follow(self, before, now):
@@ -524,83 +482,15 @@ class Api:
                 if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False):
                     return r
 
-    def _now_is(self, results, old, fresh, added, places, how):
-        """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'"""
-        new = fresh['path']
-        self._remember(old, new)
-        if self._results is not results:        # another check was started, and that sees it by itself
-            return None
-        self._paths.add(new)
-        if added:
-            self._added.add(new)
-        lists, same, there = {p for p, *_ in places}, [r for r in results if _same(r['path'], old)], next((r for r in results if _same(r['path'], new)), None)
-        if not same:                            # the check was stopped before it came to this one
-            return None
-        if not there:
-            there = {**fresh, **about(new, fresh),
-                     **({'lists': []} if 'lists' in same[0] else {'folder': same[0]['folder']})}
-            results.append(there)
-            self._rows[new] = there
-        lost = []
-        for r in same:                          # more than one when rekordbox has it as Song.wav and as SONG.wav
-            r['back'] = False
-            lost.append((r, lists & set(r.get('lists', lists))))
-            self._in(r, minus=lists)
-            if not r.get('lists'):
-                results.remove(r)
-        self._in(there, plus=lists)
-        for playlist, _, _, taken in places:
-            tracks = self._tracks(playlist)
-            tracks[:] = [there['path'] if _same(t, old) else t for t in tracks if taken or not _same(t, old)]
-        self._changes.setdefault(there['path'], []).append(dict(old=old, lists=lists, places=places, lost=lost, how=how))
-        self._can_undo(there)
-        return [*(r if r in results else {**r, 'away': True} for r in same), there]
-
-    def _take_back(self, r, c):
+    def _take_back(self, now, r, c):
         import replace
-        new, old, results = r['path'], c['old'], self._results
-        needed = any(x['old'] == new for changes in self._changes.values() for x in changes)     # for the Undo of another track
-        where, left = replace.take_back(self.which_library()['path'], new, c['places'], new in self._added and not needed, settings.new_files(), settings.beside('Library copies'))
+        new, old = r['path'], c['old']
+        where, left = replace.take_back(self.which_library()['path'], new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)
-        self._changes[new].remove(c)
-        for n, (was, lists) in enumerate(c['lost']):        # there may have been another check since then
-            c['lost'][n] = self._rows.setdefault(was['path'], {'lists': [], **was}), lists
-            self._paths.add(was['path'])
-            c['lost'][n][0]['back'] = True      # so that the button for all of them leaves it alone
-        for playlist, number, _, taken in reversed(c['places']):
-            tracks = self._tracks(playlist)
-            if taken:
-                tracks[:] = [old if t == new else t for t in tracks]
-            else:
-                tracks.insert(number - 1, old)
-        self._in(r, minus={p for p, _, _, taken in c['places'] if taken})
-        for was, lists in c['lost']:
-            self._in(was, plus=lists)
-            if was not in results:
-                results.append(was)
+        rows = now.put_back(r, c, left)
         if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
-        if left or 'lists' not in r:
-            results.remove(r)
-            self._added.discard(new)
-        self._can_undo(r)
-        return [r if r in results else {**r, 'away': True}, *(was for was, _ in c['lost'])]
-
-    def _in(self, r, plus=(), minus=()):
-        """Which playlists the track is in now, in their order."""
-        if 'lists' in r:
-            now = {*r['lists'], *plus} - {*minus}
-            r['lists'] = [p['id'] for p in self._playlists if p['id'] in now]
-
-    def _tracks(self, playlist):
-        return next((p['tracks'] for p in self._playlists if p['id'] == playlist), [])
-
-    def _can_undo(self, r):
-        """For the page: how it got there, what it was before, and the playlists of each change that can be taken back."""
-        changes = self._changes.get(r['path'], [])
-        was = changes and changes[-1]['lost'] and changes[-1]['lost'][0][0]
-        r.update(became=changes[-1]['how'] if changes else '', was=dict(name=was['name'], state=was['state']) if was else None,
-                 undo=[sorted(c['lists']) for c in changes])
+        return rows
 
     def _remember(self, path, new):
         """So that the old track isn't there again after the next check."""

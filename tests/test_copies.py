@@ -805,7 +805,7 @@ class InTheLibrary(Case):
         for n, i in enumerate(('21', '10', '11')):
             library.add(self.db, 'djmdSongPlaylist', ID=f'3-{n}', PlaylistID='3', ContentID=i, TrackNo=n + 1)
         self.assertEqual(self.look(), (['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday', 'Mine']))
-        self.assertEqual([p['tracks'] for p in self.api._playlists][-1], [self.a, self.b])
+        self.assertEqual([p['tracks'] for p in self.api._list.playlists][-1], [self.a, self.b])
         self.assertEqual(self.copy('3'), '')
         self.assertEqual(self.api.getting_ready()['state'], 'done')
 
@@ -822,18 +822,18 @@ class InTheLibrary(Case):
         add('6', 'Loud (MP3 320)', '10')            # of the owner, with the same name
         add('7', 'Loud too', '11')                  # and with the same tracks
         self.assertEqual(self.look(), (['a.wav', 'b.mp3', 'c.wav'], ['Gigs', 'Friday', 'Loud', 'Loud (MP3 320)', 'Loud too']))
-        self.assertEqual([p['id'] for p in self.api._playlists][-3:], ['4', '6', '7'])
+        self.assertEqual([p['id'] for p in self.api._list.playlists][-3:], ['4', '6', '7'])
 
     def test_a_replaced_track_is_converted_from_the_new_file(self):
         self.look()
         new = self.wav('new.wav')
-        self.api._now_is(self.api._results, self.a, self.fine(new), True, [('1', 3, '10', True)], 'Replaced')
+        self.api._list.now_is(self.a, self.fine(new), True, [('1', 3, '10', True)], 'Replaced')
         self.copy()
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['b.mp3', 'c.mp3', 'new.mp3', 'c.mp3'])
 
     def test_a_check_that_was_stopped(self):
         self.look()
-        del self.api._rows[self.a]
+        del self.api._list.rows[self.a]
         for answer in (self.api.plan('1'), self.copy()):
             self.assertIn('only checked in part', answer)
         self.assertEqual(self.api.getting_ready(), dict(state='idle'))

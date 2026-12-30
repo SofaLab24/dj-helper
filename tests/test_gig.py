@@ -250,7 +250,7 @@ class Gig(Case):
         """A file with a rate that is too low to judge it."""
         path = self.add('Unsure.wav', 'pcm_s16le', '3', sr=22050)
         self.api.library()
-        self.assertEqual(self.api._rows[path]['verdict'], q.CHECK)
+        self.assertEqual(self.api._list.rows[path]['verdict'], q.CHECK)
         return path
 
     def halves(self):
@@ -261,14 +261,14 @@ class Planning(Gig):
     def test_each_track_and_the_size(self):
         p = self.api.plan('1', goal())
         self.assertEqual({os.path.basename(t['path']): t['do'] for t in p['tracks']}, {'Good.wav': '', 'Song.wav': 'aiff', 'gone.mp3': 'find', 'Fake.flac': 'find'})
-        rows = self.api._rows
+        rows = self.api._list.rows
         self.assertEqual(p['size'], os.path.getsize(self.good) + int(rows[self.song]['seconds'] * RATE * 3) + 360 * 176400 + int(rows[self.fake]['seconds'] * 176400))
         self.assertEqual((self.finder.asked, self.converted, os.path.exists(self.home)), ([], [], False))
         self.assertGreater(p['seconds'], 2 * soulseek.SEARCH_GAP)
 
     def test_mp3(self):
         p = self.api.plan('1', goal('MP3 320'))
-        rows = self.api._rows
+        rows = self.api._list.rows
         self.assertEqual(p['size'], sum(int((rows[f]['seconds'] or 360) * 40000) for f in (self.good, self.song, self.gone, self.fake)))
         self.assertEqual([t['do'] for t in p['tracks']], ['mp3', 'mp3', 'find', 'find'])
 
@@ -311,7 +311,7 @@ class Planning(Gig):
         self.assertIn('Log in to Soulseek', self.row(self.fake)['text'])
 
     def test_a_check_that_was_stopped(self):
-        del self.api._rows[self.good]
+        del self.api._list.rows[self.good]
         for answer in (self.api.plan('1', goal()), self.api.get_ready('1', goal())):
             self.assertIn('only checked in part', answer)
 
@@ -908,14 +908,14 @@ class Together(Gig):
     def test_a_check_in_the_middle(self):
         """The list was read before the change, so the change waits for the end of the check."""
         def meanwhile():
-            self.api._state = 'scanning'
+            self.api._list.state = 'scanning'
         self.finder.meanwhile = meanwhile
         waits = []
 
         def wait(seconds):
             waits.append(self.order('1'))
             self.finder.meanwhile = lambda: None
-            self.api._state = 'done'
+            self.api._list.state = 'done'
         with mock.patch.object(gig.multiprocessing, 'Event') as event:
             event.return_value.is_set.return_value = False
             event.return_value.wait = lambda s: wait(s) if s == .3 else None
@@ -988,7 +988,7 @@ class Upgrade(Gig):
         self.assertEqual(self.order('2'), ['Song.wav', 'Plain.wav'])
 
     def worth_320(self):
-        self.api._rows[self.fake].update(verdict=q.FAKE, level=320, claims='WAV lossless')
+        self.api._list.rows[self.fake].update(verdict=q.FAKE, level=320, claims='WAV lossless')
 
     def test_a_fake_that_sounds_like_a_320_only_gets_a_lossless_one(self):
         self.finder.files.clear()
@@ -1227,8 +1227,8 @@ class Upgrade(Gig):
         self.flac()
         self.up()
         there = os.path.join(self.music, 'Better.flac')
-        self.assertEqual((there in self.api._paths, self.api._known(os.path.join(self.home, 'Better.flac'))), (True, False))
-        self.assertEqual(self.api._rows[there]['size'], os.path.getsize(there))
+        self.assertEqual((there in self.api._list.paths, self.api._known(os.path.join(self.home, 'Better.flac'))), (True, False))
+        self.assertEqual(self.api._list.rows[there]['size'], os.path.getsize(there))
 
     def test_a_gig_waits_for_it(self):
         said = []
