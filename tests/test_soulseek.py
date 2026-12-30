@@ -340,6 +340,13 @@ class Tracks(Finding):
         self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'only fakes')
         self.assertEqual(self.world.what('download'), ['a', 'b', 'c', 'mp3', 'other mp3'])
 
+    def test_an_mp3_gets_its_turn_when_nobody_sends_a_lossless_file(self):
+        self.has('mp3')
+        self.world.answers['artist song'] += self.lossless(*'abcdefghijkl')
+        self.world.nobody_sends = set('abcdefghijkl')
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('download'), [*'abcde', 'mp3'])
+
     def test_without_an_mp3_all_tries_are_for_lossless(self):
         self.has('mp3')
         self.world.answers['artist song'] += self.lossless(*'abcdef')

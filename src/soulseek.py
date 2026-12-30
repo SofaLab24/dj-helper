@@ -31,6 +31,7 @@ LISTEN = 12                 # how long answers to a search are collected
 NEXT, WAITING = 10, 10      # seconds until the next person is asked too, and how many may be asked at once
 GIVE_UP, NOBODY = 60, 160   # seconds without a start: after the last one was asked, and for the whole track
 STILL = 30                  # for a download that stands still
+PATIENT = 5                 # people who are asked for a lossless file, before one with an MP3 is next
 PAUSE = 35 * 60             # a ban takes 30 minutes
 SOON = 10 * 60              # a connection that is lost within this time was lost right away
 TRIES, ON_LOSSLESS = 5, 3   # downloads per track that really started, and how many may be lossless while there are MP3s
@@ -645,6 +646,8 @@ class Finder:
                     return None
                 if free and now >= due and len(asked) < WAITING:
                     file = free[0]
+                    if sum(map(is_lossless, seen)) >= PATIENT:      # or time runs out before anybody is asked for an MP3
+                        file = next((f for f in free if not is_lossless(f)), file)
                     self._room(file.size)
                     seen.add(file)
                     self._busy.add(file.user)

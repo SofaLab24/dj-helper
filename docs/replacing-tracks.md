@@ -40,7 +40,7 @@ You can go to other playlists in the meantime. **Better versions** on the left b
 
 The new files are in the folder `DJ Helper` in your Downloads. Nothing in rekordbox changes until you press **Replace**. Listen to the new ones first, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-A new file is never below the quality you chose. With **as good as it says**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. With **every CDJ and XDJ** it takes files that every player plays. It tries lossless files before MP3s, so your MP3 can end up as a WAV. If the first three lossless files it downloads are fakes, it goes on with the MP3s.
+A new file is never below the quality you chose. With **as good as it says**, it looks for 320k or better. It only takes FLAC if you chose a player that plays it. With **every CDJ and XDJ** it takes files that every player plays. It tries lossless files before MP3s, so your MP3 can end up as a WAV. If the first three lossless files it downloads are fakes, or five people don't start to send theirs, it goes on with the MP3s.
 
 ### The shared folder and logging out
 
