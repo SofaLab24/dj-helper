@@ -1,6 +1,7 @@
 """The window: check the rekordbox library or a folder and show what is fake. The page itself is ui.html."""
 import base64
 import contextlib
+import errno
 import itertools
 import json
 import multiprocessing
@@ -12,6 +13,7 @@ import sys
 import threading
 import winreg
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 
 import webview
 
@@ -77,11 +79,47 @@ def added(path):
         return 0
 
 
+def free_name(path):
+    """The same path, with a number when there is a file already."""
+    stem, ext = os.path.splitext(path)
+    return next(p for p in itertools.chain([path], (f'{stem} ({n}){ext}' for n in itertools.count(2))) if not os.path.exists(p))
+
+
+def a_type(path):
+    """Like "an MP3"."""
+    name = os.path.splitext(path)[1][1:].upper()
+    return f"{'a' if name[:1] in 'FW' else 'an'} {name}"
+
+
+def apart(work, *args):
+    """In another process, because a damaged file can crash the one that reads it."""
+    with ProcessPoolExecutor(1) as pool:
+        return pool.submit(work, *args).result()
+
+
+def went_wrong(e):
+    """Why a file could not be replaced, for the screen."""
+    if not isinstance(e, OSError):
+        return str(e)
+    if e.winerror in (32, 33):
+        return 'Another program is using this track. Close it and try again'
+    if e.errno == errno.ENOSPC:
+        return 'The disk is full, so nothing was changed'
+    if isinstance(e, FileNotFoundError):
+        return f'This file is gone: {e.filename}'
+    if isinstance(e, PermissionError):
+        return "Windows doesn't let DJ Helper change this file. It may be read-only"
+    return f'Nothing was changed: {e.strerror}'
+
+
 class Api:
     """Everything the page can call. Only touches files that were part of the scan or that were found on Soulseek."""
 
     def __init__(self):
         self._window = self._finder = None
+        self._replacing = threading.Lock()      # one file at a time
+        self._replaced = {}                     # path -> where the new file was, and where the old one is now
+        self._notes = {}                        # path -> why it wasn't replaced, and whether "anyway" is possible
         self._stop = threading.Event()
         self._reset('')
 
@@ -181,7 +219,7 @@ class Api:
             return None
 
     def _known(self, path):
-        return path in self._paths or bool(path and self._finder) and any(t['new'] == path for t in self._finder.status()['tracks'])
+        return path in self._paths or bool(path) and any(t['new'] == path for t in self._found())
 
     def play(self, path):
         if self._known(path):
@@ -250,7 +288,8 @@ class Api:
         """Looks for better versions of these. plays: whether they were chosen because they won't play.
         -> 'login' when that is needed first, 'nothing' when there is nothing to look for, or ''"""
         import soulseek
-        limit, known = below or 320, {r['path']: r for r in self._results}
+        with self._replacing:                   # a track that is being replaced is fine in a moment
+            limit, known = below or 320, {r['path']: r for r in self._results}
         wanted = [known[p] for p in paths if p in known]
         wanted = [r for r in wanted if r['verdict'] != q.OK or r['level'] < limit or (player or plays) and refused(r, player)]
         if not wanted:
@@ -258,6 +297,9 @@ class Api:
         if not soulseek.load_login():
             return 'login'
         self._finder = self._finder or soulseek.Finder(os.path.join(os.path.dirname(SETTINGS), 'soulseek.json'))
+        for r in wanted:
+            self._replaced.pop(r['path'], None)
+            self._notes.pop(r['path'], None)
         flac = ('.flac',) if player and 'FLAC' in players.PLAYERS[player][1] else ()
         self._finder.start(wanted, limit, new_files(), soulseek.TYPES + flac, load_settings().get('share', ''),
                            lambda r: refused(r, player))
@@ -266,7 +308,94 @@ class Api:
     def finding(self, everything):
         """How far it is. everything: also each track."""
         s = self._finder.status()
-        return dict(s, folder=new_files(), tracks=s['tracks'] if everything else [])
+        return dict(s, folder=new_files(), tracks=self._found() if everything else [])
+
+    def _found(self):
+        """The tracks of the search, and what became of them here. offer: the button, which is replace, anyway, undo or none"""
+        tracks = self._finder.status()['tracks'] if self._finder else []
+        for t in tracks:
+            note, anyway = self._notes.get(t['path'], ('', False))
+            t['offer'] = ''
+            if t['path'] in self._replaced:
+                t.update(state='replaced', new=t['path'], offer='undo')
+            elif t['state'] == 'found':
+                never = self._never(t)
+                note, t['offer'] = never or note, '' if never else 'anyway' if anyway else 'replace'
+            if note:
+                t['text'] += f'. {note}'
+        return tracks
+
+    def _never(self, t):
+        """Why the new file can't take the place of the old one at all, or ''"""
+        import soulseek
+        if not os.path.isfile(t['path']):
+            return 'Your own file is gone, so there is nothing to replace'
+        if not os.path.isfile(t['new']):
+            return 'The new file is gone'
+        if not soulseek.same_type(t['new'], t['path']):
+            return f"This is {a_type(t['new'])} and yours is {a_type(t['path'])}, so it can't take its place"
+        return ''
+
+    def _doubt(self, path, new):
+        """Why the owner should decide about this one, or ''"""
+        import replace
+        try:
+            shift = apart(replace.compare, path, new)
+        except Exception:                       # one of them can't be read
+            shift = None
+        if shift is None:
+            return 'This may be another version. Listen before you replace it'
+        if abs(shift) > 10:                     # milliseconds
+            return (f"Starts {abs(shift) / 1000:.2f} s {'later' if shift > 0 else 'earlier'} than yours, "
+                    'so cues and the beat grid would be off')
+        return ''
+
+    def replace(self, path, anyway):
+        """Only what was found on Soulseek. -> what the page has to know about the new file,
+        or None when nothing was replaced. Then finding() says why."""
+        with self._replacing:
+            t = next((t for t in self._found() if t['path'] == path and t['offer'] in ('replace', 'anyway')), None)
+            if not t:
+                return None
+            doubt = '' if anyway else self._doubt(path, t['new'])
+            if doubt:
+                self._notes[path] = doubt, True
+                return None
+            old = free_name(os.path.join(new_files(), 'Old files', os.path.basename(path)))
+            if not self._put(t['new'], path, old, anyway):
+                return None
+            self._replaced[path] = t['new'], old
+            return self._again(path)
+
+    def undo(self, path):
+        """-> the same as replace()"""
+        with self._replacing:
+            if path not in self._replaced:
+                return None
+            new, old = self._replaced[path]
+            if not self._put(old, path, free_name(new), False):
+                return None
+            self._notes[path] = 'Your old file is back', True       # so "Replace all" leaves it alone
+            del self._replaced[path]
+            return self._again(path)
+
+    def _put(self, source, path, copy_to, anyway):
+        import replace
+        try:
+            replace.put(source, path, copy_to)
+        except (OSError, replace.HalfWritten) as e:
+            self._notes[path] = went_wrong(e), anyway
+            return False
+        self._notes.pop(path, None)
+        return True
+
+    def _again(self, path):
+        """Checks this one file again. What isn't about the sound stays, like its playlists."""
+        fresh = list(q.scan([path]))[0]
+        for r in self._results:
+            if r['path'] == path:
+                r.update(fresh)
+        return fresh
 
     def stop_finding(self):
         if self._finder:
@@ -293,4 +422,6 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]):    # a folder dropped on the .exe
         app.scan(sys.argv[1])
     webview.start(gui='edgechromium')
+    with app._replacing:    # a file that is being replaced gets finished first
+        pass
     app.stop_finding()      # the window is gone by now, this only takes back what isn't finished

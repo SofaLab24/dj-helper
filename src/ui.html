@@ -20,6 +20,7 @@
   :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   .btn { padding: 8px 16px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); white-space: nowrap; }
   .btn:hover { background: #2c2836; }
+  .btn:disabled { opacity: .5; cursor: default; }
   .main { background: var(--text); color: #1b1820; border-color: var(--text); font-weight: 600; }
   .main:hover { background: #fff; }
 
@@ -125,10 +126,12 @@
   .saved { display: flex; align-items: center; gap: 16px; padding: 14px var(--gap); border-bottom: 1px solid var(--line); }
   .saved p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   #answers { flex: 1; overflow-y: auto; padding: 8px var(--gap) 24px; scrollbar-gutter: stable; }
-  .answer { display: grid; grid-template-columns: minmax(0, 1fr) 100px 190px; gap: 16px; align-items: center; min-height: 58px; padding: 6px 12px;
+  .answer { display: grid; grid-template-columns: minmax(0, 1fr) 100px 330px; gap: 4px 16px; align-items: center; min-height: 58px; padding: 6px 12px;
             content-visibility: auto; contain-intrinsic-size: auto 58px; }
   .answer .actions { margin: 0; justify-content: flex-end; } .answer .btn { padding: 4px 12px; font-size: 14px; }
-  .answer .state { color: var(--dim); } .answer.found .state { color: var(--good); }
+  .answer .sub { white-space: normal; }
+  @container (max-width: 760px) { .answer { grid-template-columns: minmax(0, 1fr) 100px; } .answer .actions { grid-column: span 2; } }
+  .answer .state { color: var(--dim); } .answer.found .state, .answer.replaced .state { color: var(--good); }
   .answer.fakes .state { color: var(--missing); } .answer.none .state { color: var(--unsure); }
 
   dialog { width: 460px; padding: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); }
@@ -152,7 +155,7 @@
   <p>Finds tracks that claim better quality than they really have.</p>
   <button class="btn main" data-do="library">Check my rekordbox library</button>
   <button class="btn" data-do="choose">Choose a folder</button>
-  <p id="startNote">Your tracks and your rekordbox library are never changed.</p>
+  <p id="startNote">Your rekordbox library is never changed, and your tracks only when you press Replace.</p>
   <button id="other" data-do="other"></button>
 </section>
 
@@ -200,7 +203,7 @@
     <div id="rows"></div>
   </div>
   <div id="found" hidden>
-    <div class="saved"><p id="folder"></p><button class="btn" data-do="folder">Open folder</button></div>
+    <div class="saved"><p id="folder"></p><button id="swapAll" class="btn" data-do="replace" hidden>Replace all</button><button class="btn" data-do="folder">Open folder</button></div>
     <div id="answers"></div>
   </div>
   <footer>
@@ -478,7 +481,9 @@ async function toggle(box, row, r) {
   }
 }
 
-const STATES = { waiting: 'Waiting', looking: 'Searching', downloading: 'Downloading', checking: 'Checking', found: 'Found', 'not found': 'Not found', 'only fakes': 'Only fakes' };
+const STATES = { waiting: 'Waiting', looking: 'Searching', downloading: 'Downloading', checking: 'Checking', found: 'Found', 'not found': 'Not found', 'only fakes': 'Only fakes', replaced: 'Replaced' };
+const OFFERS = { replace: 'Replace', anyway: 'Replace anyway', undo: 'Undo' };
+let replacing = false;                           // one at a time, so pressing twice does nothing twice
 
 function bar() {
   const s = finding, open = !$('found').hidden, n = `${s.searched} of ${s.total} searched, ${s.found} found`;
@@ -495,10 +500,14 @@ function results(open) {                         // or the list
 }
 
 async function follow() {
-  const before = busy();
-  finding = await pywebview.api.finding(!$('found').hidden);
+  const before = busy(), turn = follow.turn = (follow.turn || 0) + 1;
+  const now = await pywebview.api.finding(!$('found').hidden);
+  if (turn !== follow.turn) return;              // a newer answer is on its way
+  finding = now;
   if (finding.tracks.length) draw(finding.tracks);
-  $('folder').textContent = `The new files are in ${finding.folder}`;
+  $('swapAll').hidden = !finding.tracks.some(t => t.offer === 'replace');
+  $('folder').textContent = `The new files are in ${finding.folder}`
+    + (finding.tracks.some(t => t.state === 'replaced') ? '. Is a replaced track already on a USB stick? Remove it there and export it again.' : '');
   bar();
   if (before && finding.state === 'login') login(finding.text);
   clearTimeout(follow.t);
@@ -517,14 +526,43 @@ function draw(tracks) {                          // only changes what is differe
     $('answers').replaceChildren(...lines.map(a => a.box));
   }
   tracks.forEach((t, i) => {
-    const a = lines[i], now = `${t.state} ${t.text} ${t.new}`;
+    const a = lines[i], now = `${t.state} ${t.text} ${t.new} ${t.offer}`;
     if (a.now === now) return;
     a.now = now;
-    a.box.className = 'answer ' + ({ found: 'found', 'not found': 'none', 'only fakes': 'fakes' }[t.state] || '');
+    a.box.className = 'answer ' + ({ found: 'found', replaced: 'replaced', 'not found': 'none', 'only fakes': 'fakes' }[t.state] || '');
     const state = STATES[t.state], text = t.text === state ? '' : t.text;
     a.state.textContent = state; a.text.textContent = a.text.title = text;
     a.actions.replaceChildren(...t.new ? playButtons(t.new) : []);
+    if (t.offer) {
+      const b = el('button', 'btn swap', OFFERS[t.offer]);
+      b.disabled = replacing; b.onclick = () => replacing || swap([t]);
+      a.actions.prepend(b);
+    }
   });
+}
+
+async function swap(tracks) {                    // replaces them one by one, or takes one back. -> how many
+  let n = 0;
+  const lock = on => { replacing = on; document.querySelectorAll('.swap, #swapAll').forEach(b => b.disabled = on); };
+  lock(true);
+  try {
+    for (const t of tracks) {
+      if ($('results').hidden) break;            // another check was started
+      const a = lines.find(a => a.path === t.path);
+      if (a) { a.state.textContent = t.offer === 'undo' ? 'Putting back' : 'Replacing'; a.now = ''; }
+      const fresh = t.offer === 'undo' ? await pywebview.api.undo(t.path) : await pywebview.api.replace(t.path, t.offer === 'anyway');
+      if (fresh) { n++; renew(fresh); }
+      await follow();
+    }
+  } finally { lock(false); }
+  return n;
+}
+
+function renew(fresh) {                          // the list behind it shows what the file is now
+  const r = all.find(r => r.path === fresh.path);
+  if (!r) return;
+  Object.assign(r, fresh, { box: null, image: null, why: null, note: null });
+  if (r.homes) { numbers(); render(); }
 }
 
 async function look() {
@@ -589,6 +627,12 @@ const actions = {
   },
   see: () => { results($('found').hidden); if (!$('found').hidden) follow(); },
   folder: () => pywebview.api.open_new_files(),
+  replace: async () => {
+    if (replacing) return;
+    const { tracks } = finding, n = await swap(tracks.filter(t => t.offer === 'replace'));
+    const left = tracks.filter(t => t.state === 'found').length - n;
+    toast(`${plural(n, 'track')} replaced` + (left ? `, ${left} need${left === 1 ? 's' : ''} a look` : ''));
+  },
   account: () => login(''),
   library: async () => { await pywebview.api.library(); begin(); },
   other: async () => {

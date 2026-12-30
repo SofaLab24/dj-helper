@@ -1,4 +1,5 @@
-"""python -m unittest - what the app remembers, which rekordbox library it uses and what is in a saved list."""
+"""python -m unittest - what the app remembers, which rekordbox library it uses, what is in a saved list
+and which files it replaces."""
 import os
 import subprocess
 import sys
@@ -7,6 +8,7 @@ import unittest
 from unittest import mock
 
 import app
+import replace
 import soulseek
 
 
@@ -336,3 +338,171 @@ class BetterVersions(unittest.TestCase):
     def test_opening_the_app_does_not_load_soulseek(self):
         code = "import sys, app; app.Api(); sys.exit('soulseek' in sys.modules or 'aioslsk' in sys.modules)"
         subprocess.run([sys.executable, '-c', code], cwd=os.path.dirname(app.__file__), check=True)
+
+
+class Replacing(unittest.TestCase):
+    """The buttons that put a found file in the place of an old one. Only the comparing and the check are pretend."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.music, self.new = os.path.join(tmp.name, 'Music'), os.path.join(tmp.name, 'DJ Helper')
+        os.makedirs(self.music)
+        os.makedirs(self.new)
+        self.shift, self.tracks = 0.0, []
+        for target, name, value in ((app, 'new_files', lambda: self.new), (app, 'apart', self.compare), (app.q, 'scan', self.check)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.api = app.Api()
+        self.api._finder = mock.Mock(status=lambda: dict(state='done', tracks=[dict(t) for t in self.tracks]))
+        self.path, self.better = self.found('Song')
+
+    def compare(self, work, old, new):
+        self.assertIs(work, replace.compare)
+        if isinstance(self.shift, Exception):
+            raise self.shift
+        return self.shift
+
+    def check(self, paths):
+        """A new file is fine, an old one is a fake."""
+        for p in paths:
+            good = self.content(p).startswith('new')
+            yield {**app.q.result(p, app.q.OK if good else app.q.FAKE), 'level': 320 if good else 128}
+
+    def found(self, name, old='.mp3', new='.mp3', state='found'):
+        """A track with a bad file, and a better one for it. -> both paths"""
+        paths = os.path.join(self.music, name + old), os.path.join(self.new, f'{name} better{new}')
+        for path, text in zip(paths, ('old', 'new')):
+            with open(path, 'w') as f:
+                f.write(f'{text} {name}')
+        self.api._results.append({**list(self.check(paths[:1]))[0], 'lists': ['1'], 'name': name, 'date': 5})
+        self.tracks.append(dict(path=paths[0], search=name, state=state, text='MP3 320', new=paths[1] if state == 'found' else ''))
+        return paths
+
+    def content(self, path):
+        with open(path) as f:
+            return f.read()
+
+    def row(self, path=None):
+        return next(t for t in self.api.finding(True)['tracks'] if t['path'] == (path or self.path))
+
+    def stays(self, path, text, offer):
+        """It wasn't replaced, and the row says why."""
+        self.assertTrue(self.content(path).startswith('old'))
+        row = self.row(path)
+        self.assertIn(text, row['text'])
+        self.assertEqual((row['state'], row['offer']), ('found', offer))
+        self.assertFalse(os.path.exists(os.path.join(self.new, 'Old files')))
+
+    def test_replace(self):
+        self.assertEqual(self.row()['offer'], 'replace')
+        fresh = self.api.replace(self.path, False)
+        self.assertEqual((fresh['path'], fresh['verdict'], fresh['level']), (self.path, app.q.OK, 320))
+        self.assertEqual(self.content(self.path), 'new Song')
+        self.assertEqual(self.content(os.path.join(self.new, 'Old files', 'Song.mp3')), 'old Song')
+        self.assertEqual({k: self.row()[k] for k in ('state', 'new', 'offer', 'text')},
+                         dict(state='replaced', new=self.path, offer='undo', text='MP3 320'))
+        r = self.api._results[0]
+        self.assertEqual((r['verdict'], r['level'], r['lists'], r['name'], r['date']), (app.q.OK, 320, ['1'], 'Song', 5))
+
+    def test_undo(self):
+        self.api.replace(self.path, False)
+        self.assertEqual(self.api.undo(self.path)['verdict'], app.q.FAKE)
+        self.assertEqual((self.content(self.path), self.content(self.better)), ('old Song', 'new Song'))
+        self.assertEqual(os.listdir(os.path.join(self.new, 'Old files')), [])
+        self.assertEqual(self.api._results[0]['verdict'], app.q.FAKE)
+        self.assertEqual((self.row()['state'], self.row()['offer']), ('found', 'anyway'), 'not again with "Replace all"')
+        self.assertTrue(self.api.replace(self.path, True))
+        self.assertEqual(self.content(self.path), 'new Song')
+
+    def test_twice_is_the_same_as_once(self):
+        self.api.replace(self.path, False)
+        self.assertIsNone(self.api.replace(self.path, True))
+        self.assertEqual(os.listdir(os.path.join(self.new, 'Old files')), ['Song.mp3'])
+        self.api.undo(self.path)
+        self.assertIsNone(self.api.undo(self.path))
+        self.assertEqual(self.content(self.path), 'old Song')
+
+    def test_only_what_was_found(self):
+        other, _ = self.found('Other', state='not found')
+        for path in (other, self.better, 'C:/Windows/notepad.exe', '', None):
+            self.assertIsNone(self.api.replace(path, True))
+            self.assertIsNone(self.api.undo(path))
+        self.assertEqual((self.content(other), self.row(other)['offer']), ('old Other', ''))
+        self.assertIsNone(app.Api().replace(self.path, True), 'nothing was looked for')
+
+    def test_another_start_has_to_be_wanted(self):
+        for self.shift, text in ((350, 'Starts 0.35 s later than yours'), (-1200, 'Starts 1.20 s earlier than yours')):
+            self.assertIsNone(self.api.replace(self.path, False))
+            self.stays(self.path, text, 'anyway')
+        self.assertTrue(self.api.replace(self.path, True))
+        self.assertEqual((self.content(self.path), self.row()['text']), ('new Song', 'MP3 320'))
+
+    def test_ten_milliseconds_are_fine(self):
+        self.shift = -10.0
+        self.assertTrue(self.api.replace(self.path, False))
+
+    def test_another_version_or_unreadable_has_to_be_wanted(self):
+        for self.shift in (None, ValueError('damaged')):
+            self.assertIsNone(self.api.replace(self.path, False))
+            self.stays(self.path, 'This may be another version', 'anyway')
+
+    def test_open_in_another_program(self):
+        with open(self.path):
+            self.assertIsNone(self.api.replace(self.path, False))
+        row = self.row()
+        self.assertIn('Another program is using this track', row['text'])
+        self.assertEqual((self.content(self.path), row['offer']), ('old Song', 'replace'), 'it can be tried again')
+        self.assertTrue(self.api.replace(self.path, False))
+        self.assertEqual(self.row()['text'], 'MP3 320')
+
+    def test_undo_while_it_is_open_in_another_program(self):
+        self.api.replace(self.path, False)
+        with open(self.path):
+            self.assertIsNone(self.api.undo(self.path))
+        self.assertIn('Another program', self.row()['text'])
+        self.assertEqual((self.content(self.path), self.row()['offer']), ('new Song', 'undo'))
+
+    def test_another_type_never(self):
+        for old, new, text in (('.mp3', '.wav', 'This is a WAV and yours is an MP3'), ('.wav', '.flac', 'This is a FLAC and yours is a WAV')):
+            path, _ = self.found('Type' + old, old, new)
+            self.assertIsNone(self.api.replace(path, True))
+            self.stays(path, text, '')
+        path, _ = self.found('Aiff', '.aif', '.aiff')
+        self.assertTrue(self.api.replace(path, False))
+
+    def test_nothing_to_replace(self):
+        os.remove(self.path)
+        self.assertIsNone(self.api.replace(self.path, True))
+        self.assertIn('Your own file is gone', self.row()['text'])
+        path, new = self.found('Other')
+        os.remove(new)
+        self.assertIsNone(self.api.replace(path, True))
+        self.stays(path, 'The new file is gone', '')
+
+    def test_older_copies_stay(self):
+        os.makedirs(os.path.join(self.new, 'Old files'))
+        with open(os.path.join(self.new, 'Old files', 'Song.mp3'), 'w') as f:
+            f.write('from last week')
+        self.api.replace(self.path, False)
+        self.assertEqual([self.content(os.path.join(self.new, 'Old files', n)) for n in ('Song.mp3', 'Song (2).mp3')],
+                         ['from last week', 'old Song'])
+
+    def test_play_and_show_the_replaced_track_also_after_another_scan(self):
+        self.api.replace(self.path, False)
+        self.assertTrue(self.api._known(self.path))
+        self.assertFalse(self.api._known(self.better))
+
+    def test_a_new_search_starts_clean(self):
+        self.api.replace(self.path, False)
+        self.api._results[0].update(verdict=app.q.FAKE)
+        with mock.patch.object(soulseek, 'load_login', lambda: ('me', 'x')):
+            self.api.find([self.path], 0, '', False)
+        self.assertEqual(self.api._replaced, {})
+
+    def test_what_the_screen_says(self):
+        for e, text in ((OSError(28, 'No space left on device'), 'The disk is full'), (OSError(0, '', 'x', 5), 'read-only'),
+                        (OSError(0, '', 'C:/x.mp3', 2), 'gone: C:/x.mp3'), (OSError(5, 'Strange'), 'Nothing was changed: Strange'),
+                        (replace.HalfWritten('A copy of it is at C:/x'), 'C:/x')):
+            self.assertIn(text, app.went_wrong(e))

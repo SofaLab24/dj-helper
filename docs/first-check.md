@@ -9,7 +9,7 @@ You need Windows 11. For the playlists you also need rekordbox 6 or 7 on the sam
 3. Click a playlist on the left to see its tracks. The red number is how many are fake, the yellow one how many it isn't sure about.
 4. Click a track to see what's wrong with it. There you can also play it, or show it in its folder.
 
-rekordbox can stay open while you do this.
+rekordbox can stay open while you do this. A check only reads your tracks and changes nothing.
 
 ## Tracks that aren't in rekordbox
 

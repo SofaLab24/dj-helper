@@ -64,8 +64,14 @@ class Choosing(unittest.TestCase):
         files = [file('a.mp3', 'busy', free=False, speed=99), file('a.mp3', 'queue', queue=3), file('a.mp3', 'slow'),
                  file('a.mp3', 'far', seconds=63, speed=99), file('a.wav', 'lossless', queue=9),
                  file('a.mp3', 'fast', speed=9), file('a.wav', 'busy lossless', free=False)]
-        self.assertEqual([f.user for f in sorted(files, key=lambda f: soulseek.order(f, 60))],
-                         ['lossless', 'fast', 'slow', 'far', 'queue', 'busy lossless', 'busy'])
+        for old, users in (('C:/old.flac', ['lossless', 'fast', 'slow', 'far', 'queue', 'busy lossless', 'busy']),
+                           ('C:/old.MP3', ['fast', 'slow', 'far', 'queue', 'busy', 'lossless', 'busy lossless']),
+                           ('C:/old.wav', ['lossless', 'busy lossless', 'fast', 'slow', 'far', 'queue', 'busy'])):
+            self.assertEqual([f.user for f in sorted(files, key=lambda f: soulseek.order(f, 60, old))], users, old)
+
+    def test_same_type(self):
+        self.assertTrue(soulseek.same_type('C:/a.AIF', r'Music\b.aiff'))
+        self.assertFalse(soulseek.same_type('C:/a.mp3', 'C:/a.wav'))
 
 
 class SearchText(unittest.TestCase):
@@ -324,6 +330,11 @@ class Tracks(Finding):
             dict(path='C:/Artist - Song.mp3', search='Artist - Song', state='found', text='MP3 320', new=new)]))
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
         self.assertFalse(os.path.exists(os.path.join(self.folder, soulseek.UNFINISHED)))
+
+    def test_the_type_of_the_old_file_goes_first(self):
+        self.world.answers['artist song'] = [file('Artist - Song.wav', 'lossless'), file('Artist - Song.mp3', 'same', free=False)]
+        self.run_all('Artist - Song')
+        self.assertEqual(self.world.what('download'), ['same'])
 
     def test_fake_leads_to_the_next_one_without_a_new_search(self):
         self.has('fake', 'unsure', 'low', 'good')

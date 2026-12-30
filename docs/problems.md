@@ -27,6 +27,12 @@ rekordbox knows these, but the file isn't where it was. If they are on an extern
 
 The file is damaged or isn't really audio. Click it to see why, and try to play it. If it doesn't play, download it again.
 
+## A track wasn't replaced
+
+The row in the results says why. [When it doesn't replace a track](replacing-tracks.md#when-it-doesnt-replace-a-track) says what to do about it. If the file may be read-only, right-click it, open **Properties** and take the tick away at **Read-only**.
+
+If the PC went off in the middle of replacing, the track can be damaged. The old file is in `DJ Helper\Old files` in your Downloads. Copy it back over the track.
+
 ## Soulseek closed the connection, and it waits
 
 This can happen when Soulseek blocks you for a while, or when your internet is gone. DJ Helper waits for 35 minutes and goes on by itself. The bar says at what time. If it's lost again right away, it waits 70 minutes, and after that it gives up. Closing the app doesn't make the wait shorter. Don't log in with another program in the meantime, because that can make a block longer.

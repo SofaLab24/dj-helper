@@ -22,6 +22,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `players.py` - which files each CDJ and XDJ plays
   - `names.py` - turns tags and file names into the lines of a saved list
   - `soulseek.py` - looks for better versions on Soulseek, with [aioslsk](https://github.com/JurgenR/aioslsk)
+  - `replace.py` - compares a new file with the old one and puts it in its place. Nothing else changes music files
 - `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek
 - `docs/` - this guide
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases
