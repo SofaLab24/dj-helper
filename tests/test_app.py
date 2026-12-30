@@ -170,6 +170,12 @@ class ChosenLibrary(unittest.TestCase):
         self.assertEqual(self.choose(self.other), '')
         self.assertEqual(self.api.getting_ready(), dict(state='idle'))
 
+    def test_the_same_library_again_changes_nothing(self):
+        self.gig(False)
+        self.api._changes = {'new.wav': ['what it replaced']}
+        self.assertEqual(self.choose(self.usual.upper()), '')
+        self.assertEqual((self.api.getting_ready(), list(self.api._changes)), (dict(state='almost'), ['new.wav']))
+
     def test_questions_stay_when_nothing_was_chosen(self):
         self.gig(False)
         self.assertIsNone(self.choose(None))

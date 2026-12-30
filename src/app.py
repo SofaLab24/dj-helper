@@ -212,8 +212,10 @@ class Api:
             with self._replacing:
                 if why := self._getting():              # it started while the dialog was open
                     return why
-                save_settings(library=None if usual and os.path.normcase(path) == os.path.normcase(usual) else path)
-                self._changes, self._added, self._gig = {}, set(), None     # they belong to the other one
+                was = self.which_library()['path']
+                save_settings(library=None if usual and _same(path, usual) else path)
+                if not was or not _same(path, was):
+                    self._changes, self._added, self._gig = {}, set(), None     # they belong to the other one
         except (RuntimeError, OSError) as e:
             return str(e)
         return ''
