@@ -4,9 +4,8 @@ import os
 import tempfile
 import unittest
 
-from sqlcipher3 import dbapi2 as sqlite
-
 import rekordbox
+from tests import library
 
 
 class Library(unittest.TestCase):
@@ -15,25 +14,14 @@ class Library(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, 'rekordbox', 'master.db')
         os.mkdir(os.path.dirname(self.path))
-        self.db = self.make(rekordbox.KEY)
+        self.db = library.make(self.path)
         self.addCleanup(self.db.close)
 
-    def make(self, key):
-        db = sqlite.connect(self.path)
-        db.execute(f"PRAGMA key='{key}'")
-        db.execute('PRAGMA journal_mode=WAL')
-        db.executescript('''
-            CREATE TABLE djmdPlaylist (ID, Name, ParentID, Attribute INTEGER, Seq INTEGER, rb_local_deleted DEFAULT 0);
-            CREATE TABLE djmdContent (ID, FolderPath, rb_local_deleted DEFAULT 0);
-            CREATE TABLE djmdSongPlaylist (PlaylistID, ContentID, rb_local_deleted DEFAULT 0);''')
-        return db
-
     def playlist(self, i, name, parent='root', kind=0, seq=1, deleted=0):
-        self.db.execute('INSERT INTO djmdPlaylist VALUES (?,?,?,?,?,?)', (i, name, parent, kind, seq, deleted))
+        library.add(self.db, 'djmdPlaylist', ID=i, Name=name, ParentID=parent, Attribute=kind, Seq=seq, rb_local_deleted=deleted)
 
     def track(self, i, path, *playlists, deleted=0):
-        self.db.execute('INSERT INTO djmdContent VALUES (?,?,?)', (i, path, deleted))
-        self.db.executemany('INSERT INTO djmdSongPlaylist (PlaylistID, ContentID) VALUES (?,?)', [(p, i) for p in playlists])
+        library.track(self.db, i, path, *playlists, deleted=deleted)
 
     def read(self):
         self.db.commit()
@@ -98,7 +86,7 @@ class Library(unittest.TestCase):
     def test_other_key_gives_a_clear_message(self):
         self.db.close()
         os.remove(self.path)
-        self.make('something else').close()
+        library.make(self.path, 'something else').close()
         with self.assertRaisesRegex(RuntimeError, "can't read this rekordbox library"):
             rekordbox.read(self.path)
 
