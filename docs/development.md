@@ -25,7 +25,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `replace.py` - compares a new file with the old one and puts the new track into the same playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
 - `tests/` - they make their own audio, their own rekordbox library and a pretend Soulseek. `test_window.py` tries the page in Edge, without opening a window
 - `docs/` - this guide. [How the window is designed](design.md) says where new things go and how they look
-- `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones
+- `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
@@ -45,7 +45,7 @@ The PyAV that `pip` installs brings all of FFmpeg, and most of that is for video
 
 1. Change the version and checksum of PyAV in `.github/workflows/audio-library.yml`, and of FFmpeg in `vendor/ffmpeg.sh`. It has to be the FFmpeg version that PyAV uses in its own builds.
 2. Open [Audio library](https://github.com/SofaLab24/dj-helper/actions/workflows/audio-library.yml), press **Run workflow** and choose your branch. It takes about 10 minutes.
-3. Download the result there. Put the `.whl` file in `vendor/` in place of the old one, and its name in `requirements.txt`.
+3. Download the result there. Put the `.whl` file in `vendor/` in place of the old one, and its name in `requirements.txt`. Put the new versions into `vendor/licenses.py`. The run on GitHub shows those of LAME, mpg123, Opus and zlib where it installs them.
 4. Check a real music folder with the old and the new version. Every track should get the same result.
 
 ## Making a release
@@ -56,4 +56,4 @@ Open [Release](https://github.com/SofaLab24/dj-helper/actions/workflows/release.
 - **minor** - new features (1.2.3 becomes 1.3.0)
 - **major** - a big change (1.2.3 becomes 2.0.0)
 
-The release shows up a few minutes later, with the .exe and a list of what was merged since the last one.
+The release shows up a few minutes later, with the .exe, a list of what was merged since the last one, and `Licenses.txt` with the licenses of everything inside the .exe.

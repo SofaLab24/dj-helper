@@ -69,4 +69,5 @@ jobs:
           esac
 
           mv 'DJ Helper.exe' "DJ-Helper-$version.exe"
-          gh release create "v$version" "DJ-Helper-$version.exe" --target "$GITHUB_SHA" --title "DJ Helper $version" --notes "$changes"
+          .venv/Scripts/python vendor/licenses.py Licenses.txt
+          gh release create "v$version" "DJ-Helper-$version.exe" Licenses.txt --target "$GITHUB_SHA" --title "DJ Helper $version" --notes "$changes"
