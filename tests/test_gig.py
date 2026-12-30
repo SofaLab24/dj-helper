@@ -289,6 +289,10 @@ class Planning(Gig):
         self.reopened()
         self.assertEqual([self.api.plan(p)['goal'] for p in '123'], [goal('MP3 320'), goal(player=NEW), goal(player=NEW)])
 
+    def test_a_goal_that_can_not_be_remembered_does_not_stop_it(self):
+        with mock.patch.object(app, 'save_settings', side_effect=OSError('in use')):
+            self.assertEqual(self.ready('3')['state'], 'done')
+
     def test_without_a_login(self):
         self.login = None
         self.assertEqual(len(self.api.plan('1', goal())['tracks']), 4)

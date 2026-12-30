@@ -199,6 +199,8 @@ class Api:
 
     def choose_library(self):
         """-> None if cancelled, otherwise what went wrong, or '' if it can be used"""
+        if why := self._getting():
+            return why
         usual = rekordbox.find()
         picked = self._window.create_file_dialog(webview.FileDialog.OPEN, directory=os.path.dirname(usual or rekordbox.ROOT),
                                                  file_types=('rekordbox library (*.db)',))
@@ -207,8 +209,11 @@ class Api:
         path = os.path.normpath(picked[0])
         try:
             rekordbox.read(path)
-            self._changes, self._added = {}, set()      # they were made in the other one
-            save_settings(library=None if usual and os.path.normcase(path) == os.path.normcase(usual) else path)
+            with self._replacing:
+                if why := self._getting():              # it started while the dialog was open
+                    return why
+                save_settings(library=None if usual and os.path.normcase(path) == os.path.normcase(usual) else path)
+                self._changes, self._added, self._gig = {}, set(), None     # they belong to the other one
         except (RuntimeError, OSError) as e:
             return str(e)
         return ''
@@ -421,7 +426,8 @@ class Api:
             if run.searches() and not alone and not self._logged_in():
                 return 'login'
             goals = load_settings().get('goals')
-            save_settings(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
+            with contextlib.suppress(OSError):      # then it's only not remembered
+                save_settings(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
             self._gig = run
         except copies.Problem as e:
             return str(e)

@@ -3,7 +3,10 @@ import contextlib
 import json
 import os
 import stat
+import threading
 import time
+
+_saving = threading.Lock()
 
 
 def stamp(path):
@@ -34,17 +37,24 @@ def write(path, text):
     patiently(os.replace, path + '.new', path)
 
 
+def _read(path):
+    """A missing or damaged file counts as empty. OSError when it is there but can't be read."""
+    try:
+        with patiently(lambda: open(path, encoding='utf-8')) as f:
+            found = json.load(f)
+    except (FileNotFoundError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 def load(path):
     try:
-        with open(path, encoding='utf-8') as f:
-            return json.load(f)
-    except (OSError, ValueError):
+        return _read(path)
+    except OSError:
         return {}
 
 
 def save(path, **changes):
-    """None takes one away."""
-    changed = {k: v for k, v in {**load(path), **changes}.items() if v is not None}
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, 'w', encoding='utf-8') as f:
-        json.dump(changed, f)
+    """None takes one away. OSError when it can't, and then the file is as it was."""
+    with _saving:
+        write(path, json.dumps({k: v for k, v in {**_read(path), **changes}.items() if v is not None}))
