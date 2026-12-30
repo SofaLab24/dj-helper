@@ -58,8 +58,12 @@ searched Soulseek for a better version of a WAV that was only too good for the p
 - **Look for what it can replace.** Widen a button, a list or a word that is there before you
   add one, and write down what goes away. If the window only gets fuller, plan it again.
 - **Do the same thing the same way:** the same word, place and **Undo** as its closest relative.
+- **Which of the two jobs does it serve?** They are at the top of `CLAUDE.md`. If it's neither,
+  don't build it.
 - **Sketch the whole window at its fullest moment,** with a search running, tracks ticked and
-  the new feature in it. Would somebody who has never seen it know what to press?
+  the new feature in it. If the window changes a lot, give pictures of the sketch to the
+  `fresh-eyes` agent before you show it to the owner. It says what somebody thinks who has never
+  seen it, and that costs less now than after building.
 
 Do this again whenever the plan changes, also in the middle of building.
 

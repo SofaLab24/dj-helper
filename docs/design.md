@@ -4,6 +4,8 @@
 
 Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again.
 
+This is the window as it is now. [#44](https://github.com/SofaLab24/dj-helper/issues/44) plans a new one, made around the two things that DJ Helper is for, with icons and pictures in the place of sentences. This page changes together with it.
+
 ## Every part has one job
 
 | Part | Job |

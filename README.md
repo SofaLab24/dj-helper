@@ -1,8 +1,11 @@
 # DJ Helper
 
-Finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and tracks that won't play on your CDJ or XDJ. It shows which of your rekordbox playlists they are in.
+A small Windows app for DJs who use rekordbox. It helps with two things:
 
-It can look for better versions on Soulseek and put them into the same playlists, in the place of the bad ones. A good track that your player doesn't take gets converted. It can also find new tracks there: you choose the version, and it checks the file. For a gig with older CDJs or a small USB stick, it can [make a copy of a playlist](docs/copies.md) that you delete after the export. It never changes or deletes your own music files. It only changes your rekordbox library when you press **Replace**, **Undo** or a button like **Change this playlist**, and makes a copy of it first.
+- **Getting ready for a gig.** It finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and tracks that won't play on your CDJ or XDJ. It can look for better versions on Soulseek and put them into the same playlists, in the place of the bad ones. A good track that your player doesn't take gets converted. For older players or a small USB stick, it [makes a copy of a playlist](docs/copies.md) that you delete after the export.
+- **Finding new tracks.** You search Soulseek in the app and choose a version. It downloads the file and checks that it's as good as it says.
+
+It never changes or deletes your own music files. It only changes your rekordbox library when you press **Replace**, **Undo** or a button like **Change this playlist**, and makes a copy of it first.
 
 ![The window: playlists on the left, five tracks to fix in the middle, and one of them on the right](docs/pictures/window.png)
 
