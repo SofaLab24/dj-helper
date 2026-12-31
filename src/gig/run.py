@@ -22,6 +22,7 @@ from . import convert, copies, plan
 
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
+OTHER = 'May be another version'
 LEFT = "Your file is gone, so it isn't in the copy"
 SKIPPED, LOGIN = 'Not searched, because you pressed Skip', 'Log in to Soulseek to look for a better one'
 KEPT, WEEK = 'You kept the old one', 7 * 86400     # what nobody had is worth another search after a week
@@ -32,7 +33,7 @@ LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is close
 
 class Memory:
     """New files that belong to an old one, by the way they came: 'found' on Soulseek, or converted, which is the ending. 'same' is
-    a found one that is the same recording, or that the owner wants anyway. 'tried' has no new file, only why an upgrade leaves the old
+    a found one whose sound was compared and is the same. 'chosen' is one that the owner wants, whatever the sound says. 'tried' has no new file, only why an upgrade leaves the old
     one out, and since when. None of them counts when a file has changed since."""
 
     def __init__(self, path):
@@ -75,6 +76,12 @@ class Memory:
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
             if how == 'found' and self._all.get('tried', {}).get(os.path.normcase(old), (None, ''))[1].startswith('Nobody'):
                 del self._all['tried'][os.path.normcase(old)]       # somebody has it now
+
+    def forget(self, old):
+        """The file that was found for it is the wrong one."""
+        with self._change():
+            for how in ('chosen', 'found'):
+                self._all.get(how, {}).pop(os.path.normcase(old), None)
 
     def tried(self, path):
         """-> why an upgrade leaves this track out: the owner kept it, or nobody had a better one in the last week. Or ''"""
@@ -123,6 +130,7 @@ class _Track:
                                     # A copy, so that an answer in the list doesn't change what is just being done
         self.new, self.sure = None, False       # the result for a better version, and whether it may be used
         self.none = ''              # why there is no better version
+        self.doubt = ''             # the owner chose it, but it may be another recording
         self.broken = False         # the file that goes along can't be converted
         self.ask = ''               # what the owner has to decide: 'sound' or 'new'
         self.kept = self.told = False           # whether the owner kept the old one, and whether outcomes() had it
@@ -289,7 +297,7 @@ class Run:
         if answer == 'use':
             t.sure, t.agreed = True, t.cues
             if t.new:
-                self._remember(t.path, 'same', t.new['path'])
+                self._remember(t.path, 'chosen', t.new['path'])
                 self._rest(t, '')
         elif answer == 'keep' and (t.cues or not t.new):    # it can't be converted either without losing the cues
             t.none = '' if t.new else t.none
@@ -432,6 +440,11 @@ class Run:
                     self._searched(t, spare)
             if self._stop.is_set():
                 return finder.stop_better()
+            for t in self._missing() if self.upgrades() else ():        # the new tracks bring some too, and nobody has to look for those
+                if new := self._api._memory().get(t.path, 'found'):
+                    self._take(t, new)
+                    if t.new:
+                        left.pop(t.path, None)
             if over:
                 break
             if self.alone:                          # the owner doesn't want to wait for Soulseek
@@ -488,14 +501,15 @@ class Run:
             return
         t.new, t.broken, t.state, t.text = r, False, 'waiting', ''
         self._remember(t.path, 'found', new)
-        t.state, doubt = 'checking', ''
+        t.state, doubt, chosen = 'checking', '', self._api._memory().get(t.path, 'chosen') == new
         if self._goal['into'] != plan.LOOSE and self._api._memory().get(t.path, 'same') != new:
             if not os.path.isfile(t.path):
                 doubt = 'Your old file is gone, so there is nothing to compare. Listen to the new one first'
             elif not self._api._same(t.path, new):
-                doubt = 'May be another version. Listen before you use it'
+                doubt = f'{OTHER}. Listen before you use it'
             else:
                 self._remember(t.path, 'same', new)
+        t.doubt, doubt = OTHER if doubt and chosen else '', '' if chosen else doubt     # chosen in a search: it's only said next to Undo
         t.sure, t.state = not doubt, 'waiting'
         if self._whole and q.bars(r) != '3':        # t.none says why, when that wasn't a search
             t.none = t.text = SPARE if not t.none or t.none.startswith(self._nobody(t)) else t.none
@@ -673,11 +687,11 @@ class Run:
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-            new = self._api._swap(t.r['path'], better, 'Replaced')
+            new = self._api._swap(t.r['path'], better, 'Replaced', t.doubt)
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # into every playlist too, or the track would be there twice
-            new = self._api._swap(t.r['path'], fresh, 'Converted')
+            new = self._api._swap(t.r['path'], fresh, 'Converted', t.doubt)
             t.r = {**fresh, 'path': new}
         elif self._do(t)[1] in plan.ENDINGS:
             t.none = GONE

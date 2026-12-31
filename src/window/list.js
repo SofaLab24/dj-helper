@@ -143,7 +143,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r)) return ['sound', '', ''];
   const why = settled(r) && outcome(r.job);
-  if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', ''];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
+  if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (why) return ['word', why, r.job.text];
   return [can(r) || small(r) ? 'can' : '', '', ''];

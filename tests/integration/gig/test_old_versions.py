@@ -74,7 +74,7 @@ class Deleting(World):
     def test_one(self):
         self.upgrade()
         size, orders = os.path.getsize(self.fake), self.orders()
-        self.assertEqual(self.api.old_versions(), [dict(new=[self.there], old=self.fake, size=size, cues=0, why='')])
+        self.assertEqual(self.api.old_versions(), [dict(new=[self.there], old=self.fake, size=size, cues=0, doubt='', why='')])
         done = self.api.delete_old([self.fake])
         self.assertEqual(done['text'], f'The old version is in the Recycle Bin. {MISSING}')
         r, = done['rows']
@@ -102,7 +102,7 @@ class Deleting(World):
 
     def test_one_below_320(self):
         path = self.small()
-        self.assertEqual(self.api.old_versions(), [dict(new=[os.path.join(self.music, 'Better Small.flac')], old=path, size=os.path.getsize(path), cues=0, why='')])
+        self.assertEqual(self.api.old_versions(), [dict(new=[os.path.join(self.music, 'Better Small.flac')], old=path, size=os.path.getsize(path), cues=0, doubt='', why='')])
         self.assertEqual(self.api.delete_old([path])['text'], f'The old version is in the Recycle Bin. {MISSING}')
         self.assertEqual((os.listdir(self.bin), os.path.exists(path), self.whys()), (['Small.mp3'], False, {}))
 
@@ -163,6 +163,18 @@ class Deleting(World):
         self.assertIn('The old version is in', self.api.delete_old([cues], cues=True)['text'])
         self.assertEqual(os.listdir(self.bin), ['Cues.flac'])
 
+    def test_one_whose_new_one_may_be_another_version(self):
+        """Nobody listened and nothing is the same for sure, so the button for all leaves it alone."""
+        other = self.another('Other.flac', 'New.flac')
+        self.upgrade()
+        self.api._list.changes[self.there][0]['doubt'] = 'May be another version'
+        self.assertEqual({os.path.basename(f['old']): f['doubt'] for f in self.api.old_versions()}, {'Fake.flac': 'May be another version', 'Other.flac': ''})
+        done = self.api.delete_old([other, self.fake], cues=True)
+        self.assertIn('1 stays: The new one may be another version.', done['text'])
+        self.assertEqual((os.listdir(self.bin), os.path.isfile(self.fake)), (['Other.flac'], True))
+        self.assertIn('The old version is in', self.api.delete_old([self.fake], doubt=True)['text'])
+        self.assertFalse(os.path.isfile(self.fake))
+
     def test_cues_since_the_owner_looked(self):
         self.upgrade()
         self.assertEqual(self.api.old_versions()[0]['cues'], 0)
@@ -207,6 +219,18 @@ class Deleting(World):
             self.reopened()
         self.api.delete_old([self.fake, mp3])
         self.assertEqual((os.listdir(self.bin), os.path.isfile(mp3)), (['Fake.flac'], True))
+
+    def test_a_doubt_after_the_upgrade(self):
+        """The one that stays is Large.flac, and that may be another version than the fake too."""
+        self.finder.files.clear()
+        self.somebody('Fake.flac', 'Honest.mp3', 'libmp3lame', kbps=320)
+        self.upgrade()
+        mp3 = os.path.join(self.music, 'Honest.mp3')
+        self.somebody('Honest.mp3', 'Large.flac', 'flac')
+        self.upgrade(mp3)
+        self.api._list.changes[os.path.join(self.music, 'Large.flac')][0]['doubt'] = 'May be another version'
+        self.assertEqual(self.api.delete_old([self.fake])['text'], '1 stays: The new one may be another version.')
+        self.assertTrue(os.path.isfile(self.fake))
 
     def test_converted_after_the_upgrade(self):
         """Fake.flac became Better.flac, and a gig made Better.aiff from that. The fake can go, and Better.flac can't."""

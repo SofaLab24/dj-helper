@@ -133,8 +133,8 @@ the check, and the FLAC or WAV after it became an AIFF or an MP3 320), and only 
 Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old version, which is a fake or a track below 320 that an
 upgrade replaced: only when the owner presses **Delete 2 old versions** or **Delete the old version**. `Api.delete_old` checks everything
 again after each press: the old one is still a fake or below 320, in no playlist, unchanged since the upgrade, not needed by a copy
-and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When one of
-these isn't sure, the file stays. Never delete them any other way.
+and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When the new one may be
+another version, only the button of that one track takes the old one. When one of these isn't sure, the file stays. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
 **Upgrade**, **Use new**, **Undo**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else

@@ -96,6 +96,7 @@ const asks = r => r.job?.ask === 'new';          // a better version that the ow
 const busy = r => !!r.job && !settled(r) && !asks(r);
 const here = () => at === whole || at === acts || adding && at.folder ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = (r, places = here()) => (r.undo || []).some(lists => !places || lists.some(i => places.includes(i)));
+const doubted = r => r.doubt && canUndo(r) ? `${r.doubt}. Listen to it, and press Undo if it's the wrong one` : '';       // the owner chose it, and the sound isn't the same for sure
 const upgraded = r => r.upgraded && canUndo(r);
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;

@@ -67,6 +67,7 @@ class Finder:
         self._for_better, self._for_new = {}, {}    # the tasks: 'better' or 'search: ' and the text for the searches, and the path of each download
         self._moves, self._begun = [], False        # files that were moved and aren't in the memory yet, and whether that was read for this work
         self._files = {}                            # for a version that was picked: the files to try
+        self._first = {}                            # for a version that is downloaded in the other format: what its row was before
         self._lock = threading.Lock()               # held while work is added, and while it looks if there is any left
         self._running, self._thread, self._loop = False, None, None
         self._task, self._stopping, self._ended = None, False, threading.Event()
@@ -116,7 +117,7 @@ class Finder:
 
     def download(self, wanted, folder, share='', refuse=None, small=False):
         """wanted: paths of versions from status(). small: as an MP3, otherwise as an AIFF, and then nobody is asked for an MP3.
-        What was downloaded like that already isn't downloaded again."""
+        What was downloaded like that already isn't downloaded again. What there is in the other format comes back when it doesn't work out."""
         with self._adding(folder, share):
             for row, files in self._versions():
                 there = os.path.isfile(row['new']) and row['new'].lower().endswith('.mp3') == small
@@ -124,11 +125,24 @@ class Finder:
                     self._begin(row['path'], LIMIT, refuse if small else partial(_no_use, refuse), small)
                     good = [f for f in self._best_first(row, files) if small or choosing.is_lossless(f)]
                     self._files[row['path']] = good = sorted(good, key=lambda f: choosing.is_lossless(f) == small)
-                    row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='', into='mp3' if small else 'aiff')
+                    if row['state'] == 'found' and os.path.isfile(row['new']):
+                        self._first[row['path']] = {k: row[k] for k in ('state', 'text', 'new')}
+                    row.update(state='waiting', text='', new='', into='mp3' if small else 'aiff')
+                    if not good:
+                        row.update(state='not found', text='only worse files', new=self._first_file(row['path']))
+
+    def _first_file(self, path):
+        """-> the file in the other format that a version had before, or ''"""
+        new = self._first.get(path, {}).get('new', '')
+        return new if os.path.isfile(new) else ''
+
+    def _halt(self, row):
+        """Its download was stopped, so the row is like before it."""
+        row.update(self._first[row['path']] if self._first_file(row['path']) else dict(state='', text=''))
 
     def follow(self, before, now):
         """A file that was downloaded is somewhere else now."""
-        for row, _ in self._versions():
+        for row in [*(row for row, _ in self._versions()), *self._first.values()]:
             if row['new'] and files.same(row['new'], before):
                 row['new'] = now
         with self._lock:
@@ -227,7 +241,7 @@ class Finder:
                 s['state'] = 'stopped'
         for row, _ in self._versions():
             if (ends is None or row['path'] in ends) and row['state'] in WORKING:
-                row.update(state='', text='')
+                self._halt(row)
         return [task for what, task in self._for_new.items() if ends is None or what in ends]
 
     @staticmethod
@@ -320,7 +334,7 @@ class Finder:
                         s['state'] = 'stopped'
                 for row, _ in self._versions():
                     if row['state'] in WORKING:
-                        row.update(state='', text='')
+                        self._halt(row)
         self._hunting = False
         self._show(*end)
         self._ended.set()
@@ -653,6 +667,8 @@ class Finder:
 
     def _result(self, track, state, text, new='', file=None):
         """file: the one that was good"""
-        self._line.memory['tracks'][track['path']] = dict(state=state, text=text, new=new, **({'file': _nameless(file)} if file else {}))
-        self._line.memory.save()                    # nothing waits in here, so only one is saved at a time
-        self._finish(track, state, text, new)
+        first = '' if new else self._first_file(track['path'])
+        if not first:                               # otherwise the memory still has that one
+            self._line.memory['tracks'][track['path']] = dict(state=state, text=text, new=new, **({'file': _nameless(file)} if file else {}))
+            self._line.memory.save()                # nothing waits in here, so only one is saved at a time
+        self._finish(track, state, text, new or first)
