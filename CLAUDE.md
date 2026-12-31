@@ -25,20 +25,20 @@ place that says how far it is.
 
 ## How the owner likes to work
 
-- **Commit, push and open pull requests without asking.** This repo is private. Ask first
-  in any public repo.
+- **Commit, push and open pull requests without asking.** That goes for this repo, although
+  it's public. Ask first in any other public one.
 - **Everything gets to `main` through a pull request with green tests**, quick fixes and
   texts too. Build a ticket on `feature/<issue-name>`, like `feature/wont-play-on-cdj`, and
   keep the branch short-lived. Split a large ticket into several pull requests that each
   work by themselves. There are no release branches.
-- **The tests run before the merge, not again on `main`.** So bring the branch up to date with `main` first, and
-  merge only when GitHub is green for its last commit that changes the code.
-- **GitHub doesn't enforce that**, because protecting a branch of a private repo needs a paid
-  plan. The hook in `.githooks` stops pushes to `main`, but a red pull request can still be
-  merged by hand. Never do that, and never get around the hook with `--no-verify`.
+- **The tests run before the merge, not again on `main`.** So bring the branch up to date with `main` first.
+- **GitHub enforces that.** `main` only takes pull requests that are up to date and green, also from the owner. Never
+  turn that off to get something in.
+- **Everybody can read this repo**, also the tickets, their older versions and what the tests print. No names of the owner's tracks,
+  no folders of their PC, and nothing about other repos in there.
 - **`main` can become the next version at any time.** So merge only after the owner has
-  tried what only they can try. GitHub runs the tests when a push changes the code, not for
-  docs, and builds the .exe only for a release. To try a branch, build it here with `build.bat`.
+  tried what only they can try. GitHub runs the tests for each push to a pull request,
+  and builds the .exe only for a release. To try a branch, build it here with `build.bat`.
 - **The owner decides when to release.** Never start a release without being asked. When
   they say so, look at what changed since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
