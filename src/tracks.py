@@ -194,17 +194,30 @@ class Tracks:
         """The changes that can be taken back: those whose old file is there, or was gone already at the time."""
         return [c for c in self.changes.get(new, []) if not c['stamp'] or files.stamp(c['old'])]
 
-    def went(self, olds):
-        """These old files were deleted. -> the tracks in the list that can't be taken back to them anymore"""
-        rows = [r for r in self.results if any(c['old'] in olds for c in self.changes.get(r['path'], ()))]
-        for r in rows:
-            self._can_undo(r)
+    def upgrades(self, new, seen=()):
+        """The changes that put a better file in the place of a track, also when that was converted afterwards."""
+        for c in self.offered(new):
+            if c['how'] == 'Replaced':
+                yield c
+            elif c['old'] not in seen:
+                yield from self.upgrades(c['old'], (*seen, new, c['old']))
+
+    def went(self):
+        """Some old files were deleted. -> the tracks in the list that are different now"""
+        rows = []
+        for r in self.results:
+            if r.get('undo'):
+                before = dict(r)
+                self._can_undo(r)
+                if r != before:
+                    rows.append(r)
         return rows
 
     def _can_undo(self, r):
-        """For the page: how it got there, what it was before, and the playlists of each change that can be taken back.
+        """For the page: how it got there, if it's better than what it was once, what it was before, and the playlists of each change that can
+        be taken back.
         The path of the old one is '' when there is nothing to play."""
         changes = self.offered(r['path'])
         was = changes and next((self.rows[path] for path, _ in changes[-1]['lost'] if path in self.rows), None)
-        r.update(became=changes[-1]['how'] if changes else '', undo=[c['lists'] for c in changes],
+        r.update(became=changes[-1]['how'] if changes else '', upgraded=any(self.upgrades(r['path'])), undo=[c['lists'] for c in changes],
                  was=dict(name=was['name'], state=was['state'], path=was['path'] if files.stamp(was['path']) else '') if was else None)

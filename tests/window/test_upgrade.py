@@ -9,7 +9,7 @@ olds = [dict(new=rf'D:\Music\{n} new.wav', old=rf'D:\Music\{n}.mp3', size=size *
     ('P', 40, 0, ''), ('Q', 51, 0, ''), ('R', 12, 3, ''), ('S', 7, 0, "It's in a playlist again"))]
 FAKES = r'''
   const every = () => !!shown($('every')) && [$('every').textContent, $('every').title, $('every').disabled], old = () => [...$('draw').querySelectorAll('.set')].map(b => b.textContent).filter(t => /old fake/.test(t));
-  const gone = (...names) => ({ rows: names.map(n => { const { box, homes, kept, ...r } = row(n); return { ...r, became: '', undo: [], was: null }; }), text: 'In the Recycle Bin.' });
+  const gone = (...names) => ({ rows: names.map(n => { const { box, homes, kept, ...r } = row(n); return { ...r, became: '', upgraded: false, undo: [], was: null }; }), text: 'In the Recycle Bin.' });
   const start = answers.old_fakes;
   said.nowhere = [looks, every()];
   press('Upgraded 5'); await wait(); said.button = [looks, every(), names(), last('P')];
@@ -34,7 +34,7 @@ SLOW = r'''
 UPGRADE = r'''
   const job = (name, state, text = '', ask = '', new_ = '') => ({ path: `D:\\Music\\${name}`, do: 'find', state, text, ask, new: new_ });
   const works = (tracks, more) => { answers.getting_ready = { state: 'working', text: '', playlist: '1', login: false, tracks, ...more }; };
-  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', undo: [r.lists], was: { name: r.name, state: r.state, path: r.path }, ...more }] }; };
+  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', upgraded: true, undo: [r.lists], was: { name: r.name, state: r.state, path: r.path }, ...more }] }; };
   const plainOf = r => { const { box, job, homes, kept, words, ...x } = r; return x; };
   list('Friday').click(); press('Fake 3');
   works([job('B fake.mp3', 'looking', 'Searching')]);
@@ -58,15 +58,16 @@ UPGRADE = r'''
   const was = row('B').was; was.path = ''; info.shows = ''; info(); said.no_old = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); was.path = 'D:\\Music\\B fake.mp3'; shut();
   press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
   const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
-  answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], became: '' }, old];
+  answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], upgraded: false, became: '' }, old];
   press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said')]; take();
   press('Fake 3'); said.all = text('head').includes('Upgrade all'); works([]); press('Upgrade all 2'); await wait(); said.these = take();
   press('Stop', $('head')); await wait(); said.stop = take();
 '''
 CONVERTED = r'''
-  press('Converted 2'); said.shown = [names(), last('H')];
+  press('Converted 2'); said.shown = [names(), last('H')]; said.everywhere = text('head').includes('Undo all'); list('Friday').click();
+  if (chip !== 'conv') press('Converted 2');
   row('H').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
-  const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], became: '', away: true }, { ...r, path: r.path + 'x', undo: [], became: '', back: true }]; };
+  const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], upgraded: false, became: '', away: true }, { ...r, path: r.path + 'x', undo: [], upgraded: false, became: '', back: true }]; };
   answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
 '''
 LOGIN = r'''
@@ -118,19 +119,19 @@ class Upgrade(Page):
         self.says('upgrade', these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
 
     def test_undo_all(self):
-        self.says('converted', shown=['HI', 'was WAVUndo'], first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
+        self.says('converted', shown=['HI', 'was WAVUndo'], everywhere=False, first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
 
     def test_the_button_for_the_old_fakes(self):
-        size = ['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', False]
+        size = ['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin. 1 old fake with cues stays', False]
         self.says('fakes', nowhere=[0, False], button=[1, size, 'PQRST', 'was MP3Undo'], playlist=[2, size], none=False)
 
     def test_an_old_fake_on_the_right(self):
-        self.says('fakes', right=[[['Delete the old fake, 40 MB'], []], [['Delete the old fake and its 3 cues, 12 MB'], []], [[], ["The old fake stays: it's in a playlist again."]], [[], []], 4])
+        self.says('fakes', right=[[['Delete the old fake, 40 MB'], []], [['Delete the old fake, 12 MB'], ['The old fake has 3 cues.']], [[], ["The old fake stays: it's in a playlist again."]], [[], []], 4])
 
     def test_delete_one_with_its_cues(self):
         kinds = ['All 5', 'Upgraded 4']
-        self.says('fakes', busy=[['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', True], True],
-                  one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', [], kinds, ['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', False]])
+        self.says('fakes', busy=[['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin. 1 old fake with cues stays', True], True],
+                  one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', [], kinds, ['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin', False]])
 
     def test_delete_all_and_they_stay_in_the_list_for_now(self):
         self.says('fakes', all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'PQRST', '', False, 1, ['All 5', 'Upgraded 2']], later='ST')

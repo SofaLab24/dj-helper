@@ -52,8 +52,9 @@ function chips(mine = inside(at)) {              // each with its number, and on
 const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
 
 function bar() {                                 // the headings, and what can be done with all of them
-  const n = todo().length, undo = chip === 'conv' ? rows.filter(canUndo).length : 0, old = chip === 'up' ? rows.map(oldOf).filter(o => o && !o.why && !o.cues) : [];
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', 'Delete old fakes', `, ${space(old.reduce((sum, o) => sum + o.size, 0))}`, old.map(o => o.old)] : null;
+  const n = todo().length, undo = chip === 'conv' && here() ? rows.filter(canUndo).length : 0;      // not for every gig there ever was
+  const can_go = chip === 'up' ? rows.map(oldOf).filter(o => o && !o.why) : [], old = can_go.filter(o => !o.cues), cues = can_go.length - old.length;
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', old.length === 1 ? 'Delete the old fake' : `Delete ${old.length} old fakes`, space(old.reduce((sum, o) => sum + o.size, 0)), cues, old.map(o => o.old)] : null;
   const shows = JSON.stringify([sort, dir, what, undoing]);
   $('save').hidden = chip !== 'fake' || !rows.length;
   if (shows === bar.shows) return;
@@ -71,7 +72,10 @@ function bar() {                                 // the headings, and what can b
     } else if (i === 7 && what) {
       const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)), bin: () => discard(old, false) }[what[0]] || (() => upgrade(todo())));
       b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b);
-      if (what[2]) { const text = el('span', '', what[1]); text.append(el('span', 'weight', what[2])); b.lastChild.replaceWith(text); b.title = b.textContent; }      // the size only when there is room
+      if (what[2]) {                              // the size only when there is room
+        const text = el('span', '', what[1]); text.append(el('span', 'weight', `, ${what[2]}`)); b.lastChild.replaceWith(text);
+        b.title = `${what[2]} for the Recycle Bin${cues ? `. ${plural(cues, 'old fake')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
+      }
       cell.append(s);
     }
     return cell;
@@ -121,7 +125,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r) && !['up', 'conv'].includes(chip)) return ['sound', '', ''];      // those are for Undo
-  if (canUndo(r)) return ['undo', r.was?.name, ''];
+  if (canUndo(r) && (!can(r) || ['up', 'conv'].includes(chip))) return ['undo', r.was?.name, ''];      // a bad one still needs a better one
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];
   return [can(r) ? 'can' : '', '', ''];

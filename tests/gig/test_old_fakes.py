@@ -14,7 +14,7 @@ from tests.gig.world import DULL, NEW, NOISE, Gig
 from tests.library import world as library
 from tests.sounds import write as encode
 
-MISSING = 'To take it out of rekordbox too, choose File > Display All Missing Files there.'
+MISSING = 'To take it out of rekordbox too, plug in your drives and choose File > Display All Missing Files there.'
 THROW = bin.throw                                   # the real one
 
 
@@ -98,7 +98,7 @@ class Deleting(World):
         self.change("UPDATE djmdSongPlaylist SET ContentID = 'Kept.flac' WHERE ID = '1-1'")
         self.assertEqual({os.path.basename(f['old']): f['cues'] for f in self.api.old_fakes() if f['cues']}, {'Cues.flac': 3})
         done = self.api.delete_old([kept, odd, cues, self.fake])
-        self.assertEqual(done['text'], '2 old fakes are in the Recycle Bin. To take them out of rekordbox too, choose File > Display All Missing Files there. '
+        self.assertEqual(done['text'], '2 old fakes are in the Recycle Bin. To take them out of rekordbox too, plug in your drives and choose File > Display All Missing Files there. '
                                        "2 stay: It's in a playlist again.")
         self.assertEqual((sorted(os.listdir(self.bin)), os.path.isfile(kept), os.path.isfile(cues), len(done['rows'])), (['Fake.flac', os.path.basename(odd)], True, True, 2))
 
@@ -147,6 +147,28 @@ class Deleting(World):
         for playlist in '12':
             self.api._swap(self.fake, {**first, 'path': self.there if playlist == '2' else self.better}, [playlist], 'Replaced')
         self.assertEqual([f['old'] for f in self.api.old_fakes()], [self.fake])
+
+    def test_converted_after_the_upgrade(self):
+        """Fake.flac became Better.flac, and a gig made Better.aiff from that. The fake can go, and Better.flac can't."""
+        self.upgrade()
+        aiff = os.path.join(self.home, 'Better.aiff')
+        self.api._swap(self.there, self.api._checked.result(write(aiff, 16)), None, 'Converted')
+        for _ in range(2):                          # also after the app was closed
+            r, = (r for r in self.api._list.results if r['name'] == 'Better.aiff')
+            self.assertEqual((r['became'], r['upgraded'], r['was']['name']), ('Converted', True, 'Better.flac'))
+            self.assertEqual([(f['new'], f['old'], f['why']) for f in self.api.old_fakes()], [(r['path'], self.fake, '')])
+            self.reopened()
+        done = self.api.delete_old([self.fake, self.there])
+        self.assertEqual((os.listdir(self.bin), os.path.isfile(self.there)), (['Fake.flac'], True))
+        self.assertEqual([(r['name'], r['became'], r['upgraded'], len(r['undo'])) for r in done['rows']], [('Better.aiff', 'Converted', False, 1)])
+        self.assertIn("1 stays: It isn't an old fake anymore", done['text'])
+
+    def test_back_and_forth(self):
+        """Two files that were made from each other. Nobody waits forever."""
+        self.upgrade()
+        c = {**self.api._list.changes[self.there][0], 'how': 'Converted'}
+        self.api._list.changes.update({self.there: [{**c, 'old': self.song}], self.song: [{**c, 'old': self.there}]})
+        self.assertEqual(self.api.old_fakes(), [])
 
 
 class Staying(World):

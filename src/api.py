@@ -481,7 +481,7 @@ class Api:
         now, wanted = self._list, {}
         kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] == 'Converted'}
         for r in list(now.results):
-            for c in now.offered(r['path']) if r.get('became') == 'Replaced' else ():
+            for c in now.upgrades(r['path']) if r.get('upgraded') else ():
                 key = os.path.normcase(c['old'])
                 if key not in kept and q.state(self._checked.result(c['old'])) == 'fake':
                     wanted.setdefault(key, []).append((r['path'], c))
@@ -534,10 +534,10 @@ class Api:
                 else:
                     gone.append(found[key]['old'])
             text = [('The old fake is' if len(gone) == 1 else f'{len(gone)} old fakes are') + ' in the Recycle Bin. To take '
-                    + ('it' if len(gone) == 1 else 'them') + ' out of rekordbox too, choose File > Display All Missing Files there.'] if gone else []
+                    + ('it' if len(gone) == 1 else 'them') + ' out of rekordbox too, plug in your drives and choose File > Display All Missing Files there.'] if gone else []
             if stay:
                 text.append(f"{len(stay)} {'stays' if len(stay) == 1 else 'stay'}: {stay[0]}.")
-            return dict(rows=now.went(gone), text=' '.join(text))
+            return dict(rows=now.went(), text=' '.join(text))
 
     @staticmethod
     def _throw(f, cues):

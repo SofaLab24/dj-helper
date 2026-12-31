@@ -23,6 +23,7 @@ def track(name, verdict=OK, claims='MP3 320', level=320, lists=(), size=0, kbps=
     r = q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
     r.update(name=name, claims=claims, level=level, kbps=kbps, cutoff=16.8, expected=20, seconds=200, lists=list(lists), date=5, size=size, became='', was=None, undo=[])
     r.update(more)
+    r.setdefault('upgraded', r['became'] == 'Replaced')
     return dict(r, state=q.state(r), bars=q.bars(r))
 
 

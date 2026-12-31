@@ -147,5 +147,5 @@ $('toss').onclick = async () => {
   if (at === c || at.copy === c.copy) go(p || whole);
   if (!stay) return say('This copy is not there anymore');
   const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
-  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.`, 20000);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.`, 20000);
 };

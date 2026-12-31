@@ -89,7 +89,7 @@ the check), and only those that it converted itself for a copy of a playlist: li
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
 Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old fake that an upgrade
-replaced: only when the owner presses **Delete old fakes** or **Delete the old fake**. `Api.delete_old` checks everything
+replaced: only when the owner presses **Delete 2 old fakes** or **Delete the old fake**. `Api.delete_old` checks everything
 again after each press: the old one is still a fake, in no playlist, unchanged since the upgrade, not needed by a copy
 and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When one of
 these isn't sure, the file stays. Never delete them any other way.

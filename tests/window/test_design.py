@@ -17,7 +17,7 @@ FULL = GIG + r'''
   said.size = [innerWidth, innerHeight]; said.seen = {};
   const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
   const worded = b => (b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
-    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(/^Delete \d+ old fakes$/, 'Delete 2 old fakes').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
   const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > words(next).left; };      // a heading of a column only has to end before the next one

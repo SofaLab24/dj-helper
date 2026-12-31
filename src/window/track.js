@@ -29,16 +29,15 @@ function info() {
   if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
   parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
-  if (canUndo(r)) {
-    parts.push(button('pill below', 'back', 'Undo, put the old one back', () => takeBack([r])), p('In rekordbox, select it and choose Analyze Track.'));
-  }
+  if (canUndo(r)) parts.push(button('pill below', 'back', 'Undo, put the old one back', () => takeBack([r])));
   parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (fake?.why) parts.push(p(`The old fake stays: ${fake.why[0].toLowerCase()}${fake.why.slice(1)}.`));
   else if (fake) {
-    const b = button('set', 'bin', `Delete the old fake${fake.cues ? ` and its ${plural(fake.cues, 'cue')}` : ''}, ${space(fake.size)}`, () => discard([fake], !!fake.cues));
-    b.disabled = undoing; parts.push(b);
+    const b = button('set', 'bin', `Delete the old fake, ${space(fake.size)}`, () => discard([fake], !!fake.cues));
+    if (fake.cues) parts.push(p(`The old fake has ${plural(fake.cues, 'cue')}.`));
+    b.title = 'It goes to the Recycle Bin'; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
   if (!same) { box.scrollTop = 0; if (CHIPS.up[1](r)) askOlds(150); }     // not for every track while going through the list with the keys
