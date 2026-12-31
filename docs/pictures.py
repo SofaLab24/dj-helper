@@ -105,7 +105,7 @@ def scenes(drawing, found):
                 plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
-    typed = dict(text='oru copper wire', state='looking', wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=0, versions=[
+    typed = dict(text='oru copper wire', state='looking', asked=time.time(), wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=0, versions=[
         dict(path=name, name=name, seconds=seconds, kind=kind, kbps=kbps, people=people, whole=whole, small=people - whole, into='aiff' if state else '', state=state, text=text, new=rf'D:\Music\{name}.aiff' if state == 'found' else '',
              adds=dict(playlist='1', state=adds, text='') if adds else None)
         for name, seconds, kind, kbps, people, whole, state, text, adds in VERSIONS])
@@ -118,7 +118,7 @@ def scenes(drawing, found):
                  copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
     did = lambda id, what, days=0, state='done', **more: {**dict(id=id, when=time.time() - days * 86400, what=what, state=state, name=id, place='1', was='', now='', path='', paths=[], text='', into=''), **more}
     others = [better(rows[0], name, search='', lists=['1'], became=became, undo=[['1']]) for name, became in (('Oru - Night Ferry.aiff', 'Added'), ('Lune - Coastline.aiff', 'Converted'))]
-    activity = dict(status=status(upgraded + others), getting_ready=upgrading, finding=dict(state='working', text='', new=[dict(typed, state='done', versions=typed['versions'][:1])]), copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')],
+    activity = dict(status=status(upgraded + others), getting_ready=upgrading, finding=dict(state='working', text='', new=[dict(typed, text='kolm seventh floor', files=12, people=9, versions=typed['versions'][-2:]), dict(typed, state='done', versions=typed['versions'][:1])]), copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')],
                     activity=[did('Nightbus - Harbour Lights', 'upgrade', was='1', now='3', path=upgraded[1]['path']), did('Oru - Night Ferry', 'new', now='3', path=others[0]['path']),
                               did('Kolm - Seventh Floor', 'upgrade', state='failed', place='2', was='1', text='Nobody has a better one'),
                               did('Friday', 'gig', 1, into='copy', text='CDJ-2000'), did('Peak time', 'gig', 1, into='here', place='1', text='CDJ-2000', paths=[others[1]['path']])])

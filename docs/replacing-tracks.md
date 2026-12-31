@@ -17,16 +17,16 @@ You can upgrade more tracks while it works. **Stop all** in [Activity](#activity
 
 ## Activity
 
-**Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how many tracks are left. When only your answers are missing, it says how many need you.
+**Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, searches, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how much is left. When only your answers are missing, it says how many need you.
 
 ![Activity: one upgrade has a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
 - **Needs you** is at the top. Play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse.
-- **Now** is what is running. You can stop a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
-- After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
+- **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
+- After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
 - A question waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already.
 
-Click a track to see everything about it. The list is still there after you close the app. What you can't undo leaves it after a week. Tracks from before this list existed are under **Earlier**, as long as you can undo them.
+Click a track to see everything about it. The list is still there after you close the app, but without the searches. What you can't undo leaves it after a week. Tracks from before this list existed are under **Earlier**, as long as you can undo them.
 
 ## The first time
 

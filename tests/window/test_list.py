@@ -1,7 +1,7 @@
 """python -m unittest - the tracks in the middle and the one on the right, the keyboard, the check and the start."""
 import unittest
 
-from tests.window.world import CHECK, FAKE, MISSING, OK, SIZES, Page, checked, few, playlists, some, track
+from tests.window.world import CHECK, FAKE, MISSING, OK, SIZES, Page, checked, chips, few, playlists, some, track
 
 rows = [track('A gone.mp3', MISSING, '', 0, lists='12', seconds=0, kbps=0), track('B fake.mp3', FAKE, level=160, lists='12', size=3 * 2 ** 20),
         track('C <b>flac</b>.flac', claims='FLAC lossless', kbps=900), track('D maybe.mp3', CHECK, level=192, lists='2', size=2 ** 20),
@@ -64,12 +64,12 @@ class List(Page):
         self.says('list', colours=['bad off off', 'text text off', 'text text off', 'good good good'])
 
     def test_all_tracks_and_the_numbers(self):
-        self.says('list', first=['All tracks', '9 tracks, 5 MB', 'ABCDELSWX', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], False],
+        self.says('list', first=['All tracks', '9 tracks, 5 MB', 'ABCDELSWX', chips('All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'), False],
                   left=[['All tracks', '3 1'], ['Gigs', '1 1'], ['Friday', '1'], ['New', '1 1'], ['Empty', ''], ['<i>Odd</i>', '']])
 
     def test_a_playlist_has_the_order_of_rekordbox(self):
-        self.says('list', playlist=['Friday', '3 tracks, 4 MB', 'EBA', ['All 3', 'Fake 1', 'Broken 1', '320 1']], folder=['ABDEL', '5 tracks, 5 MB'],
-                  empty=['No tracks here', ['All 0'], ''])
+        self.says('list', playlist=['Friday', '3 tracks, 4 MB', 'EBA', chips('All 3', 'Fake 1', 'Broken 1', '320 1')], folder=['ABDEL', '5 tracks, 5 MB'],
+                  empty=['No tracks here', chips(), ''])
 
     def test_sorting(self):
         up, down, time, bars, worse, kind, rate, mark = self.said['list']['sorted']
@@ -126,6 +126,10 @@ CHIPS = r'''
   answers.getting_ready.tracks = [job('B', 'looking')]; for (const r of all) r.job = null; await follow(); go(whole, 'broken'); $('up').focus(); answers.getting_ready.tracks.push(job('A', 'looking')); await follow(); said.focus = [text('up'), document.activeElement.textContent];
   const { box, homes, kept, job: _, ...real } = row('X'); go(acts); answers.undo = [{ ...real, away: true, lists: [] }, { ...real, path: 'D:\\Music\\Y.mp3', name: 'Y.mp3', state: 'fake', bars: '1', lists: ['2'] }]; await takeBack([row('X')]); said.undone = tips();
 '''
+ONLY = r'''
+  list('Friday').click(); const bar_ = () => [kinds().join(), text('up'), $('up').disabled, $('up').title]; said.all = [names(), ...bar_()];
+  $('kinds').children[1].click(); said.fake = [names(), text('empty'), $('kinds').children[1].getAttribute('aria-pressed'), ...bar_()]; $('up').click(); await wait(); said.pressed = take();
+'''
 FIT = r'''
   list('Friday').click();
   const at_ = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, find_ = $('search').parentNode, places = () => JSON.stringify([at_($('up')), at_(find_)]);
@@ -139,21 +143,26 @@ FIT = r'''
 '''
 
 
-def of_each_kind(n):
+def of_each_kind(numbers):
+    """numbers: how many of each, by the first letter of their names"""
     return [track(f'{kind} {i:03}.{end}', verdict, claims, level, lists='1', kbps=kbps) for kind, end, verdict, claims, level, kbps in (
         ('F', 'mp3', FAKE, 'MP3 320', 160, 320), ('N', 'mp3', CHECK, 'MP3 320', 192, 320), ('L', 'mp3', OK, 'MP3 192', 192, 192),
-        ('B', 'mp3', MISSING, '', 0, 0), ('M', 'mp3', OK, 'MP3 320', 320, 320), ('W', 'wav', OK, 'WAV lossless', 320, 1411)) for i in range(n)]
+        ('B', 'mp3', MISSING, '', 0, 0), ('M', 'mp3', OK, 'MP3 320', 320, 320), ('W', 'wav', OK, 'WAV lossless', 320, 1411)) for i in range(numbers[kind])]
 
 
-def full(n):
-    tracks = [*of_each_kind(n), track('Z.mp3', FAKE, lists='2')]
+def full(numbers):
+    tracks = [*of_each_kind(numbers), track('Z.mp3', FAKE, lists='2')]
     return dict(status=checked(tracks, playlists(tracks, ('1', 'Friday', 0, ''), ('2', 'Other', 0, ''), ('3', 'Empty', 0, ''), ('4', 'Gigs and a lot more of them <i>every week</i>', 0, '12'))))
+
+
+real = [track('X real.wav', claims='WAV lossless', kbps=1411, lists='1')]
+LARGE, FEW = dict(F=163, N=126, L=135, B=100, M=1006, W=1157), dict(F=3, N=0, L=0, B=0, M=12, W=0)      # a large library, and a playlist where most chips are empty
 
 
 class Chips(Page):
     small, usual = SIZES
-    pages = dict(chips=(CHIPS, dict(status=checked(rows, lists))), **{name: (FIT, dict(full(n), size=size))
-                                                                    for name, n, size in (('small', 140, small), ('usual', 140, usual), ('two digits', 16, usual))})
+    pages = dict(chips=(CHIPS, dict(status=checked(rows, lists))), only=(ONLY, dict(status=checked(real, playlists(real, ('1', 'Friday', 0, ''))))),
+                 **{name: (FIT, dict(full(numbers), size=size)) for name, numbers, size in (('small', LARGE, small), ('usual', LARGE, usual), ('few', FEW, small))})
 
     def test_each_track_is_under_one_chip(self):
         kinds = {'Fake': 'BSW', 'Not sure': 'D', 'Below 320': 'L', 'Broken': 'A', '320': 'E', 'Lossless': 'CX'}
@@ -162,9 +171,9 @@ class Chips(Page):
         self.assertEqual((every, sum(rest)), (9, 9))
 
     def test_the_button_is_about_the_tracks_that_you_see(self):
-        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': '', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': '', 'Lossless': ''},
+        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': 'Upgrade 0', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': 'Upgrade 0', 'Lossless': 'Upgrade 0'},
                   tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 1 minute. You can stop it in Activity', 'bars bup', 'true'],
-                  typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['', False])
+                  typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['Upgrade 0', False])
 
     def test_how_long_it_takes_is_under_the_mouse(self):
         self.says('chips', takes=['At least 30 minutes', 'At least 100 minutes', 'At least 2 hours'])
@@ -174,28 +183,34 @@ class Chips(Page):
         self.says('chips', every=[['upgrade', [*path('A gone', 'B fake', 'L low', 'S stops'), r'D:\Music\W fake.wav'], None]], one=[['upgrade', path('L low'), '2']])
 
     def test_what_runs_was_kept_or_has_nothing_better_does_not_count(self):
-        self.says('chips', busy='', focus=['', '!Broken 1'])
+        self.says('chips', busy='Upgrade 0', focus=['Upgrade 0', '!Broken 1'])
 
     def test_a_question_makes_it_not_sure(self):
         self.says('chips', before=[['3 1', '3 fakes, 1 not sure'], ['1 1', '1 fake, 1 not sure']],
-                  asked=['BSW', ['All 9', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], '', [['2 2', '2 fakes, 2 not sure'], ['1 1', '1 fake, 1 not sure']], 'TrackTimeQualityFormatBit rate'],
-                  doubts='DW', comes='DS', kept=['DW', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], [['3 1', '3 fakes, 1 not sure'], ['1 1', '1 fake, 1 not sure']]])
+                  asked=['BSW', chips('All 9', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'), 'Upgrade 0', [['2 2', '2 fakes, 2 not sure'], ['1 1', '1 fake, 1 not sure']], 'TrackTimeQualityFormatBit rate'],
+                  doubts='DW', comes='DS', kept=['DW', chips('All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'), [['3 1', '3 fakes, 1 not sure'], ['1 1', '1 fake, 1 not sure']]])
 
     def test_undo_in_activity_counts_too(self):
         self.says('chips', undone=[['4 1', '4 fakes, 1 not sure'], ['2 1', '2 fakes, 1 not sure']])
 
     def test_all_of_it_fits(self):
-        for page, n, lines in (('small', 140, 2), ('usual', 140, 2), ('two digits', 16, 1)):
+        for page, numbers in (('small', LARGE), ('usual', LARGE), ('few', FEW)):
+            fake, unsure, low, broken, mp3, whole = numbers.values()
             with self.subTest(page):
-                self.says(page, button=[f'Upgrade {n * 3}', [f'All {n * 6}', *(f'{k} {n}' for k in ('Fake', 'Not sure', 'Below 320', 'Broken', '320', 'Lossless'))]], lines=lines, overlap=[], cut=[])
+                self.says(page, button=[f'Upgrade {fake + low + broken}', chips(f'All {sum(numbers.values())}', f'Fake {fake}', f'Not sure {unsure}', f'Below 320 {low}', f'Broken {broken}', f'320 {mp3}', f'Lossless {whole}')],
+                          lines=1, overlap=[], cut=[])
+
+    def test_a_playlist_with_only_lossless_tracks_has_the_same_bar(self):
+        bar = ['All 1,Fake 0,Not sure 0,Below 320 0,Broken 0,320 0,Lossless 1', 'Upgrade 0', True, 'Nothing to upgrade here']
+        self.says('only', all=['X', *bar], fake=['', 'Nothing here', 'true', *bar], pressed=[])
 
     def test_the_button_never_moves(self):
-        for page in ('small', 'usual', 'two digits'):
-            self.says(page, moved=[], gone=['', True])
+        for page in ('small', 'usual', 'few'):
+            self.says(page, moved=[], gone=['Upgrade 0', True])
 
     def test_a_long_name_is_cut_and_not_its_numbers(self):
-        for page, n in (('small', 140), ('usual', 140), ('two digits', 16)):
-            self.says(page, name=['Gigs and a lot more of them <i>every week</i>', True, 0], numbers=[[f'{n + 1}', f'{n}'], True, 1])
+        for page, numbers in (('small', ['164', '126']), ('usual', ['164', '126']), ('few', ['4', ''])):
+            self.says(page, name=['Gigs and a lot more of them <i>every week</i>', True, 0], numbers=[numbers, True, 1])
 
 
 KEYS = r'''

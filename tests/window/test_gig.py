@@ -1,7 +1,7 @@
 """python -m unittest - the export window, from its settings to the finished playlist, and the copies on the left."""
 import unittest
 
-from tests.window.world import FAKE, GIG, OPEN, Page, checked, playlists, some, track
+from tests.window.world import FAKE, GIG, OPEN, Page, checked, chips, playlists, some, track
 
 gigs = playlists(some, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''), ('2', '<i>Odd</i>', 0, ''))
 LEFT = ['All tracks 3 1', 'Gigs 3 1', 'Friday 3 1', '<i>Odd</i>']
@@ -101,7 +101,7 @@ class Gig(Page):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
 
     def test_almost(self):
-        self.says('working', ears=['Friday needs your ears: look in Activity', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1', '320 1'], self.left('CDJ-2000')],
+        self.says('working', ears=['Friday needs your ears: look in Activity', 'Almost', chips('All 6', 'Fake 3', 'Not sure 1', 'Below 320 1', '320 1'), self.left('CDJ-2000')],
                   almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse newKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use new', 'Keep old']]],
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
@@ -167,7 +167,7 @@ class Copies(Page):
                   name=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000'], playlist=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000', '<b>Friday</b>'])
 
     def test_the_page_of_a_copy(self):
-        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', ['All 3', 'Fake 2', '320 1'], 'Gig-ready', 'Delete this copy', ''], quiet=['GB', '', '', ['', 'Play', 'Show the file']],
+        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', chips('All 3', 'Fake 2', '320 1'), 'Gig-ready', 'Delete this copy', ''], quiet=['GB', 'Upgrade 0', '', ['', 'Play', 'Show the file']],
                   search=['E', '', 0], sorted='BEG', unfinished=['<b>Friday</b>', 'Get gig-ready'])
 
     def test_an_old_copy(self):

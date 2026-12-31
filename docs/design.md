@@ -10,7 +10,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 |---|---|
 | Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes, and an orange one the tracks that aren't sure. Under the mouse it says so in words. A long name is cut off, but never the numbers. **Activity** shows a wheel and how many tracks are left, or how many need you. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
-| Above the list | **Which tracks you see:** one chip for each kind of track that there is, and the search. A track is in exactly one of them, and one with a question is **Not sure**. Between them is **Upgrade 12**, for the bad ones that you see. A chip changes its number and nothing else. The chip that is on has a line below it and no fill, because only buttons are filled. How long the upgrade takes at least is under the mouse. Without anything to upgrade the button is gone, and its place stays free. A copy never has it |
+| Above the list | **Which tracks you see:** one chip for each kind of track, and the search. A track is in exactly one of them, and one with a question is **Not sure**. Between them is **Upgrade 12**, for the bad ones that you see. A chip changes its number and nothing else. The chip that is on has a line below it and no fill, because only buttons are filled. How long the upgrade takes at least is under the mouse. All of them are always there, also with a 0, so that the bar is the same in every playlist. **Upgrade 0** can't be pressed |
 | List | **The tracks,** or the versions that people have while you look for new ones. At the end of a row is what you can do with that track, or what is happening to it |
 | Right | **One track:** everything about the one you clicked. It lies over the list |
 | Activity | **What the app does and did:** in the middle, like a playlist. First what needs you, then what is running, then what is finished, by day. **Stop all** is in the header, and the button for the old versions is next to the chips |
@@ -40,7 +40,7 @@ If a feature fits nowhere here, think about the feature again before you add a p
 | Buttons at the end of a row with a question | 2 |
 | Sizes of letters | 40, 28, 20, 16, 14 |
 
-In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to, and in **Activity** it has a button that plays the new one. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. In the usual window the chips, the button and the search are in one line as long as each chip has at most two digits. Otherwise what doesn't fit goes into a second line. Every list of tracks has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. **Activity** has the name, what it was, the bars before and after, and the button. In the smallest window the bars before are left out. Only names of playlists, tracks and files may be cut off, and in **Activity** why something didn't work. They show all of it under the mouse.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to, and in **Activity** it has a button that plays the new one. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. The chips, the button and the search are always in one line, also in the smallest window with four digits in three of the chips. That's what the smallest window is made for. Every list of tracks has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. **Activity** has the name, what it was, the bars before and after, and the button. Only names of playlists, tracks and files may be cut off, and in **Activity** why something didn't work. They show all of it under the mouse.
 
 ## Marks, bars and colours
 
@@ -86,6 +86,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **320**, **Lossless** | the chips above a playlist: only show these |
 | **Activity** | everything that is running, that needs you and that is finished |
+| **5 versions** | what a search found, in **Activity**. It goes there |
 | **Needs you**, **Now**, **Done**, **Gigs**, **Didn't work** | the chips in **Activity**. **All** is there too |
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While several new tracks are on their way, **Stop all** is there instead |
 | **Upgrade** | find a better one and put it into every playlist. Above the list it says how many, like **Upgrade 12** |
@@ -114,6 +115,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** and **Your MP3** instead of these words |
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
+| **12 files** | a search that runs, in **Activity**. When it's over, **5 versions** takes its place, or **Nobody has it**, **Only as MP3 192** or **Stopped** |
 | **Waiting** | for its turn, or until rekordbox is closed |
 | **Converting** | the download is good, and becomes an AIFF or an MP3 320 |
 
@@ -127,7 +129,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.
 - Names come from strangers. They go in as text, never as HTML.
-- The smallest window is 860 by 560, and everything has to work there.
+- The smallest window is 1200 by 600, and everything has to work there.
 
 ## Before a change is finished
 

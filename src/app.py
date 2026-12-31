@@ -35,7 +35,7 @@ def page():
 def create():
     api = Api()
     api._window = webview.create_window('DJ Helper', html=page(), js_api=api, width=1240, height=820,
-                                        min_size=(860, 560), background_color=paper())
+                                        min_size=(1200, 600), background_color=paper())
     api._window.events.closing += lambda: api.cancel()
     api._window.events.closing += lambda: api._leave()
     return api

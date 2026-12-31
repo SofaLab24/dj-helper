@@ -16,7 +16,7 @@ A file that stops in the middle is a fake too. It says how long the track is, bu
 | Red **x** | Fake. It isn't what it says, or it stops in the middle | [Upgrade it](replacing-tracks.md) |
 | Red **!** | Broken. The file is [gone](problems.md#missing-tracks) or [can't be read](problems.md#a-track-cant-be-read) | Find the file, or upgrade it |
 
-Above the list are **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **320** and **Lossless**, each with its number. Click one to see only those tracks. Each track is in exactly one of them, apart from **All**, and those that you have none of are left out. When a better version of a track [needs your answer](replacing-tracks.md#when-it-asks-you), the track is under **Not sure** until you decide.
+Above the list are **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **320** and **Lossless**, each with its number. Click one to see only those tracks. Each track is in exactly one of them, apart from **All**. When a better version of a track [needs your answer](replacing-tracks.md#when-it-asks-you), the track is under **Not sure** until you decide.
 
 On the left, the red number next to a playlist counts its fakes, and the orange one the tracks under **Not sure**.
 

@@ -5,10 +5,15 @@ let shelved = [];
 const leads = new Map();                         // search -> what is above its versions, so that the wheel goes on turning
 const owns = new Map();                          // search -> what you had when you pressed Enter. What you add later would move the list
 
-function toNew(text) {
+const sought = new Map();                        // search -> the id of the playlist it was for
+function toNew(text = '') {
   if (!adding) { adding = true; opened = false; cur = null; addPlace = at; stock(); }
   render(); $('shelf').scrollTop = 0; $('new').value = text; $('new').focus(); $('new').select();
   if (text) seek(text);
+}
+function toSearch(text, anew) {                  // from Activity to its versions, for the playlist it was for
+  go(playlist(sought.get(text)) || whole); toNew(anew ? text : '');
+  if (!anew) leads.get(text)?.scrollIntoView({ block: 'start' });
 }
 function back() { adding = false; cur = null; $('search').value = ''; render(); $('toNew').focus(); }
 
@@ -165,7 +170,7 @@ async function seek(text, fresh = false) {       // fresh: also when the answers
   again = () => seek(text, fresh);
   if (refused) return login(refused);
   const had = (finding.new || []).find(s => s.text === text);
-  owns.delete(text);
+  owns.delete(text); sought.set(text, addPlace.id);
   if (fresh || had?.state !== 'done' || !had.versions.length) {                   // the wheel turns before the app answers
     finding.new = [{ versions: [], ...had, text, state: 'waiting', wait: 0 }, ...(finding.new || []).filter(s => s !== had)];
     stock(); $('shelf').scrollTop = 0;

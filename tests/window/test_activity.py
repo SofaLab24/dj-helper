@@ -1,7 +1,7 @@
 """python -m unittest - Activity: what is running, what needs an answer, what is finished, and the way back from there."""
 import unittest
 
-from tests.window.world import FAKE, GIG, OPEN, SIZES, Page, checked, playlists, track
+from tests.window.world import FAKE, GIG, OPEN, SIZES, Page, checked, chips, did, playlists, track
 
 new = lambda n, became, lists='1', **more: track(n, became=became, undo=[[i for i in lists]], lists=lists, claims='AIFF lossless', kbps=1411, **more)
 rows = [track('B fake.mp3', FAKE, level=160, lists='1', search='B fake'), track('C fake.mp3', FAKE, level=128, lists='1', search='C fake'), track('E good.mp3', lists='1'),
@@ -24,7 +24,8 @@ HELP = GIG + r'''
   answers.activity = answers.activity.map(e => ({ ...e, when: new Date().setHours(12, 0, 0, 0) / 1000 - e.when * 86400 }));
   const up = (tracks, state = 'working', more) => works(state, tracks.map(t => ({ place: '1', ...t })), { goal: { sound: 'upgrade' }, folder: '', ...more }), F = 'D:\\DJ\\f.aiff', asks_ = name => job(path(name), 'ask', 'May be another version', 'new', F);
   const fresh = (name, state, text = '', adds = 'coming', to = '2') => ({ path: 'new: ' + name, name, seconds: 200, kind: 'WAV', kbps: 1411, people: 3, whole: 3, small: 0, into: 'aiff', state, text, new: '', adds: adds && { playlist: to, state: adds, text: '' } });
-  const finds = (...list) => { answers.finding = { state: list.length ? 'working' : 'done', text: '', new: [{ text: 'x', state: 'done', wait: 0, note: '', worse: 0, kinds: [], files: 1, people: 1, more: 0, versions: list }] }; };
+  const seeks = (text, state, more) => ({ text, state, when: 0, asked: Date.now() / 1000, wait: 0, worse: 0, kinds: [], files: 0, people: 0, more: 0, versions: [], ...more });
+  const finds = (...list) => { answers.finding = { state: list.length ? 'working' : 'done', text: '', new: list.length ? [seeks('x', 'done', { versions: list })] : [] }; };
   const deed_ = name => doings.find(a => a.name.startsWith(name)), box_ = name => deed_(name).box, end = name => box_(name).lastChild.textContent, cells = name => [...box_(name).children].map(c => c.textContent);
   const lines = () => { const found = {}; let part; for (const e of $('doings').children) if (e.matches('.part')) found[part = e.textContent] = []; else found[part].push(e.firstChild.textContent); return found; };
   const bars_ = name => [...box_(name).children[2].querySelectorAll('.bars')].map(e => e.className.trim()), left_ = () => [$('toActs').lastChild.textContent, $('toActs').lastChild.className, shown($('toActs').querySelector('.spin'))];
@@ -101,6 +102,19 @@ MORE = HELP + r'''
   askActs(); const first = slow; askActs(); slow(rest.slice(0, 1)); await wait(); first(rest); await wait(); said.late = log.length; window.pywebview.api = api_;
   works('working', []); await follow(); focusOn(deed_('Friday')); key('Enter'); await wait(); said.enter = $('gig').open;
 '''
+SEARCH = HELP + r'''
+  const v = name => ({ ...fresh(name, '', '', ''), path: 'new: ' + name }), find_ = (...list) => { answers.finding = { state: 'working', text: '', new: list }; };
+  list('Friday').click(); $('toNew').click(); find_(seeks('fen <b>x</b>', 'looking')); type('new', 'fen <b>x</b>'); $('ask').requestSubmit(); await wait(); $('done').click(); await enter(); take();
+  const name_ = 'fen <b>x</b>'; said.runs = [left_(), text('about'), lines().Now, cells(name_).slice(1), text('stopAll'), kinds()];
+  const wheel = box_(name_).querySelector('.spin'); find_(seeks(name_, 'looking', { files: 12, people: 9, versions: [v('One'), v('Two')] })); await follow(); said.more = [end(name_), wheel === box_(name_).querySelector('.spin'), box_(name_).lastChild.title];
+  press('Stop', box_(name_)); await wait(); said.stop = take(); find_(seeks(name_, 'looking'), seeks('later', 'waiting', { wait: 20 })); await follow(); said.waits = [left_()[0], end('later')]; $('stopAll').click(); await wait(); said.all = take();
+  const over_ = [seeks(name_, 'done', { files: 12, people: 9, versions: [v('One'), v('Two')], more: 3 }), seeks('nobody', 'done'), seeks('poor', 'done', { worse: 1, kinds: ['MP3 192'] }), seeks('halt', 'stopped'), seeks('old', 'done', { versions: [v('Four')], asked: Date.now() / 1000 - 86400 * 9 }), seeks('taken', 'done', { versions: [{ ...v('Three'), state: 'found', new: 'D:\\\\t.aiff' }] })];
+  find_(...over_); answers.finding.state = 'done'; await follow(); await wait(); const today = lines().Today;
+  said.over = [left_()[0], today.filter(n => over_.some(s => s.text === n)), [name_, 'nobody', 'poor', 'halt', 'old'].map(n => cells(n).at(-1)), today.includes('old'), doings.some(a => a.name === 'taken')];
+  press("Didn't work 6"); await wait(); said.failed = acted.map(a => a.name).filter(n => over_.some(s => s.text === n)); press('All 17');
+  press('5 versions', box_(name_)); await wait(); said.opens = [text('title'), [...$('versions').querySelectorAll('h2')][0].textContent, take()]; go(acts); await wait(); box_(name_).click(); await wait(); said.click = [adding, addPlace.name, $('draw').hidden]; go(acts); await wait();
+  press('Try again', box_('nobody')); await wait(); said.again = [take(), $('new').value, text('title')];
+'''
 SIZE = HELP + r'''
   up([asks_('C'), job(path('B'), 'downloading', 'Downloading 45%')]); await follow(); await enter();
   const wide = e => e.scrollWidth <= e.clientWidth + 1, whole_ = b => { const x = b.getBoundingClientRect(), y = b.closest('.last').getBoundingClientRect(); return x.left >= y.left - 1 && x.right <= y.right + 1; };
@@ -115,14 +129,14 @@ FOLDER = HELP + r'''
 
 
 class Activity(Page):
-    pages = dict(kinds=(KINDS, given), buttons=(BUTTONS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given),
+    pages = dict(kinds=(KINDS, given), buttons=(BUTTONS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
                  folder=(FOLDER, dict(given, status=checked(rows, folder=r'D:\Music'))), **{str(size): (SIZE, dict(given, size=size)) for size in SIZES})
 
     def test_the_line_on_the_left(self):
         self.says('kinds', calm=[['', 'ears', False], 0], left=[['3 left', 'busy', True], ['2 1', '1 1', '', '1', '']], ears=['2 need you', 'ears', False], over=[['', 'ears', False], 'Nothing is running'])
 
     def test_what_is_above_the_list(self):
-        self.says('kinds', header=['Activity', '3 left, 1 needs your ears', 'Stop all', ['All 16', 'Needs you 1', 'Now 3', 'Done 6', 'Gigs 4', "Didn't work 3"], '', '', False, 'true', 0, 1], only=['2 need your ears', ''])
+        self.says('kinds', header=['Activity', '3 left, 1 needs your ears', 'Stop all', did('All 16', 'Needs you 1', 'Now 3', 'Done 6', 'Gigs 4', "Didn't work 3"), '', '', False, 'true', 0, 1], only=['2 need your ears', ''])
 
     def test_the_parts_and_their_order(self):
         parts = self.said['kinds']['lines']
@@ -152,7 +166,7 @@ class Activity(Page):
         self.says('kinds', right=['U new', True], shut=[True, False], lost=True)
 
     def test_back_to_a_playlist(self):
-        self.says('kinds', away=[True, False, ['All 9', 'Fake 1', 'Not sure 1', '320 1', 'Lossless 6'], '', '', 'false'])
+        self.says('kinds', away=[True, False, chips('All 9', 'Fake 1', 'Not sure 1', '320 1', 'Lossless 6'), '', '', 'false'])
 
     def test_stop(self):
         self.says('buttons', stop=[['stop_finding', ['new: Fen']]], single=0, stopping=['Stopping', True], all=[['stop_getting_ready'], ['stop_finding', ['new: Fen', 'new: Two']]], fresh=['Stopping', ['stop_finding', ['new: Fen', 'new: Two']]])
@@ -170,7 +184,7 @@ class Activity(Page):
         self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
 
     def test_a_gig_is_one_row(self):
-        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 13', 'Now 2', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
+        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], did('All 13', 'Now 2')[:3]], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
                   stopping='Stopping', stop=[['stop_getting_ready']], waits=['WaitingStop', OPEN], here='Gig')
 
     def test_a_gig_with_questions(self):
@@ -212,9 +226,19 @@ class Activity(Page):
     def test_a_new_track_asks_again_and_a_late_answer_does_not_count(self):
         self.says('more', news=1, late=1)
 
+    def test_a_search_that_runs(self):
+        name = 'fen <b>x</b>'
+        self.says('search', runs=[['1 left', 'busy', True], '1 left', [name], ['Search, Friday', '', 'SearchingStop'], 'Stop all', did('All 13', 'Now 1', 'Done 6', 'Gigs 4', "Didn't work 3")],
+                  more=['12 filesStop', True, '12 files from 9 people so far, in 2 versions'], stop=[['stop_finding', None, name]], waits=['2 left', 'WaitingStop'], all=[['stop_finding', None]])
+
+    def test_a_search_that_is_over(self):
+        name = 'fen <b>x</b>'
+        self.says('search', over=['', [name, 'nobody', 'poor', 'halt'], ['5 versions', 'Nobody has itTry again', 'Only as MP3 192Try again', 'StoppedTry again', '1 version'], False, False], failed=['nobody', 'poor', 'halt'],
+                  opens=['Friday', name, []], click=[True, 'Friday', True], again=[[['look', 'nobody', False]], 'nobody', 'All tracks'])
+
     def test_both_sizes(self):
         for size in SIZES:
-            self.says(str(size), fits=[True, [], []], before=size != SIZES[0], name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
+            self.says(str(size), fits=[True, [], []], before=True, name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
 
     def test_in_a_folder(self):
         self.says('folder', line=True, rows=[['B fake'], '1 left', 0, 'Only fakes'])

@@ -1,7 +1,7 @@
 """python -m unittest - Good and Fake: in the row, on the right, and in the text at the bottom."""
 import unittest
 
-from tests.window.world import CHECK, FAKE, GIG, Page, checked, playlists, some, track
+from tests.window.world import CHECK, FAKE, GIG, Page, checked, chips, playlists, some, track
 
 rows = [*some, track('H maybe.mp3', CHECK, level=192, lists='1'), track('S stops.mp3', stops=20, lists='1'),
         track('U maybe.mp3', CHECK, level=192, lists='1', became='Converted', undo=[['1']], was=dict(name='U.wav', state='unsure'))]
@@ -64,19 +64,19 @@ class Answers(Page):
         self.says('row', all=['GoodFake', '', '0'])
 
     def test_they_are_always_there_under_not_sure(self):
-        self.says('row', before=['DHU', '1', ['4 3', ['All 9', 'Fake 4', 'Not sure 3', 'Below 320 1', '320 1']]])
+        self.says('row', before=['DHU', '1', ['4 3', chips('All 9', 'Fake 4', 'Not sure 3', 'Below 320 1', '320 1')]])
 
     def test_with_the_keyboard(self):
         self.says('row', tab=[0, 0, -1], next=True)
 
     def test_good(self):
-        self.says('row', good=[[['answer', self.D, 'good', False]], 'DHU', 'st good', '', True, ['4 2', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2']], "You said it's good.Undo"])
+        self.says('row', good=[[['answer', self.D, 'good', False]], 'DHU', 'st good', '', True, ['4 2', chips('All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2')], "You said it's good.Undo"])
 
     def test_fake(self):
-        self.says('row', fake=[[['answer', self.H, 'fake', False]], 'DHU', 'st fake', ['5 1', ['All 9', 'Fake 5', 'Not sure 1', 'Below 320 1', '320 2']], "You said it's fake.Undo"])
+        self.says('row', fake=[[['answer', self.H, 'fake', False]], 'DHU', 'st fake', ['5 1', chips('All 9', 'Fake 5', 'Not sure 1', 'Below 320 1', '320 2')], "You said it's fake.Undo"])
 
     def test_undo_in_the_text_at_the_bottom(self):
-        self.says('row', back=[[['answer', self.H, '', False]], '', 'GoodFake', ['4 2', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2']]])
+        self.says('row', back=[[['answer', self.H, '', False]], '', 'GoodFake', ['4 2', chips('All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2')]])
 
     def test_nothing_happens_when_it_can_not_be_marked(self):
         self.says('row', cannot=[[['answer', self.H, 'good', False]], '', 'GoodFake'])
@@ -100,7 +100,7 @@ class Answers(Page):
 
     def test_a_fake_that_is_good(self):
         self.says('right', bad=['Says 320, sounds like 160', ['', 'Play', 'Upgrade', "No, it's good", 'Show the file']],
-                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Undo', 'Show the file']], '', ['3 3', ['All 9', 'Fake 3', 'Not sure 3', 'Below 320 1', '320 2']]])
+                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Undo', 'Show the file']], '', ['3 3', chips('All 9', 'Fake 3', 'Not sure 3', 'Below 320 1', '320 2')]])
 
     def test_where_there_is_nothing_to_say(self):
         self.says('right', stops=['', 'Play', 'Upgrade', 'Show the file'], fine=['', 'Play', 'Show the file'], busy=['', 'Play', 'Show the file'],
@@ -110,7 +110,7 @@ class Answers(Page):
         self.says('right', still_bad=['Upgrade', ['', 'Play', 'Upgrade', 'Undo, put the old one back', "No, it's good", 'Show the file']])
 
     def test_the_list_behind_the_gig(self):
-        self.says('gig', behind=[[['answer', self.D, 'fake', False]], 'st fake', '', ['All 9', 'Fake 5', 'Not sure 2', 'Below 320 1', '320 1'],
+        self.says('gig', behind=[[['answer', self.D, 'fake', False]], 'st fake', '', chips('All 9', 'Fake 5', 'Not sure 2', 'Below 320 1', '320 1'),
                                  'Almost?D maybeSearching?H maybeNobody knowsGoodFake'])
 
     def test_an_answer_in_the_list_lets_the_gig_go_on(self):

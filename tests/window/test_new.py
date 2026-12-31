@@ -1,7 +1,7 @@
 """python -m unittest - the search for new tracks in the window, and how they get into a playlist."""
 import unittest
 
-from tests.window.world import OPEN, SIZES, Page, checked, few, playlists, some, track
+from tests.window.world import OPEN, SIZES, Page, checked, chips, few, playlists, some, track
 
 HELP = r'''
   const v = (name, kind, kbps, state = '', text = '', new_ = '', adds = null) => ({ path: 'new: ' + name, name, seconds: 200, kind, kbps, people: 9, whole: /^MP3/.test(kind) ? 0 : 6, small: 4, into: '', state, text, new: new_, adds });
@@ -277,7 +277,7 @@ class NewTracks(Page):
         self.says('way', bar=[OPEN, True, True], outside=OPEN + 'Stop', inside=False, quit=[['stop_finding', None]])
 
     def test_it_goes_to_the_end_of_the_playlist(self):
-        self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, ['All 3', 'Fake 1', '320 1', 'Lossless 1'], 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
+        self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, chips('All 3', 'Fake 1', '320 1', 'Lossless 1'), 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
 
     def test_when_the_last_one_is_in(self):
         self.says('way', last=['2 tracks added. In rekordbox, select them and choose Analyze Track.', '', ''], **{'in': ['In Friday', 'Undo', 'You have itAdd']})

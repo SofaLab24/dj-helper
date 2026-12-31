@@ -15,7 +15,7 @@ from check import realquality as q
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
 FAKE, CHECK, OK, MISSING = q.FAKE, q.CHECK, q.OK, q.MISSING
 IDLE = dict(state='idle')
-SIZES = (860, 560), (1240, 820)           # the smallest window, and the usual one
+SIZES = (1184, 560), (1240, 820)          # the page in the smallest window, and in the usual one
 OPEN = 'Close rekordbox, then it goes on by itself'
 
 
@@ -35,6 +35,18 @@ def playlists(rows, *all):
 
 def checked(rows, lists=(), folder=api.LIBRARY, **more):
     return dict(dict(state='done', total=len(rows), error='', folder=folder, stopped=False, results=rows, playlists=list(lists)), **more)
+
+
+def chips(*some, of=('Fake', 'Not sure', 'Below 320', 'Broken', '320', 'Lossless')):
+    """All chips above the list, with 0 for those that aren't in some, like in chips('All 3', 'Fake 1')"""
+    numbers = dict(s.rsplit(' ', 1) for s in some)
+    assert set(numbers) <= {'All', *of}, numbers
+    return [f'{name} {numbers.get(name, 0)}' for name in ('All', *of)]
+
+
+def did(*some):
+    """The same in Activity"""
+    return chips(*some, of=('Needs you', 'Now', 'Done', 'Gigs', "Didn't work"))
 
 
 def data(x):
@@ -81,7 +93,7 @@ def run(steps, size=None, **answers):
             with open(path, 'w', encoding='utf-8') as page:
                 page.write('''<iframe src="page.html" style="border: 0; width: %spx; height: %spx"></iframe><script>
                   onmessage = e => document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(e.data) }))</script>''' % size)
-        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1040,700', '--virtual-time-budget=20000', '--dump-dom', path],
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1240,700', '--virtual-time-budget=20000', '--dump-dom', path],
                              check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
     answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
     assert answer, 'the page stopped with an error'

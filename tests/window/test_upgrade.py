@@ -1,7 +1,7 @@
 """python -m unittest - upgrades in the window: how far they are, the doubts, the way back, and the login."""
 import unittest
 
-from tests.window.world import OPEN, Page, checked, few, playlists, some, track
+from tests.window.world import OPEN, Page, checked, chips, did, few, playlists, some, track
 
 converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
 upgraded = [track(f'{n} new.wav', became='Replaced', undo=[['1']], lists='1', was=dict(name=f'{n}.mp3', state='low' if n in 'QR' else 'fake', path=rf'D:\Music\{n}.mp3')) for n in 'PQRST']
@@ -101,21 +101,21 @@ class Upgrade(Page):
         self.says('upgrade', joined=[[['upgrade', [r'D:\Music\C fake.wav'], '1']], '45%', 'Waiting', '3 1', ''])
 
     def test_a_replaced_track_stays_until_another_list(self):
-        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', ['All 6', 'Fake 2', 'Not sure 1', 'Below 320 1', '320 1', 'Lossless 1'], '2 1', True, 'Checking'], away='CG')
+        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', chips('All 6', 'Fake 2', 'Not sure 1', 'Below 320 1', '320 1', 'Lossless 1'), '2 1', True, 'Checking'], away='CG')
 
     def test_rekordbox_is_open(self):
         self.says('upgrade', open=[OPEN + 'Stop', True], everywhere=True)
 
     def test_a_doubt(self):
         self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look in Activity.', False,
-                                   ['All 6', 'Fake 2', 'Not sure 2', '320 1', 'Lossless 1']],
+                                   chips('All 6', 'Fake 2', 'Not sure 2', '320 1', 'Lossless 1')],
                   doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use new', 'Keep old'],
                   played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
                   used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
     def test_undo(self):
         self.says('upgrade', upgraded=['Undo', 'Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
-                  undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'], 'The old one is back'])
+                  undone=['B fake.mp3', chips('All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'), 'The old one is back'])
 
     def test_play_the_old_and_the_new_one(self):
         self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
@@ -141,7 +141,7 @@ class Upgrade(Page):
         self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', []])
 
     def test_delete_all_of_them(self):
-        self.says('olds', waits=True, all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'In the Recycle Bin.', 'ST', False, 1, ['All 2', 'Done 2']])
+        self.says('olds', waits=True, all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'In the Recycle Bin.', 'ST', False, 1, did('All 2', 'Done 2')])
 
     def test_when_the_app_is_asked_about_them(self):
         self.says('olds', elsewhere=1, working=[False, 0, [], False], over=[1, True], undone=1, unreadable=[False, "DJ Helper can't read this"])

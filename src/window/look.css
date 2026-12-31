@@ -165,20 +165,10 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
   .chip { gap: 4px; padding-inline: 5px; }
   .chip > svg, .chip > .st { width: 14px; height: 14px; }
   .end { gap: 4px; }
-  .end .pill { padding-inline: 8px; }
-  .end .field { min-width: 92px; padding-inline: 8px; gap: 6px; }
+  .end .pill { gap: 4px; padding-inline: 8px; }
+  .end .field { min-width: 80px; padding-inline: 8px; gap: 6px; }
 }
 @container (max-width: 999px) { .weight { display: none; } }
-@container (max-width: 780px) {
-  .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 146px; gap: 9px; padding: 0 8px; }
-  .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 38px 44px 42px 52px 42px 114px; gap: 7px; }
-  .acts .r { grid-template-columns: minmax(0, 1fr) 160px 23px 186px; padding: 0 12px; }
-  .before { display: none; }
-  .pill { padding-inline: 8px; }
-  .last > .picks { gap: 4px; }
-  .picks .pill { padding-inline: 7px; }
-  .picks svg { display: none; }
-}
 
 /* one track */
 #draw { position: absolute; z-index: 2; inset: 0 0 0 auto; width: 290px; overflow: auto; padding: 20px 18px; background: var(--panel); box-shadow: -14px 0 34px #0004; scrollbar-width: thin; }
