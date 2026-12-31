@@ -76,9 +76,9 @@ class Listening(Live):
         took, real = [], self.finder._group
 
         def group(s):
-            begun = time.perf_counter()
+            begun = time.thread_time()              # not what other tests do at the same moment
             real(s)
-            took.append(time.perf_counter() - begun)
+            took.append(time.thread_time() - begun)
         self.finder._group = group
         s, = self.look('Kolm')
         self.assertEqual((s['files'], len(s['versions'])), (5000, 100))
