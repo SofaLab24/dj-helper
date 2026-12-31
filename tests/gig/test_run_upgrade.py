@@ -88,6 +88,13 @@ class Upgrade(Gig):
         self.up()
         self.assertEqual(self.order('2'), ['Song.wav', 'Honest.mp3'])
 
+    def test_what_the_owner_calls_fake_only_gets_a_lossless_one_when_it_sounds_like_a_320(self):
+        for level, picky in ((320, {self.fake}), (256, set())):
+            self.api._list.rows[self.fake].update(verdict=q.CHECK, level=level, claims='WAV lossless', said='fake')
+            self.api.upgrade([self.fake], None)
+            self.assertEqual(self.finder.picky, picky, level)
+            self.api._gig = None
+
     def test_an_earlier_320_is_not_lossless_either(self):
         self.finder.files.clear()
         self.up()

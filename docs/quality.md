@@ -12,11 +12,19 @@ A file that stops in the middle is a fake too. It says how long the track is, bu
 |---|---|---|
 | Green check | Good. It's what it says, and 320 or better | Play it |
 | Grey check | It's honest, but below 320 | [Upgrade it](replacing-tracks.md) if you want more |
-| Orange **?** | Not sure. It may be a fake, or it's too short, too quiet or too unusual to judge | Look at the picture and listen |
+| Orange **?** | Not sure. It may be a fake, or it's too short, too quiet or too unusual to judge | Listen, and [say what it is](#when-you-know-better) |
 | Red **x** | Fake. It isn't what it says, or it stops in the middle | [Upgrade it](replacing-tracks.md) |
 | Red **!** | Broken. The file is [gone](problems.md#missing-tracks) or [can't be read](problems.md#a-track-cant-be-read) | Find the file, or upgrade it |
 
 The same marks are above the list, each with its number. Click one to see only those tracks.
+
+## When you know better
+
+Click **Not sure** above the list, play a track and press **Good** or **Fake** next to it. The same buttons are on the right side. A good one goes into a gig as it is, and a fake can be upgraded. An MP3 below 320 that you call good gets the grey check.
+
+If the app calls a track fake and you know it's fine, click it and press **No, it's good** on the right. A track that stops in the middle or can't be read can't be marked.
+
+DJ Helper remembers your answer until the file changes. Another program that edits the tags changes the file too, so it asks again after that. To take an answer back, click the track and press **Undo**.
 
 ## Quality, format and bit rate
 

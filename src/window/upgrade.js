@@ -18,9 +18,23 @@ async function upgrade(tracks) {
   await follow();
 }
 function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
-async function answer(r, what, alone = false) {   // alone: without Soulseek
+async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
+  const r = { path }, asked = what && alive() && run.tracks?.some(t => t.path === path && t.ask === (['use', 'keep'].includes(what) ? 'new' : 'sound'));
   again = () => answer(r, what);
-  if (await pywebview.api.answer(r.path, what, alone) === 'login') return login('', () => answer(r, what, true));
+  const fresh = await pywebview.api.answer(path, what, alone);
+  if (fresh === 'login') return login('', () => answer(r, what, true));
+  if (typeof fresh === 'string') return say(fresh);
+  for (const f of fresh) {
+    const x = all.find(x => x.path === f.path);
+    if (!x) continue;
+    if (rows.includes(x)) x.kept ??= { ...x };   // it stays where it was decided
+    Object.assign(x, f); paint(x);
+  }
+  if (fresh.length) {
+    numbers(); if (!adding) { chips(); bar(); info(); }
+    if (!what) say(''); else if (!$('gig').open) say(`You said it's ${what}.`, 8000, () => answer(r, ''));
+  }
+  if (!asked) return;                            // no run waits for it
   if (!working()) begun(run);
   await follow();
 }

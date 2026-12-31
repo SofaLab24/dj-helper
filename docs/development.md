@@ -28,7 +28,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `facts.py` - what a file says about itself: tags, format and length. It also notices when the sound stops too early
     - `players.py` - which files each CDJ and XDJ plays
     - `names.py` - turns tags and file names into the lines of a saved list
-    - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again
+    - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again, and what you said about a track
   - `gig/` - gets a playlist ready for a gig
     - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
     - `run.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
@@ -53,7 +53,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `left.js` - follows the check, and shows the playlists and their copies
     - `list.js` - the tracks in the middle, with search, sorting and chips
     - `track.js` - the right side, with everything about one track
-    - `upgrade.js` - **Upgrade**, **Use it** and **Undo**
+    - `upgrade.js` - **Upgrade**, **Undo**, and every answer: **Good**, **Fake**, **Use it** and **Keep old**
     - `gig.js` - the export window, from its settings to the finished copy
     - `new.js` - the search for new tracks and their downloads
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script

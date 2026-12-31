@@ -77,8 +77,9 @@ function fill(box, nodes) {                      // only moves what is in anothe
   let next = box.firstChild;
   for (const n of nodes) if (n === next) next = next.nextSibling; else box.insertBefore(n, next);
 }
-function say(text, ms = 8000) {                  // for a moment
+function say(text, ms = 8000, undo) {            // for a moment. undo: what a button next to it does
   $('said').textContent = text; $('said').hidden = !text;
+  if (undo) $('said').append(button('pill', 'back', 'Undo', () => { $('said').hidden = true; undo(); }));
   clearTimeout(say.t); say.t = setTimeout(() => $('said').hidden = true, ms);
 }
 
@@ -93,6 +94,7 @@ const asks = r => r.job?.ask === 'new';          // a better version that the ow
 const busy = r => !!r.job && !settled(r) && !asks(r);
 const here = () => at === whole ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
+const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
@@ -113,6 +115,7 @@ function verdict(r) {                            // the sentence on the right si
   if (r.verdict === 'MISSING') return ['The file is gone'];
   if (r.verdict === 'ERROR') return ["It can't be read"];
   if (r.stops) return ['Stops at ', b(length(r.stops)), ', should be ', b(length(r.seconds))];
+  if (r.said) return [`You said it's ${r.said}`];
   if (r.state === 'fake') return ['Says ', b(says), ', sounds like ', b(r.level)];
   if (r.state === 'unsure') return r.level ? ['Says ', b(says), ', maybe only ', b(r.level)] : ['Hard to tell'];
   return [r.state === 'low' ? 'Low, but honest' : lossless(r) ? 'Really lossless' : r.kbps >= 300 ? 'A real 320' : 'As good as a 320'];

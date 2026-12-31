@@ -20,9 +20,9 @@ LOGIN = 60                  # seconds before the first search, and for the last 
 WORK = dict(mp3=.015, aiff=.002)    # seconds that it takes to convert a second of sound, for one of the workers
 
 
-def what(r, goal, said='', none=False):
-    """r: the result of the check. said: 'good' or 'fake', when the owner decided. none: nobody has a better one, or the owner
-    doesn't want it. -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
+def what(r, goal, none=False):
+    """r: the result of the check. none: nobody has a better one, or the owner doesn't want it.
+    -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
     if goal['sound'] == UPGRADE:
         return 'find' if q.state(r) in ('fake', 'low', 'broken') and not none else ''
     lossless, no = r['claims'].endswith(' lossless'), players.refused(r, goal['player'], False)
@@ -30,12 +30,8 @@ def what(r, goal, said='', none=False):
     gone = r['verdict'] in (q.MISSING, q.ERROR)
     if none:                                        # it doesn't get any better, but at least it plays, and is small when that's wanted
         return into if (no or lossless and goal['sound'] == SMALL) and not gone and not r.get('broken') else ''
-    if gone or r['stops']:      # both answers would lead to this too, so nobody has to be asked
-        return 'find'
-    if said == 'fake':
-        return 'find'
-    if not q.good_enough(r) and said != 'good':
-        return 'ask' if r['verdict'] == q.CHECK else 'find'
+    if not q.good_enough(r):
+        return 'ask' if q.state(r) == 'unsure' else 'find'
     if lossless and goal['sound'] == SMALL or no:
         return into if lossless and not r.get('broken') else 'find'
     return ''

@@ -22,7 +22,7 @@ FULL = GIG + r'''
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > words(next).left; };      // a heading of a column only has to end before the next one
   const look = name => {
     const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
-    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => e.textContent.includes('Keep old');
+    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|^GoodFake$/.test(e.textContent);
     said.seen[name] = { header: count(document.querySelector('.top')), chips: count($('chips').querySelector('#kinds')), row: most(ends.filter(e => !question(e)).map(count)), asks: most(ends.filter(question).map(count)),
       sizes: [...new Set([...document.querySelectorAll('body *')].filter(e => shown(e) && (e.matches('input, select') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))).map(e => parseFloat(getComputedStyle(e).fontSize)))],
       words: [...new Set(buttons.map(worded))],
@@ -36,6 +36,9 @@ FULL = GIG + r'''
   for (const k of ['fake', 'unsure', 'low', 'broken', 'up', 'conv']) await show(k, () => go(at, k));
   await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
   await show('fake on the right', () => row('B').box.click());
+  await show('not sure on the right', () => row('D').box.click());
+  await show('answered', async () => { answers.answer = [{ path: path('D'), said: 'good', state: 'good', bars: '2' }]; await answer(row('D'), 'good'); });
+  answers.answer = [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }]; await answer(row('D'), ''); answers.answer = [];
   await show('upgraded on the right', () => row('U').box.click()); shut();
   await show('settings', () => $('settings').click()); settings(false);
   await show('upgrade', () => upgrades('working'));

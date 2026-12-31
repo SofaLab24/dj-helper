@@ -23,12 +23,12 @@ function render() {                              // the whole middle. paint() is
   if (adding) return shelve(true);
   rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
   fill($('rows'), rows.map(r => r.box ??= item(r)));
-  for (const r of rows) if (r.undo?.length) paint(r);      // Undo depends on the list
+  for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
   $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
-  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'low'].includes(chip));
+  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'unsure', 'low'].includes(chip));
   settleCur(); info();
 }
 
@@ -101,7 +101,8 @@ function item(r) {
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const [kind, text, more] = lastOf(r), shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
+  const [what, text, more] = lastOf(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);
@@ -109,6 +110,7 @@ function paint(r) {                              // only what is different, so n
   c[4].replaceChildren(...r.bars ? [bars(r.bars)] : []);
   c[6].textContent = r.kbps || ''; c[6].classList.toggle('fake', r.state === 'fake');
   put(r, last, { ask: () => [group('', button('pill', '', 'Use it', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
+    sound: () => [group('shy', button('pill', 'check', 'Good', () => answer(r, 'good')), button('pill', 'x', 'Fake', () => answer(r, 'fake')))],
     busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
     word: () => [group('word', el('span', '', text)), group('shy again', upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
 }
@@ -116,6 +118,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (r.doing) return ['busy', r.doing, ''];
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
+  if (doubtful(r) && !['up', 'conv'].includes(chip)) return ['sound', '', ''];      // those are for Undo
   if (canUndo(r)) return ['undo', r.was?.name, ''];
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];

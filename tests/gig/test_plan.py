@@ -53,7 +53,7 @@ class Rules(unittest.TestCase):
                 for level, wanted in ((320, ''), (192, bad), (0, bad)):
                     r = self.result(kind, verdict, level)
                     self.assertEqual((q.state(r), plan.what(r, goal(player=NEW))), (mark, wanted), (kind, verdict, level))
-                self.assertEqual(plan.what(self.result(kind, verdict, 320), goal(player=NEW), 'fake'), 'find', 'the owner heard it')
+                self.assertEqual(plan.what(self.result(kind, verdict, 320, said='fake'), goal(player=NEW)), 'find', 'the owner heard it')
 
     def test_an_upgrade(self):
         up = plan.upgrade(dict(player=CDJ), True)
@@ -71,10 +71,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(plan.what(self.result('FLAC'), goal(player='')), 'aiff')
 
     def test_what_the_owner_said(self):
-        unsure = self.result('FLAC', q.CHECK, 160)
-        self.assertEqual([plan.what(unsure, g, 'good') for g in (goal('MP3 320'), goal(player=NEW), goal())], ['mp3', '', 'aiff'])
-        self.assertEqual(plan.what(unsure, goal(), 'fake'), 'find')
-        self.assertEqual(plan.what({**unsure, 'stops': 9}, goal(), 'good'), 'find')
+        for verdict in (q.CHECK, q.FAKE):
+            r = self.result('FLAC', verdict, 160)
+            good, fake = {**r, 'said': 'good'}, {**r, 'said': 'fake'}
+            self.assertEqual([plan.what(good, g) for g in (goal('MP3 320'), goal(player=NEW), goal())], ['mp3', '', 'aiff'], verdict)
+            self.assertEqual(plan.what(fake, goal()), 'find', verdict)
+            self.assertEqual(plan.what({**good, 'stops': 9}, goal()), 'find', verdict)
+            self.assertEqual([plan.what(x, plan.upgrade({}, True)) for x in (good, fake)], ['', 'find'], verdict)
 
     def test_nobody_has_a_better_one(self):
         for name, r, *wanted in (('fake FLAC', self.result('FLAC', q.FAKE, 128), '', 'mp3', 'aiff'),
@@ -149,7 +152,7 @@ class Planning(Gig):
         self.login = None
         self.assertEqual(self.api.get_ready('1', goal(), True), '')
         self.assertEqual((self.api.getting_ready()['state'], self.names(), self.finder.asked), ('done', ['Good.wav', 'Song.aiff', 'Fake.aiff'], []))
-        self.assertIn('Log in to Soulseek', self.row(self.fake)['text'])
+        self.assertEqual(self.row(self.fake)['text'], 'Not searched, because you pressed Skip')
 
     def test_a_check_that_was_stopped(self):
         del self.api._list.rows[self.good]
