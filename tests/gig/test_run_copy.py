@@ -11,7 +11,7 @@ from check import players
 from check import realquality as q
 from gig import convert, copies
 from tests.gig.test_one_playlist import CDJ, content
-from tests.gig.world import DULL, NEW, Gig, goal
+from tests.gig.world import DULL, NEW, Direct, Gig, goal
 from tests.soulseek.world import PretendNetwork, World, file
 
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
@@ -235,6 +235,102 @@ class RealFinder(Gig):
                 self.assertEqual((s['state'], world.what('download')), ('done', first))
                 self.assertEqual(os.path.splitext(self.row(self.fake)['new'])[1], '.flac' if sound == '320+' else '.mp3')
                 finder.stop()
+
+
+class MakingIt(Direct):
+    def test_a_track_is_ready_as_soon_as_its_file_is(self):
+        one, two, unsure = self.wav('One.wav'), self.wav('Two.wav'), self.track('Unsure.mp3', verdict=q.CHECK, level=160)
+        r, seen = self.begin(self.track('Good.mp3'), one, two, unsure), []
+
+        def meanwhile():
+            seen.append((self.rows(r, 'state'), r.status()['done'], r.status()['total']))
+            self.api.copy.ready.add(one['path'])
+            seen.append((self.rows(r, 'state'), r.status()['done'], r.status()['total']))
+        self.api.copy.meanwhile = meanwhile
+        r.work()
+        rows = {'One.wav': 'converting', 'Two.wav': 'converting', 'Unsure.mp3': 'ask'}
+        self.assertEqual(seen, [(rows, 0, 3), ({**rows, 'One.wav': 'ready'}, 1, 3)])
+        self.assertEqual((r.state, self.rows(r, 'state')), ('almost', {'One.wav': 'ready', 'Two.wav': 'ready', 'Unsure.mp3': 'ask'}))
+        self.api.copy.ready.clear()
+        self.api.copy.meanwhile = lambda: seen.append(self.rows(r, 'state'))
+        self.assertTrue(r.answer(unsure['path'], 'good'))
+        r.work()
+        self.assertEqual((seen[-1]['One.wav'], r.state), ('ready', 'done'), 'the second time it is not converted again')
+
+    def test_a_better_one_that_can_not_be_converted(self):
+        """It goes along as it is, also when the copy is made again after an answer."""
+        old, unsure, better = self.fake(), self.track('Unsure.mp3', verdict=q.CHECK, level=160), self.flac()
+        self.found(old, better)
+        self.api.over()
+        self.api.copy.why = {better['path']: 'broken'}
+        r = self.begin(old, unsure)
+        r.work()
+        self.assertEqual(self.rows(r, 'state', 'text', 'new')['Old.mp3'], ('ready', "It can't be converted, so it goes along as it is", better['path']))
+        r.answer(unsure['path'], 'good')
+        r.work()
+        self.assertEqual(self.api.plans, [{'Better.flac': '.aiff', 'Unsure.mp3': ''}, {'Better.flac': '', 'Unsure.mp3': ''}])
+
+    def test_a_better_one_that_plays_as_it_is(self):
+        old = self.fake()
+        self.found(old, self.track('New.mp3'))
+        self.api.over()
+        self.begin(old).work()
+        self.assertEqual(self.api.plans, [{'New.mp3': ''}])
+
+    def test_the_copy_can_not_be_made(self):
+        self.api.before_copy = mock.Mock(side_effect=copies.Problem('There is a folder with this name'))
+        r = self.begin(self.wav())
+        r.work()
+        self.assertEqual((r.state, r.text), ('failed', 'There is a folder with this name'))
+
+    def test_only_a_copy_has_a_name(self):
+        r = self.begin(self.wav())
+        self.assertEqual((r.status()['folder'], r.status()['login']), (f'Friday ({CDJ})', False), 'from the start')
+        self.assertEqual(self.begin(self.wav(), into='here').status()['folder'], '')
+
+
+class Answers(Direct):
+    CUES = 'Has 2 cues, and they stay with the old track'
+
+    def asked(self, new=True, cues='', none='', state='almost'):
+        r = self.begin(old := self.fake())
+        t = r._tracks[os.path.normcase(old['path'])]
+        t.new, t.cues, t.none = self.track('New.mp3') if new else None, cues, none
+        r._ask(t, cues or 'May be another version')
+        r.state = state
+        return r, old['path']
+
+    def test_what_the_row_says_after_an_answer(self):
+        for answer, more, wanted in (('keep', dict(cues=self.CUES), ('ready', 'You kept the old one', '')),
+                                     ('keep', {}, ('waiting', 'You kept the old one', '')),
+                                     ('keep', dict(new=False, cues=self.CUES, none='Nobody has a better one'), ('ready', 'Nobody has a better one', '')),
+                                     ('use', dict(cues=self.CUES), ('waiting', '', 'New.mp3')),
+                                     ('use', dict(new=False, none='Nobody has a better one'), ('waiting', 'Nobody has a better one', ''))):
+            r, path = self.asked(**more)
+            r.answer(path, answer)
+            row, = r.status()['tracks']
+            self.assertEqual((row['state'], row['text'], os.path.basename(row['new']), row['ask']), (*wanted, ''), (answer, more))
+
+    def test_what_it_says_after_good_or_fake(self):
+        for answer in ('good', 'fake'):
+            unsure = self.track('Unsure.mp3', verdict=q.CHECK, level=160)
+            r = self.begin(unsure)
+            self.assertEqual(self.rows(r, 'state', 'text', 'ask'), {'Unsure.mp3': ('ask', 'Hard to tell', 'sound')})
+            r.answer(unsure['path'], answer)
+            self.assertEqual(self.rows(r, 'state', 'text', 'ask'), {'Unsure.mp3': ('waiting', '', '')}, answer)
+
+    def test_whether_the_work_has_to_start_again(self):
+        for state, wanted, then in (('almost', True, 'working'), ('working', False, 'working'), ('rekordbox', False, 'rekordbox'), ('stopped', False, 'stopped')):
+            r, path = self.asked(state=state)
+            self.assertIs(r.answer(path, 'use'), wanted, state)
+            self.assertEqual(r.state, then)
+
+    def test_only_answers_to_a_question(self):
+        r, path = self.asked()
+        self.assertEqual([r.asks(path, answer) for answer in ('use', 'keep', 'good')], [True, True, False])
+        self.assertIs(r.asks(None, 'use'), False)
+        r.answer(path, 'use')
+        self.assertIs(r.asks(path, 'use'), False, 'it was answered already')
 
 
 if __name__ == '__main__':

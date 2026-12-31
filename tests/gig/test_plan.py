@@ -9,7 +9,7 @@ from check import players
 from check import realquality as q
 from gig import plan
 from tests.gig.test_one_playlist import CDJ, RATE
-from tests.gig.world import NEW, Gig, goal
+from tests.gig.world import NEW, Gig, goal, track
 
 
 class Rules(unittest.TestCase):
@@ -99,11 +99,6 @@ class Goals(unittest.TestCase):
 
     def test_damaged_settings(self):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
-
-
-def track(claims, seconds, verdict=q.OK, level=320, rate=RATE, bits=0, channels=2, size=0, problems=(), path='x'):
-    return {**q.result(path, verdict), 'claims': claims, 'seconds': seconds, 'level': level, 'rate': rate, 'bits': bits, 'channels': channels,
-            'size': size, 'problems': list(problems)}
 
 
 class SizeAndTime(unittest.TestCase):
