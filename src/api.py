@@ -176,7 +176,7 @@ class Api:
             s = run.status()
             ids = self._write_down(dict(what='gig', state='done' if state == 'done' else 'failed', name=s['name'], place=s['playlist'],
                                         text={'done': plan.kind(s['goal']), 'stopped': 'You stopped it'}.get(state, text),
-                                        into=s['goal']['into'], puts=run.puts))
+                                        into=s['goal']['into'], path=s['folder'], puts=run.puts))
             run.written = ids if state == 'done' else []
 
     def spectrogram(self, path):

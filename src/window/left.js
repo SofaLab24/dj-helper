@@ -79,8 +79,8 @@ function lay() {                                 // a line for each copy, also f
   const shows = JSON.stringify(want);
   if (shows === lay.shows) return;
   lay.shows = shows;
-  lines = want.map(({ folder, playlist, state, goal }) => {
-    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state, goal }), p = from(c);
+  lines = want.map(({ folder, playlist, state, kind, goal }) => {
+    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state, kind, goal }), p = from(c);
     if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b'), el('b', 'ears')); c.button.onclick = () => go(c); }
     c.button.children[1].textContent = short(folder, p); c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
     return c;

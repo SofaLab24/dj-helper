@@ -127,7 +127,7 @@ GIG = r'''
   const on = () => [$('gig').querySelector('select').value, ...[...$('gig').querySelectorAll('[aria-pressed=true]')].map(b => b.textContent)];
   const box = () => $('gig').open ? [$('gigTitle').textContent, $('gigBody').textContent] : 'closed';
   const line = i => [...$('gigBody').querySelectorAll('.none')][i], open = async () => { $('toGig').click(); await wait(); }, copy = folder => lines.find(c => c.copy === folder);
-  const made_ = (folder, playlist) => ({ folder, playlist, when: 1, tracks: 1, size: 1, state: '' });
+  const made_ = (folder, playlist) => ({ folder, playlist, kind: 'CDJ-2000', when: 1, tracks: 1, size: 1, state: '' });
 '''
 
 

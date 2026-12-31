@@ -197,7 +197,7 @@ class Gigs(Written):
         self.ready()
         e, = self.api.activity()
         self.assertEqual({k: v for k, v in e.items() if k not in ('id', 'when')},
-                         dict(what='gig', state='done', name='Friday', place='1', was='', now='', path='', paths=[], text=CDJ, into='copy'))
+                         dict(what='gig', state='done', name='Friday', place='1', was='', now='', path=f'Friday ({CDJ})', paths=[], text=CDJ, into='copy'))
 
     def test_what_it_was_for(self):
         self.ready(sound='MP3 320')
