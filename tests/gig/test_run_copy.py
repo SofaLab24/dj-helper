@@ -183,6 +183,14 @@ class Copy(Gig):
         self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), {})
         self.assertEqual(os.listdir(self.home), ['Better.flac'])
 
+    def test_what_stays_after_deleting(self):
+        self.ready()
+        of = f'Friday ({CDJ})'
+        self.assertIsNone(self.api.delete_copy('Saturday'), 'there is no such copy')
+        with open(os.path.join(self.home, of, 'Song.aiff'), 'rb'):
+            self.assertEqual(self.api.delete_copy(of), dict(used=['Song.aiff']))
+        self.assertEqual((self.api.delete_copy(of), self.api.delete_copy(of)), ({}, None))
+
     def test_again_only_does_what_is_new(self):
         self.ready()
         with mock.patch.object(convert, 'one', side_effect=AssertionError):

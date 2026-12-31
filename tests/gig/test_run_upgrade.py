@@ -179,6 +179,13 @@ class Upgrade(Gig):
         s = self.up()
         self.assertEqual((s['state'], s['login'], s['text']), ('failed', False, 'No connection to Soulseek.'))
 
+    def test_only_a_gig_goes_on_without_soulseek(self):
+        self.api.skip_soulseek()                # nothing to skip yet
+        self.flac()
+        self.finder.meanwhile = self.api.skip_soulseek
+        self.up(self.gone, self.fake)           # the skip comes before the second one is looked for
+        self.assertEqual(self.order('2'), ['Song.wav', 'Better.flac'])
+
     def test_rekordbox_is_open(self):
         self.flac()
         looks, seen = [], []
@@ -263,6 +270,7 @@ class Upgrade(Gig):
         with mock.patch.object(api, 'apart', side_effect=ValueError('damaged')):
             self.up()
         self.assertEqual((self.waits(), self.orders()), ({'Fake.flac': 'new'}, self.before()))
+        self.assertIn('May be another version', self.row(self.fake)['text'])
 
     def test_a_second_press(self):
         self.flac()

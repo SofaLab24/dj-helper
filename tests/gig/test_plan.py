@@ -1,5 +1,6 @@
 """python -m unittest - what a playlist needs: what happens to each track, and how large it gets."""
 import os
+import threading
 import unittest
 from unittest import mock
 
@@ -203,6 +204,21 @@ class Planning(Gig):
         with mock.patch.object(q, 'scan', side_effect=AssertionError('it read a file')):
             self.assertEqual(self.api.plan('1', goal()), p)
 
+    def test_the_size_of_what_was_found_already(self):
+        """It goes along as it is. When the file isn't what was checked, it has to be looked for again."""
+        before = self.api.plan('1', goal(player=NEW))
+        self.ready(player=NEW)
+        new, checked = os.path.join(self.home, 'Better.flac'), self.api._checked.tracks()
+        looked_for = int(self.api._list.rows[self.fake]['seconds'] * 176400)
+        self.assertEqual(self.api.plan('1', goal(player=NEW))['size'], before['size'] - looked_for + os.path.getsize(new))
+        known = checked.pop(new)
+        self.assertEqual(self.api.plan('1', goal(player=NEW)), before, 'never checked')
+        checked[new] = known
+        os.utime(new, (1, 1))
+        self.assertEqual(self.api.plan('1', goal(player=NEW)), before, 'changed since then')
+        os.remove(new)
+        self.assertEqual(self.api.plan('1', goal(player=NEW)), before, 'gone')
+
     def test_the_goal_is_remembered_when_it_starts(self):
         self.api.plan('1', goal('MP3 320'))
         self.assertEqual(self.api.plan('1')['goal'], goal(player=''), 'only looked at')
@@ -221,6 +237,15 @@ class Planning(Gig):
         self.assertEqual(self.api.get_ready('1', goal()), 'login')
         self.assertEqual(self.api.getting_ready(), dict(state='idle'))
         self.assertEqual(self.ready('3')['state'], 'done', 'nothing has to be found')
+
+    def test_not_while_the_library_is_being_changed(self):
+        said = []
+        with self.api._replacing:
+            asked = threading.Thread(target=lambda: said.append(self.api.get_ready('1', goal())), daemon=True)
+            asked.start()
+            asked.join(5)
+            self.assertEqual(said, ['DJ Helper is busy with your library. Try again in a moment'], 'it says so right away')
+        self.assertEqual(self.api.getting_ready(), dict(state='idle'))
 
     def test_skip_the_login(self):
         self.login = None
