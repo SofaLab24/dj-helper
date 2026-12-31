@@ -100,7 +100,7 @@ def scenes(drawing, found):
     goal = dict(sound='320+', player='CDJ-2000', into='copy')
     friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find')
     base = dict(which_library=dict(path='x', chosen=False), account=dict(name='second_me', share=''), spectrogram=drawing, getting_ready=dict(state='idle'),
-                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], old_fakes=[], status=status(rows),
+                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], old_versions=[], status=status(rows),
                 plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])

@@ -36,7 +36,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files for good
   - `library/` - the rekordbox library
     - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
-    - `bin.py` - puts an old fake into the Recycle Bin. `Api.delete_old` checks before if it can go
+    - `bin.py` - puts an old version into the Recycle Bin. `Api.delete_old` checks before if it can go
     - `adding.py` - follows new tracks until they are in their playlist. They wait there for the download, and until rekordbox is closed
     - `replace.py` - compares a new file with the old one, puts the new track into the playlists, and takes it out again. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
   - `soulseek/` - everything about Soulseek, for upgrades and new tracks

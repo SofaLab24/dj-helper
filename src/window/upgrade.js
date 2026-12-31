@@ -130,7 +130,7 @@ async function takeBack(tracks) {                   // one by one, until somethi
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }
 
-// ---------------------------------------------- the old fakes, which go to the Recycle Bin
+// ---------------------------------------------- the old versions, which go to the Recycle Bin
 
 let olds = [];                                   // what the app says about the old files of the upgraded tracks
 const oldOf = r => CHIPS.up[1](r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
@@ -139,7 +139,7 @@ function askOlds(ms = 0) {                       // only when they are shown, be
   clearTimeout(askOlds.t);
   if (scan || adding || working() || chip !== 'up' && !(opened && cur && CHIPS.up[1](cur))) return;
   askOlds.t = setTimeout(async () => {
-    const found = await pywebview.api.old_fakes();
+    const found = await pywebview.api.old_versions();
     if (list !== all || turn !== askOlds.turn) return;      // that was about another list, or before the last change
     olds = typeof found === 'string' ? [] : found;
     bar(); info();
