@@ -1,4 +1,4 @@
-"""What the search remembers after the app was closed: when it last searched and logged in, and what it found today."""
+"""What the search remembers after the app was closed: when it last searched and logged in, and what it found."""
 import contextlib
 import json
 
@@ -11,10 +11,10 @@ KEPT = 20           # how many searches by hand are kept for the day
 
 
 class Memory(dict):
-    """The state file: when it last searched and logged in, what it searched for today, and what became of each track."""
+    """The state file: when it last searched and logged in, and what became of each track."""
 
     def __init__(self, path, now):
-        super().__init__(search=0, login=0, pause=(0, 0), searches={}, tracks={})
+        super().__init__(search=0, login=0, pause=(0, 0), tracks={})
         self._path = path
         try:
             with files.patiently(lambda: open(path, encoding='utf-8')) as f:
@@ -23,6 +23,7 @@ class Memory(dict):
             pass
         except (ValueError, TypeError):             # nobody knows how long ago it was, so be careful
             self.update(search=now, login=now)
+        self.pop('searches', None)                  # from an older DJ Helper
 
     def save(self, **changes):
         """Next to the old one first, so that there is always a whole file."""
@@ -31,8 +32,8 @@ class Memory(dict):
 
 
 class Answers(dict):
-    """What searches by hand found today: text -> when and files. Nobody may send them again for a day, so without this the
-    owner would wait until tomorrow after closing the app."""
+    """What searches by hand found in the last 24 hours: text -> when and files. So the same text shows them right away, also after
+    closing the app."""
 
     def __init__(self, path, now):
         super().__init__()

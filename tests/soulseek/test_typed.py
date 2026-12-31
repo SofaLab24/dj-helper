@@ -2,7 +2,7 @@
 import os
 from unittest import mock
 
-from soulseek import downloads, finder, memory
+from soulseek import downloads, finder, memory, pace
 from tests.soulseek.world import ByHand, file
 
 
@@ -24,7 +24,7 @@ class Searching(ByHand):
     def test_it_says_when_the_answers_are_from_before(self):
         self.has('a')
         self.assertEqual(self.look('Artist - Song')[0]['when'], 0)
-        sent = self.saved()['searches']['artist song']['when']
+        sent = self.world.when('search')[0]
         self.world.time += 5000
         self.assertEqual([self.look('Artist - Song', f)[0]['when'] for f in (self.finder, self.opened())], [sent, sent], 'also after opening the app again')
         self.world.time += memory.DAY
@@ -66,7 +66,7 @@ class Searching(ByHand):
         self.assertIs(self.finder.knows('ARTIST  song'), True)
         os.remove(os.path.join(os.path.dirname(self.state), 'answers.json'))
         again = self.opened()
-        self.assertEqual((self.look('Artist - Song', again)[0]['state'], again.knows('Artist - Song')), ('again', False))
+        self.assertEqual((self.look('Artist - Song', again)[0]['when'], again.knows('Artist - Song'), len(self.world.what('search'))), (0, True, 2), 'its answers are gone, so it was sent again')
 
     def test_does_not_know_a_search_from_yesterday(self):
         """It would be sent again, and that needs the login."""
@@ -77,11 +77,71 @@ class Searching(ByHand):
         self.world.time += 1000
         self.assertIs(self.finder.knows('Artist - Song'), False)
 
-    def test_also_after_nobody_had_it(self):
+    def test_what_nobody_had_is_sent_again(self):
+        """There is nothing to show, and somebody may have it by now."""
         for finder in (self.finder, self.finder, self.opened()):
             s, = self.look('Artist - Song', finder)
             self.assertEqual((s['state'], s['versions'], s['worse']), ('done', [], 0))
-        self.assertEqual(len(self.world.what('search')), 1)
+        self.assertEqual((len(self.world.what('search')), min(self.gaps()) >= 20), (3, True))
+
+
+class Again(ByHand):
+    """The owner pressed Search again."""
+
+    def again(self, finder=None, wait=True):
+        (finder or self.finder).look('Artist - Song', self.folder, fresh=True)
+        return self.end(finder)[0] if wait else None
+
+    def test_it_is_sent_after_the_usual_gap(self):
+        self.has('a')
+        with mock.patch.multiple(finder, BY_HAND=6, LINGER=0), mock.patch.object(pace, 'LOGIN_GAP', 0):       # shorter than the gap
+            self.look('Artist - Song')
+            for _ in range(3):
+                self.assertEqual((self.again()['state'], self.finder.status()['new'][0]['when']), ('done', 0))
+        self.assertEqual((self.world.what('search'), self.gaps()), (['artist song'] * 4, [20] * 3))
+
+    def test_what_is_new_comes_after_what_is_there(self):
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a')]
+        before, = self.look('Artist - Song')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99), file('Artist - Song.mp3', 'c')]
+        s = self.again()
+        self.assertEqual([(v['name'], v['people']) for v in s['versions']], [('Artist - Song', 2), ('Artist - Song (Dub)', 1)], 'whoever is gone for a moment stays')
+        self.assertEqual((s['versions'][0]['path'], s['files']), (before['versions'][0]['path'], 3))
+        self.assertEqual(len(self.look('Artist - Song', self.opened())[0]['versions']), 2, 'also after opening the app again')
+
+    def test_the_list_stays_while_it_searches(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'], seen = [], []
+        self.during('search', lambda: self.again(wait=False), lambda: seen.append(self.finder.status()['new'][0]), count=1)
+        s, = self.end()
+        self.assertEqual((seen[0]['state'], len(seen[0]['versions']), s['state'], len(s['versions'])), ('looking', 1, 'done', 1))
+
+    def test_a_download_stays_as_it_is(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        self.assertEqual((self.again()['versions'][0]['state'], len(self.world.what('download'))), ('found', 1))
+
+    def test_stopped_before_anybody_answered(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'] = []
+        self.during('search', lambda: self.again(wait=False), self.finder.stop_new, count=1)
+        s, = self.end()
+        self.assertEqual((s['state'], len(s['versions'])), ('stopped', 1), 'what was there before')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99)]
+        self.assertEqual((len(self.again()['versions']), len(self.world.what('search'))), (2, 3))
+
+    def test_pressed_twice(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.again(wait=False)
+        self.again()
+        self.assertEqual(len(self.world.what('search')), 2)
+
+
+class Finding(ByHand):
 
     def test_newest_first_and_the_same_one_comes_back_to_the_top(self):
         for text in ('one two', 'three four', 'one two'):

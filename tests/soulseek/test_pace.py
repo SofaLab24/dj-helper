@@ -45,7 +45,6 @@ class Pace(Finding):
     def test_time_is_saved_before_the_search_is_sent(self):
         async def crash(net, text):
             self.assertEqual(self.saved()['search'], self.world.time)
-            self.assertIn(text, self.saved()['searches'])
             self.world.at('search', text)
             raise RuntimeError('crash')
         with mock.patch.object(PretendNetwork, 'search', crash):
@@ -61,14 +60,12 @@ class Pace(Finding):
         self.run_all(self.LINES[1])
         self.assertEqual(self.world.when('search')[1] - before, 60 + 20)     # careful, but not hours
 
-    def test_never_the_same_search_within_a_day(self):
+    def test_the_same_search_again_only_waits_for_its_turn(self):
+        """Two tracks with the same text need one search, and pressing Upgrade again sends it again."""
         for finder in (self.finder, self.finder, self.opened()):
             self.assertEqual(self.run_all('Artist - Song', 'ARTIST: Song!', finder=finder)['tracks'][0]['state'], 'not found')
-        self.assertEqual(self.world.what('search'), ['artist song'])
-        self.assertEqual(len(self.world.what('login')), 1, 'nothing to do, so no login')
-        self.world.time += memory.DAY
-        self.run_all('Artist - Song', finder=self.opened())
-        self.assertEqual(len(self.world.what('search')), 2)
+        self.assertEqual(self.world.what('search'), ['artist song'] * 3)
+        self.assertGreaterEqual(min(self.gaps()), 20)
 
     def test_found_is_not_searched_again_while_the_file_is_there(self):
         self.has('a')
@@ -86,7 +83,7 @@ class Pace(Finding):
         t = self.run_all('Artist - Song', refuse=lambda r: r['path'] == new)['tracks'][0]
         self.assertEqual((t['state'], os.path.basename(t['new']), os.path.isfile(new)), ('found', 'Artist - Song (2).mp3', True))
 
-    def test_answers_are_gone_after_opening_the_app_again(self):
+    def test_answers_after_it_was_stopped_and_after_opening_the_app_again(self):
         self.has('a')
         self.world.freeze = 'download'
         self.begin('Artist - Song')
@@ -94,11 +91,11 @@ class Pace(Finding):
         self.finder.stop()
         self.world.freeze = ''
         self.world.frozen.clear()
-        t = self.run_all('Artist - Song', finder=self.opened())['tracks'][0]
-        self.assertEqual(t['state'], 'waiting')
-        self.assertIn('Already searched for today', t['text'])
-        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found', 'the first window still has them')
-        self.assertEqual(len(self.world.what('search')), 1)
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual(len(self.world.what('search')), 1, 'it still has them')
+        os.remove(self.finder.status()['tracks'][0]['new'])
+        self.assertEqual(self.run_all('Artist - Song', finder=self.opened())['tracks'][0]['state'], 'found')
+        self.assertEqual(len(self.world.what('search')), 2)
 
 
 class LosingTheConnection(Finding):
@@ -256,6 +253,15 @@ class PaceByHand(ByHand):
         self.assertEqual(sorted(self.world.what('search')), ['artist song', 'other song'])
         self.assertEqual([(s['state'], len(s['versions'])) for s in new], [('done', 1)])
         self.assertEqual([t['state'] for t in self.finder.status()['tracks']], ['found', 'found'])
+
+    def test_after_it_was_stopped_it_goes_on_with_the_same_answers(self):
+        self.during('search', lambda: self.begin('Artist - One', 'Artist - Two'), self.finder.stop_better, count=2)
+        self.end()
+        sent = self.world.what('search')
+        self.run_all('Artist - One', 'Artist - Two')
+        self.assertEqual(self.world.what('search').count(sent[0]), 1, 'nobody had the first one a moment ago')
+        self.run_all('Artist - One', 'Artist - Two')
+        self.assertEqual(self.world.what('search').count(sent[0]), 2, 'it was finished, so now everything is new')
 
     def test_a_text_that_is_next_for_a_better_version_is_sent_once(self):
         self.typed_as_well('Other - Song', 5)

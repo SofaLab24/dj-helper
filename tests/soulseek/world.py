@@ -235,8 +235,8 @@ class ByHand(Finding):
         return self.end(finder) if wait else None
 
     def later(self, found):
-        """What look() shows for 'Artist - Song' when nothing was sent for it. found: what it showed the first time"""
-        return [{**s, 'when': self.saved()['searches']['artist song']['when']} for s in found]
+        """What look() shows when nothing was sent for it. found: what it showed after the only search"""
+        return [{**s, 'when': self.world.when('search')[0]} for s in found]
 
     def end(self, finder=None):
         self.assertTrue((finder or self.finder)._ended.wait(20))

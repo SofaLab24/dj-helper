@@ -69,12 +69,6 @@ This can happen when Soulseek blocks you for a while, or when your internet is g
 
 An account can only be logged in once at a time. Close the other program, like SoulseekQt, or use a second account: press **Settings > Soulseek**, then **Log out**, and start again.
 
-## Already searched for today
-
-DJ Helper sends the same search only once in 24 hours. If you closed it in the middle of an upgrade, that track has to wait. Click the track to see until when.
-
-For [new tracks](new-tracks.md) it keeps the answers, so you can type the same text again. You only see this if the answers got lost, for example because the PC went off in the middle of the search, or if it already sent the same text for an upgrade. Add or leave out a word, and it can search right away.
-
 ## Start over with the settings
 
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds what you chose for each playlist in **Get gig-ready**, the folder you share, and the library if you chose one by hand.

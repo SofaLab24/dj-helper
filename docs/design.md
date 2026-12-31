@@ -95,6 +95,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
 | **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
 | **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. **Close** only puts something away |
+| **Search again** | next to a search that is over, where **Stop** was. It sends the same words once more, and what is new comes below |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
 | **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |

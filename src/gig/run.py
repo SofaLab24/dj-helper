@@ -315,7 +315,7 @@ class Run:
                 t.none = t.text = s['text'] or self._nobody(t)
                 t.state = 'waiting'
         else:
-            for t in left.values():                 # searched for today already, and nobody knows anymore what was there
+            for t in left.values():                 # nobody knows what became of them
                 t.none, t.state = t.text or self._nobody(t), 'waiting'
 
     def _picky(self, t):
