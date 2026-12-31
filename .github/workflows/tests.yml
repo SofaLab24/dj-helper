@@ -20,3 +20,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python tests/fast.py
+        env: { TEMP: '${{ runner.temp }}', TMP: '${{ runner.temp }}' }     # on D:, which is ten times as quick as C: when a test saves a library
