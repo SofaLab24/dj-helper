@@ -63,7 +63,7 @@ GIGS = HELP + r'''
   works('working', some); await follow(); await copies(); await enter(); said.runs = [left_(), text('about'), lines().Now, cells('Friday').slice(1), kinds().slice(0, 3)]; const wheel = box_('Friday').querySelector('.spin'), stop_ = box_('Friday').querySelector('.pill');
   works('working', some, { done: 2 }); await follow(); said.later = [end('Friday'), wheel === box_('Friday').querySelector('.spin'), stop_ === box_('Friday').querySelector('.pill')]; box_('Friday').click(); await wait(); said.window = box()[0]; shutGig(); await wait();
   take(); press('Stop', box_('Friday')); said.stopping = end('Friday'); await wait(); said.stop = take(); stopping = false; works('rekordbox', some, { text: OPEN }); await follow(); said.waits = [end('Friday'), box_('Friday').lastChild.title];
-  works('almost', some); await follow(); said.almost = [left_(), text('about'), lines()['Needs you'], end('Friday'), text('stopAll')]; press('Almost', box_('Friday')); await wait(); said.questions = box()[1].includes('Nobody knows'); shutGig(); await wait();
+  const earlier = () => lines().Earlier; said.made = [earlier()]; works('almost', [...some, job(path('P'), 'ready', '', '', path('P'))]); await follow(); said.made.push(earlier()); works('almost', some); await follow(); said.almost = [left_(), text('about'), lines()['Needs you'], end('Friday'), text('stopAll')]; press('Almost', box_('Friday')); await wait(); said.questions = box()[1].includes('Nobody knows'); shutGig(); await wait();
   works('idle', []); await follow(); answers.copy_tracks = []; press('Gig-ready', box_('Friday 2')); await wait(); said.ready = [box(), text('title')]; shutGig(); works('working', some, { goal: goal({ into: 'here' }), folder: '' }); await follow(); said.here = cells('Friday')[1];
 '''
 MOVES = HELP + r'''
@@ -168,6 +168,9 @@ class Activity(Page):
 
     def test_a_gig_with_questions(self):
         self.says('gigs', almost=[['1 needs you', 'ears', False], '1 needs your ears', ['Friday'], 'Almost', ''], questions=True)
+
+    def test_what_a_gig_made_until_now_is_not_from_earlier(self):
+        self.says('gigs', made=[['O before', 'P before', 'Q before'], ['O before', 'Q before']])
 
     def test_the_last_steps_of_a_copy(self):
         self.says('gigs', ready=[['Friday (CDJ-2000)', 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'], 'Activity'])

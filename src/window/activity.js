@@ -36,6 +36,7 @@ function finished() {                             // what is finished, the newes
     const again = !failed ? null : gig ? p && (() => choose(p)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && can(r) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
     return deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) });
   });
+  if (alive() && gigging()) for (const t of run.tracks) told.add(t.new);       // it's written down when the gig is over
   for (const r of all) if (!told.has(r.path) && canUndo(r, null)) {
     const lists = r.undo.at(-1), what = { Added: 'New', Converted: 'Converted' }[r.became] || 'Upgrade';
     list.push(deed(`before ${r.path}`, { part: 'Earlier', what: 'before', state: 'done', name: title(r), kind: lists.length === 1 ? into(what, lists[0]) : what, r, now: r.bars, back: [r], lists: null }));
