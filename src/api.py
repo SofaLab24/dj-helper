@@ -169,9 +169,10 @@ class Api:
         """A run comes to its end. The page doesn't know yet, so that everything is there when it asks. text: why it failed"""
         if run.upgrades():
             self._write_down(*run.outcomes(state, text))
-        elif state in ('done', 'failed'):
+        elif state in ('done', 'failed') or state == 'stopped' and run.puts:       # stopped: only what is in the playlist already, for Undo all
             s = run.status()
-            self._write_down(dict(what='gig', state=state, name=s['name'], place=s['playlist'], text=text if state == 'failed' else plan.kind(s['goal']),
+            self._write_down(dict(what='gig', state='done' if state == 'done' else 'failed', name=s['name'], place=s['playlist'],
+                                  text={'done': plan.kind(s['goal']), 'stopped': 'You stopped it'}.get(state, text),
                                   into=s['goal']['into'], puts=run.puts))
 
     def spectrogram(self, path):

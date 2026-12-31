@@ -213,7 +213,20 @@ class Gigs(Written):
         self.cues('11')
         self.ready(into='here')
         self.api.stop_getting_ready()
-        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('stopped', []))
+        self.api.stop_getting_ready()
+        self.assertEqual((self.api.getting_ready()['state'], self.seen('state', 'text')), ('stopped', [('failed', 'You stopped it')]), 'only once')
+        self.assertEqual(self.files_of(self.api.activity()[0]), ['Better.aiff', 'Better.flac'], 'what is in the playlist already can be undone together')
+
+    def test_stopped_halfway(self):
+        real = replace.put
+
+        def put(*args):
+            self.api.stop_getting_ready()
+            return real(*args)
+        with mock.patch.object(replace, 'put', put):
+            self.ready(into='here')
+        e, = self.api.activity()
+        self.assertEqual((self.api.getting_ready()['state'], e['state'], e['text'], len(e['paths'])), ('stopped', 'failed', 'You stopped it', 1))
 
     def test_failed(self):
         with mock.patch.object(convert, 'check_space', side_effect=convert.NoSpace(2e9, 1e9)):

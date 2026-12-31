@@ -191,6 +191,7 @@ class Run:
             making.stop()
         with self._lock:
             if self.state == 'almost':
+                self._api._ended(self, 'stopped', '')
                 self.state = 'stopped'
 
     def asks(self, path, answer):
