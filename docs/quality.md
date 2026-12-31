@@ -42,7 +42,7 @@ The bars under **Quality** are what a track is really worth:
 A good MP3 320 is fine for most gigs. Lossless can make a difference on a big system, or when you slow a track down a lot. For that, choose **Lossless** in [Get gig-ready](copies.md). Do it for one playlist at a time:
 
 - A lossless track is about four times as large as an MP3 320.
-- Searching for 100 MP3s takes about 35 minutes. The downloads come on top of that, with 40 to 80 MB for each track.
+- Searching for 100 MP3s takes about 35 minutes, and longer if many of them are by several artists. The downloads come on top of that, with 40 to 80 MB for each track.
 - Many tracks were only ever sold as MP3, so nobody has them lossless.
 - Your cues don't come along, because every better version is new for rekordbox. In a new copy you set them again. With **Change it**, the app asks you about each track that has cues.
 

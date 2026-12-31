@@ -59,7 +59,7 @@ class Listening(Live):
             self.take('Artist - Song', wait=False)
             while not self.world.what('download'):  # that needs no time
                 time.sleep(.001)
-            self.finder.stop_new(self.new()['versions'][0]['path'])
+            self.finder.stop_new([self.new()['versions'][0]['path']])
         before, after = self.seen(5, act)
         self.assertEqual((before['state'], after['state']), ('looking', 'done'))
         self.assertEqual([(v['state'], v['seconds']) for v in after['versions']], [('', 60), ('', 200)])
@@ -184,11 +184,55 @@ class Ending(Live):
     def test_stopped_in_the_middle(self):
         self.answers(('a', 60, 0), ('b', 200, 5.5), ('c', 300, 30))
         stopped, after = self.seen(5.5, self.finder.stop_new)
-        self.assertEqual((stopped, stopped['state'], len(stopped['versions'])), (after, 'stopped', 2))
+        self.assertEqual((stopped, stopped['state'], len(stopped['versions'])), (after, 'done', 2), 'it can only be sent once a day, so this is all there is')
         for app in (self.finder, self.opened()):
             again, = self.look('Artist - Song', app)
             self.assertEqual((again['state'], again['versions']), ('done', stopped['versions']))
         self.assertEqual(len(self.world.what('search')), 1)
+
+    def test_stopped_before_anybody_answered(self):
+        self.answers(('a', 60, 30))
+        _, after = self.seen(5, self.finder.stop_new)
+        self.assertEqual((after['state'], after['versions']), ('again', []))
+        self.assertRegex(after['note'], r'^\d\d:\d\d$')
+
+    def test_only_the_search(self):
+        """Its download goes on, and so does another search."""
+        self.answers(('a', 60, 0), ('b', 200, 10))
+        self.has('c', line='artist other', name='Artist - Other.mp3')
+        self.world.slow, self.world.arrives['c'] = dict(a=30), 5
+
+        def act():
+            self.take('Artist - Song', wait=False)
+            self.look('Artist - Other', wait=False)
+            while not self.world.what('download'):  # that needs no time
+                time.sleep(.001)
+            self.finder.stop_new(text='ARTIST - Song')
+            self.assertEqual([(s['state'], [v['state'] for v in s['versions']]) for s in self.finder.status()['new']], [('waiting', []), ('done', ['downloading'])])
+        self.seen(5, act)
+        other, song = self.finder.status()['new']
+        self.assertEqual([(s['state'], [v['state'] for v in s['versions']]) for s in (song, other)], [('done', ['found']), ('done', [''])])
+
+    def test_everything_keeps_what_is_finished(self):
+        self.answers(('a', 60, 0), ('b', 200, 0))
+        path, _ = [v['path'] for v in self.look('Artist - Song')[0]['versions']]
+        self.finder.download([path], self.folder, small=True)
+        self.end()
+        self.world.slow = dict(b=30)
+        self.during('download', lambda: self.take('Artist - Song', wait=False), self.finder.stop_new, 2)
+        self.assertEqual([v['state'] for v in self.end()[0]['versions']], ['found', ''])
+
+    def test_stopped_while_an_upgrade_sends_the_same(self):
+        """The answers are on their way, so searching again has them."""
+        self.answers(('a', 60, 10))
+
+        def act():
+            self.look('Artist - Song', wait=False)
+            while 'search: artist song' not in self.finder._for_new:        # that needs no time
+                time.sleep(.001)
+            self.finder.stop_new()
+        self.assertEqual(self.seen(5, act, lambda: self.begin('Artist - Song'))[1]['state'], 'stopped')
+        self.assertEqual([len(s['versions']) for s in self.look('Artist - Song')], [1])
 
     def test_a_download_after_it_was_stopped_goes_on_when_it_is_shown_again(self):
         self.answers(('a', 60, 0))

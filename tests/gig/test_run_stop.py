@@ -370,7 +370,7 @@ class NextToNewTracks(Gig):
                 self.world.log.clear()
 
     def test_stopping_the_new_tracks_does_not_end_the_run(self):
-        for name, stop in (('gig', lambda: self.api.stop_finding()), ('upgrade', lambda: self.api.stop_finding(self.new()['path']))):
+        for name, stop in (('gig', lambda: self.api.stop_finding()), ('upgrade', lambda: self.api.stop_finding([self.new()['path']]))):
             with self.subTest(name):
                 self.setUp()
                 self.assertEqual((self.both(dict(self.runs())[name], stop), self.new()['state']), ('done', ''))

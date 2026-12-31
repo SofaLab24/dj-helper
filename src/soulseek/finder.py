@@ -93,8 +93,7 @@ class Finder:
             if s and s['state'] in WORKING:
                 return
             if not self._shows(s):
-                today = s and abs(self._clock.now() - s['when']) < DAY      # stopped too early, so it goes on with these
-                found = [v for v in s['found'] if today or v[0]['state'] in WORKING] if s else []
+                found = [v for v in s['found'] if v[0]['state'] in WORKING] if s else []
                 s = dict(typed=text, key=key, state='waiting', text='', when=0, found=found)
             self._typed.pop(key, None)
             self._typed[key] = s
@@ -108,10 +107,12 @@ class Finder:
         return bool(s) and s['state'] == 'done' and abs(self._clock.now() - s['when']) < DAY
 
     def download(self, wanted, folder, share='', refuse=None, small=False):
-        """wanted: paths of versions from status(). small: as an MP3, otherwise as an AIFF, and then nobody is asked for an MP3"""
+        """wanted: paths of versions from status(). small: as an MP3, otherwise as an AIFF, and then nobody is asked for an MP3.
+        What was downloaded like that already isn't downloaded again."""
         with self._adding(folder, share):
             for row, files in self._versions():
-                if row['path'] in wanted and row['state'] not in WORKING and not os.path.isfile(row['new']):
+                there = os.path.isfile(row['new']) and row['new'].lower().endswith('.mp3') == small
+                if row['path'] in wanted and row['state'] not in WORKING and not there:
                     self._begin(row['path'], LIMIT, refuse if small else partial(_no_use, refuse), small)
                     good = [f for f in self._best_first(row, files) if small or choosing.is_lossless(f)]
                     self._files[row['path']] = good = sorted(good, key=lambda f: choosing.is_lossless(f) == small)
@@ -185,9 +186,9 @@ class Finder:
         """Ends only the better versions. Comes back when none of their files is in use anymore."""
         self._stop_only(self._end_better)
 
-    def stop_new(self, path=''):
-        """Ends only the searches by hand and their downloads, or only the download of the version with this path."""
-        self._stop_only(partial(self._end_new, path))
+    def stop_new(self, paths=None, text=''):
+        """Ends only the searches by hand and their downloads, or only the downloads of the versions with these paths, or only the search for this text."""
+        self._stop_only(partial(self._end_new, paths, choosing.spaced(text).lower()))
 
     def _stop_only(self, end):
         with self._lock:
@@ -211,14 +212,15 @@ class Finder:
         self._hunting = False
         return list(self._for_better.values())
 
-    def _end_new(self, path):
+    def _end_new(self, paths, key):
+        ends = {'search: ' + key} if key else paths         # None for everything
         for s in self._typed.values():
-            if not path and s['state'] in WORKING:
+            if (ends is None or 'search: ' + s['key'] in ends) and s['state'] in WORKING:
                 s['state'] = 'stopped'
         for row, _ in self._versions():
-            if path in ('', row['path']) and row['state'] in WORKING:
+            if (ends is None or row['path'] in ends) and row['state'] in WORKING:
                 row.update(state='', text='')
-        return [task for what, task in self._for_new.items() if path in ('', what)]
+        return [task for what, task in self._for_new.items() if ends is None or what in ends]
 
     @staticmethod
     async def _cancel(tasks):
@@ -417,19 +419,22 @@ class Finder:
     # ------------------------------------------------ one track
 
     async def _search_typed(self, s):
-        key = s['key']
+        key, again = s['key'], None
         try:
             _, again = await self._look(s, key, choosing.words(s['typed']), by_hand=True)
-        finally:                                    # also when it was stopped in the middle
-            if (sent := self._line.sent_today(key)) and self._answers.get(key):
-                s['when'] = sent['when']
-                self._group(s)
-                if self._kept.get(key, {}).get('when') != sent['when']:
-                    self._kept.keep(key, sent['when'], self._answers[key])
-        if again:
-            s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
-        else:
-            s.update(state='done', when=self._line.memory['searches'][key]['when'])
+        finally:                                    # when it was stopped in the middle, this is all there is today. It can't be sent again
+            sent = self._line.sent_today(key)
+            if sent and key not in self._asking:    # otherwise an upgrade still collects the answers
+                if self._answers.get(key):
+                    self._group(s)
+                    if self._kept.get(key, {}).get('when') != sent['when']:
+                        self._kept.keep(key, sent['when'], self._answers[key])
+                elif again is None and not sent['nothing']:
+                    again = sent['when'] + DAY
+                if again:
+                    s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
+                else:
+                    s.update(state='done', when=sent['when'])
 
     def _group(self, s):
         """Sorts all answers so far into versions. The rows from before keep their dict and their place, and new ones come after them."""

@@ -176,7 +176,7 @@ class OnlyOneKind(ByHand):
         path = next(v['path'] for v in self.look('Artist - Other')[0]['versions'] if v['name'] == 'Artist - Other')
 
         def stop():
-            self.finder.stop_new(path)
+            self.finder.stop_new([path])
             self.assertEqual(self.in_use(), ['carl'])
         self.during('download', lambda: self.take('Artist - Other', 'Artist - Other (Live)', wait=False), stop, 2)
         states = {v['name']: v['state'] for v in self.end()[0]['versions']}
@@ -194,7 +194,7 @@ class OnlyOneKind(ByHand):
             await real(*args)
 
         def again():
-            stopping = threading.Thread(target=self.finder.stop_new, args=[path])
+            stopping = threading.Thread(target=self.finder.stop_new, args=[[path]])
             stopping.start()
             while self.typed() != ('done', ['']):
                 time.sleep(.001)
@@ -213,7 +213,7 @@ class OnlyOneKind(ByHand):
 
         def stop():
             left, = [v for v in self.finder.status()['new'][0]['versions'] if v['state'] == 'waiting']
-            self.finder.stop_new(left['path'])
+            self.finder.stop_new([left['path']])
         self.during('download', lambda: self.take(*[f'Artist - Other {n}' for n in range(6)], wait=False), stop, 5)
         self.assertEqual(sorted(v['state'] for v in self.end()[0]['versions']), [''] + ['found'] * 5)
         self.assertEqual(len(self.world.what('download')), 5)
@@ -225,7 +225,7 @@ class OnlyOneKind(ByHand):
         path = self.finder.status()['new'][0]['versions'][0]['path']
 
         def stop():
-            first = threading.Thread(target=self.finder.stop_new, args=[path])
+            first = threading.Thread(target=self.finder.stop_new, args=[[path]])
             first.start()
             while self.typed() != ('done', ['']):
                 time.sleep(.001)
@@ -287,7 +287,7 @@ class OnlyOneKind(ByHand):
         for finder in (self.finder, self.opened()):
             finder.stop_better()
             finder.stop_new()
-            finder.stop_new('new: gone')
+            finder.stop_new(['new: gone'])
         self.assertEqual((self.finder.status()['state'], self.world.log), ('idle', []))
         self.run_all('Artist - Song')
         self.finder.stop_better()
