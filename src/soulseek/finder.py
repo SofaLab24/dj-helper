@@ -92,7 +92,9 @@ class Finder:
             s = self._typed.get(key)
             if s and s['state'] in WORKING:
                 return
-            if not self._shows(s):
+            if self._shows(s):
+                s['old'] = True
+            else:
                 found = [v for v in s['found'] if v[0]['state'] in WORKING] if s else []
                 s = dict(typed=text, key=key, state='waiting', text='', when=0, found=found)
             self._typed.pop(key, None)
@@ -247,6 +249,7 @@ class Finder:
         """A search by hand for the screen. wait: seconds until it's sent. files, people: what is good enough, of all versions.
         more: how many versions are too many for the screen. worse: how many versions are left out because
         nobody has a file that is good enough, and kinds: what there is of them. note: when it can search again
+        when: 0, or when this was searched for, if nothing was sent for it this time
         In a version, whole and small: how many people have it lossless, and as a good MP3"""
         rows, rest, fine, worse, wait = [], [], set(), 0, 0
         for row, files in s['found']:
@@ -267,7 +270,7 @@ class Finder:
             wait = round(wait + pace.SEARCH_GAP * (line.index(s['key']) if s['key'] in line else 0))
         mp3 = [f for f in rest if choosing.parts(f.path)[1] == '.mp3']      # of those only the best one is worth a word
         kinds = sorted({choosing.kind(f) for f in rest if f not in mp3}) + [choosing.kind(f) for f in sorted(mp3, key=lambda f: -f.kbps)[:1]]
-        return dict(text=s['typed'], state=s['state'], note=s['text'] if s['state'] == 'again' else '', wait=wait, versions=shown,
+        return dict(text=s['typed'], state=s['state'], note=s['text'] if s['state'] == 'again' else '', when=s['when'] if s.get('old') and s['state'] == 'done' else 0, wait=wait, versions=shown,
                     files=len(fine), people=len({user for user, _ in fine}), more=len(rows) - len(shown), worse=worse, kinds=kinds)
 
     def _best_first(self, row, files):
@@ -419,7 +422,7 @@ class Finder:
     # ------------------------------------------------ one track
 
     async def _search_typed(self, s):
-        key, again = s['key'], None
+        key, again, began = s['key'], None, self._clock.now()
         try:
             _, again = await self._look(s, key, choosing.words(s['typed']), by_hand=True)
         finally:                                    # when it was stopped in the middle, this is all there is today. It can't be sent again
@@ -434,7 +437,7 @@ class Finder:
                 if again:
                     s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
                 else:
-                    s.update(state='done', when=sent['when'])
+                    s.update(state='done', when=sent['when'], old=sent['when'] < began)
 
     def _group(self, s):
         """Sorts all answers so far into versions. The rows from before keep their dict and their place, and new ones come after them."""

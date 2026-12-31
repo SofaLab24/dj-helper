@@ -63,7 +63,7 @@ class NextDay(ByHand):
         self.has('a', 'b')
         before = self.look('Artist - Song')
         again = self.opened()
-        self.assertEqual(self.look('Artist - Song', again), before)
+        self.assertEqual(self.look('Artist - Song', again), self.later(before))
         self.assertEqual((len(self.world.what('search')), len(self.world.what('login'))), (1, 1))
         self.assertEqual(self.take('Artist - Song', finder=again)[0]['versions'][0]['state'], 'found')
 
@@ -106,7 +106,7 @@ class NextDay(ByHand):
         self.has('a')
         before = self.look('Artist - Song')
         with busy(self.kept, 1):
-            self.assertEqual(self.look('Artist - Song', self.opened()), before)
+            self.assertEqual(self.look('Artist - Song', self.opened()), self.later(before))
         self.assertEqual(len(self.world.what('search')), 1)
 
     def test_damaged_file(self):
