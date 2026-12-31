@@ -122,7 +122,7 @@ function paintDeed(a) {
   if (before === what && wheel) { wheel.nextSibling.data = text; last.title = more; return; }       // the wheel goes on turning, and the button stays
   const b = (id, word, act) => button('pill', id, word, act), why = () => group('word', el('span', 'sm cut', text));
   const play = () => { const p = player(a.new, a.name); p.className = 'pill play'; p.title = 'Play new'; p.setAttribute('aria-label', `Play new: ${a.name}`); return p; };
-  const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists));
+  const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists, true));
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],

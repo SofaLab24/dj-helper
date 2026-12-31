@@ -245,6 +245,51 @@ class Here(Lossless):
         self.ready(into='here')
         self.assertEqual((self.order('1')[-1], self.row(self.small)['text']), ('Small.mp3', NOBODY))
 
+    def tried(self, path):
+        self.reopened()
+        return next(r['tried'] for r in self.api.status(0)['results'] if r['path'] == path)
+
+    def test_an_upgrade_leaves_out_what_nobody_has(self):
+        """The fake is an AIFF now, and sounds the same."""
+        self.finder.files.clear()
+        self.ready(into='here')
+        there = os.path.join(self.music, 'Fake.aiff')
+        self.assertEqual((self.tried(self.small), self.tried(there)), (NOBODY, 'Nobody has a better one'))
+        self.api.undo(there, None)
+        self.assertEqual(self.tried(self.fake), 'Nobody has a better one')
+
+    def test_an_upgrade_does_not_leave_out_a_fake_when_an_mp3_is_there(self):
+        """Only a lossless one was looked for, and the MP3 from before is good enough for an upgrade."""
+        self.only_mp3('Fake.flac')
+        self.ready()
+        self.finder.files.clear()
+        self.finder.asked.clear()
+        self.api._memory().rest(self.small, '')
+        self.ready()
+        self.assertIn('Fake.flac', self.finder.asked)
+        self.assertEqual((self.tried(self.fake), self.tried(self.small)), ('', NOBODY))
+
+    def test_a_gig_that_was_stopped_does_not_leave_it_out_either(self):
+        self.only_mp3('Fake.flac')
+        self.ready()
+        self.finder.files.clear()
+        self.finder.asked.clear()
+
+        def meanwhile():
+            if any(t['path'] == self.fake and t['state'] == 'not found' for t in self.finder.tracks):
+                self.api.stop_getting_ready()
+        self.finder.meanwhile = meanwhile
+        self.assertEqual(self.ready()['state'], 'stopped')
+        self.assertIn('Fake.flac', self.finder.asked)
+        self.assertEqual(self.tried(self.fake), '')
+
+    def test_a_lossless_track_that_can_not_be_converted_is_not_left_out(self):
+        self.finder.files.clear()
+        with mock.patch.object(convert, 'one', return_value='broken'):
+            self.ready()
+        self.assertIn('Song.wav', self.finder.asked)
+        self.assertEqual(self.tried(self.song), '')
+
     def test_a_fake_becomes_an_mp3_everywhere(self):
         self.only_mp3('Fake.flac')
         before = self.orders()

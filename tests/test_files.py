@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 from unittest import mock
 
 import files
@@ -151,6 +152,83 @@ class NewFiles(unittest.TestCase):
         self.assertEqual(self.found(), {'before.mp3': self.new}, 'nothing was written')
         memory.keep(self.old, 'found', moved)
         self.assertEqual(self.found(), {'before.mp3': self.new, os.path.normcase(self.old): moved})
+
+
+class Tried(unittest.TestCase):
+    """gig.Memory, about the tracks that an upgrade leaves out."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path, self.old, self.new = (os.path.join(tmp.name, n) for n in ('gig.json', 'Old.mp3', 'new.mp3'))
+        files.write(self.old, 'music')
+        self.now = 1e9
+        patch = mock.patch.object(run, 'time', SimpleNamespace(time=lambda: self.now))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.memory = run.Memory(self.path)
+
+    def tried(self, path=None):
+        """After the app was closed."""
+        return run.Memory(self.path).tried(path or self.old)
+
+    def test_nobody_had_it_counts_for_a_week(self):
+        self.memory.rest(self.old, 'Nobody has a better one')
+        for days, wanted in ((0, 'Nobody has a better one'), (7, 'Nobody has a better one'), (7 + 1e-5, ''), (-1, '')):
+            self.now = 1e9 + days * 86400
+            self.assertEqual(self.tried(), wanted, days)
+
+    def test_a_kept_one_never_gets_old(self):
+        self.memory.rest(self.old, 'You kept the old one')
+        self.now += 365 * 86400
+        self.assertEqual(self.tried(self.old.upper()), 'You kept the old one')
+
+    def test_it_counts_again(self):
+        self.memory.rest(self.old, 'You kept the old one')
+        self.memory.rest(self.old, '')
+        self.assertEqual((self.memory.tried(self.old), self.tried(), files.load(self.path)['tried']), ('', '', {}))
+
+    def test_another_file(self):
+        self.memory.rest(self.old, 'You kept the old one')
+        files.write(self.old, 'other music')
+        self.assertEqual(self.tried(), '')
+
+    def test_a_file_that_is_gone(self):
+        self.memory.rest(self.new, 'Nobody has a better one')
+        self.assertEqual(self.tried(self.new), 'Nobody has a better one')
+        files.write(self.new, 'music')
+        self.assertEqual(self.tried(self.new), '', 'it is back')
+
+    def test_a_file_that_was_moved(self):
+        self.memory.rest(self.old, 'You kept the old one')
+        os.rename(self.old, self.new)
+        os.utime(self.new, (1, 1))
+        self.memory.follow(self.old, self.new)
+        self.assertEqual((self.tried(self.new), self.tried()), ('You kept the old one', ''))
+
+    def test_the_file_does_not_grow(self):
+        for path, why in (('a', 'Nobody has a better one'), ('b', 'You kept the old one')):
+            self.memory.rest(path, why)
+        self.now += 8 * 86400
+        self.memory.rest('c', 'Nobody has it lossless')
+        self.assertEqual(set(files.load(self.path)['tried']), {'b', 'c'})
+
+    def test_one_that_somebody_has_by_now(self):
+        for why, wanted in (('Nobody has a better one', ''), ('You kept the old one', 'You kept the old one')):
+            self.memory.rest(self.old, why)
+            self.memory.keep(self.old, '.aiff', self.old)
+            self.assertEqual(self.tried(), why, 'only converted')
+            self.memory.keep(self.old, 'found', self.old)
+            self.assertEqual(self.tried(), wanted)
+
+    def test_damaged(self):
+        stamp, key = files.stamp(self.old), os.path.normcase(self.old)
+        for bad in ([stamp, 'Nobody has it', 'x'], [stamp, 'Nobody has it', None], [stamp, 'Nobody has it', float('nan')], [stamp, 'Something else', self.now], [stamp, '', self.now],
+                    [stamp, 5, self.now], [stamp, 'You kept it'], ['x', 'You kept it', 0], [None, 'You kept it', 0], [], None, 7):
+            files.write(self.path, json.dumps(dict(tried={key: bad})))
+            self.assertEqual(self.tried(), '', bad)
+        run.Memory(self.path).rest(self.old, 'You kept the old one')
+        self.assertEqual(self.tried(), 'You kept the old one')
 
 
 class Alone(unittest.TestCase):

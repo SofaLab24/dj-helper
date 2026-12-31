@@ -178,7 +178,7 @@ class Activity(Page):
         self.says('buttons', doing='Undoing', undo=[[['undo', FULL['U'], None]], 'Close rekordbox first', 'Undo'], new_=[['undo', FULL['N'], ['2']]], before=[['undo', FULL['P'], None]])
 
     def test_undo_all_of_a_gig(self):
-        self.says('buttons', gig=[[['undo', FULL['H'], ['1']], ['undo', FULL['I'], ['1']]], '2 tracks are back as they were', False, 1])
+        self.says('buttons', gig=[[['undo', FULL['H'], ['1'], True], ['undo', FULL['I'], ['1'], True]], '2 tracks are back as they were', False, 1])
 
     def test_try_again(self):
         self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
@@ -215,7 +215,7 @@ class Activity(Page):
         self.says('more', unfinished='')
 
     def test_a_gig_that_was_stopped_halfway(self):
-        self.says('more', half=[['Gig, changed', '', 'You stopped itTry againUndo all'], 'You stopped it', ['P before']], halfway=[['undo', FULL['O'], ['1']], ['undo', FULL['Q'], ['1']]])
+        self.says('more', half=[['Gig, changed', '', 'You stopped itTry againUndo all'], 'You stopped it', ['P before']], halfway=[['undo', FULL['O'], ['1'], True], ['undo', FULL['Q'], ['1'], True]])
 
     def test_what_has_the_focus_does_not_move(self):
         self.says('more', focus=0)
