@@ -121,10 +121,15 @@ class Lossless(Results):
 
     def test_what_was_found_always_becomes_an_aiff(self):
         for name, r, wanted in (('FLAC', self.result('FLAC'), 'aiff'), ('24-bit FLAC', self.result('FLAC', bits=24), 'aiff'), ('WAV', self.result(), 'aiff'),
-                                ('AIFF', self.result('AIFF'), ''), ('MP3', self.result('MP3'), 'find'), ('fake FLAC', self.result('FLAC', q.FAKE), 'find'),
+                                ('AIFF', self.result('AIFF'), ''), ('MP3 320', self.result('MP3'), ''), ('MP3 192', self.result('MP3', level=192), 'find'), ('fake MP3', self.result('MP3', q.FAKE, 320, said='fake'), 'find'),
+                                ('not sure, MP3', self.result('MP3', q.CHECK), 'find'), ('OGG', self.result('OGG'), 'find'), ('cut off', self.result('MP3', stops=9), 'find'), ('fake FLAC', self.result('FLAC', q.FAKE), 'find'),
                                 ('not sure', self.result('FLAC', q.CHECK), 'find'), ('could not be converted', self.result('FLAC', broken=True), 'find')):
             self.assertEqual([plan.what(r, g, found=True) for g in (self.OLD, self.NEW_ONE)], [wanted] * 2, name)
         self.assertEqual(plan.what(self.result('FLAC'), goal(player=NEW), found=True), '', 'only for lossless')
+
+    def test_what_ends_the_search(self):
+        for name, r, *wanted in (('FLAC', self.result('FLAC'), True, True), ('MP3 320', self.result('MP3'), False, True), ('fake FLAC', self.result('FLAC', q.FAKE, 128), False, False)):
+            self.assertEqual([plan.settles(r, g) for g in (self.OLD, goal())], wanted, name)
 
     def test_what_the_copy_is_called(self):
         self.assertEqual([plan.kind(goal(sound, player)) for sound in ('Lossless', '320+') for player in (CDJ, '')],

@@ -23,6 +23,7 @@ WORK = dict(mp3=.015, aiff=.002)    # seconds that it takes to convert a second 
 def what(r, goal, none=False, found=False):
     """r: the result of the check. none: nobody has a better one, or the owner doesn't want it.
     found: it came from Soulseek for this, so a playlist that has to be lossless gets it as an AIFF. What the owner has stays a WAV or FLAC.
+    A found MP3 320 is all right too, for a track that is bad.
     -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
     if goal['sound'] == UPGRADE:
         return 'find' if q.state(r) in ('fake', 'low', 'broken') and not none else ''
@@ -32,11 +33,16 @@ def what(r, goal, none=False, found=False):
     if none:                                        # it doesn't get any better, but at least it plays, and is small when that's wanted
         return into if (no or lossless and goal['sound'] == SMALL) and not gone and not r.get('broken') else ''
     whole = goal['sound'] == WHOLE
-    if q.bars(r) != '3' if whole else not q.good_enough(r):
+    if q.bars(r) != '3' if whole and not (found and q.state(r) == 'good') else not q.good_enough(r):
         return 'ask' if q.state(r) == 'unsure' and (not whole or lossless and not found) else 'find'     # an MP3 is no use, sure or not
-    if lossless and goal['sound'] == SMALL or no or whole and found and not r['claims'].startswith('AIFF'):
+    if lossless and goal['sound'] == SMALL or no or whole and found and lossless and not r['claims'].startswith('AIFF'):
         return into if lossless and not r.get('broken') else 'find'
     return ''
+
+
+def settles(r, goal):
+    """Whether nothing has to be searched because of this better version from before. An MP3 is no reason not to look for a lossless one."""
+    return what(r, goal, found=True) != 'find' and (goal['sound'] != WHOLE or q.bars(r) == '3')
 
 
 def goal(settings, playlist, changed=None):
@@ -82,7 +88,7 @@ def playlist(tracks, goal, found):
         rows.append(dict(path=r['path'], do=do))
         if do == 'find':
             new = found(r['path'])
-            if not new or what(new, goal, found=True) == 'find':
+            if not new or not settles(new, goal):
                 searches += 1
                 size += int((r['seconds'] or LENGTH) * (40000 if goal['sound'] == SMALL else LOSSLESS))
                 continue

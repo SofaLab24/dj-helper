@@ -8,7 +8,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
+| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
 | Above the list | **Which tracks you see:** one chip for each mark that there is, and the search |
 | List | **The tracks.** At the end of a row is what you can do with that track, or what is happening to it |

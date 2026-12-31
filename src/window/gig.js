@@ -36,7 +36,7 @@ function haunt() {                               // the dashed line where the ne
   const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';
   if (name === (ghost?.name || '')) return;
   ghost = name ? { name, p: gig.p, line: el('div', 'pl ghost') } : null;
-  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', name)); ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
+  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', short(name, gig.p))); ghost.line.title = name; ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
   place(); ghost?.line.scrollIntoView({ block: 'nearest' });
 }
 

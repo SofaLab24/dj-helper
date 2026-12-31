@@ -35,7 +35,7 @@ The bars under **Quality** are what a track is really worth:
 - one red bar: below 320
 - hollow orange bars: not sure
 
-**Format** and **Bit rate** are what the file says. The bit rate of a fake is red. A WAV that only sounds like a 320 has a red x and two bars. The right side says "Says lossless, sounds like 320". It still sounds good, so [Get gig-ready](copies.md) doesn't look for a better one.
+**Format** and **Bit rate** are what the file says. The bit rate of a fake is red. A WAV that only sounds like a 320 has a red x and two bars. The right side says "Says lossless, sounds like 320". It still sounds good, so [Get gig-ready](copies.md) only looks for a better one if you choose **Lossless**.
 
 ## When lossless is worth it
 

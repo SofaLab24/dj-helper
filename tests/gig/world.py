@@ -218,6 +218,9 @@ class Pretend:
     def _memory(self):
         return self.memory
 
+    def _found_before(self, path):
+        return self.results.get(self.memory.get(path, 'found'))
+
     def _logged_in(self):
         return True
 
@@ -227,7 +230,7 @@ class Pretend:
     def _types(self, player):
         return soulseek.TYPES
 
-    def _find_better(self, tracks, types, useless, mp3_first):
+    def _find_better(self, tracks, types, useless, first):
         self.done.append(('search', *(os.path.basename(t['path']) for t in tracks)))
         self.found.update({t['path']: dict(state='looking', text='', new='') for t in tracks if t['path'] not in self.found})
         self.wanted = [t['path'] for t in tracks]

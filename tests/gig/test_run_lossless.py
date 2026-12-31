@@ -14,6 +14,7 @@ from tests.gig.test_one_playlist import CDJ
 from tests.gig.world import DULL, NEW, Gig
 
 NOBODY = 'Nobody has it lossless'
+SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 
 
 def samples(path):
@@ -41,6 +42,17 @@ class Lossless(Gig):
         return super().names(of=of)
 
 
+    def mp3(self, *tracks):
+        """Somebody has an MP3 320 for them."""
+        path = self.somebody('x', 'A good mp3.mp3', 'libmp3lame', kbps=320)
+        for t in tracks:
+            self.finder.files.setdefault(t, []).append(path)
+
+    def only_mp3(self, *tracks):
+        self.finder.files = {}
+        self.mp3(*tracks)
+
+
 class Copy(Lossless):
     def test_everything_becomes_lossless(self):
         s = self.ready()
@@ -66,7 +78,7 @@ class Copy(Lossless):
     def test_a_flac_made_from_an_mp3_is_not_taken(self):
         self.finder.files['Small.mp3'] = []
         self.somebody('Small.mp3', 'From an mp3.flac', 'flac', sound=DULL)
-        self.somebody('Small.mp3', 'A good mp3.mp3', 'libmp3lame', kbps=320)
+        self.mp3('Small.mp3')
         self.somebody('Small.mp3', 'Real.flac', 'flac')
         self.ready()
         self.assertEqual(self.names()[-1], 'Real.aiff')
@@ -75,7 +87,7 @@ class Copy(Lossless):
         self.finder.files = {'Small.mp3': [self.somebody('x', 'From an mp3.flac', 'flac', sound=DULL)]}
         self.assertEqual(self.ready()['state'], 'done')
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Fake.aiff', 'Small.mp3'], 'an MP3 never becomes an AIFF')
-        self.assertEqual((self.row(self.small)['text'], self.row(self.fake)['text']), (NOBODY + '. 1 not good enough', NOBODY))
+        self.assertEqual((self.row(self.small)['text'], self.row(self.fake)['text']), (NOBODY + '. 1 not good enough', 'Nobody has a better one'))
 
     def test_the_other_copy_stays(self):
         self.ready(sound='320+')
@@ -84,18 +96,85 @@ class Copy(Lossless):
         self.assertEqual(self.names()[-1], 'Large.aiff')
         self.assertEqual(len(self.api.copies()), 2)
 
-    def test_an_mp3_that_was_found_before_is_no_use(self):
+    def test_a_bad_track_gets_an_mp3_and_a_good_one_stays(self):
+        self.only_mp3('Fake.flac', 'Small.mp3')
+        self.assertEqual(self.ready()['state'], 'done')
+        self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'A good mp3.mp3', 'Small.mp3'])
+        self.assertEqual((self.row(self.fake)['text'], self.row(self.small)['text']), (SPARE, NOBODY + '. 1 not good enough'))
+
+    def test_a_flac_beats_an_mp3(self):
+        """Also one that the pretend finder only has after the MP3: the real one sorts them."""
+        self.mp3('Fake.flac')
+        self.ready()
+        self.assertEqual((self.names()[2], self.row(self.fake)['text']), ('Better.aiff', ''))
+
+    def test_a_fake_flac_loses_against_an_mp3(self):
+        self.finder.files = {'Fake.flac': [self.somebody('x', 'From an mp3.flac', 'flac', sound=DULL)]}
+        self.mp3('Fake.flac')
+        self.ready()
+        self.assertEqual((self.names()[2], self.row(self.fake)['text']), ('A good mp3.mp3', SPARE))
+
+    def test_another_version_that_is_an_mp3(self):
+        self.only_mp3('Fake.flac')
+        self.other = True
+        self.ready()
+        self.assertIn('another version', self.row(self.fake)['text'])
+        self.api.answer(self.fake, 'use')
+        self.assertEqual((self.names()[2], self.row(self.fake)['text']), ('A good mp3.mp3', SPARE))
+
+    def found_before(self):
+        """An MP3 for the only track of Saturday."""
         self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID = '2' AND ContentID != 'Fake.flac'")
         self.api.library()
-        self.finder.files['Fake.flac'] = [self.somebody('x', 'Good enough.mp3', 'libmp3lame', kbps=320)]
+        self.only_mp3('Fake.flac')
         self.ready('2', sound='320+')
-        self.assertEqual(self.names(of=f'Saturday ({CDJ})'), ['Good enough.mp3'])
+        self.assertEqual(self.names(of=f'Saturday ({CDJ})'), ['A good mp3.mp3'])
+        self.finder.files, self.finder.asked = {}, []
+
+    def saturday(self):
+        return self.names(of=f'Saturday ({CDJ} lossless)'), self.row(self.fake)['text'], self.finder.asked
+
+    def test_an_mp3_from_before_does_not_stop_the_search(self):
+        self.found_before()
         self.login = None
         self.assertEqual(self.api.get_ready('2', dict(sound='Lossless', player=CDJ, into='copy')), 'login')
         self.login = ('me', 'x')
-        self.finder.files['Fake.flac'].append(self.better)
+        self.assertGreater(self.api.plan('2', dict(sound='Lossless'))['seconds'], 60)
+        self.finder.files['Fake.flac'] = [self.better]
         self.ready('2')
-        self.assertEqual((self.names(of=f'Saturday ({CDJ} lossless)'), self.finder.asked), (['Better.aiff'], ['Fake.flac'] * 2))
+        self.assertEqual(self.saturday(), (['Better.aiff'], '', ['Fake.flac']))
+
+    def test_an_mp3_from_before_when_nobody_has_it_lossless(self):
+        self.found_before()
+        self.mp3('Fake.flac')
+        for n in (1, 2):
+            self.ready('2')
+            self.assertEqual(self.saturday(), (['A good mp3.mp3'], SPARE, ['Fake.flac'] * n))
+        self.assertEqual(len([f for f in os.listdir(self.home) if f.endswith('.mp3')]), 1, 'it is not downloaded again')
+
+    def test_an_mp3_from_before_without_soulseek(self):
+        self.found_before()
+        self.assertEqual(self.api.get_ready('2', dict(sound='Lossless', player=CDJ, into='copy'), True), '')
+        self.assertEqual(self.saturday(), (['A good mp3.mp3'], 'Not searched, because you pressed Skip', []))
+
+    def test_an_mp3_from_before_when_the_login_is_gone(self):
+        self.found_before()
+        with mock.patch.object(self.api, '_logged_in', side_effect=[True, False]):
+            self.ready('2')
+        self.assertEqual(self.saturday()[:2], (['A good mp3.mp3'], 'Log in to Soulseek to look for a better one'))
+
+    def test_an_mp3_from_before_when_soulseek_is_down(self):
+        self.found_before()
+        down = dict(state='offline', text='Soulseek could not be reached', better=False, new=[], done=0, total=1, tracks=[])
+        with mock.patch.object(self.finder, 'status', return_value=down):
+            self.ready('2')
+        self.assertEqual(self.saturday(), (['A good mp3.mp3'], 'Soulseek could not be reached', ['Fake.flac']))
+
+    def test_an_mp3_from_before_is_no_use_for_a_good_track(self):
+        self.only_mp3('Small.mp3')
+        self.api._memory().keep(self.small, 'found', self.finder.files['Small.mp3'][0])
+        self.ready()
+        self.assertEqual((self.names()[-1], self.row(self.small)['text']), ('Small.mp3', NOBODY + '. 1 not good enough'))
 
     def test_again_searches_nothing(self):
         self.change("DELETE FROM djmdSongPlaylist WHERE ContentID = '12'")
@@ -149,6 +228,23 @@ class Here(Lossless):
         self.finder.files.clear()
         self.ready(into='here')
         self.assertEqual((self.order('1')[-1], self.row(self.small)['text']), ('Small.mp3', NOBODY))
+
+    def test_a_fake_becomes_an_mp3_everywhere(self):
+        self.only_mp3('Fake.flac')
+        before = self.orders()
+        self.ready(into='here')
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'A good mp3.mp3', 'Small.mp3'], ['Song.wav', 'A good mp3.mp3', 'Small.mp3']])
+        self.assertEqual(self.row(self.fake)['text'], SPARE)
+        self.api.undo(os.path.join(self.music, 'A good mp3.mp3'), None)
+        self.api.undo(os.path.join(self.music, 'Song.aiff'), None)
+        self.assertEqual(self.orders(), before)
+
+    def test_keeping_a_fake_with_cues(self):
+        self.only_mp3('Fake.flac')
+        self.cues('Fake.flac')
+        self.ready(into='here')
+        self.api.answer(self.fake, 'keep')
+        self.assertEqual((self.order('1')[3], self.row(self.fake)['text']), ('Fake.flac', 'You kept the old one'))
 
     def test_cues_wait(self):
         self.cues('Small.mp3', 2)

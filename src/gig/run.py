@@ -21,6 +21,7 @@ from library import replace
 from . import convert, copies, plan
 
 OPEN = 'Close rekordbox, then it goes on by itself'
+SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
 TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
@@ -118,7 +119,6 @@ class Run:
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
         self._whole = goal['sound'] == plan.WHOLE
-        self._nobody = 'Nobody has it lossless' if self._whole else 'Nobody has a better one'
         self.login = False                          # whether it failed because of the login
         self.state, self.text = 'working', ''
         self.folder = api._copies().called(self._id, self.name, plan.kind(goal)) if goal['into'] == plan.COPY else ''
@@ -148,7 +148,7 @@ class Run:
 
     def searches(self):
         """Whether something has to be found that isn't there yet."""
-        return any(t.do == 'find' and not ((r := self._api._found_before(t.path)) and self._helps(t, r)) for t in self._all())
+        return any(t.do == 'find' and not ((r := self._api._found_before(t.path)) and plan.settles(r, self._goal) and self._helps(t, r)) for t in self._all())
 
     def status(self):
         """tracks: only those with something to do. do: like in plan.what(). state: waiting, looking, downloading or checking like in
@@ -189,6 +189,7 @@ class Run:
             if t.new:
                 self._remember(t.path, 'same', t.new['path'])
         elif answer == 'keep' and (t.cues or not t.new):    # it can't be converted either without losing the cues
+            t.none = '' if t.new else t.none
             t.new, t.state = None, 'ready'
         elif answer == 'keep':
             t.new, t.none = None, 'You kept the old one'
@@ -249,10 +250,22 @@ class Run:
     # ------------------------------------------------ better versions
 
     def _find(self):
+        """First what was found before, then a search. An MP3 from before only counts when that brings nothing lossless."""
+        spare = {}
         for t in self._missing():
             new = self._api._memory().get(t.path, 'found')
             if new and not self._stop.is_set():
-                self._take(t, new)
+                if self._whole and not plan.settles(self._api._checked.result(new), self._goal):
+                    spare[t.path] = new
+                else:
+                    self._take(t, new)
+        self._search(spare)
+        for t in self._all():
+            if t.path in spare and not t.new and not self._stop.is_set():
+                self._take(t, spare[t.path])
+
+    def _search(self, spare):
+        """spare: the tracks for which only a lossless file helps, because an MP3 is there already"""
         left = {t.path: t for t in self._missing()}
         if not left or self._stop.is_set():
             return
@@ -261,7 +274,7 @@ class Run:
                 t.none = t.text = 'Not searched, because you pressed Skip' if self.alone else 'Log in to Soulseek to look for a better one'
             return
         finder, types = self._api._soulseek(), self._api._types(self._goal['player']) if self.upgrades() else TYPES
-        self._api._find_better([{**t.r, 'lossless': self._picky(t)} for t in left.values()], types, self._useless, {plan.SMALL: 'mp3', plan.WHOLE: 'aiff'}.get(self._goal['sound'], ''))
+        self._api._find_better([{**t.r, 'lossless': self._picky(t) or t.path in spare} for t in left.values()], types, self._useless, {plan.SMALL: 'mp3', plan.WHOLE: 'aiff'}.get(self._goal['sound'], ''))
         while True:
             s = finder.status()                     # it may be busy with new tracks after this
             over = not s['better'] and (s['done'] >= s['total'] or s['state'] not in ('connecting', 'working', 'pausing'))
@@ -277,10 +290,10 @@ class Run:
                     if not self._stop.is_set():
                         self._take(t, row['new'])
                         if not t.new:
-                            t.none = t.text = self._nobody
+                            t.none = t.text = self._nobody(t)
                 elif row['state'] in ('not found', 'only fakes'):
                     del left[t.path]
-                    t.none = t.text = self._nobody + (f'. {row["text"]}' if row['text'][:1].isdigit() else '')      # like "2 not good enough"
+                    t.none = t.text = self._nobody(t) + (f'. {row["text"]}' if row['text'][:1].isdigit() else '')      # like "2 not good enough"
                     t.state = 'waiting'
             if self._stop.is_set():
                 return finder.stop()
@@ -301,15 +314,18 @@ class Run:
             raise _Failed(s['text'])
         elif s['done'] < s['total']:                # a gig gets ready anyway, and the next Start looks for them again
             for t in left.values():
-                t.none = t.text = s['text'] or self._nobody
+                t.none = t.text = s['text'] or self._nobody(t)
                 t.state = 'waiting'
         else:
             for t in left.values():                 # searched for today already, and nobody knows anymore what was there
-                t.none, t.state = t.text or self._nobody, 'waiting'
+                t.none, t.state = t.text or self._nobody(t), 'waiting'
 
     def _picky(self, t):
         """Whether only a lossless file is better than this one, like for a fake that sounds like a 320."""
-        return self._whole or self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
+        return q.good_enough(t.r) if self._whole else self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
+
+    def _nobody(self, t):
+        return 'Nobody has it lossless' if self._whole and self._picky(t) else 'Nobody has a better one'
 
     def _useless(self, r):
         """A file that somebody has. For an upgrade it also has to play as it is."""
@@ -334,6 +350,8 @@ class Run:
             else:
                 self._remember(t.path, 'same', new)
         t.sure, t.state = not doubt, 'waiting'
+        if self._whole and q.bars(r) != '3':        # t.none says why, when that wasn't a search
+            t.none = t.text = SPARE if not t.none or t.none.startswith(self._nobody(t)) else t.none
         if doubt:
             with contextlib.suppress(replace.Stop, replace.NotThere):       # rekordbox is open: it asks for them later
                 t.cues = self._api._cues(t.path) if self._goal['into'] == plan.HERE else ''
@@ -509,7 +527,7 @@ class Run:
                 lists = [self._id] if q.state(t.r) == 'good' else None      # the other playlists keep their small one
             new = self._api._swap(t.r['path'], better, lists, 'Replaced')
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
-            t.none = "It can't be converted, so it goes along as it is" if t.broken else ''
+            t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # only into this one
             new = self._api._swap(t.r['path'], fresh, [self._id], 'Converted')
             t.r = {**fresh, 'path': new}

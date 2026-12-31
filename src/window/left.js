@@ -58,6 +58,10 @@ function sidebar() {
 }
 const indent = (depth, copy) => 8 + 18 * Math.min(depth || 0, 4) + (copy ? 9 : 0) + 'px';     // a copy only a little, or its name gets cut
 const from = c => playlists.find(p => p.id === c.playlist);     // the playlist that a copy was made of
+const short = (copy, p) => {                    // under its playlist a copy is only called what is behind that name
+  const rest = p && copy.startsWith(`${p.name} (`) ? copy.slice(p.name.length + 1) : copy;
+  return rest === copy ? copy : rest.replace(/^\(([^()]*)\)$/, '$1');
+};
 const places = () => [whole, ...playlists.flatMap(p => [p, ...lines.filter(c => c.playlist === p.id)]), ...lines.filter(c => !from(c))];
 function place() {
   const nodes = places().map(p => p.button);
@@ -77,8 +81,8 @@ function lay() {                                 // a line for each copy, also f
   lay.shows = shows;
   lines = want.map(({ folder, playlist, state }) => {
     const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state }), p = from(c);
-    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut', folder), el('b')); c.button.onclick = () => go(c); }
-    c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
+    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b')); c.button.onclick = () => go(c); }
+    c.button.children[1].textContent = short(folder, p); c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
     return c;
   });
   place();
