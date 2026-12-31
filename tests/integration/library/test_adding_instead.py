@@ -171,12 +171,12 @@ class Asking(Instead):
         self.ready('2', into='here')
         self.assertEqual((len(self.compared), self.waits(), self.api._list.rows[os.path.join(self.music, 'Kolm.aiff')]['doubt']), (1, {}, run.OTHER))
 
-    def test_a_gig_also_says_it_when_it_becomes_an_mp3(self):
+    def test_a_gig_also_says_it_when_it_gets_converted(self):
         self.other = True
-        self.arrives()
+        self.arrives('Kolm.flac', 'flac')
         self.api._found_for(self.fake, self.version['new'])
-        self.ready('2', into='here', sound='MP3 320')
-        r, = (r for r in self.api._list.results if r['name'] == 'Kolm.mp3')
+        self.ready('2', into='here')
+        r, = (r for r in self.api._list.results if r['name'] == 'Kolm.aiff')
         self.assertEqual((r['became'], r['doubt']), ('Converted', run.OTHER))
 
     def test_after_undo_nothing_puts_the_wrong_one_in_again(self):

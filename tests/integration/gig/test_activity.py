@@ -166,8 +166,8 @@ class Upgrades(Written):
     def test_undo_in_one_of_two_playlists(self):
         """The same file was put into them one after the other."""
         self.api.upgrade([self.fake], '1')
-        self.ready('1', into='here', sound='MP3 320')
-        self.ready('2', into='here', sound='MP3 320')
+        self.shrink('1')
+        self.shrink('2')
         self.assertIsInstance(self.api.undo(os.path.join(self.music, 'Better.mp3'), ['1']), list)
         self.assertEqual([(e['name'], self.files_of(e)) for e in self.api.activity()][:2], [('Saturday', ['Better.mp3', 'Song.mp3']), ('Friday', ['Song.mp3', 'Good.mp3'])])
         self.assertEqual(self.seen('name')[2:], ['Fake'])
@@ -214,6 +214,16 @@ class Gigs(Written):
             self.assertIn(path, self.api.activity()[0]['paths'])
             self.assertIsInstance(self.api.undo(path, None), list)
             self.assertNotIn(path, [p for left in self.api.activity() for p in left['paths']])
+        self.assertEqual((self.api.activity(), self.orders()), ([], before))
+
+    def test_undo_all_for_an_mp3_gig_from_an_older_version(self):
+        before = self.orders()
+        self.shrink('1')
+        self.reopened()
+        e, = self.api.activity()
+        self.assertEqual((e['into'], self.orders()[1:] != before[1:]), ('here', True), 'the better version went everywhere')
+        for path in e['paths']:
+            self.assertIsInstance(self.api.undo(path, [e['place']]), list)
         self.assertEqual((self.api.activity(), self.orders()), ([], before))
 
     def test_the_answer_comes_later(self):

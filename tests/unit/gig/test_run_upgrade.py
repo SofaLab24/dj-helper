@@ -50,7 +50,7 @@ class Joining(Direct):
         r = self.upgrade(old, steps=[lambda: r.join([more]), look_again])
         r.work()
         self.assertEqual((r.state, seen[-1]), ('done', ('search', 'More.mp3')), 'rekordbox was still open then')
-        self.assertEqual(self.api.done[-1], ('Replaced', 'Old.mp3', 'New.mp3', None))
+        self.assertEqual(self.api.done[-1], ('Replaced', 'Old.mp3', 'New.mp3'))
 
     def test_at_the_very_end(self):
         old, new, more = self.fake(), self.track('New.mp3'), self.fake('More.mp3')
@@ -81,11 +81,11 @@ class Looking(Direct):
         self.found(old, self.track('New.mp3'))
         self.api.over()
         self.upgrade(old).work()
-        self.assertEqual(self.api.done, [('search', 'Old.mp3'), ('compare', 'New.mp3'), ('Replaced', 'Old.mp3', 'New.mp3', None)])
+        self.assertEqual(self.api.done, [('search', 'Old.mp3'), ('compare', 'New.mp3'), ('Replaced', 'Old.mp3', 'New.mp3')])
         self.api.opened()
         self.api.done.clear()
         self.upgrade(old).work()
-        self.assertEqual(self.api.done, [('Replaced', 'Old.mp3', 'New.mp3', None)], 'neither searched nor compared again')
+        self.assertEqual(self.api.done, [('Replaced', 'Old.mp3', 'New.mp3')], 'neither searched nor compared again')
 
     def test_found_at_the_moment_of_a_stop(self):
         old = self.fake()
@@ -149,7 +149,7 @@ class OneByOne(Direct):
         self.r = self.upgrade(self.old, self.more, steps=[lambda do=do: step(do) for do in (*steps, end)])
         self.r.work()
         self.assertEqual((self.r.state, self.r.text, self.rows(self.r, 'state')), ('done', '', {'Old.mp3': 'ready', 'More.mp3': 'ready'}))
-        self.assertEqual([d for d in self.api.done if d[0] in ('Replaced', 'stop the search')], [('Replaced', 'Old.mp3', 'New.mp3', None), *more])
+        self.assertEqual([d for d in self.api.done if d[0] in ('Replaced', 'stop the search')], [('Replaced', 'Old.mp3', 'New.mp3'), *more])
         return self.seen
 
     def test_it_goes_in(self):
@@ -159,7 +159,7 @@ class OneByOne(Direct):
     def test_one_that_was_downloaded_as_a_new_track_meanwhile(self):
         """It takes that one, doesn't wait until everything is looked for, and leaves alone what is found after that."""
         typed = self.track('Typed.mp3')['path']
-        seen = self.go(lambda: self.api.memory.keep(self.more['path'], 'found', typed), lambda: self.found(self.more, self.track('Late.mp3')), more=[('Replaced', 'More.mp3', 'Typed.mp3', None)])
+        seen = self.go(lambda: self.api.memory.keep(self.more['path'], 'found', typed), lambda: self.found(self.more, self.track('Late.mp3')), more=[('Replaced', 'More.mp3', 'Typed.mp3')])
         self.assertEqual([names for _, _, names in seen], [['Old.mp3'], *[['Old.mp3', 'More.mp3']] * 2])
         self.assertEqual(self.rows(self.r, 'text'), {'Old.mp3': '', 'More.mp3': ''})
 

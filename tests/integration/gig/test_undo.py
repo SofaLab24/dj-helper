@@ -61,7 +61,7 @@ class Undo(Gig):
     def test_a_chain(self):
         """Friday keeps the one in the middle."""
         small = os.path.join(self.music, 'Better.mp3')
-        self.ready('2', into='here', sound='MP3 320')
+        self.shrink('2')
         self.assertEqual((self.order('2'), self.order('1')[3]), (['Song.mp3', 'Better.mp3'], 'Better.flac'))
         self.reopened()
         self.assertFalse(self.api._list.can_leave(self.there), 'the other one needs it')

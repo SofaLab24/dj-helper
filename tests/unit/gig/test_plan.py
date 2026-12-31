@@ -165,6 +165,15 @@ class Goals(unittest.TestCase):
         self.assertEqual(plan.goal(settings, '2'), goal('320+', NEW, 'here'), 'the rest of the last choice stays')
         self.assertEqual(plan.goal(settings, '2', dict(sound='Lossless')), goal('Lossless', NEW, 'here'))
 
+    def test_mp3_320_is_always_a_copy(self):
+        small, here = goal('MP3 320', NEW), dict(into='here')
+        old = dict(goal=goal('MP3 320', NEW, 'here'), goals={'1': goal('MP3 320', NEW, 'here'), '2': goal('Lossless', NEW, 'here')})
+        self.assertEqual([plan.goal(old, p) for p in '13'], [small] * 2, 'remembered from an older version')
+        self.assertEqual(plan.goal(old, '2', dict(sound='MP3 320')), small, 'chosen now')
+        self.assertEqual(plan.goal(old, '1', here), small)
+        self.assertEqual(plan.goal(old, '1', {**small, 'sound': '320+'}), goal('320+', NEW), 'it stays a copy after that')
+        self.assertEqual([plan.goal(old, '1', dict(sound=s, **here))['into'] for s in ('320+', 'Lossless')], ['here'] * 2)
+
     def test_damaged_settings(self):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
 

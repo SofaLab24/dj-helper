@@ -115,8 +115,24 @@ class Case(unittest.TestCase):
         return [r for change in self.api.changed(seen) for r in change['rows'] if not r.get('away')]
 
     def shrink(self, playlist):
-        """Gets it ready as MP3 320, which only changes this playlist. Good.wav becomes one too."""
-        return self.convert(playlist, sound=plan.SMALL)
+        """A gig from before MP3 320 was always a copy: it put the MP3s into this playlist and no other. Good.wav becomes one too."""
+        swap = self.api._swap
+
+        def old(path, fresh, how, doubt=''):
+            with self.only(playlist) if how == 'Converted' else contextlib.nullcontext():
+                return swap(path, fresh, how, doubt)
+        with mock.patch.object(self.api, '_swap', old), mock.patch.object(plan, 'goal', lambda *_: goal(plan.SMALL, into='here')):
+            return self.convert(playlist, sound=plan.SMALL)
+
+    @contextlib.contextmanager
+    def only(self, playlist):
+        """What changes now only changes this playlist, like in an older version. The places in the others are hidden so long."""
+        where = f"WHERE PlaylistID != '{playlist}' AND rb_local_deleted ="
+        self.change(f'UPDATE djmdSongPlaylist SET rb_local_deleted = 1 {where} 0')
+        try:
+            yield
+        finally:
+            self.change(f'UPDATE djmdSongPlaylist SET rb_local_deleted = 0 {where} 1')
 
     def undo(self, *playlists, new=None):
         return self.api.undo(new or self.aiff, list(playlists) or None)
@@ -365,9 +381,9 @@ class Pretend:
     def _converted_before(self, path, player, ending):
         return self.converted.get(path)
 
-    def _swap(self, old, fresh, playlists, how, doubt=''):
+    def _swap(self, old, fresh, how, doubt=''):
         self.before_swap()
-        self.done.append((how, os.path.basename(old), os.path.basename(fresh['path']), playlists))
+        self.done.append((how, os.path.basename(old), os.path.basename(fresh['path'])))
         return fresh['path']
 
     def _ended(self, run, state, text):

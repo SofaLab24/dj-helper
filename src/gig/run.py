@@ -687,11 +687,11 @@ class Run:
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-            new = self._api._swap(t.r['path'], better, None, 'Replaced', t.doubt)
+            new = self._api._swap(t.r['path'], better, 'Replaced', t.doubt)
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
-        if fresh := self._made(t):                  # an AIFF sounds the same, so it goes everywhere, or the track would be there twice. An MP3 only goes into this one
-            new = self._api._swap(t.r['path'], fresh, [self._id] if self._do(t)[1] == 'mp3' else None, 'Converted', t.doubt)
+        if fresh := self._made(t):                  # into every playlist too, or the track would be there twice
+            new = self._api._swap(t.r['path'], fresh, 'Converted', t.doubt)
             t.r = {**fresh, 'path': new}
         elif self._do(t)[1] in plan.ENDINGS:
             t.none = GONE

@@ -1,4 +1,5 @@
-"""python -m unittest - a good track that the player doesn't take becomes an AIFF in every playlist, and an MP3 only in the one that gets ready."""
+"""python -m unittest - a good track that the player doesn't take becomes an AIFF in every playlist. In older versions a gig could
+put an MP3 320 into only one of them, and Undo still knows those."""
 import os
 from unittest import mock
 
@@ -18,17 +19,7 @@ from tests.sounds import content
 from tracks import Tracks
 
 
-class OnePlaylist(Case):
-    def test_only_this_playlist_changes(self):
-        before = content(self.song)
-        old, new = self.shrink('1')[-2:]
-        self.assertEqual((old['path'], old['lists'], new['path'], new['lists'], new['became'], new['undo']),
-                         (self.song, ['2', '3'], self.song_mp3, ['1'], 'Converted', [['1']]))
-        self.assertEqual(self.orders(), [['Good.mp3', 'Song.mp3', 'gone.mp3'], ['Song.wav'], ['Good.wav', 'Song.wav']])
-        self.assertEqual((content(self.song), os.listdir(self.home)), (before, []))
-        self.assertEqual((new['claims'], new['problems']), ('MP3 320', []))
-        self.right()
-
+class EveryPlaylist(Case):
     def test_an_aiff_goes_into_every_playlist(self):
         before = content(self.song)
         new, = self.convert('1')
@@ -39,23 +30,14 @@ class OnePlaylist(Case):
         self.assertEqual((new['claims'], new['bits'], new['problems']), ('AIFF lossless', 24, []))
         self.right()
 
-    def test_one_playlist_after_the_other(self):
-        self.shrink('1')
-        self.shrink('2')
-        self.assertEqual(self.orders(), [['Good.mp3', 'Song.mp3', 'gone.mp3'], ['Song.mp3'], ['Good.wav', 'Song.wav']])
-        self.right()
-        self.assertEqual([r['name'] for r in self.shrink('3')], ['Good.mp3', 'Song.mp3'], 'the old ones are in no playlist anymore')
-        self.assertEqual((self.orders()[2], len(self.converted)), (['Good.mp3', 'Song.mp3'], 2), 'each of them once')
-        self.right()
-
     def test_twice_in_the_playlist(self):
         self.change("UPDATE djmdSongPlaylist SET ContentID = '11' WHERE ID = '1-3'")
         self.api.library()
-        self.shrink('1')
-        self.assertEqual(self.orders(), [['Good.mp3', 'Song.mp3', 'Song.mp3'], ['Song.wav'], ['Good.wav', 'Song.wav']])
+        self.convert('1')
+        self.assertEqual(self.orders(), [['Good.wav', 'Song.aiff', 'Song.aiff'], ['Song.aiff'], ['Good.wav', 'Song.aiff']])
         self.right()
-        self.undo('1', new=self.song_mp3)
-        self.assertEqual(self.order('1'), ['Good.mp3', 'Song.wav', 'Song.wav'])
+        self.undo('1')
+        self.assertEqual(self.order('1'), ['Good.wav', 'Song.wav', 'Song.wav'])
         self.right()
 
     def test_twice_in_the_library(self):
@@ -66,19 +48,13 @@ class OnePlaylist(Case):
         db.close()
         self.api.library()
         before = self.ask('SELECT PlaylistID, TrackNo, ContentID FROM djmdSongPlaylist ORDER BY 1, 2')
-        self.shrink('2')
-        self.assertEqual((self.order('2'), len(self.ask("SELECT 1 FROM djmdContent WHERE FolderPath LIKE '%Song.mp3'"))), (['Song.mp3'] * 2, 1))
-        self.assertEqual(self.shown()[0], {self.song: ['1', '3'], self.good: ['1', '3'], self.gone: ['1'], self.song_mp3: ['2']})
-        self.undo('2', new=self.song_mp3)
+        self.convert('2')
+        self.assertEqual((self.order('2'), len(self.ask("SELECT 1 FROM djmdContent WHERE FolderPath LIKE '%Song.aiff'"))), (['Song.aiff'] * 2, 1))
+        self.assertEqual(self.shown()[0], {self.good: ['1', '3'], self.gone: ['1'], self.aiff: ['1', '2', '3']})
+        self.undo('2')
         self.assertEqual(self.ask('SELECT PlaylistID, TrackNo, ContentID FROM djmdSongPlaylist ORDER BY 1, 2'), before, 'each of them where it was')
         self.assertEqual(self.shown()[0][os.path.join(self.music, 'SONG.WAV')], ['2'])
 
-    def test_no_longer_in_this_playlist(self):
-        self.change("DELETE FROM djmdSongPlaylist WHERE ID = '2-1'")
-        before = self.ask('SELECT * FROM djmdContent'), self.ask('SELECT * FROM djmdSongPlaylist')
-        self.assertEqual(self.shrink('2'), [])
-        self.assertIn("isn't in this playlist anymore", self.api.getting_ready()['tracks'][0]['text'])
-        self.assertEqual((self.ask('SELECT * FROM djmdContent'), self.ask('SELECT * FROM djmdSongPlaylist')), before)
 
 
 class TheFile(Case):
@@ -230,17 +206,18 @@ class Taking(Case):
         self.right()
 
     def test_a_found_track_that_was_converted_after_that(self):
-        """found.wav took the place of gone.mp3, and became found.mp3 in one playlist. The first Undo doesn't break the second."""
+        """found.wav took the place of gone.mp3, and became found.aiff in one playlist. The first Undo doesn't break the second."""
         self.change("UPDATE djmdSongPlaylist SET ContentID = '12' WHERE ID = '2-1'")
         self.api.library()
-        self.finder.status.return_value.update(done=1, total=1, tracks=[dict(path=self.gone, state='found', text='', new=write(os.path.join(self.home, 'found.wav')))])
-        self.shrink('1')
-        self.api.answer(self.gone, 'use')
-        self.assertEqual((self.order('1')[2], self.order('2')), ('found.mp3', ['found.wav']))
+        wav, aiff = (self.api._checked.result(write(os.path.join(self.home, name), 16)) for name in ('found.wav', 'found.aiff'))
+        there = self.api._swap(self.gone, wav, 'Replaced')
+        with self.only('1'):
+            self.api._swap(there, aiff, 'Converted')
+        self.assertEqual((self.order('1')[2], self.order('2')), ('found.aiff', ['found.wav']))
         self.right()
-        self.api.undo(os.path.join(self.music, 'found.wav'), None)
-        self.assertEqual((self.order('1')[2], self.order('2')), ('found.mp3', ['gone.mp3']))
-        self.api.undo(os.path.join(self.music, 'found.mp3'), None)
+        self.api.undo(there, None)
+        self.assertEqual((self.order('1')[2], self.order('2')), ('found.aiff', ['gone.mp3']))
+        self.api.undo(os.path.join(self.music, 'found.aiff'), None)
         self.assertEqual((self.order('1')[2], self.order('2')), ('found.wav', ['gone.mp3']))
 
 
