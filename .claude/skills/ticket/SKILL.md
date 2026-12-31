@@ -103,7 +103,7 @@ Backlog. Don't plan it and don't ask anything. That comes when it gets refined.
 
 ## Following one
 
-The `builder` agent does steps 1 to 6 and ends at the open pull request with green checks. The main chat does 7 and 8.
+The `builder` agent does steps 1 to 6 and ends at the open pull request with green checks. The main chat does 7 to 9.
 
 1. **Starting:** only a ticket in Ready gets built. Move the card to In progress and make a branch
    named after the issue, from the newest `main`:
@@ -143,20 +143,20 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
    If there is something new, read what it changed, bring it in with `git merge origin/main`, and go
    through "Fit it into the app" in `refine` for both together. Run the tests and look at the
    window again. If nothing is new, still use the finished feature next to the ones around it.
-   Then start the `fresh-eyes` agent, if the pull request changes what the app does or shows, and wait for it.
-   Give it only the number of the pull request and the paths of new pictures of the window: where
-   you start, each step of "What you do", and the end. Don't explain anything, because what it
-   can't see is what it should find. For each gap it reports:
-   - **before merging:** fix it
+   If the window changes, put new pictures of it into a temporary folder outside the worktree: where you start, each step of
+   "What you do", and the end. Name the folder in your report. Don't start the `reviewer` yourself.
+7. **Reviewing:** when the pull request changes the app, start the `reviewer` agent. Give it only the number and
+   the pictures, because what it can't see is what it should find. For each finding it says what to do:
+   - **before merging:** send it to the builder with `SendMessage`. If that agent is gone, remove its worktree, and
+     tell a new builder to go on with that branch. If you or the builder don't agree, say why in the pull request
    - **ticket:** write one, or add it to the one that is there
-   - if you don't agree, say why in the pull request
+   - **question for the owner:** ask it in the chat, with its sketches. It doesn't hold up the merge if the change
+     works and is safe with either answer. Otherwise the pull request waits
 
-   If the fix changed something you can see, send it back to the same agent with `SendMessage`, so
-   that it only checks its gaps. There is no third round: what is left goes into your report. Add a
-   line to the text of the pull request about what was looked at and what changed.
-7. **Merging:** read the changes. If something is wrong, send it to the same builder with `SendMessage`. If that
-   agent is gone, remove its worktree, and tell a new builder to go on with that branch. When the tests are green and your
-   review is fine, merge without waiting for the user:
+   After the fixes, the same reviewer looks once more, with `SendMessage`. There is no third round: tell the user what
+   is left. Your own review is short: read the report, and look at the riskiest part of the changes
+   and at the tests yourself. Without a reviewer, read all the changes.
+8. **Merging:** when the tests are green and the review is fine, merge without waiting for the user:
    ```bash
    gh pr checks 120 --watch && gh pr merge 120 --squash
    bash $board 9 Status "In review"
@@ -168,14 +168,14 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
    Then run `git pull` in the main folder, because new agents get their rules from there, and remove the worktree with
    `git worktree remove`. If the app changed, run `build.bat` in the main folder, so that the user tries exactly what is
    in `main`, with everything that was merged. If the app is open, ask, and don't close it.
-8. **The user tries it:** tell them what to click and what should happen. Tick the box with what they saw. When they
+9. **The user tries it:** tell them what to click and what should happen. Tick the box with what they saw. When they
    say that it works, move the card to Done, which closes the ticket. A failed test puts it back to In progress, with
    a new box for the problem, and a `builder` makes the fix in a new pull request. Fix `main` or take the
    change back before the next release.
-9. **Replaced or no longer wanted:** cross the item out and say why. For a whole
-   ticket, close it with the reason or a link to its
-   successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
-   Don't delete text silently.
+10. **Replaced or no longer wanted:** cross the item out and say why. For a whole
+    ticket, close it with the reason or a link to its
+    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
+    Don't delete text silently.
 
 Comments are for one short note per milestone. The description is the current truth.
 

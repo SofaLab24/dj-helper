@@ -54,8 +54,10 @@ the agents. For each thing in the message:
 - **Send the answers to the same agent** with `SendMessage`, because it still knows everything. If it's gone, start a new
   one with the number and the answers.
 - **The main chat keeps** decisions, merging, releases, and what takes less than writing a brief, like moving a card.
-- **A report proves nothing by itself, and it's never the owner's yes.** Read the changes and look at the
-  tests before you merge, and read the ticket before you pass it on.
+- **A report proves nothing by itself, and it's never the owner's yes.** Look at the riskiest changes and the
+  tests yourself before you merge, and read the ticket before you pass it on.
+- **The `reviewer` judges each pull request that changes the app,** above all how it works with everything else in there. The
+  main chat starts it, because a builder shouldn't choose who judges its work. Step 7 in the `ticket` skill says how.
 - **Two builders at once only when they change different files.** Each `builder` gets a worktree of its own. Start any
   other agent that changes files with `isolation: "worktree"`.
 - **Keep runs short.** An agent reads everything it has seen again at each step, so start a new one for each ticket, and
@@ -80,7 +82,7 @@ the agents. For each thing in the message:
 - **Everybody can read this repo**, also the tickets, their older versions and what the tests print. No names of the owner's tracks,
   no folders of their PC, and nothing about other repos in there.
   The board is private and stays that way, so a link to it only works for the owner.
-- **Merge first, the owner tries it later.** The main chat merges when the tests are green and its own review
+- **Merge first, the owner tries it later.** The main chat merges when the tests are green and the review
   is fine. Then the card goes to **In review**, which means: in `main`, and ready for the owner to try.
 - **`main` always has to work.** Something half finished doesn't get merged if it shows in the app. When a test by
   the owner fails, `main` gets fixed or the change taken back before the next release.

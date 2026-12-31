@@ -74,7 +74,7 @@ searched Soulseek for a better version of a WAV that was only too good for the p
   don't build it.
 - **Sketch the whole window at its fullest moment,** with a search running, a track open and
   the new feature in it. If the window changes a lot, give pictures of the sketch to the
-  `fresh-eyes` agent before you show it to the owner. It says what somebody thinks who has never
+  `reviewer` agent before you show it to the owner. It says what somebody thinks who has never
   seen it, and that costs less now than after building.
 
 Do this again whenever the plan changes, also in the middle of building.
