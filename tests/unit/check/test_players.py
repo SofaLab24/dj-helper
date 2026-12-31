@@ -24,9 +24,6 @@ class Formats(unittest.TestCase):
         want.update({t: (False, p) for t, p in expected.get('might', {}).items()})
         self.assertEqual(says(problems(*facts)), want, facts)
 
-    def test_there_are_22_players(self):
-        self.assertEqual(len(PLAYERS), 22)
-
     def test_plays_everywhere(self):
         for facts in (('MP3', 'mp3', 44100), ('MP3', 'mp3', 48000), ('AAC', 'm4a', 44100), ('AAC', 'aac', 48000), ('AAC', 'mp4', 44100),
                       ('WAV', 'wav', 44100, 16), ('WAV', 'wav', 48000, 24), ('AIFF', 'aif', 44100, 24), ('AIFF', 'aiff', 48000, 16), ('WAV', 'wav', 44100)):

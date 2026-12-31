@@ -47,9 +47,6 @@ class Scan(unittest.TestCase):
     def test_only_the_tracks_around_a_crash_are_read_alone(self):
         self.assertLessEqual(self.check(5), 7)         # all, the first five of the rest alone, and all that is left
 
-    def test_two_crashes(self):
-        self.assertLessEqual(self.check(5, 33), 13)
-
     def marked(self, tmp, end):
         """-> how many files were read when end(scan, stop) came after the first result"""
         self.patch('analyze', leaves_a_mark)

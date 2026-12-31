@@ -38,7 +38,7 @@ jobs:
         run: call build.bat
 
       - name: Run the tests
-        run: .venv\Scripts\python tests\fast.py
+        run: .venv\Scripts\python tests\run.py
         env: { TEMP: '${{ runner.temp }}', TMP: '${{ runner.temp }}' }     # on D:, which is ten times as quick as C: when a test saves a library
 
       - name: Open the .exe once
