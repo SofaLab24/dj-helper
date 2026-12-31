@@ -103,7 +103,7 @@ files needs the owner's yes first.
 ## Testing
 
 - `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds. With `window/gig` behind it, only
-  that part runs. `python -m unittest` runs the same ones one after the other, and that's what GitHub does. The tests make
+  that part runs. GitHub does the same. `python -m unittest` runs them one after the other. The tests make
   their own audio and their own rekordbox library, so nothing of the owner's goes into the repo.
 - **The tests are there so that a cheaper model can change the app safely.** So a test has to fail when its code is wrong,
   and say what is wrong. Try new ones with `.venv\Scripts\python tests\mistakes.py gig/plan 23-40 --tests gig/plan`: it breaks those
