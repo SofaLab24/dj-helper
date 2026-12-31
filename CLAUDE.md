@@ -102,9 +102,11 @@ files needs the owner's yes first.
 
 ## Testing
 
-- `.venv\Scripts\python tests\fast.py` runs all tests side by side, in about 40 seconds, the quick ones first. With `window/gig` behind it, only
-  that part runs, and with `quick` only the quick ones, in 5 seconds. A class that makes audio or a library needs `kind = 'slow'`. GitHub does the same. `python -m unittest` runs them one after the other. The tests make
+- `.venv\Scripts\python tests\run.py` runs all tests side by side, in about a minute, the unit tests first. With `ui/gig` behind it, only
+  that part runs, and with `unit` only the unit tests, in 3 seconds. GitHub does the same. The tests make
   their own audio and their own rekordbox library, so nothing of the owner's goes into the repo.
+- The folder says what a test does: `tests/unit`, `tests/integration` or `tests/ui`. `docs/development.md` says what belongs where, and when a test is worth having.
+- **No tests for the sake of tests.** The owner doesn't want a number to grow. A test that notices nothing the others miss gets deleted.
 - **The tests are there so that a cheaper model can change the app safely.** So a test has to fail when its code is wrong,
   and say what is wrong. Try new ones with `.venv\Scripts\python tests\mistakes.py gig/plan 23-40 --tests gig/plan`: it breaks those
   lines on purpose, in a copy, and lists what no test noticed. Look at each of them, because not all of them matter.
