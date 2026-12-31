@@ -47,7 +47,8 @@ def run(names, kind):
     start = time.monotonic()
     p = subprocess.run([sys.executable, '-m', 'unittest', *names], cwd=MAIN, capture_output=True, encoding='utf-8', errors='replace',
                        env={**os.environ, 'PYTHONIOENCODING': 'utf-8', 'TESTS': kind})
-    return time.monotonic() - start, p.returncode, p.stderr
+    crashed = '' if p.returncode in (0, 1) else f'\nPython ended with {p.returncode & 0xffffffff:#x} in the middle of {" ".join(names)}\n'
+    return time.monotonic() - start, p.returncode, p.stderr + crashed
 
 
 def together(found, kind, parts):
