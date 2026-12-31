@@ -65,7 +65,7 @@ class Deleting(World):
     def test_one(self):
         self.upgrade()
         size, orders = os.path.getsize(self.fake), self.orders()
-        self.assertEqual(self.api.old_fakes(), [dict(new=self.there, old=self.fake, size=size, cues=0, why='')])
+        self.assertEqual(self.api.old_fakes(), [dict(new=[self.there], old=self.fake, size=size, cues=0, why='')])
         done = self.api.delete_old([self.fake])
         self.assertEqual(done['text'], f'The old fake is in the Recycle Bin. {MISSING}')
         r, = done['rows']
@@ -156,12 +156,20 @@ class Deleting(World):
         for _ in range(2):                          # also after the app was closed
             r, = (r for r in self.api._list.results if r['name'] == 'Better.aiff')
             self.assertEqual((r['became'], r['upgraded'], r['was']['name']), ('Converted', True, 'Better.flac'))
-            self.assertEqual([(f['new'], f['old'], f['why']) for f in self.api.old_fakes()], [(r['path'], self.fake, '')])
+            self.assertEqual([(f['new'], f['old'], f['why']) for f in self.api.old_fakes()], [([r['path']], self.fake, '')])
             self.reopened()
         done = self.api.delete_old([self.fake, self.there])
         self.assertEqual((os.listdir(self.bin), os.path.isfile(self.there)), (['Fake.flac'], True))
         self.assertEqual([(r['name'], r['became'], r['upgraded'], len(r['undo'])) for r in done['rows']], [('Better.aiff', 'Converted', False, 1)])
         self.assertIn("1 stays: It isn't an old fake anymore", done['text'])
+
+    def test_converted_in_one_of_two_playlists(self):
+        """Both tracks took the place of the fake, and it's still one file."""
+        self.upgrade()
+        self.api._swap(self.there, self.api._checked.result(write(os.path.join(self.home, 'Better.aiff'), 16)), ['1'], 'Converted')
+        f, = self.api.old_fakes()
+        self.assertEqual((f['old'], sorted(map(os.path.basename, f['new']))), (self.fake, ['Better.aiff', 'Better.flac']))
+        self.assertEqual(sorted((r['name'], r['upgraded']) for r in self.api.delete_old([self.fake])['rows']), [('Better.aiff', False), ('Better.flac', False)])
 
     def test_back_and_forth(self):
         """Two files that were made from each other. Nobody waits forever."""

@@ -122,7 +122,7 @@ async function takeBack(tracks) {                   // one by one, until somethi
 // ---------------------------------------------- the old fakes, which go to the Recycle Bin
 
 let olds = [];                                   // what the app says about the old files of the upgraded tracks
-const oldOf = r => CHIPS.up[1](r) && !working() ? olds.find(o => o.new === r.path) : null;
+const oldOf = r => CHIPS.up[1](r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
 function askOlds(ms = 0) {                       // only when they are shown, because the app copies the library for it
   const list = all, turn = askOlds.turn = (askOlds.turn || 0) + 1;
   clearTimeout(askOlds.t);

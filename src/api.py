@@ -476,7 +476,7 @@ class Api:
 
     def old_fakes(self):
         """The fakes that the upgraded tracks in the list replaced, each of them once. why: '' when it can go to the Recycle Bin.
-        -> new, old, size, cues and why. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
+        -> new, old, size, cues and why. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
         from library import replace
         now, wanted = self._list, {}
         kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] == 'Converted'}
@@ -496,7 +496,7 @@ class Api:
             return str(e)
         except OSError as e:
             return f"DJ Helper can't read which copies it made: {e.strerror}"
-        return [dict(new=changes[-1][0], old=changes[-1][1]['old'], size=files.size(files.stamp(changes[-1][1]['old'])), cues=sum(n for p, n in cues if p == key),
+        return [dict(new=[new for new, _ in changes], old=changes[-1][1]['old'], size=files.size(files.stamp(changes[-1][1]['old'])), cues=sum(n for p, n in cues if p == key),
                      why=next(filter(None, (self._stays(new, c, used, originals) for new, c in changes)), ''))
                 for key, changes in wanted.items()]
 

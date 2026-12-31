@@ -5,8 +5,18 @@ from tests.window.world import OPEN, Page, checked, few, playlists, some, track
 
 converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
 upgraded = [track(f'{n} new.wav', became='Replaced', undo=[['1']], lists='1', was=dict(name=f'{n}.mp3', state='fake', path=rf'D:\Music\{n}.mp3')) for n in 'PQRST']
-olds = [dict(new=rf'D:\Music\{n} new.wav', old=rf'D:\Music\{n}.mp3', size=size * 2 ** 20, cues=cues, why=why) for n, size, cues, why in (
+olds = [dict(new=[rf'D:\Music\{n} new.wav'], old=rf'D:\Music\{n}.mp3', size=size * 2 ** 20, cues=cues, why=why) for n, size, cues, why in (
     ('P', 40, 0, ''), ('Q', 51, 0, ''), ('R', 12, 3, ''), ('S', 7, 0, "It's in a playlist again"))]
+# U was upgraded in two playlists, and a gig converted it for one of them
+twice = [track('U new.flac', became='Replaced', undo=[['1', '2']], lists='2', was=dict(name='U.mp3', state='fake', path=r'D:\Music\U.mp3')),
+         track('V new.aiff', became='Converted', upgraded=True, undo=[['1']], lists='1', was=dict(name='U new.flac', state='good', path=r'D:\Music\U new.flac'))]
+TWICE = r'''
+  const right = () => [[...$('draw').querySelectorAll('.two button')].map(b => b.textContent), text('draw').includes('Delete the old fake, 5 MB')];
+  press('Upgraded 2'); await wait(); said.once = [text('every'), $('every').title, last('U'), last('V')];
+  row('V').box.click(); await wait(250); said.converted = right(); take(); press('Play old', $('draw')); said.played = take(); shut();
+  list('Friday').click(); press('Upgraded 1'); await wait(); said.friday = [names(), text('every')]; press('Converted 1'); said.under_converted = last('V');
+  list('Peak').click(); press('Upgraded 1'); await wait(); said.peak = [names(), text('every')];
+'''
 FAKES = r'''
   const every = () => !!shown($('every')) && [$('every').textContent, $('every').title, $('every').disabled], old = () => [...$('draw').querySelectorAll('.set')].map(b => b.textContent).filter(t => /old fake/.test(t));
   const gone = (...names) => ({ rows: names.map(n => { const { box, homes, kept, ...r } = row(n); return { ...r, became: '', upgraded: false, undo: [], was: null }; }), text: 'In the Recycle Bin.' });
@@ -16,7 +26,7 @@ FAKES = r'''
   go(playlists.find(p => p.name === 'Friday'), 'up'); await wait(); said.playlist = [looks, every()]; go(playlists.find(p => p.name === 'Empty'), 'up'); await wait(); said.none = every(); go(whole, 'up'); await wait(); take(); looks = 0;
   const right = async name => { row(name).box.click(); await wait(250); const x = [old(), [...$('draw').querySelectorAll('p')].map(p => p.textContent).filter(t => /old fake/.test(t))]; return x; };
   said.right = [await right('P'), await right('R'), await right('S'), await right('T'), looks];
-  await right('R'); answers.delete_old = gone('R'); answers.old_fakes = answers.old_fakes.filter(o => !o.new.includes('R new')); [...$('draw').querySelectorAll('.set')].find(b => /old fake/.test(b.textContent)).click();
+  await right('R'); answers.delete_old = gone('R'); answers.old_fakes = answers.old_fakes.filter(o => !o.new[0].includes('R new')); [...$('draw').querySelectorAll('.set')].find(b => /old fake/.test(b.textContent)).click();
   said.busy = [every(), $('draw').querySelector('.set:last-child').disabled]; await wait(); said.one = [take(), text('said'), names(), last('R'), old(), kinds(), every()]; shut();
   looks = 0; answers.delete_old = gone('P', 'Q'); answers.old_fakes = answers.old_fakes.slice(2); $('every').click(); $('every').click(); await wait(); said.all = [take(), names(), last('P'), every(), looks, kinds()];
   go(whole, 'up'); said.later = names(); go(whole); looks = 0; await right('S'); said.elsewhere = looks; shut();
@@ -85,6 +95,8 @@ class Upgrade(Page):
         upgrade=(UPGRADE, dict(status=checked(some, few))),
         converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
         fakes=(FAKES, dict(status=checked(upgraded, playlists(upgraded, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))), old_fakes=olds)),
+        twice=(TWICE, dict(status=checked(twice, playlists(twice, ('1', 'Friday', 0, ''), ('2', 'Peak', 0, ''))),
+                           old_fakes=[dict(new=[r['path'] for r in twice], old=r'D:\Music\U.mp3', size=5 * 2 ** 20, cues=0, why='')])),
         slow=(SLOW, dict(status=checked(upgraded), old_fakes=olds)),
         login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
 
@@ -127,6 +139,10 @@ class Upgrade(Page):
 
     def test_an_old_fake_on_the_right(self):
         self.says('fakes', right=[[['Delete the old fake, 40 MB'], []], [['Delete the old fake, 12 MB'], ['The old fake has 3 cues.']], [[], ["The old fake stays: it's in a playlist again."]], [[], []], 4])
+
+    def test_an_upgraded_track_that_a_gig_converted(self):
+        self.says('twice', once=['Delete the old fake, 5 MB', '1 file, 5 MB, for the Recycle Bin', 'was MP3Undo', 'Undo'], converted=[['Play old', 'Play new'], True], played=[['play', r'D:\Music\U.mp3']],
+                  friday=['V', 'Delete the old fake, 5 MB'], under_converted='was FLACUndo', peak=['U', 'Delete the old fake, 5 MB'])
 
     def test_delete_one_with_its_cues(self):
         kinds = ['All 5', 'Upgraded 4']

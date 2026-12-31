@@ -53,7 +53,7 @@ const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) &&
 
 function bar() {                                 // the headings, and what can be done with all of them
   const n = todo().length, undo = chip === 'conv' && here() ? rows.filter(canUndo).length : 0;      // not for every gig there ever was
-  const can_go = chip === 'up' ? rows.map(oldOf).filter(o => o && !o.why) : [], old = can_go.filter(o => !o.cues), cues = can_go.length - old.length;
+  const can_go = chip === 'up' ? [...new Set(rows.map(oldOf))].filter(o => o && !o.why) : [], old = can_go.filter(o => !o.cues), cues = can_go.length - old.length;
   const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', old.length === 1 ? 'Delete the old fake' : 'Delete old fakes', space(old.reduce((sum, o) => sum + o.size, 0)), cues, old.map(o => o.old)] : null;
   const shows = JSON.stringify([sort, dir, what, undoing]);
   $('save').hidden = chip !== 'fake' || !rows.length;
@@ -110,7 +110,7 @@ function item(r) {
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
   const [what, text, more] = lastOf(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
-  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, ['up', 'conv'].includes(chip) && chip]);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);
@@ -137,7 +137,7 @@ const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
 const upgrader = r => button('pill', ...UP(), () => upgrade([r]));
 function undoer(r) {
   const g = group('was', button('pill', 'back', 'Undo', () => takeBack([r])));
-  if (['up', 'conv'].includes(chip) && r.was) g.prepend(el('span', 'sm', `was ${format(r.was.name)}`), ...r.was.state === 'fake' ? [mark('fake')] : []);
+  if (r.was && (chip === 'conv' || chip === 'up' && r.became === 'Replaced')) g.prepend(el('span', 'sm', `was ${format(r.was.name)}`), ...r.was.state === 'fake' ? [mark('fake')] : []);
   return g;
 }
 function put(r, last, nodes, more) {             // the focus stays in the row when its button goes away

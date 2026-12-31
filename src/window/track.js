@@ -13,7 +13,7 @@ function info() {
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
   sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
   const listen = path => () => pywebview.api.play(path), there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
-  const old = !doubt && r.became === 'Replaced' && canUndo(r) && r.was?.path;
+  const old = !doubt && canUndo(r) && (r.became === 'Replaced' ? r.was?.path : fake?.old);       // the fake, not what a gig converted
   if (old) act.append(button('big caps', 'play', 'Play old', listen(old)));
   if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : old ? 'Play new' : 'Play', listen(r.path)));
   if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
