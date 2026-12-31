@@ -15,7 +15,7 @@ from check import realquality as q
 from . import choosing, pace
 from .downloads import NOBODY, Downloads
 from .login import load_login
-from .memory import DAY, Answers
+from .memory import DAY, Answers, Memory
 from .network import BadLogin, Lost, Network, Problem
 from .pace import Clock, Line
 
@@ -50,6 +50,7 @@ class Finder:
         self._asking = ''                           # the text that is sent, until its answers are here
         self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
         self._for_better, self._for_new = {}, {}    # the tasks: 'better' or 'typed' for the searches, and the path of each download
+        self._moves, self._begun = [], False        # files that were moved and aren't in the memory yet, and whether that was read for this work
         self._files = {}                            # for a version that was picked: the files to try
         self._lock = threading.Lock()               # held while work is added, and while it looks if there is any left
         self._running, self._thread, self._loop = False, None, None
@@ -105,6 +106,33 @@ class Finder:
                     self._files[row['path']] = good = self._best_first(row, files)
                     row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='')
 
+    def follow(self, before, now):
+        """A file that was downloaded is somewhere else now."""
+        for row, _ in self._versions():
+            if row['new'] and files.same(row['new'], before):
+                row['new'] = now
+        with self._lock:
+            self._moves.append((before, now))
+            if self._running:                       # only one may write the memory at a time
+                self._loop.call_soon_threadsafe(lambda: self._begun and self._save_moves(self._line.memory))
+                return
+            if self._thread:
+                self._thread.join()
+            with contextlib.suppress(OSError), files.alone(self._file, 2) as alone:
+                if alone:                           # otherwise another window looks for tracks, and it's saved the next time
+                    self._save_moves(Memory(self._file, self._clock.now()))
+
+    def _save_moves(self, memory):
+        moves, changed = list(self._moves), False
+        for before, now in moves:
+            for t in memory['tracks'].values():
+                if t['new'] and files.same(t['new'], before):
+                    t['new'], changed = now, True
+        with contextlib.suppress(OSError):          # then it tries again the next time
+            if changed:
+                memory.save()
+            del self._moves[:len(moves)]
+
     def _begin(self, path, limit, refuse):
         self._rules[path] = limit, refuse
         self._tries[path] = dict(count=0, lossless=0, waited=0, failed=set(), taken_back=set())
@@ -126,7 +154,7 @@ class Finder:
             yield
             self._share = share
             self._downloads.begin(folder)
-            self._task, self._stopping, self._running = None, False, True
+            self._task, self._stopping, self._running, self._begun = None, False, True, False
             self._added, self._loop = asyncio.Event(), asyncio.new_event_loop()
             self._ended.clear()
             self._show('working')
@@ -272,6 +300,8 @@ class Finder:
 
     async def _all(self):
         self._line.begin(self._share, self._downloads.unfinished)
+        self._begun = True
+        self._save_moves(self._line.memory)
         if self._kept is None:
             self._kept = Answers(os.path.join(os.path.dirname(self._file), 'answers.json'), self._clock.now())
             self._answers = {text: a['files'] for text, a in self._kept.items()}

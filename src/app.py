@@ -49,6 +49,7 @@ if __name__ == '__main__':
     while app._getting():   # what is finished is kept
         time.sleep(.1)
     app._checked.save()     # when the window was closed in the middle of a check
+    app._adding.stop()
     with app._replacing:    # a file that is being replaced gets finished first
         pass
     if app._finder:

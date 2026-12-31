@@ -1,5 +1,6 @@
 """What the page can ask for: everything behind the buttons. gig/, soulseek/ and library/replace.py do the long work."""
 import base64
+import collections
 import contextlib
 import os
 import re
@@ -20,6 +21,7 @@ from check.checked import Checked, about
 from check.players import refused
 from gig import copies, plan
 from library import rekordbox
+from library.adding import Adding
 from tracks import LIBRARY, Tracks
 
 
@@ -55,6 +57,7 @@ class Api:
         self._kept = None                       # the memory of what was found and converted
         self._gig = None                        # the playlist that is getting ready for a gig or the upgrade, now or the last time
         self._list = Tracks()
+        self._adding = Adding(self)             # new tracks on their way into a playlist
 
     def _open(self, dropped=''):
         """What is there without a click: the folder that was dropped on the .exe, or the library. Without them, the start screen."""
@@ -148,7 +151,7 @@ class Api:
 
     def _known(self, path):
         return bool(path) and (path in self._list.paths or bool(self._gig) and any(t['new'] == path for t in self._gig.status()['tracks'])
-                               or bool(self._finder) and any(v['new'] == path for v in self._new_tracks(self._finder.status())))
+                               or bool(self._finder) and any(v['new'] == path for v in self._versions()))
 
     def play(self, path):
         if self._known(path):
@@ -361,6 +364,7 @@ class Api:
 
     def log_out(self):
         import soulseek
+        self._adding.stop()
         if self._finder:
             self._finder.stop()                     # everything
         soulseek.forget_login()
@@ -416,20 +420,42 @@ class Api:
         self._soulseek().download(paths, settings.new_files(), settings.load().get('share', ''), lambda r: refused(r, player))
         return ''
 
+    def add(self, path, playlist, have=''):
+        """A version of a new track goes to the end of this playlist, or only into the collection for None. have: the path of the same track in
+        the list. Then that one is put in, and nothing is downloaded. -> 'login' when a download needs that first, or ''"""
+        now, version = self._list, next((v for v in self._versions() if v['path'] == path), None)
+        if not version or now.folder != LIBRARY or not now.library or have and have not in now.rows \
+                or playlist is not None and not any(p['id'] == playlist and not p['folder'] for p in now.playlists):
+            return ''
+        if not have and not version['new'] and self.download([path]):
+            return 'login'
+        self._adding.add(path, playlist, have)
+        return ''
+
     def finding(self):
-        """The searches by hand, and their downloads."""
+        """The searches by hand, their downloads, and what is on its way into a playlist: adds is like in Adding.status(), or None.
+        state: like in soulseek/, or 'rekordbox' while something waits until that is closed"""
         if not self._finder:                    # nothing was looked for yet
             return dict(state='idle', new=[])
-        s = self._finder.status()
-        self._new_tracks(s)
-        return dict(state=s['state'], text=s['text'], new=s['new'])
+        adds, s = self._adding.status(), self._finder.status()
+        for v in self._new_tracks(s):
+            v['adds'] = adds.get(v['path'])
+        state, text, states = s['state'], s['text'], {a['state'] for a in adds.values()}
+        if 'rekordbox' in states:
+            state, text = 'rekordbox', next(a['text'] for a in adds.values() if a['state'] == 'rekordbox')
+        elif states and state in ('idle', 'done', 'stopped'):
+            state, text = ('working', '') if states != {'failed'} else ('problem', next(a['text'] for a in adds.values()))
+        return dict(state=state, text=text, new=s['new'])
 
     def _new_tracks(self, status):
-        """The versions of all searches by hand. A file that was moved or deleted is gone from its row."""
+        """The versions of all searches by hand. A file that was moved or deleted by somebody else is gone from its row."""
         found = [v for s in status['new'] for v in s['versions']]
         for v in found:
             v['new'] = v['new'] if os.path.isfile(v['new']) else ''
         return found
+
+    def _versions(self):
+        return self._new_tracks(self._finder.status()) if self._finder else []
 
     def _library(self):
         """-> the library of the list, which is the only one that may be changed"""
@@ -486,6 +512,23 @@ class Api:
             now.now_is(old, {**fresh, 'path': new}, added, places, how)
         return new
 
+    def _folder_of(self, playlist):
+        """-> the folder where most tracks of this playlist are, or '' without any. Not the one of a copy, because that gets deleted"""
+        paths = next((p['tracks'] for p in self._list.playlists if p['id'] == playlist), [])
+        folders = [os.path.dirname(p) for p in paths if os.path.isfile(p)]
+        names, copies = {os.path.normcase(f): f for f in folders}, self._copies().places()
+        return next((names[f] for f, _ in collections.Counter(map(os.path.normcase, folders)).most_common() if f not in copies), '')
+
+    def _put_in(self, path, playlist, folder):
+        """A new track goes into the library. folder: like in replace.add()"""
+        from library import replace
+        now = self._list
+        fresh = folder is None and now.rows.get(path) or self._checked.result(path)
+        new, added, place = replace.add(self._library(), path, playlist, folder, settings.beside('Library copies'))
+        self._follow(path, new)
+        if self._list is now:                   # like in _swap()
+            now.comes({**fresh, 'path': new}, place, added)
+
     def _follow(self, before, now):
         """A file of ours was moved. Everything that remembers it has to know."""
         if now != before:
@@ -494,6 +537,8 @@ class Api:
                 self._copies().follow(before, now)
             with contextlib.suppress(OSError):
                 self._memory().follow(before, now)
+            if self._finder:
+                self._finder.follow(before, now)
 
     def _converted_before(self, old, player, ending):
         """-> the result for a file that was made from this one and can take its place again, or None"""
@@ -509,6 +554,12 @@ class Api:
     def _take_back(self, now, r, c):
         from library import replace
         new, old = r['path'], c['old']
+        if c['how'] == 'Added':
+            stays = any(not other['lists'] for other in now.changes[new] if other is not c)     # it was also added to the collection alone
+            where, left = replace.take_out(self._library(), new, next(iter(c['places']), None), now.can_leave(new) and not stays,
+                                           settings.new_files(), settings.beside('Library copies'))
+            self._follow(new, where)
+            return now.goes(r, c, left)
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)
         rows = now.put_back(r, c, left)
@@ -522,6 +573,7 @@ class Api:
             files.save(settings.beside('replaced.json'), **{os.path.normcase(path): new})
 
     def stop_finding(self, path=''):
-        """Only the new tracks, or only the download of the version with this path. A gig or an upgrade goes on."""
+        """Only the new tracks, or only the version with this path. A gig or an upgrade goes on."""
+        self._adding.stop(path)
         if self._finder:
             self._finder.stop_new(path)

@@ -76,7 +76,7 @@ class Finder:
     def look(self, *_):
         """New tracks."""
 
-    knows = good_enough = download = look
+    knows = good_enough = download = follow = look
 
 
 class Gig(Case):

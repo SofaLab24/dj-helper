@@ -90,6 +90,44 @@ class Tracks:
         self._can_undo(there)
         self.news.append(dict(old=old, rows=[*(r if r in results else {**r, 'away': True} for r in same), there]))
 
+    def comes(self, fresh, place, added):
+        """After a track was put in that takes the place of no other one. fresh: the result for its file. place: the playlist and the number
+        in it, or None when it only went into the collection. added: whether it wasn't in the collection before"""
+        new, lists = fresh['path'], {place[0]} if place else set()
+        self.paths.add(new)
+        if added:
+            self.added.add(new)
+        c = dict(old='', lists=lists, places=[place] if place else [], lost=[], how='Added')
+        if self.folder != LIBRARY:                  # the next check of the library shows it, and then Undo is there too
+            self.changes.setdefault(new, []).append(c)
+            return
+        r = next((r for r in self.results if files.same(r['path'], new)), None)
+        if not r:
+            r = self.rows[new] = {**fresh, **about(new, fresh), 'lists': []}
+            self.results.append(r)
+        self._in(r, plus=lists)
+        if place:
+            self._tracks(place[0]).append(r['path'])
+        self.changes.setdefault(r['path'], []).append(c)
+        self._can_undo(r)
+        self.news.append(dict(old='', rows=[r]))
+
+    def goes(self, r, c, left):
+        """After the Undo of comes(). -> like put_back()"""
+        self.changes[r['path']].remove(c)
+        for playlist, number in c['places']:
+            tracks = self._tracks(playlist)
+            here = [i for i, t in enumerate(tracks) if files.same(t, r['path'])]
+            if here:                                # otherwise the owner took it out in rekordbox
+                del tracks[min(here, key=lambda i: abs(i + 1 - number))]
+            if len(here) < 2:
+                self._in(r, minus={playlist})
+        if left:
+            self.results.remove(r)
+            self.added.discard(r['path'])
+        self._can_undo(r)
+        return [r if r in self.results else {**r, 'away': True}]
+
     def can_leave(self, new):
         """Whether an Undo may take this file out of the collection again."""
         return new in self.added and not any(c['old'] == new for changes in self.changes.values() for c in changes)     # for the Undo of another track

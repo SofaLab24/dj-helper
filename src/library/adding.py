@@ -1,0 +1,103 @@
+"""New tracks that are on their way into a playlist: after the download, and as soon as rekordbox is closed."""
+import threading
+import time
+
+import files
+
+from . import replace
+
+BUSY = 'waiting', 'looking', 'downloading', 'checking'       # states of a version that isn't finished
+LOOK, ASK = .5, 3           # seconds until it looks again how far the downloads are, and if rekordbox is closed
+
+
+class Adding:
+    """api: the Api of api.py, which has the list and the finder, and puts them in. A version is known by its path in Finder.status()."""
+
+    def __init__(self, api):
+        self._api, self._all, self._thread = api, {}, None      # (version, playlist) -> what is known about it
+        self._lock = threading.Lock()               # held while something is added or stopped, and while it looks if anything is left
+        self._ask = 0                               # when to ask for rekordbox again
+
+    def add(self, path, playlist, have=''):
+        """playlist: None for only the collection. have: the path of the same track in the list, or ''"""
+        new = dict(path=path, playlist=playlist, have=have, library=self._api._list.library, state='waiting' if have else 'coming', text='',
+                   folder=None if have else self._api._folder_of(playlist))
+        with self._lock:
+            self._all = {key: e for key, e in self._all.items() if e['state'] != 'failed'}
+            self._all.setdefault((path, playlist), new)
+            if not self._thread or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._work, daemon=True)
+                self._thread.start()
+
+    def stop(self, path=''):
+        """All of them, or only this version. What was downloaded stays where it is. Comes back when none of them can go in anymore."""
+        with self._api._replacing, self._lock:
+            self._all = {key: e for key, e in self._all.items() if path not in ('', e['path'])}
+
+    def status(self):
+        """-> path of the version: playlist, state and text. state: 'coming' while it's downloaded, 'waiting' for a check or another
+        track, 'rekordbox' while that is open, or 'failed', and text says why. What is in isn't in here anymore"""
+        with self._lock:
+            return {e['path']: dict(playlist=e['playlist'], state=e['state'], text=e['text']) for e in self._all.values()}
+
+    def _work(self):
+        while True:
+            for key, e in list(self._all.items()):
+                if e['state'] != 'failed' and not self._goes_on(e):
+                    with self._lock:
+                        if self._all.get(key) is e:
+                            del self._all[key]
+            with self._lock:
+                if all(e['state'] == 'failed' for e in self._all.values()):
+                    self._thread = None
+                    return
+            time.sleep(LOOK)
+
+    def _goes_on(self, e):
+        """One step. -> False when there is nothing left to do for this one"""
+        if self._dropped(e):
+            return False
+        version = next((v for v in self._api._versions() if v['path'] == e['path']), None)      # now, because the one before may have moved it
+        file = e['have'] or version and version['new']
+        if not file:                                # nothing came, or it was stopped or deleted
+            self._now(e, 'coming')
+            return bool(version) and version['state'] in BUSY
+        if not self._closed():
+            self._now(e, 'rekordbox', replace.OPEN)
+            return True
+        self._now(e, 'waiting')
+        try:
+            if not e['have']:
+                self._api._checked.result(file)     # takes a moment, and nobody has to wait for that
+            with self._api._replacing:
+                if self._dropped(e):
+                    return False
+                if self._api._list.state == 'scanning':         # it has just read the playlists
+                    return True
+                self._api._put_in(file, e['playlist'], e['folder'])
+            return False
+        except replace.Stop as why:
+            if replace.is_closed():                 # otherwise it was opened just now
+                self._now(e, 'failed', str(why))
+        except replace.NotThere as why:
+            self._now(e, 'failed', str(why) or "It isn't in your rekordbox library")
+        except OSError as why:
+            self._now(e, 'failed', files.went_wrong(why))
+        except Exception as why:                    # like a file that can't be read. The others still go in
+            self._now(e, 'failed', f'Nothing was changed: {why}')
+        return True
+
+    def _dropped(self, e):
+        """Whether it was stopped, or another library is open by now."""
+        return self._all.get((e['path'], e['playlist'])) is not e or not files.same(self._api._list.library or '', e['library'])
+
+    @staticmethod
+    def _now(e, state, text=''):
+        e.update(state=state, text=text)
+
+    def _closed(self):
+        if time.monotonic() < self._ask:
+            return False
+        closed = replace.is_closed()
+        self._ask = 0 if closed else time.monotonic() + ASK
+        return closed

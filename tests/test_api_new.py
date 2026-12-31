@@ -68,6 +68,29 @@ class Buttons(unittest.TestCase):
         self.finder.stop.assert_not_called()
         self.finder.stop_better.assert_not_called()
 
+    def test_stop_ends_what_is_added_first(self):
+        """Otherwise a track could still go in while its download is stopped."""
+        self.api.look('Kolm')
+        self.api._adding = self.finder.adding
+        with mock.patch.object(soulseek, 'forget_login'), mock.patch.object(settings, 'save'):
+            self.api.stop_finding('new: kolm')
+            self.api.log_out()
+        self.assertEqual([c for c in self.finder.mock_calls if 'stop' in c[0]],
+                         [mock.call.adding.stop('new: kolm'), mock.call.stop_new('new: kolm'), mock.call.adding.stop(), mock.call.stop()])
+
+    def test_what_it_says_while_something_is_added(self):
+        self.finder.status.side_effect = lambda: dict(state=finder, text='from the finder', new=[dict(versions=[dict(path='a', new=''), dict(path='b', new='')])])
+        self.api.look('Kolm')
+        for finder, states, result in (('done', (), ('done', 'from the finder')), ('done', ('waiting',), ('working', '')), ('idle', ('coming',), ('working', '')),
+                                       ('stopped', ('waiting', 'failed'), ('working', '')), ('done', ('failed',), ('problem', 'about failed')),
+                                       ('working', ('failed',), ('working', 'from the finder')), ('pausing', ('coming',), ('pausing', 'from the finder')),
+                                       ('login', ('waiting',), ('login', 'from the finder')), ('working', ('coming', 'rekordbox'), ('rekordbox', 'about rekordbox'))):
+            adds = {path: dict(playlist='1', state=s, text=f'about {s}') for path, s in zip('ab', states)}
+            with self.subTest(finder=finder, states=states), mock.patch.object(self.api._adding, 'status', lambda: adds):
+                got = self.api.finding()
+                self.assertEqual((got['state'], got['text']), result)
+                self.assertEqual([v['adds'] for v in got['new'][0]['versions']], [adds.get('a'), adds.get('b')])
+
     def test_plays_only_what_it_downloaded(self):
         new = dict(path='new: kolm', state='found', new=__file__)
         self.finder.status.side_effect = lambda: dict(state='done', text='', new=[dict(versions=[dict(new), dict(new, new='C:/gone.mp3')])])

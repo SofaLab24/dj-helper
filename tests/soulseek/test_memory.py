@@ -5,7 +5,7 @@ import time
 from unittest import mock
 
 import files
-from soulseek import memory
+from soulseek import memory, pace
 from tests.sounds import busy
 from tests.soulseek.world import ByHand, Finding, file
 
@@ -145,3 +145,92 @@ class NextDay(ByHand):
 
     def full(self):
         raise OSError(28, 'No space left')
+
+
+class Moving(ByHand):
+    """A version that was downloaded is moved into the folder of a playlist, and nobody downloads it again."""
+
+    def moves(self, finder=None):
+        """-> where it is now"""
+        row, = (v for s in (finder or self.finder).status()['new'] for v in s['versions'] if v['name'] == 'Artist - Song')
+        new = os.path.join(os.path.dirname(self.folder), 'moved' + str(len(os.listdir(os.path.dirname(self.folder)))) + '.mp3')
+        os.rename(row['new'], new)
+        (finder or self.finder).follow(row['new'], new)
+        return new
+
+    def where(self, finder=None):
+        return next((v['state'], v['new']) for s in (finder or self.finder).status()['new'] for v in s['versions'] if v['name'] == 'Artist - Song')
+
+    def saved_as(self):
+        return [t['new'] for path, t in self.saved()['tracks'].items() if path.startswith('new: artist song')]
+
+    def test_after_everything_is_done(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        for _ in range(2):
+            new = self.moves()
+            self.assertEqual((self.where(), self.saved_as()), (('found', new), [new]))
+        self.take('Artist - Song')
+        again = self.opened()
+        self.look('Artist - Song', again)
+        self.assertEqual((self.where(again), len(self.world.what('download'))), (('found', new), 1))
+
+    def test_while_it_downloads_something_else(self):
+        self.has('a')
+        self.has('b', line='artist other', name='Artist - Other.mp3')
+        self.look('Artist - Song')
+        self.look('Artist - Other')
+        self.take('Artist - Song')
+        moved = []
+
+        def act():
+            moved.append(self.moves())
+            self.assertEqual(self.where(), ('found', moved[0]))
+        self.during('download', lambda: self.take('Artist - Other', wait=False), act, count=2)
+        self.end()
+        self.assertEqual((self.where(), self.saved_as()), (('found', moved[0]), moved))
+        self.assertEqual([v['state'] for s in self.finder.status()['new'] for v in s['versions']], ['found', 'found'])
+
+    def test_in_the_moment_that_it_begins(self):
+        """Its memory isn't read yet, and the one from before is old."""
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        moved, real = [], pace.Line.begin
+
+        def begin(line, *more):
+            moved.append(self.moves())
+            time.sleep(.05)
+            real(line, *more)
+        with mock.patch.object(pace.Line, 'begin', begin):
+            self.look('Artist - Other')
+        self.assertEqual((self.where(), self.saved_as()), (('found', moved[0]), moved))
+
+    def test_while_another_window_looks_for_tracks(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        before = self.saved_as()
+        with files.alone(self.state), mock.patch.object(files.time, 'monotonic', side_effect=range(0, 99, 3)):
+            new = self.moves()
+        self.assertEqual((self.where(), self.saved_as()), (('found', new), before), 'only one may write it')
+        self.look('Artist - Other')
+        self.assertEqual(self.saved_as(), [new])
+
+    def test_a_full_disk_only_puts_it_off(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        with mock.patch.object(os, 'fsync', side_effect=OSError(28, 'No space left')):
+            new = self.moves()
+        self.look('Artist - Other')
+        self.assertEqual(self.saved_as(), [new])
+
+    def test_another_file_changes_nothing(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        before = self.where(), self.saved()
+        self.finder.follow('C:/other.mp3', 'C:/moved.mp3')
+        self.assertEqual((self.where(), self.saved()), before)

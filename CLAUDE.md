@@ -80,8 +80,8 @@ place that says how far it is.
 
 The app and every script here only read music files. Nothing renames, moves, repairs or
 deletes them. The one exception is a file that DJ Helper downloaded or converted itself:
-an upgrade moves it into the folder of the old track, and Undo moves it back. The original of a converted
-track is only read.
+an upgrade moves it into the folder of the old track, **Add** moves a downloaded new track into the folder where most tracks
+of its playlist are, and Undo moves them back. The original of a converted track is only read.
 
 Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check), and only those that it converted itself for a copy of a playlist: listed in
@@ -89,7 +89,7 @@ the check), and only those that it converted itself for a copy of a playlist: li
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
-**Upgrade**, **Use it**, **Undo**, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
+**Upgrade**, **Use it**, **Add**, **Undo**, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
 files needs the owner's yes first.
 
