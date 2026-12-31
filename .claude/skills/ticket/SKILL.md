@@ -26,9 +26,9 @@ The column is the only place that says how far a ticket is. There are no labels 
 |---|---|
 | **Backlog** | Written down, but not refined yet. The `refiner` agent gets it to Ready. If the user put it on hold, the ticket says so and why, and it stays here until they bring it up |
 | **Ready** | Refined: an agent that has only this ticket and the repo could build it without asking anything. Nobody is working on it |
-| **In progress** | Being worked on now. One or two at most, and none when nobody works on it |
-| **In review** | Built, and the pull request is open. Only a test on the user's PC is left |
-| **Done** | Closed: finished, or not wanted anymore. GitHub says which of the two |
+| **In progress** | Being worked on now, up to the merge. One or two at most, and none when nobody works on it |
+| **In review** | Merged into `main`, and ready for the user to try. The ticket is still open |
+| **Done** | Closed: the user says that it works, there was nothing to try, or it isn't wanted anymore |
 
 GitHub moves some cards by itself: a new ticket goes to Backlog, one that gets a linked pull
 request goes to In progress, and a closed one goes to Done. It also closes a ticket whose card is
@@ -75,9 +75,9 @@ First look for an existing ticket that covers it: `gh issue list --state all`.
   one is always the guide, with the page and what it has to say: "The guide says which
   players read FLAC (`docs/wont-play.md`)". Write "Nothing changes in the guide" instead
   when that's so.
-- **"To test by hand:"** is a separate list for what only the user can do, on their PC,
-  in rekordbox or with a USB stick. The user has no CDJ. Keep it to one to three things they would do in normal
-  use anyway, and leave edge cases to automated tests.
+- **"To test by hand:"** is a separate list for what only the user can do after the merge, on their PC,
+  in rekordbox or with a USB stick. Say exactly what to click and what should happen. The user has no CDJ.
+  Keep it to one to three things they would do in normal use anyway, and leave edge cases to automated tests.
 - **Rules and warnings** ("never change a music file") aren't checkboxes, because nobody
   can ever tick them. Write them as a sentence.
 - **Then** what the user should know: consequences, limits, and why this way if another
@@ -103,16 +103,15 @@ Backlog. Don't plan it and don't ask anything. That comes when it gets refined.
 
 ## Following one
 
-The `builder` agent does steps 1 to 6 and the main chat 7 and 8.
+The `builder` agent does steps 1 to 6 and ends at the open pull request with green checks. The main chat does 7 and 8.
 
-1. **Starting:** only a ticket in Ready gets built. Move the card to In progress and make a branch named after the issue. This command starts it from the newest `main`
-   and links it to the ticket, which GitHub can't do for a branch it already has:
+1. **Starting:** only a ticket in Ready gets built. Move the card to In progress and make a branch
+   named after the issue, from the newest `main`:
    ```bash
    bash $board 9 Status "In progress"
-   gh issue develop 9 --name feature/wont-play-on-cdj --base main --checkout
+   git fetch && git switch -c feature/wont-play-on-cdj origin/main
    ```
-   A ticket that takes several pull requests gets plain branches (`git switch -c ... origin/main`),
-   because merging a linked one closes it.
+   Don't use `gh issue develop`: it links the branch, and merging a linked one closes the ticket.
 2. **Something is done:** tick its box only after checking that it works. Below it, add
    an indented line in italics with the result or what was decided:
    ```markdown
@@ -127,15 +126,13 @@ The `builder` agent does steps 1 to 6 and the main chat 7 and 8.
 5. **Built:** rebuild the .exe from the branch and follow "What you do" once in it, from a
    fresh start. Say which steps couldn't be tried. An extra step is a bug. Then open the
    pull request. Its title is what a user of the app would notice, because it ends up in the
-   release notes. Its text is short: what changed, what to try, and `Closes #9`, which
-   links it to the ticket. The guide in `docs/` changes in the same pull request.
+   release notes. Its text is short: what changed, what to try, and `Part of #9`, so that
+   the ticket stays open after the merge. Write `Closes #9` only when the ticket is finished with it and there is
+   nothing to try, like for a change to the tests or the build. The guide in `docs/` changes in the same pull request.
    ```bash
    gh pr create --title "Mark tracks that won't play on your CDJ" --body-file pr.md
    ```
-   If hand tests are left, move the card to In review and say in your report where the .exe is.
-   Something that can only be tried after merging doesn't hold up the merge. Write `Part of #9` then, so
-   the ticket stays open. The same goes for all but the last pull request of a large ticket. If its
-   branch is linked, merging closes the ticket anyway. Then open it again with `gh issue reopen 9`, and put its card back.
+   Check that "To test by hand" in the ticket is still right. The card stays in In progress until the merge.
 6. **Look at the whole app again,** right after opening the pull request and once more before
    merging. Something else may have been merged since the branch began, and green tests only
    say that the branch works without it:
@@ -157,20 +154,24 @@ The `builder` agent does steps 1 to 6 and the main chat 7 and 8.
    If the fix changed something you can see, send it back to the same agent with `SendMessage`, so
    that it only checks its gaps. There is no third round: what is left goes into your report. Add a
    line to the text of the pull request about what was looked at and what changed.
-7. **The user tries it:** copy the .exe of the branch to the main folder first. Tick the box with what
-   they saw. A failed test puts the card back to In progress, with a new box for the problem. Send it
-   to the same builder with `SendMessage`, and the fix goes on the same branch. If that agent is gone, remove
-   its worktree, and tell a new builder to go on with that branch.
-8. **Merging:** when you have looked at the changes, the tests are green and no hand test is left. The
-   `builder` may only do it when it was told so. Merging closes the ticket, and GitHub deletes the
-   branch and moves the card to Done:
+7. **Merging:** read the changes. If something is wrong, send it to the same builder with `SendMessage`. If that
+   agent is gone, remove its worktree, and tell a new builder to go on with that branch. When the tests are green and your
+   review is fine, merge without waiting for the user:
    ```bash
    gh pr checks 120 --watch && gh pr merge 120 --squash
+   bash $board 9 Status "In review"
    ```
-   Then the main chat runs `git pull` in the main folder, because new agents get their rules from there,
-   copies the .exe to it, and removes the worktree with `git worktree remove`.
-   The tests run once the pull request is open, and again after each push to it. GitHub only merges a
-   branch that has everything from `main`: `git merge origin/main` brings that in.
+   GitHub only merges a branch that has everything from `main`: `git merge origin/main` brings that in, and the
+   tests run again after the push. With nothing to try, the card goes to Done instead. With more pull requests to come,
+   it stays in In progress.
+
+   Then run `git pull` in the main folder, because new agents get their rules from there, and remove the worktree with
+   `git worktree remove`. If the app changed, run `build.bat` in the main folder, so that the user tries exactly what is
+   in `main`, with everything that was merged. If the app is open, ask, and don't close it.
+8. **The user tries it:** tell them what to click and what should happen. Tick the box with what they saw. When they
+   say that it works, move the card to Done, which closes the ticket. A failed test puts it back to In progress, with
+   a new box for the problem, and a `builder` makes the fix in a new pull request. Fix `main` or take the
+   change back before the next release.
 9. **Replaced or no longer wanted:** cross the item out and say why. For a whole
    ticket, close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`
@@ -188,6 +189,6 @@ gh issue edit 9 --body-file /tmp/9.md
 
 ## "What's next?" and "What's left?"
 
-Read the board and `gh pr list`. Start with what needs the user, then what is being worked on, then Ready by
-priority, and say which one you would take. If Ready is empty or short, name the two or three tickets in
+Read the board and `gh pr list`. Start with what is in In review and how to try it. Then comes what else needs the
+user, what is being worked on, and Ready by priority. Say which one you would take. If Ready is empty or short, name the two or three tickets in
 the Backlog that you would refine next. Leave out the rest of the Backlog unless they ask for everything.
