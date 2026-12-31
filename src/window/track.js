@@ -5,9 +5,9 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), every = filesOf(r), fresh = asks(r) && r.job.new, shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.job?.new, before, undoing, every.map(f => lineOf(f, fresh))]);
+  const [kind, text, more] = lastOf(r), before = oldOf(r), every = filesOf(r), fresh = freshOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.job?.new, before, undoing, every.map(f => lineOf(f, fresh))]);
   if (shows === info.shows) return;
-  const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
+  const same = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
   info.shows = shows; info.path = r.path;
   const close = el('button', 'x'), head = el('h2', '', title(r)), line = el('div', 'say'), sentence = el('span');
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
@@ -23,11 +23,12 @@ function info() {
   if (facts.length && there) { const f = el('div', 'facts'); f.append(...facts.map(text => el('span', '', text))); parts.push(f); }
   if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
   if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
+  if (!every.includes(r) && placeOf(r)) parts.push(p(placeOf(r).replace(/^(?!In )/, 'In ')));       // its file is gone
   if (every.length) {
     const list = el('div', 'files');
     list.setAttribute('role', 'list'); list.append(...every.map(f => fileLine(f, every.length > 1 && f.path === r.path, fresh)));
     parts.push(el('h3', '', 'Versions'), list);
-  } else parts.push(p(placeOf(r)));
+  }
   if (act.childElementCount) parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
   if (doubted(r)) parts.push(p(`${doubted(r)}.`));
@@ -43,7 +44,7 @@ function info() {
   }
   box.replaceChildren(...parts);
   if (!same) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
-  if (focus !== false) ([...box.querySelectorAll('button')].find(b => b.textContent === focus) || close).focus({ preventScroll: true });
+  if (focus !== false) ([...box.querySelectorAll('button')].find(b => label(b) === focus) || close).focus({ preventScroll: true });
 }
 
 // all files of the track, the best one first. library/versions.py says which ones belong together
@@ -57,14 +58,15 @@ async function askVersions() {
   if (list !== all || turn !== askVersions.turn) return;
   kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); cues = found.cues;
   info();
-  if (found.working) askVersions.t = setTimeout(askVersions, 2000);
+  if (found.working && !working()) askVersions.t = setTimeout(askVersions, 2000);      // while an upgrade or a gig works, nothing is compared. follow() asks again after that
 }
+const freshOf = r => (asks(r) || folder !== LIBRARY && settled(r)) && r.job.new;       // the better one that isn't in its place yet
 function filesOf(r) {
-  const paths = new Map(), add = path => path && paths.set(path.toLowerCase(), path), own = r.path.toLowerCase(), rank = f => asks(r) && f.path === r.job.new ? 9 : asks(r) && f === r ? 8 : KEYS.bars(f) ?? -1;      // the two of a question come first
+  const paths = new Map(), add = path => path && paths.set(path.toLowerCase(), path), own = r.path.toLowerCase(), fresh = freshOf(r), rank = f => fresh && f.path === fresh ? 9 : fresh && f === r ? 8 : KEYS.bars(f) ?? -1;      // the new one and yours come first
   add(r.path); kin.get(own)?.forEach(add);
   if (canUndo(r)) { add(r.was?.path); add(oldOf(r)?.old); }      // also when nobody knows if it's the same one
-  if (asks(r) || folder !== LIBRARY && settled(r)) add(r.job.new);
-  return [...paths].map(([key, path]) => key === own ? r : all.find(x => x.path.toLowerCase() === key) || others.get(key) || { path, name: path.split(/[\\/]/).at(-1), bars: '', ...r.was?.path === path && { state: r.was.state } })
+  add(fresh);
+  return [...paths].map(([key, path]) => key === own ? r : all.find(x => x.path.toLowerCase() === key) || others.get(key) || { path, name: path.split(/[\\/]/).at(-1), bars: path !== fresh ? '' : /\.mp3$/i.test(path) ? '2' : '3', ...r.was?.path === path && { state: r.was.state } })
     .filter(f => f.verdict !== 'MISSING').sort((a, b) => rank(b) - rank(a));
 }
 function placeOf(f) {
@@ -79,7 +81,7 @@ function lineOf(f, fresh) {                      // what it is, how big, where i
 function fileLine(f, on, fresh) {                // on: it's the one that the row in the list is about
   const [path, worth, text, size, where] = lineOf(f, fresh), box = el('div', on ? 'file on' : 'file'), what = el('div', 'kind');
   what.append(el('b', '', text), el('span', 'sm', size)); box.setAttribute('role', 'listitem'); box.title = path;
-  box.append(player(path, text), worth ? bars(worth) : el('span'), what, el('p', 'sm', where));
+  box.append(player(path, path), worth ? bars(worth) : el('span'), what, el('p', 'sm', where));
   return box;
 }
 function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }

@@ -9,7 +9,7 @@ from unittest import mock
 
 import settings
 from library import replace, versions
-from tests.pretend.gig import CDJ, DULL, NEW, NOISE, Gig, write
+from tests.pretend.gig import CDJ, DULL, NEW, NOISE, Gig, goal, write
 from tests.sounds import write as encode
 
 
@@ -57,6 +57,41 @@ class Versions(Gig):
         self.together()
         self.assertFalse({self.mp3, self.flac} & {*self.compared[0]})
         self.assertFalse(any(map(os.path.exists, self.compared[0])), 'the copies are gone again')
+
+    def test_not_while_an_upgrade_or_a_gig_needs_the_files(self):
+        """It goes on by itself after that."""
+        self.add('Kolm - Floor.wav', 'pcm_s16le', '2')
+        self.api.library()
+        with mock.patch.object(self.api, '_getting', lambda: 'upgrading'):
+            self.assertTrue(self.api.versions()['working'])
+            self.assertEqual(self.compared, [])
+        with mock.patch.object(self.api, '_getting', side_effect=['', '', 'upgrading']):
+            self.api.versions()
+        self.assertEqual(len(self.compared), 1)
+        self.assertEqual((self.together(), len(self.compared)), ([sorted([*self.both[0], 'Kolm - Floor.wav'])], 3))
+
+    def test_a_file_is_only_held_while_it_is_copied(self):
+        copy, same, held = shutil.copyfile, self.api._same, []
+        with mock.patch.object(shutil, 'copyfile', lambda a, b: a.startswith(self.music) and held.append(self.api._replacing.locked()) or copy(a, b)), \
+                mock.patch.object(self.api, '_same', lambda *a: held.append(self.api._replacing.locked()) or same(*a)):
+            self.together()
+        self.assertEqual((held, self.api._replacing.locked()), ([True, True, False], False))
+
+    def test_a_gig_waits_for_a_copy(self):
+        """It doesn't say that the app is busy, and both come to an end."""
+        copy, said, gigs = shutil.copyfile, [], []
+
+        def slow(*a):
+            if not gigs:
+                gigs.append(threading.Thread(target=lambda: said.append(self.api.get_ready('3', goal())), daemon=True))
+                gigs[0].start()
+                gigs[0].join(.1)
+                self.assertEqual(said, [])
+            return copy(*a)
+        with mock.patch.object(shutil, 'copyfile', slow):
+            self.api.versions()
+        gigs[0].join(20)
+        self.assertEqual((said, set(self.both[0]) <= set(self.together()[0])), ([''], True))
 
     def test_when_it_can_not_be_compared_now(self):
         with mock.patch.object(shutil, 'copyfile', side_effect=OSError(28, 'full')):

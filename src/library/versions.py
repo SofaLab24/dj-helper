@@ -55,6 +55,7 @@ class Versions:
     def __init__(self, api):
         self._api, self._lock = api, threading.Lock()
         self._busy = None                       # the list whose files are being compared
+        self.reading = False                    # whether it's the one that holds Api._replacing
         self._skip = set()                      # what couldn't be read or compared. The next start tries again
         self._cues = None, {}                   # the stamps of the library, and what is in it
 
@@ -123,7 +124,7 @@ class Versions:
         return found, made, [two for two in dict.fromkeys(map(frozenset, maybe)) if two not in sure]
 
     def shown(self):
-        """For the page. Starts to compare what wasn't compared yet.
+        """For the page. Starts to compare what wasn't compared yet, but not while a gig or an upgrade needs the files. Then it's asked again after that.
         -> tracks: the paths of each track that has several files. files: what there is to know about those that aren't in the list.
         cues: how many there are, by the path without capitals. working: whether there is more in a moment"""
         now = self._api._list
@@ -133,9 +134,11 @@ class Versions:
             working = self._busy is now         # asked first, or it could end in between and nobody would look again
             found, made, maybe = self._files(now)
             heard = self._heard()
-            if not working and not now.stop.is_set() and self._next(found, maybe, heard):
-                self._busy, working = now, True
-                threading.Thread(target=self._work, args=(now,), daemon=True).start()
+            if not working and not now.stop.is_set() and self._left(found, maybe, heard):
+                working = True
+                if not self._api._getting():
+                    self._busy = now
+                    threading.Thread(target=self._work, args=(now,), daemon=True).start()
         now.paths.update(f['path'] for f in found.values())
         tracks = together([*made, *(two for two in maybe if heard.get(two) == 'same')], {two for two, what in heard.items() if what == 'other'})
         listed = {r['path'] for r in now.results}
@@ -155,37 +158,60 @@ class Versions:
                 self._cues = stamps, found
         return self._cues[1] if self._cues[0] and self._cues[0][0] == library else {}
 
-    def _next(self, found, maybe, heard):
-        """-> a file that nobody has read, or two that have to be compared, or None"""
-        return next((f['path'] for f in found.values() if not f['r'] and f['path'] not in self._skip), None) \
-            or next((two for two in maybe if two not in heard and two not in self._skip and all(found[k]['r'] for k in two)), None)
+    def _left(self, found, maybe, heard):
+        """-> the files that nobody has read, and then every two that have to be compared"""
+        return [k for k, f in found.items() if not f['r'] and k not in self._skip] \
+            + [two for two in maybe if two not in heard and two not in self._skip and all(found[k]['r'] for k in two)]
 
     def _work(self, now):
         try:
-            while self._api._list is now and not now.stop.is_set():
+            while True:                         # once more at the end, because the list may be different by now
                 found, _, maybe = self._files(now)
-                what = self._next(found, maybe, self._heard())
-                if not what:
-                    break
-                if isinstance(what, str):
-                    if q.state(self._api._checked.result(what)) == 'broken':
-                        self._skip.add(what)
-                    continue
-                try:
-                    self._compare([found[k]['path'] for k in sorted(what)], now)
-                except OSError:                 # it's gone by now, or the disk is full
-                    self._skip.add(what)
+                left = self._left(found, maybe, self._heard())
+                if not left:
+                    return
+                for what in left:               # with a short break, for whoever waits to move a file
+                    if self._api._list is not now or now.stop.wait(.01) or not self._listen(what, found, now):
+                        return
         finally:
             self._busy = None
             self._api._checked.save()
 
-    def _compare(self, two, now):
-        """Listens to copies of them, so that nobody has to wait who wants to move or delete one of them now."""
-        stamps = [files.stamp(p) for p in two]
+    @contextlib.contextmanager
+    def _alone(self):
+        """While a file of the owner is open, nobody moves or deletes it, and no gig or upgrade begins. -> whether none of them needs the files"""
+        with self._api._replacing:
+            self.reading = True
+            try:
+                yield not self._api._getting()
+            finally:
+                self.reading = False
+
+    def _listen(self, what, found, now):
+        """what: one of _left(). It listens to copies of two files, so that nobody has to wait longer than it takes to copy them.
+        -> whether it can go on"""
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            copies = [shutil.copyfile(p, os.path.join(tmp, f'{i}{os.path.splitext(p)[1]}')) for i, p in enumerate(two)]
+            with self._alone() as free:
+                if not free:
+                    return False
+                keys = [what] if isinstance(what, str) else sorted(what)
+                paths = [found[k]['path'] for k in keys]
+                stamps = [files.stamp(p) for p in paths]
+                if None in stamps:              # it was moved or deleted since the last look
+                    return True
+                if isinstance(what, str):
+                    if q.state(self._api._checked.result(paths[0])) == 'broken':
+                        self._skip.add(what)
+                    return True
+                try:
+                    copies = [shutil.copyfile(p, os.path.join(tmp, f'{i}{os.path.splitext(p)[1]}')) for i, p in enumerate(paths)]
+                except OSError:                 # like when the disk is full
+                    self._skip.add(what)
+                    return True
             same = self._api._same(*copies)
-        if None in stamps:
-            raise OSError(0, 'It is gone')
         if not now.stop.is_set():               # when the app closes, it may have been cut off
-            files.save(settings.beside('versions.json'), **{'|'.join(map(_key, two)): [*stamps, 'same' if same else 'other', 'sound']})
+            try:
+                files.save(settings.beside('versions.json'), **{'|'.join(keys): [*stamps, 'same' if same else 'other', 'sound']})
+            except OSError:
+                self._skip.add(what)
+        return True

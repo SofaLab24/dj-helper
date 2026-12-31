@@ -295,7 +295,7 @@ class Api:
     def get_ready(self, playlist, goal=None, alone=False):
         """Starts. alone: without Soulseek. -> '', 'login' when that is needed first, or why it can't as text"""
         from gig.run import Run
-        if not self._replacing.acquire(blocking=False):
+        if not self._replacing.acquire(blocking=self._files.reading):       # a file that is only read is done in a moment
             return 'DJ Helper is busy with your library. Try again in a moment'
         try:
             if why := self._getting():

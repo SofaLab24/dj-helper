@@ -136,7 +136,7 @@ class Upgrade(Page):
     def test_a_doubt(self):
         self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look in Activity.', False,
                                    chips('All 6', 'Fake 2', 'Not sure 2', '320 1', 'Lossless 1')],
-                  doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=[['WAV | The new one', '1 | MP3 192 | Friday'], ['Use new', 'Keep old']],
+                  doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=[['3 | WAV | The new one', '1 | MP3 192 | Friday'], ['Use new', 'Keep old']],
                   played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
                   used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
