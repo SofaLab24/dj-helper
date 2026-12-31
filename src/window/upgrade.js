@@ -89,7 +89,7 @@ function went(upgraded, added) {                 // added: for each of them, whe
 async function recall() {                        // a gig also finds out what nobody has, and asks
   const list = all, why = await pywebview.api.tried();
   if (list !== all) return;
-  for (const r of all) if (!busy(r) && !asks(r)) { leave(r, why[r.path]); paint(r); }
+  for (const r of all) if (!busy(r) && !asks(r)) { if (rests(r)) r.job = null; leave(r, why[r.path]); paint(r); }
   if (!adding) { bar(); info(); }
 }
 function over(left, added) {

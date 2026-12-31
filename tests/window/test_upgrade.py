@@ -101,7 +101,7 @@ TRIED = r'''
   begin(); await wait(100); said.again = [last('F'), last('E'), last('C')];
 '''
 AFTER_A_GIG = r'''
-  said.before = text('up'); const tracks = [{ path: row('B').path, do: 'find', state: 'looking', text: '', ask: '', new: '' }], gig = { text: '', playlist: '1', name: 'Friday', goal: { sound: '320+', player: '', into: 'copy' }, folder: '', login: false, done: 0, total: 1, tracks };
+  said.before = text('up'); said.old = last('D'); const tracks = [{ path: row('B').path, do: 'find', state: 'looking', text: '', ask: '', new: '' }], gig = { text: '', playlist: '1', name: 'Friday', goal: { sound: '320+', player: '', into: 'copy' }, folder: '', login: false, done: 0, total: 1, tracks };
   answers.getting_ready = { ...gig, state: 'working' }; await follow(); said.during = [text('up'), last('B')];
   answers.tried = { [row('B').path]: 'Nobody has a better one', [row('C').path]: 'You kept the old one' }; answers.getting_ready = { ...gig, state: 'done' };
   await follow(); await wait(); said.after = [text('up'), last('B'), last('C'), last('D')];
@@ -117,7 +117,7 @@ class Upgrade(Page):
                            old_versions=[dict(new=[r['path'] for r in twice], old=r'D:\Music\U.mp3', size=5 * 2 ** 20, cues=0, why='')])),
         slow=(SLOW, dict(status=checked(upgraded), old_versions=olds)),
         tried=(TRIED, dict(status=checked(tried, playlists(tried, ('1', 'Friday', 0, ''), ('2', 'Other', 0, ''), ('3', 'Real', 0, ''))))),
-        after_a_gig=(AFTER_A_GIG, dict(status=checked([dict(r, tried='') for r in tried], playlists(tried, ('1', 'Friday', 0, ''))))),
+        after_a_gig=(AFTER_A_GIG, dict(status=checked([dict(r, tried=NOBODY if r['name'][0] == 'D' else '') for r in tried], playlists(tried, ('1', 'Friday', 0, ''))))),
         login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
 
     def test_upgrade_one(self):
@@ -161,7 +161,8 @@ class Upgrade(Page):
         self.says('tried', fake=['Upgrade 2', ''], good=['Upgrade 2'], lossless_now='Upgrade 1')
 
     def test_what_a_gig_found_out_counts_right_away(self):
-        self.says('after_a_gig', before='Upgrade 4', during=['Upgrade 4', 'Upgrade'], after=['Upgrade 2', 'No better one foundUpgrade', 'You kept the old oneUpgrade', 'Upgrade'])
+        """Also when it found what nobody had before."""
+        self.says('after_a_gig', old='No better one foundUpgrade', before='Upgrade 3', during=['Upgrade 3', 'Upgrade'], after=['Upgrade 2', 'No better one foundUpgrade', 'You kept the old oneUpgrade', 'Upgrade'])
 
     def test_an_upgrade_that_works_on_it_says_more(self):
         self.says('tried', running=['Searching', 'Use newKeep old', 'Upgrade 2'], stays='Use newKeep old', again=['Searching', 'Use newKeep old', 'You kept the old oneUpgrade'])
