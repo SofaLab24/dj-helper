@@ -72,7 +72,7 @@ function space(bytes) {                          // counted like in Windows Expl
 }
 const files = tracks => [...new Map(tracks.map(r => [r.path.toLowerCase(), r])).values()];      // one that the library has twice counts once
 const bytes = tracks => files(tracks).reduce((sum, r) => sum + r.size, 0);
-const weigh = tracks => `${plural(files(tracks).length, 'track')}, ${space(bytes(tracks))}`;
+const weigh = tracks => `${plural(tracks.size, 'track')}, ${space(bytes([...tracks.values()].flat()))}`;       // from tracksIn(): each track once, with all its files
 function fill(box, nodes) {                      // only moves what is in another place, so the focus and the scrolling stay
   const stay = new Set(nodes);
   for (const c of [...box.children]) if (!stay.has(c)) c.remove();

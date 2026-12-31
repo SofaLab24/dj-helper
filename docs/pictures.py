@@ -101,7 +101,7 @@ def scenes(drawing, found):
     goal = dict(sound='320+', player='CDJ-2000', into='copy')
     friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find', Paper='find')
     base = dict(which_library=dict(path='x', chosen=False), account=dict(name='second_me', share=''), spectrogram=drawing, getting_ready=dict(state='idle'),
-                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], versions=dict(tracks=[], files=[], cues={}, working=False), old_versions=[], activity=[], status=status(rows),
+                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], versions=dict(tracks=[], asks=[], files=[], cues={}, working=False), old_versions=[], activity=[], status=status(rows),
                 plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
@@ -124,7 +124,7 @@ def scenes(drawing, found):
                               did('Friday', 'gig', 1, into='copy', text='CDJ-2000'), did('Peak time', 'gig', 1, into='here', place='1', text='CDJ-2000', paths=[others[1]['path']])])
     return {name: (height, {**base, **answers}, steps) for name, height, answers, steps in (
         ('window', 640, {}, 'go(playlists[1])'),
-        ('track', 620, dict(versions=dict(tracks=[[path['Nightbus'], r'D:\Music\Nightbus.aiff']], files=[dict(better(rows[1], 'Nightbus.aiff'), lists=[], copy='')], cues={path['Nightbus'].lower(): 3}, working=False)),
+        ('track', 620, dict(versions=dict(tracks=[[path['Nightbus'], r'D:\Music\Nightbus.aiff']], asks=[], files=[dict(better(rows[1], 'Nightbus.aiff'), lists=[], copy='')], cues={path['Nightbus'].lower(): 3}, working=False)),
          "go(playlists[1]); rows[1].box.click()"),
         ('upgrade', 560, dict(status=status(upgraded), getting_ready=upgrading), 'go(playlists[1])'),
         ('activity', 640, activity, 'go(acts)'),

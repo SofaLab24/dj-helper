@@ -158,6 +158,14 @@ class Api:
         """Which files are the same track, see Versions.shown() in library/versions.py."""
         return self._files.shown()
 
+    def same_track(self, pair, what):
+        """The owner's answer about two files, see Versions.say(). -> why it can't be written down, or ''"""
+        try:
+            self._files.say(pair, what)
+        except OSError as e:
+            return files.went_wrong(e)
+        return ''
+
     # what the app did
 
     def activity(self):

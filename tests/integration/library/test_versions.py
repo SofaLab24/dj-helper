@@ -52,6 +52,72 @@ class Versions(Gig):
         self.reopened()
         self.assertEqual((self.together(), len(self.compared)), ([], 1))
 
+    def asked(self):
+        self.together()
+        return [([os.path.basename(p) for p in a['paths']], a['same']) for a in self.api.versions()['asks']]
+
+    def says(self, what):
+        """-> the files of the tracks after this answer, and what is still asked. Both are the same after the app was closed"""
+        said = self.api.same_track(self.pair, what), self.together(), self.asked()
+        self.reopened()
+        self.assertEqual((self.together(), self.asked()), said[1:])
+        return said
+
+    def test_the_same_name_and_another_sound_is_a_question(self):
+        self.other = True
+        question = [(self.both[0], False)]
+        self.assertEqual(self.asked(), question)
+        self.pair = self.api.versions()['asks'][0]['pair']
+        self.assertEqual([self.says(what) for what in ('same', 'other', '')], [('', self.both, []), ('', [], []), ('', [], question)])
+        self.assertEqual(len(self.compared), 1)
+        self.says('same')
+        encode(self.mp3, 'mp3', DULL, 320)
+        self.api.same_track(self.pair, 'same')
+        self.api.library()
+        self.assertEqual((self.asked(), len(self.compared)), (question, 2), 'the file changed')
+
+    def test_another_name_and_the_same_sound_is_a_question(self):
+        clean = self.add('Kolm - Floor (Clean).mp3', 'mp3', '1', kbps=320)
+        self.api.library()
+        self.assertEqual(self.asked(), [(['Kolm - Floor (Clean).mp3', self.both[0][0]], True)])
+        self.pair = self.api.versions()['asks'][0]['pair']
+        self.assertEqual(self.says('other'), ('', self.both, []))
+        self.assertEqual(self.says('same'), ('', [sorted([os.path.basename(clean), *self.both[0]])], []))
+
+    def test_another_name_and_another_sound_is_no_question(self):
+        self.other = True
+        os.remove(self.flac)
+        self.add('Kolm - Floor (Clean).mp3', 'mp3', '1', kbps=320)
+        self.api.library()
+        self.assertEqual((self.asked(), len(self.compared)), ([], 1))
+
+    def test_an_answer_that_can_not_be_written_down(self):
+        self.other = True
+        self.asked()
+        with mock.patch.object(versions.files, 'write', side_effect=OSError(28, 'full')):
+            self.assertIn('full', self.api.same_track(self.api.versions()['asks'][0]['pair'], 'same'))
+        self.assertEqual(len(self.asked()), 1)
+
+    def test_an_answer_moves_with_the_file(self):
+        self.other = True
+        self.asked()
+        self.api.same_track(self.api.versions()['asks'][0]['pair'], 'same')
+        now = os.path.join(self.tmp, 'Kolm - Floor.flac')
+        os.rename(self.flac, now)
+        self.api._follow(self.flac, now)
+        self.change(f"UPDATE djmdContent SET FolderPath = '{now}' WHERE ID = 'Kolm - Floor (Original Mix).flac'")
+        self.api.library()
+        self.assertEqual((self.together(), self.asked()), ([['Kolm - Floor.flac', 'Kolm - Floor.mp3']], []))
+
+    def test_an_upgrade_belongs_to_its_track_before_it_was_compared(self):
+        """Nothing is compared while it works, and the list would have two rows meanwhile."""
+        self.api.upgrade([self.fake], None)
+        with mock.patch.object(self.api, '_getting', lambda: 'upgrading'):
+            self.assertIn(['Better.flac', 'Fake.flac'], sorted(sorted(map(os.path.basename, t)) for t in self.api.versions()['tracks']))
+            for changes in self.api._list.changes.values():
+                changes[-1]['doubt'] = 'May be another version'
+            self.assertEqual(self.api.versions()['tracks'], [])
+
     def test_nobody_has_to_wait_for_the_files(self):
         """It listens to copies, so an upgrade can move the files meanwhile."""
         self.together()
@@ -200,7 +266,7 @@ class Versions(Gig):
 
     def test_a_folder(self):
         self.api.scan(self.music)
-        self.assertEqual(self.api.versions(), dict(tracks=[], files=[], cues={}, working=False))
+        self.assertEqual(self.api.versions(), dict(tracks=[], asks=[], files=[], cues={}, working=False))
 
 
 if __name__ == '__main__':

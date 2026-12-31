@@ -1,7 +1,7 @@
 """python -m unittest - which files may be the same track, and which ones belong together."""
 import unittest
 
-from library.versions import alike, together
+from library.versions import alike, near, together, unsure
 
 
 def file(name, seconds=200, path='x.mp3'):
@@ -31,8 +31,15 @@ class Versions(unittest.TestCase):
     def test_every_two_of_them(self):
         self.assertEqual(self.alike(file('Oru', 200), file('Oru', 202), file('Oru', 204)), [('a', 'b'), ('b', 'c')])
 
-    def together(self, same, other=()):
-        return {''.join(sorted(t)) for t in together(same, set(map(frozenset, other))).values()}
+    def test_nearly_the_same_name(self):
+        near_ = lambda *rows: near(dict(zip('abcd', rows)))
+        for one, two, seconds, found in (('Oru - Wire', 'Oru - Wire (Clean)', 201, True), ('Oru - Wire (Clean)', 'Oru - Wire', 199, True), ('Oru - Wire', 'Oru - Wire (Clean)', 201.1, False), ('Oru - Wire', 'Kolm - Wire', 200, False),
+                                         ('Oru - Red Wire Two', 'Kolm - Red Wire Two', 200, True), ('Oru - Wire', 'Oru - Wire (Original Mix)', 200, False), ('Original Mix', 'Oru', 200, False)):
+            self.assertEqual(bool(near_(file(one), file(two, seconds))), found, (one, two, seconds))
+        self.assertEqual(near_(file('Oru', 0), file('Oru - Wire', 0)), [], 'nobody knows how long they are')
+
+    def together(self, same, other=(), yes=(), no=()):
+        return {''.join(sorted(t)) for t in together(same, set(map(frozenset, other)), yes, set(map(frozenset, no))).values()}
 
     def test_one_leads_to_the_next(self):
         self.assertEqual(self.together(['ab', 'cd', 'bc']), {'abcd'})
@@ -41,6 +48,25 @@ class Versions(unittest.TestCase):
     def test_one_that_is_another_track_than_any_of_them_stays_out(self):
         self.assertEqual(self.together(['ab', 'cd', 'bc'], ['ad']), {'ab', 'cd'})
         self.assertEqual(self.together(['ab', 'bc'], ['ac']), {'ab', 'c'})
+
+    def test_the_owner_counts_more_than_the_sound(self):
+        self.assertEqual(self.together(['ab'], ['ac'], yes=['ac']), {'abc'})
+        self.assertEqual(self.together(['ab'], ['ac', 'bc'], yes=['ac']), {'abc'}, 'also when it sounds different from another file of the track')
+        self.assertEqual(self.together(['ab', 'bc'], no=['ac']), {'ab', 'c'})
+        self.assertEqual(self.together(['ab'], yes=['bc'], no=['ac']), {'ab', 'c'}, 'the owner said both')
+
+    def asks(self, pairs, same=(), no=(), listed='abcd'):
+        return [''.join(two) + ' ' + ''.join(shows) for two, shows in unsure(together(same, set()), map(frozenset, pairs), set(map(frozenset, no)), set(listed))]
+
+    def test_it_asks_once_for_every_two_tracks(self):
+        self.assertEqual(self.asks(['ac', 'bc', 'ad']), ['ac ac', 'bc bc', 'ad ad'])
+        self.assertEqual(self.asks(['ac', 'bc', 'ad'], ['ab']), ['ac ac', 'ad ad'])
+        self.assertEqual(self.asks(['ac', 'bc'], ['ab'], no=['bc']), [], 'c is another track than the one with a and b')
+        self.assertEqual(self.asks(['ab'], ['ab']), [])
+
+    def test_it_only_asks_about_what_is_in_the_list(self):
+        self.assertEqual(self.asks(['ac'], ['ab'], listed='bc'), ['ac bc'], 'a stands for the track of b')
+        self.assertEqual(self.asks(['ac'], ['ab'], listed='ab'), [])
 
 
 if __name__ == '__main__':

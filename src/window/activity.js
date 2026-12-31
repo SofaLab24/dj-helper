@@ -10,7 +10,7 @@ const playlist = id => playlists.find(p => p.id === id);
 const into = (what, id) => playlist(id) ? `${what}, ${playlist(id).name}` : what;
 function deed(id, more) {
   if (!deeds.has(id)) deeds.set(id, { id });
-  return Object.assign(deeds.get(id), { n: 1, state: '', r: null, new: '', was: '', now: '', text: '', word: '', back: [], paths: [], open: null, stop: null, again: null }, more);
+  return Object.assign(deeds.get(id), { n: 1, state: '', r: null, new: '', was: '', now: '', text: '', word: '', back: [], paths: [], open: null, stop: null, again: null, twin: null }, more);
 }
 
 const search = s => ({ what: 'search', name: s.text, kind: into('Search', sought.get(s.text)), text: message(s), open: folder === LIBRARY ? () => toSearch(s.text) : null });
@@ -25,6 +25,11 @@ function live() {                                // what waits for an answer, an
     const ask = t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
     list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
+  }
+  for (const { pair, paths, same } of doubles) {      // two files that may be the same track
+    const [r, twin] = paths.map(known), long = r && twin && [r, twin].map(x => length(x.seconds));
+    if (long) list.push(deed(`same ${pair}`, { part: 'Needs you', what: 'same', name: title(r), pair, r, twin, kind: same ? `Same as ${title(twin)}?` : `2 versions, ${long[0] === long[1] ? `both ${long[0]}` : and(long)}`,
+      text: same ? `It sounds the same as ${title(twin)}. Is it the same track?` : "The name is the same, but the sound isn't for sure. Listen to both." }));
   }
   return list.sort((a, b) => (b.part === 'Needs you') - (a.part === 'Needs you'));
 }
@@ -97,7 +102,7 @@ function drawActs() {                            // only what is different. What
 
 function ends(a) {                               // the last column: what it is, a text, and what is under the mouse
   if (a.back.some(r => r.doing)) return ['busy', 'Undoing', ''];
-  if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : ['ask', '', a.text];
+  if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : [a.what === 'same' ? 'same' : 'ask', '', a.text];
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
   if (a.word && a.what === 'search') return ['found', a.word, a.text];
   if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
@@ -125,7 +130,7 @@ function paintDeed(a) {
   const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists, true));
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
-    ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
+    ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], same: () => [group('', b('', 'Same track', () => sameTrack(a.pair, 'same')), b('', 'Another track', () => sameTrack(a.pair, 'other')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
     undo: () => [group('', ...text ? [el('span', 'sm', text)] : [], b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))], found: () => [group('', b('search', text, () => a.open()))] }[what]?.() || [], more);
 }
 

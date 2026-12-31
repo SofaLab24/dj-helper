@@ -56,7 +56,7 @@ def data(x):
 def page(steps, **answers):
     """-> the page with these answers from the app. It does the steps, and tells the page around it what they put into said"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
-                      changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], versions=dict(tracks=[], files=[], cues={}, working=False), copy_tracks=[],
+                      changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], versions=dict(tracks=[], asks=[], files=[], cues={}, working=False), copy_tracks=[],
                       tried={}, get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
       const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0;

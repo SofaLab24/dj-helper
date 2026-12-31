@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; olds = []; kin = new Map(); others = new Map(); cues = {}; clearTimeout(askVersions.t); clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; kin = new Map(); others = new Map(); cues = {}; doubles = []; clearTimeout(askVersions.t); clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 
@@ -95,12 +95,30 @@ async function load(c) {
   if (at === c && !adding) { cur = null; opened = false; render(); }
 }
 function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => holders[i] || []))]; }      // each of them once
-const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r => r.homes.includes(p));
+const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r => r.homes.includes(p));       // the files
+
+// one row for each track, about the worst file that is used there, so that a fake never hides behind a good one
+const RANK = { fake: 0, broken: 1, unsure: 2, low: 3, mp3: 5, whole: 6 };
+const rank = r => { const n = RANK[kindOf(r)]; return r.kept && n > 4 ? 4 : n; };       // a new one keeps its row before other good ones
+const trackOf = r => { const path = r.path.toLowerCase(); return kin.get(path)?.[0].toLowerCase() ?? path; };
+const grouped = list => { const found = new Map(); for (const r of list) { const id = trackOf(r); if (found.has(id)) found.get(id).push(r); else found.set(id, [r]); } return [...found.values()]; };
+function oneOf(list) {
+  if (list.length < 2) return list[0];
+  const used = list.filter(r => r.lists?.length);
+  return (used.length ? used : list).reduce((a, b) => rank(b) < rank(a) ? b : a);
+}
+const spot = (r, p) => p.order.get(seenAs(r).path) ?? 1e9;
+function tracksIn(p) {                           // -> the file that the row is about -> all files of the track in there, in the order of the playlist
+  return new Map(grouped(inside(p)).map(list => { if (list.length > 1 && p.order && !p.folder) list.sort((a, b) => spot(a, p) - spot(b, p)); return [oneOf(list), list]; }));
+}
 
 function numbers() {                             // after every change of a track
   const list = places();
   for (const p of list) p.fake = p.unsure = 0;
-  for (const r of all) { const kind = kindOf(r); if (kind === 'fake' || kind === 'unsure') for (const p of r.homes) p[kind]++; }
+  for (const files of grouped(all)) for (const p of files.length > 1 ? new Set(files.flatMap(r => r.homes)) : files[0].homes) {
+    const kind = kindOf(files.length > 1 ? oneOf(files.filter(r => r.homes.includes(p))) : files[0]);
+    if (kind === 'fake' || kind === 'unsure') p[kind]++;
+  }
   for (const { button: b, full, fake, unsure } of list) {
     const says = [fake && plural(fake, 'fake'), unsure && `${unsure} not sure`].filter(Boolean).join(', '), title = full + (says && `\n${says}`);
     if (b.title === title) continue;             // the numbers are in there too

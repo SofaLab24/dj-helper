@@ -28,7 +28,7 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
     Object.assign(x, f); if (rests(x)) x.job = null;       // something else is wanted now
     paint(x);
   }
-  if (fresh.length) { numbers(); if (!adding) { chips(); bar(); info(); } }
+  if (fresh.length) { numbers(); if (!adding) { if (fresh.some(f => kin.has(f.path.toLowerCase()))) render(); else { chips(); bar(); info(); } } }      // the row may be about another file now
   const told = () => say(`You said it's ${what}.${alone ? ` ${run.name} gets ready without Soulseek.` : ''}`, 8000, () => { if ($('gig').open) $('gigClose').focus({ preventScroll: true }); answer(r, ''); });
   if (now.login) {                               // it's remembered already, but the gig asks until it can go on
     let on = false; const go = skip => () => { on = true; return answer(r, what, skip); };
@@ -178,7 +178,8 @@ async function discard(them, cues = false, doubt = false) {      // cues: also w
 
 function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list, and without r it goes to the end
   const was = r && seenAs(r), i = rows.indexOf(r), shown = i >= 0, others = [], stays = cur?.box?.contains(document.activeElement) || cur === r && $('draw').contains(document.activeElement) && fresh[0].away;
-  const keep = was && { ...was, kept: null };
+  const keep = was && { ...was, kept: null }, track = r && !r.doubt && kin.get(r.path.toLowerCase());
+  for (const f of track ? fresh : []) if (!f.doubt && !kin.has(f.path.toLowerCase())) { track.push(f.path); kin.set(f.path.toLowerCase(), track); }      // askVersions() asks for sure, but the row stays one until then
   for (const f of fresh) {
     let x = all.find(x => x.path === f.path);
     if (!x) all.push(x = {});
