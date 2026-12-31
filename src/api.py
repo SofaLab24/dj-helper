@@ -166,7 +166,7 @@ class Api:
 
     def _write_down(self, *entries):
         now = self._list
-        self._activity.add(self._whose(), now.changes if now.library else None, *entries)
+        return self._activity.add(self._whose(), now.changes if now.library else None, *entries)
 
     def _ended(self, run, state, text):
         """A run comes to its end. The page doesn't know yet, so that everything is there when it asks. text: why it failed"""
@@ -174,9 +174,10 @@ class Api:
             self._write_down(*run.outcomes(state, text))
         elif state in ('done', 'failed') or state == 'stopped' and run.puts:       # stopped: only what is in the playlist already, for Undo all
             s = run.status()
-            self._write_down(dict(what='gig', state='done' if state == 'done' else 'failed', name=s['name'], place=s['playlist'],
-                                  text={'done': plan.kind(s['goal']), 'stopped': 'You stopped it'}.get(state, text),
-                                  into=s['goal']['into'], puts=run.puts))
+            ids = self._write_down(dict(what='gig', state='done' if state == 'done' else 'failed', name=s['name'], place=s['playlist'],
+                                        text={'done': plan.kind(s['goal']), 'stopped': 'You stopped it'}.get(state, text),
+                                        into=s['goal']['into'], puts=run.puts))
+            run.written = ids if state == 'done' else []
 
     def spectrogram(self, path):
         if path not in self._list.paths:
@@ -232,7 +233,10 @@ class Api:
     def delete_copy(self, folder):
         """-> the names of the files that stay, by the reason. None when there is no such copy"""
         try:
-            return self._copies().delete(folder)
+            stays = self._copies().delete(folder)
+            if self._gig and self._gig.folder == folder:
+                self._gig.gone = True
+            return stays
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
@@ -327,26 +331,31 @@ class Api:
 
     def answer(self, path, what, alone=False):
         """What the owner decided about a track. 'use' or 'keep' is for a run that asks. 'good' or 'fake' counts in the list and is
-        remembered, and a gig that asks gets it too. '' takes that back, but not while something is done with the track. alone: without Soulseek
-        -> 'login' when the gig needs that first, why it can't as text, or what is different in the list, see Tracks.say()"""
-        rows = []
+        remembered, and a gig that asks gets it too. '' takes that back, and the gig asks again. alone: the gig goes on without Soulseek
+        -> rows: what is different in the list, see Tracks.say(). gig: whether a gig or an upgrade goes on with it. login: whether the gig needs that
+        first, and still asks. Or why it can't, as text"""
+        rows, login = [], False
         with self._replacing:
-            if not what and self._gig and self._gig.works_on(path):
+            run = self._gig
+            now = run.heard(path) if run and not what else None
+            if now and now != path and now in self._list.rows:
+                return 'The new one is in the playlist already. Undo is in its row'
+            if run and not what and not now and run.works_on(path):
                 return self._getting()
-            gig = self._gig if self._gig and self._gig.asks(path, what) else None
-            if gig:
-                gig.alone = gig.alone or alone
-                if what == 'fake' and not gig.alone and not self._logged_in():
-                    return 'login'
+            gig = run if run and (now == path or run.asks(path, what)) else None
+            if gig and what == 'fake' and not gig.alone and not alone and not self._logged_in():
+                gig, login = None, True
             if what in ('good', 'fake', '') and path in self._list.rows:
                 rows = self._list.say(path, what)
                 if rows:
                     self._checked.say(path, what)
                     self._rest(path, '')        # something else is wanted now
-            goes_on = gig and gig.answer(path, what)
+            goes_on = gig and (gig.answer(path, what, alone) if what else gig.take_back(path))
+            if goes_on and not what:
+                self._activity.forget(gig.written)      # it's written down again when it's done
         if goes_on:
             threading.Thread(target=gig.work, daemon=True).start()
-        return rows
+        return dict(rows=rows, gig=bool(gig), login=login)
 
     def upgrade(self, paths, place):
         """Finds better versions of these, or a lossless one of an MP3 320, and puts them into every playlist that has the old one. Outside of the library they only
@@ -521,7 +530,9 @@ class Api:
             except OSError as e:
                 return files.went_wrong(e)
             if self._gig:                       # a gig that isn't over yet writes them down later
-                self._gig.puts = activity.without(self._gig.puts, path, c['lists'])
+                left = activity.without(self._gig.puts, path, c['lists'])
+                self._gig.gone = self._gig.gone or left != self._gig.puts
+                self._gig.puts = left
             self._activity.gone(self._whose(), path, c['lists'])
             return rows
 
@@ -657,6 +668,8 @@ class Api:
                 self._memory().follow(before, now)
             if self._finder:
                 self._finder.follow(before, now)
+            if self._gig and not self._gig.upgrades():      # it may make its copy again
+                self._gig.follow(before, now)
 
     def _converted_before(self, old, player, ending):
         """-> the result for a file that was made from this one and can take its place again, or None"""

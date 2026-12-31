@@ -568,7 +568,7 @@ class Remembers(Press):
 
     def test_an_answer_that_does_not_count(self):
         self.nobody()
-        self.assertEqual(self.api.answer(self.fake, 'great'), [])
+        self.assertEqual(self.api.answer(self.fake, 'great')['rows'], [])
         self.assertEqual(self.tried(), 'Nobody has a better one')
 
     def test_upgrade_in_its_row_searches_again(self):
@@ -583,7 +583,7 @@ class Remembers(Press):
         self.finder.files.clear()
         with mock.patch.object(run.Memory, 'rest', side_effect=OSError):
             self.assertEqual(self.up()['state'], 'done')
-            self.assertEqual(len(self.api.answer(self.fake, 'good')), 1)
+            self.assertEqual(len(self.api.answer(self.fake, 'good')['rows']), 1)
 
 
 if __name__ == '__main__':

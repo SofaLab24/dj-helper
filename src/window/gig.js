@@ -26,12 +26,12 @@ $('toGig').onclick = async () => {
 function openGig(what) {
   gig = { asked: new Set(), ...what };
   drawGig(true); banner();
-  if (!$('gig').open) $('gig').showModal();
+  if (!$('gig').open) { $('gig').append($('said')); $('gig').showModal(); }        // nothing outside of it can be seen or pressed
 }
 function shutGig() { $('gig').close(); gone(); }
 $('gigClose').onclick = shutGig;
 $('gig').onclose = gone;                         // also after Esc. It comes late, so the window may be open again already
-function gone() { if (!$('gig').open) { gig = null; haunt(); banner(); } }
+function gone() { if (!$('gig').open) { $('window').append($('said')); gig = null; haunt(); banner(); } }
 
 function haunt() {                               // the dashed line where the new copy will be
   const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';

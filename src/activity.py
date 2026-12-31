@@ -49,11 +49,12 @@ class Activity:
             self._unsaved = {}
 
     def add(self, library, changes, *entries):
-        """changes: like Tracks.changes, or None when nobody knows them yet. Old entries go away, but not those that can be undone."""
+        """changes: like Tracks.changes, or None when nobody knows them yet. Old entries go away, but not those that can be undone.
+        -> the ids of the new ones"""
         now, usual = time.time(), dict(library=library, state='done', place=None, was='', now='', path='', text='', into='', puts=[])
         new = {uuid.uuid4().hex: {**usual, 'when': now, **e} for e in entries}
         if not new:
-            return
+            return []
         with self._lock:
             old = {}
             if changes is not None:
@@ -61,6 +62,12 @@ class Activity:
                 old = {i: None for n, (i, e) in enumerate(reversed(there), len(new) + 1)
                        if n > MOST or now - e['when'] > WEEK and not any(os.path.normcase(p) in undo for p, _ in e['puts'])}
             self._save({**old, **new})
+        return list(new)
+
+    def forget(self, ids):
+        """It isn't over after all."""
+        with self._lock:
+            self._save(dict.fromkeys(ids))
 
     def gone(self, library, path, lists):
         """The change that put this file into these playlists was taken back."""
