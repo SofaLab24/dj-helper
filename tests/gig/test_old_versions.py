@@ -193,6 +193,20 @@ class Deleting(World):
             self.api._swap(self.fake, {**first, 'path': self.there if playlist == '2' else self.better}, [playlist], 'Replaced')
         self.assertEqual([f['old'] for f in self.api.old_versions()], [self.fake])
 
+    def test_lossless_after_the_upgrade(self):
+        """Fake.flac became an MP3 320, and that one became lossless. The fake can go, and the good MP3 stays."""
+        self.finder.files.clear()
+        self.somebody('Fake.flac', 'Honest.mp3', 'libmp3lame', kbps=320)
+        self.upgrade()
+        mp3 = os.path.join(self.music, 'Honest.mp3')
+        self.somebody('Honest.mp3', 'Large.flac', 'flac')
+        self.upgrade(mp3)
+        for _ in range(2):                          # also after the app was closed
+            self.assertEqual([(os.path.basename(new), f['old'], f['why']) for f in self.api.old_versions() for new in f['new']], [('Large.flac', self.fake, '')])
+            self.reopened()
+        self.api.delete_old([self.fake, mp3])
+        self.assertEqual((os.listdir(self.bin), os.path.isfile(mp3)), (['Fake.flac'], True))
+
     def test_converted_after_the_upgrade(self):
         """Fake.flac became Better.flac, and a gig made Better.aiff from that. The fake can go, and Better.flac can't."""
         self.upgrade()

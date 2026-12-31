@@ -99,7 +99,7 @@ const canUndo = (r, places = here()) => (r.undo || []).some(lists => !places || 
 const upgraded = r => r.upgraded && canUndo(r);
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
-const small = r => !r.copy && r.state === 'good' && r.bars === '2' && !!r.search;       // it's fine, and there may be a lossless one
+const small = r => !r.copy && r.state === 'good' && r.bars === '2' && !!r.search && !(r.became === 'Converted' && r.was?.state === 'good');       // it's fine, and there may be a lossless one. What a gig made small on purpose has one: Undo
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const kindOf = r => asks(r) ? 'unsure' : r.state !== 'good' ? r.state : r.bars === '3' ? 'whole' : 'mp3';     // each track is of one kind: its chip, and its number on the left
 const CHIPS = { all: ['All', () => true] };

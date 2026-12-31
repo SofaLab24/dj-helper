@@ -96,11 +96,13 @@ function drawSettings() {
   const opt = (sign, text, key, value) => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
   const tree = cls => { const t = node('span', 'tree', el('i'), el('i', cls), el('i')); t.setAttribute('aria-hidden', true); return t; };
   const sign = worth => { const s = bars(worth); s.title = ''; s.setAttribute('aria-hidden', true); return s; };
-  const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : `${p.name} changes`);
+  const everywhere = new Set(goal?.into === 'here' ? plan.tracks.filter(t => ['find', 'aiff'].includes(t.do)).map(t => t.path) : []);       // what gets better or sounds the same goes into every playlist that has it
+  const change = playlists.filter(x => x === p || !x.folder && inside(x).some(r => everywhere.has(r.path)));
+  const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : change.length > 1 ? `Changes ${change.length} playlists` : `${p.name} changes`);
   select.append(...choice.players.map(name => new Option(name, name)), new Option('Every player', '')); select.value = goal ? goal.player : ''; select.disabled = !goal;
   select.setAttribute('aria-label', 'Player'); select.onchange = () => choose(p, { player: select.value });
   if (plan) sizes.append(`${space(bytes(inside(p)))} \u2192 `, el('b', '', space(plan.size)));
-  result.title = result.textContent;
+  result.title = change.length > 1 ? and(change.map(x => x.full)) : result.textContent;
   const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
     .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
   const go = button('big caps go start', '', 'Start', () => start(p, plan));

@@ -237,11 +237,11 @@ class Tracks:
         return [c for c in self.changes.get(new, []) if not c['stamp'] or files.stamp(c['old'])]
 
     def upgrades(self, new, seen=()):
-        """The changes that put a better file in the place of a track, also when that was converted afterwards."""
+        """The changes that put a better file in the place of a track, also when that one was converted or replaced afterwards."""
         for c in self.offered(new):
             if c['how'] == 'Replaced':
                 yield c
-            elif c['old'] not in seen:
+            if c['how'] != 'Added' and c['old'] not in seen:
                 yield from self.upgrades(c['old'], (*seen, new, c['old']))
 
     def went(self):

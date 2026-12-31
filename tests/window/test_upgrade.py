@@ -119,7 +119,7 @@ class Upgrade(Page):
 
     def test_play_the_old_and_the_new_one(self):
         self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
-        self.says('converted', listen=['Play', 'Upgrade'], old_news=False)
+        self.says('converted', listen=['Play'], old_news=False)
 
     def test_the_button_leaves_out_what_was_taken_back_and_what_nobody_has(self):
         self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\G fake.mp3'], '1']])
@@ -135,7 +135,7 @@ class Upgrade(Page):
         self.says('olds', right=[[['Delete the old version, 40 MB'], []], [['Delete the old version, 12 MB'], ['The old version has 3 cues.']], [[], ["The old version stays: it's in a playlist again."]], [[], []], 4])
 
     def test_an_upgraded_track_that_a_gig_converted(self):
-        self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['Play old', 'Play new', 'Upgrade'], True], played=[['play', r'D:\Music\U.mp3']])
+        self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['Play old', 'Play new'], True], played=[['play', r'D:\Music\U.mp3']])
 
     def test_delete_one_with_its_cues(self):
         self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', 'Upgrade', []])

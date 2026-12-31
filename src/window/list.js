@@ -60,7 +60,7 @@ const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad
 const todo = () => rows.filter(r => wanted()(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better right now
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
-  const list = todo(), n = list.length, whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: Math.max(0, r.seconds * 176400 - r.size) }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits, whole_, more]), b = $('up');
+  const list = todo(), n = list.length, whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits, whole_, more]), b = $('up');
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
@@ -69,7 +69,7 @@ function offer() {                               // the button for all of these.
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
   const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
   b.title = !n ? 'Nothing to upgrade here' : [whole_ ? `Find ${plural(n, 'track')} lossless` : `Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'),
-    whole_ && `About ${space(more)} more on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
+    whole_ && `About ${space(more)} more, because the old ones stay on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
 function bar() {                                 // the headings, and the button above them
@@ -140,9 +140,10 @@ function lastOf(r) {                             // what the last column shows: 
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r)) return ['sound', '', ''];
-  if (canUndo(r) && !can(r)) return ['undo', '', ''];      // a bad one still needs a better one
+  const why = settled(r) && outcome(r.job);
+  if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', ''];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
-  if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];
+  if (why) return ['word', why, r.job.text];
   return [can(r) || small(r) ? 'can' : '', '', ''];
 }
 const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };

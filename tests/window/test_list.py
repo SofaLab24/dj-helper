@@ -119,6 +119,8 @@ CHIPS = r'''
   go(whole, 'mp3'); const E_ = row('E'), gets = e => [...e.querySelectorAll('.bars')].at(-1)?.className.trim(); said.small = [$('up').title, gets($('up')), getComputedStyle(E_.box.querySelector('.shy')).opacity, E_.box.lastChild.querySelector('button').title, gets(E_.box.lastChild)];
   $('up').click(); await wait(); E_.box.click();
   const now_ = [...$('draw').querySelectorAll('.big')].find(b => b.textContent === 'Upgrade'); said.right = [gets(now_), now_.classList.contains('go')]; now_.click(); await wait(); E_.job = null; paint(E_); shut(); press('Upgrade', E_.box); await wait(); said.asks = take(); E_.job = null; paint(E_);
+  Object.assign(E_, { undo: [['1']], became: 'Added' }); const last_ = () => { render(); return [last('E'), text('up')]; }; said.undoable = [last_()]; E_.job = { state: 'ready', text: 'Nobody has it lossless', new: '' }; chip = 'all'; said.undoable.push(last_()[0]); E_.job = null; said.undoable.push(last_()[0]);
+  chip = 'mp3'; Object.assign(E_, { became: 'Converted', was: { name: 'E.wav', state: 'good', path: 'E.wav' } }); said.undoable.push(last_()); Object.assign(E_, { undo: [], became: '', was: null }); render();
   go(playlists[2], 'low'); $('up').click(); await wait(); said.one = take();
   const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: '' }), tips = () => [whole, playlists[2]].map(p => [numbers_(p.button), p.button.title.split('\n').slice(1).join()]);
   go(whole, 'fake'); said.before = tips();
@@ -181,8 +183,12 @@ class Chips(Page):
     def test_an_mp3_320_gets_a_lossless_one(self):
         """Above the list, on the right and in its row. It isn't bad, so the large button isn't green and it doesn't count under All."""
         ask = ['upgrade', [r'D:\Music\E good.mp3'], None]
-        self.says('chips', small=['Find 1 track lossless. It takes the place of the old one. About 33 MB more on the disk', 'bars b3', '1', 'Find it lossless. Your MP3 stays on the disk', 'bars b3'],
+        self.says('chips', small=['Find 1 track lossless. It takes the place of the old one. About 34 MB more, because the old ones stay on the disk', 'bars b3', '1', 'Find it lossless. Your MP3 stays on the disk', 'bars b3'],
                   right=['bars b3', False], asks=[ask] * 3)
+
+    def test_an_mp3_320_that_can_be_undone(self):
+        """Under 320 its button is Upgrade, and it says when nobody has it. One that a gig made from a lossless file is small on purpose."""
+        self.says('chips', undoable=[['Upgrade', 'Upgrade 1'], 'Nobody has it losslessUpgrade', 'Undo', ['Undo', 'Upgrade 0']])
 
     def test_how_long_it_takes_is_under_the_mouse(self):
         self.says('chips', takes=['At least 30 minutes', 'At least 100 minutes', 'At least 2 hours'])
