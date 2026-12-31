@@ -1,5 +1,7 @@
 """python -m unittest - new tracks that the owner types in: searching, and downloading what it found."""
+import asyncio
 import os
+import time
 from unittest import mock
 
 from soulseek import downloads, finder, memory, pace
@@ -132,6 +134,26 @@ class Again(ByHand):
         self.assertEqual((s['state'], len(s['versions'])), ('stopped', 1), 'what was there before')
         self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99)]
         self.assertEqual((len(self.again()['versions']), len(self.world.what('search'))), (2, 3))
+
+    def test_stopped_after_somebody_new_answered(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99)]
+
+        def stop():
+            while len(self.finder.status()['new'][0]['versions']) < 2:      # it shows them after 3 seconds
+                time.sleep(.001)
+            self.finder.stop_new()
+        real = self.world.sleep
+
+        async def sleep(seconds):                   # so that it still listens when it's stopped
+            await asyncio.sleep(.01)
+            await real(seconds)
+        with mock.patch.object(self.world, 'sleep', sleep), mock.patch.object(finder, 'LINGER', 0):
+            self.again(wait=False)
+            stop()
+            s, = self.end()
+        self.assertEqual((s['state'], s['when'], [v['name'] for v in s['versions']]), ('done', 0, ['Artist - Song', 'Artist - Song (Dub)']))
 
     def test_pressed_twice(self):
         self.has('a')
