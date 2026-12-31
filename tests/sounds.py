@@ -17,7 +17,7 @@ import numpy as np
 from check import players
 from check import realquality as q
 from gig import convert, copies
-from tests.library import world as library
+from tests.pretend import library
 
 SR = 44100
 NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')
@@ -128,8 +128,6 @@ def busy(path, times=10 ** 6, after=0):
 
 
 class Case(unittest.TestCase):
-    kind = 'slow'
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -25,7 +25,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from fast import MAIN, files_of, module
+from run import MAIN, files_of, module
 
 # Runs at the start of every Python in there, also in the processes that the tests start
 GUARD = r'''
@@ -195,7 +195,7 @@ def test_files(name, chosen):
 
 
 def main(work, name, first, last, tests):
-    start, workers = time.monotonic(), max(2, os.cpu_count() * 2 // 5)      # as many as fast.py
+    start, workers = time.monotonic(), max(2, os.cpu_count() * 2 // 5)      # as many as run.py
     os.mkdir(os.path.join(work, 'guard'))
     with open(os.path.join(work, 'guard', 'sitecustomize.py'), 'w', encoding='utf-8') as f:
         f.write(GUARD)
