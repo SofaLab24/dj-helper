@@ -23,9 +23,13 @@ For a small one, many of these steps are a sentence or nothing at all.
 - **What already exists.** Read the docs of rekordbox and the manuals of the players. The
   best feature is often something rekordbox can do already.
 - **Is the ticket still true?** Check what it says against the code and what was merged since it was written.
-  If it's done already or not worth it anymore, suggest closing it, and stop there. If it's on hold, stop too, unless
+  If it's done already or nobody needs it anymore, suggest closing it, and stop there. If it's on hold, stop too, unless
   the user asked for this very ticket.
 - Don't ask the user what you can check yourself.
+
+**Then stop for a moment: is it worth going on?** When the user only wants it if it's small and it isn't, or it clearly
+doesn't pay off, write what you found into the ticket in a few lines, set the size and leave it in Backlog. Skip
+the rest and say why in your report.
 
 ## 2. Walk through it as the user
 
