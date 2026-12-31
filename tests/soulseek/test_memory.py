@@ -55,6 +55,7 @@ class StateFile(Finding):
 
 class NextDay(ByHand):
     """What is left after opening the app again."""
+    kind = 'slow'
 
     def setUp(self):
         super().setUp()

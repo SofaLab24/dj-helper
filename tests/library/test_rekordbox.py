@@ -12,6 +12,8 @@ from tests.library import world as library
 
 
 class Library(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

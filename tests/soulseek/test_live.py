@@ -29,6 +29,8 @@ class Live(ByHand):
 
 
 class Listening(Live):
+    kind = 'slow'
+
     def test_a_late_answer_comes_after_the_others(self):
         self.answers(('a', 60, 1), ('b', 200, 30), ('c', 200, 30), ('d', 60, 40), ('e', 300, 46))
         before, after = self.seen(29)

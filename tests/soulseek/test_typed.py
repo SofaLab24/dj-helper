@@ -220,6 +220,8 @@ class Finding(ByHand):
 
 
 class Downloading(ByHand):
+    kind = 'slow'
+
     def test_the_best_file_and_the_next_one_after_a_fake(self):
         self.world.answers['artist song'] = [file('Artist - Song.mp3', 'mp3', speed=99), file('Artist - Song.flac', 'fake'), file('Artist - Song.wav', 'good', free=False),
                                              file('Artist - Song (Joe Remix).wav', 'remix')]

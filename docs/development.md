@@ -7,6 +7,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
 .venv\Scripts\python tests\fast.py                                    the tests, side by side
+.venv\Scripts\python tests\fast.py quick                              only the quick ones, in a few seconds
 .venv\Scripts\python tests\mistakes.py check/names                    small mistakes in one file, and which of them no test notices
 .venv\Scripts\python src\report.py "D:\Music" --csv report.csv        check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
@@ -67,10 +68,23 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `library/` - with a small rekordbox library that they make themselves
   - `soulseek/` - with a pretend Soulseek
   - `window/` - the page in Edge, without opening a window. There is one file for each part of it
+  - `fast.py` - runs them side by side, `mistakes.py` tries how good they are, and `__init__.py` keeps them away from your real files
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
+
+## The three kinds of tests
+
+`tests\fast.py` runs the quick ones first. If one fails, it stops there. GitHub does the same, and gives the others to two computers.
+
+- **Quick** ones only look at numbers, names and small text files. A new test is one of these when it says nothing else: `tests\fast.py quick`
+- **Slow** ones make audio files or a small rekordbox library, start other programs, or need more than a few seconds. Their class has `kind = 'slow'` in it, or one of the classes it's based on: `tests\fast.py slow`
+- **Window** ones open the page in Edge and look at what it shows: `tests\fast.py window`
+
+You can put names behind it, like `tests\fast.py quick gig`. When a quick test makes audio, opens a library or starts a program, the run stops and says that the mark is missing.
+
+A sound is only made once in each run of Python and copied after that, by `once` in `sounds.py`. All pages of a class open in one Edge, one after the other, by `run` in `window/world.py`.
 
 ## How it finds fakes
 

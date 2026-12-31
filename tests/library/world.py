@@ -38,6 +38,9 @@ TABLES = f'''
 QUICK = f"x''{rekordbox.KEY}''"       # in place of KEY: SQLCipher takes this as it is, and doesn't spend a tenth of a second on it
 
 
+_empty = {}         # key: a library without anything in it, so that it is only made once
+
+
 def connect(path, key=None):
     db = sqlite.connect(path)
     db.execute(f"PRAGMA key='{key or rekordbox.KEY}'")
@@ -45,10 +48,17 @@ def connect(path, key=None):
 
 
 def make(path, key=None):
-    db = connect(path, key)
-    db.execute('PRAGMA journal_mode=WAL')
-    db.executescript(TABLES)
-    return db
+    key = key or rekordbox.KEY
+    if key not in _empty:
+        db = connect(path, key)
+        db.execute('PRAGMA journal_mode=WAL')
+        db.executescript(TABLES)
+        db.close()
+        with open(path, 'rb') as f:
+            _empty[key] = f.read()
+    with open(path, 'wb') as f:
+        f.write(_empty[key])
+    return connect(path, key)
 
 
 def add(db, table, **row):

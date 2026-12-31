@@ -16,6 +16,8 @@ KINDS = (('flac', 'flac', 0, {}), ('wav', 'pcm_s16le', 0, {}), ('aiff', 'pcm_s16
 
 
 class StopsInTheMiddle(unittest.TestCase):
+    kind = 'slow'
+
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()

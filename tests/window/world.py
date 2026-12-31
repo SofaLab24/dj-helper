@@ -5,7 +5,6 @@ import re
 import subprocess
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
 import api
@@ -16,6 +15,7 @@ EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Applicatio
 FAKE, CHECK, OK, MISSING = q.FAKE, q.CHECK, q.OK, q.MISSING
 IDLE = dict(state='idle')
 SIZES = (1184, 560), (1240, 820)          # the page in the smallest window, and in the usual one
+USUAL = 1224, 605                         # when a test doesn't care
 OPEN = 'Close rekordbox, then it goes on by itself'
 
 
@@ -53,9 +53,8 @@ def data(x):
     return json.dumps(x).replace('<', r'\u003c')
 
 
-def run(steps, size=None, **answers):
-    """Opens the page with these answers from the app, does the steps and returns what they put into said.
-    size: of the page. Without it, Edge takes something off for a window that nobody sees"""
+def page(steps, **answers):
+    """-> the page with these answers from the app. It does the steps, and tells the page around it what they put into said"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
                       changed=[], upgrade='', answer=[], undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
                       get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
@@ -79,26 +78,37 @@ def run(steps, size=None, **answers):
       const list = name => [whole, ...playlists].find(p => p.name === name).button;
       const numbers_ = b => [...b.querySelectorAll('b')].map(e => e.textContent).filter(Boolean).join(' '), beside = name => numbers_(list(name));       // the red one and the orange one next to it
       const take = () => calls.splice(0);
-      const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
+      const put_ = x => parent.postMessage(x, '*');
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
       dispatchEvent(new Event('pywebviewready'));
       setTimeout(async () => {{ for (let i = 0; i < 30 && !document.hasFocus(); i++) await wait(); {steps}; put_(said); }}, 100);       // on a busy computer the page has the focus later, and without it no row is told about it
     </script></html>'''
+    return app.page().replace('</html>', script)
+
+
+def run(pages):
+    """Opens these pages in one Edge, one after the other, each with exactly its size. pages: name -> steps, and the answers and the size for page().
+    -> name -> what its steps put into said"""
+    sizes = [more.get('size', USUAL) for _, more in pages.values()]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        path = os.path.join(tmp, 'page.html')
-        with open(path, 'w', encoding='utf-8') as page:
-            page.write(app.page().replace('</html>', script))
-        if size:                                # in a frame it has exactly this size
-            path = os.path.join(tmp, 'frame.html')
-            with open(path, 'w', encoding='utf-8') as page:
-                page.write('''<iframe src="page.html" style="border: 0; width: %spx; height: %spx"></iframe><script>
-                  onmessage = e => document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(e.data) }))</script>''' % size)
-        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1240,700', '--virtual-time-budget=20000', '--dump-dom', path],
-                             check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
+        for i, (steps, more) in enumerate(pages.values()):
+            with open(os.path.join(tmp, f'{i}.html'), 'w', encoding='utf-8') as f:
+                f.write(page(steps, **{k: v for k, v in more.items() if k != 'size'}))
+        path = os.path.join(tmp, 'all.html')
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('''<body style="margin: 0"><script>(async () => { const said = [];
+              for (const [i, [width, height]] of %s.entries()) {
+                const frame = Object.assign(document.createElement('iframe'), { src: `${i}.html`, style: `border: 0; width: ${width}px; height: ${height}px` });
+                said.push(await new Promise(done => { onmessage = e => done(e.data); setTimeout(done, 20000, { error: 'it never came to an end' }); frame.onload = () => frame.contentWindow.focus(); document.body.append(frame); }));
+                frame.remove();
+              }
+              document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(said) })); })()</script>''' % json.dumps(sizes))
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1300,900', f'--virtual-time-budget={21000 * len(pages)}', '--dump-dom', path],
+                             check=True, capture_output=True, timeout=120).stdout.decode('utf-8')
     answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
-    assert answer, 'the page stopped with an error'
-    said = json.loads(unescape(answer[1]))
-    assert 'error' not in said, said
+    assert answer, 'the page around them stopped with an error'
+    said = dict(zip(pages, json.loads(unescape(answer[1]))))
+    assert not (wrong := {name: s['error'] for name, s in said.items() if 'error' in s}), wrong
     return said
 
 
@@ -122,12 +132,12 @@ GIG = r'''
 
 
 class Page(unittest.TestCase):
+    kind = 'window'
     pages = {}          # name: its steps, and what the app answers
 
     @classmethod
     def setUpClass(cls):
-        with ThreadPoolExecutor(3) as pool:         # each of them is an Edge
-            cls.said = dict(zip(cls.pages, pool.map(lambda page: run(page[0], **page[1]), cls.pages.values())))
+        cls.said = run(cls.pages)
 
     def says(self, page, **steps):
         for step, expected in steps.items():

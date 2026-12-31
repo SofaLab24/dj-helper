@@ -218,6 +218,8 @@ class AskingSeveral(Finding):
 
 class SideBySide(Finding):
     """The downloads run next to the searches."""
+    kind = 'slow'
+
     SONGS = [f'Artist - Song {c}' for c in 'abcdefgh']
 
     def setUp(self):

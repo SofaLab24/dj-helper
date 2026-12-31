@@ -25,6 +25,8 @@ def leaves_a_mark(path):
 
 
 class Scan(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         self.patch('WORKERS', 2)
         self.pools = self.patch('ProcessPoolExecutor', wraps=q.ProcessPoolExecutor)
