@@ -1,6 +1,6 @@
 // Get gig-ready: the export window. gig/plan.py decides what happens to each track
 
-const SOUNDS = [['MP3 320', '2'], ['320+', 'up']];
+const SOUNDS = [['MP3 320', '2'], ['320+', 'up'], ['Lossless', '3']];
 const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 'to AIFF'], ['find', 'up', 'upgrade'], ['ask', '', 'for your ears']];
 const called = path => title({ name: path.split('\\').at(-1) });
 const known = path => all.find(r => r.path === path);
@@ -36,7 +36,7 @@ function haunt() {                               // the dashed line where the ne
   const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';
   if (name === (ghost?.name || '')) return;
   ghost = name ? { name, p: gig.p, line: el('div', 'pl ghost') } : null;
-  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', name)); ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
+  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', short(name, gig.p))); ghost.line.title = name; ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
   place(); ghost?.line.scrollIntoView({ block: 'nearest' });
 }
 
@@ -103,7 +103,7 @@ function drawSettings() {
   const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
     .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
   const go = button('big caps go start', '', 'Start', () => start(p, plan));
-  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `about ${Math.round(plan.seconds / 60)} min`));
+  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `${goal.sound === 'Lossless' && plan.tracks.some(t => t.do === 'find') ? 'at least' : 'about'} ${Math.round(plan.seconds / 60)} min`));
   go.disabled = !plan?.tracks.length || !!starts;
   const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
   return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
@@ -118,7 +118,7 @@ function drawRun() {
     return [name, el('p', 'wrong', run.text), ...from(run) ? [node('div', 'two', button('big caps go', 'again', 'Try again', redo))] : []];
   }
   if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
-  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.path)?.state, called(t.path), t.text]));
+  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [t.new ? 'good' : known(t.path)?.state, called(t.path), t.text]));
   const now = ['converting', 'checking', 'downloading', 'looking'].map(state => run.tracks?.find(t => t.state === state)).find(Boolean), over = run.tracks?.length && run.tracks.every(t => portion(t) >= .95);
   const ring = el('div', 'ring'), circle = colour => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 75, cy: 75, r: 68, stroke: `var(--${colour})`, pathLength: 100 })) c.setAttribute(k, v); return c; };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), part = circle('go');

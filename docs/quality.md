@@ -35,7 +35,20 @@ The bars under **Quality** are what a track is really worth:
 - one red bar: below 320
 - hollow orange bars: not sure
 
-**Format** and **Bit rate** are what the file says. The bit rate of a fake is red. A WAV that only sounds like a 320 has a red x and two bars. The right side says "Says lossless, sounds like 320". It still sounds good, so [Get gig-ready](copies.md) doesn't look for a better one.
+**Format** and **Bit rate** are what the file says. The bit rate of a fake is red. A WAV that only sounds like a 320 has a red x and two bars. The right side says "Says lossless, sounds like 320". It still sounds good, so [Get gig-ready](copies.md) only looks for a better one if you choose **Lossless**.
+
+## When lossless is worth it
+
+A good MP3 320 is fine for most gigs. Lossless can make a difference on a big system, or when you slow a track down a lot. For that, choose **Lossless** in [Get gig-ready](copies.md). Do it for one playlist at a time:
+
+- A lossless track is about four times as large as an MP3 320.
+- Searching for 100 MP3s takes about 35 minutes. The downloads come on top of that, with 40 to 80 MB for each track.
+- Many tracks were only ever sold as MP3, so nobody has them lossless.
+- Your cues don't come along, because every better version is new for rekordbox. In a new copy you set them again. With **Change it**, the app asks you about each track that has cues.
+
+The FLACs and WAVs it downloads stay in `Music\DJ Helper` after they are turned into AIFF.
+
+Saving an MP3 as WAV or AIFF doesn't make it better. The file gets larger, sounds the same and looks like a fake, so DJ Helper never does that.
 
 ## Reading the picture
 

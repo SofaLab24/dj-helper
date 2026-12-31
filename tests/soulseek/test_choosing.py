@@ -65,6 +65,11 @@ class Choosing(unittest.TestCase):
         self.assertEqual([f.user for f in sorted(files, key=lambda f: choosing.order(f, 60))],
                          ['lossless', 'busy lossless', 'fast', 'slow', 'far', 'queue', 'busy'])
 
+    def test_aiff_first(self):
+        files = [file('a.mp3', 'mp3', speed=99), file('a.wav', 'wav', speed=9), file('a.flac', 'flac'), file('a.aif', 'busy aif', free=False), file('a.aiff', 'aiff')]
+        for first, wanted in (('aiff', ['aiff', 'busy aif', 'wav', 'flac', 'mp3']), ('', ['wav', 'flac', 'aiff', 'busy aif', 'mp3']), ('mp3', ['mp3', 'wav', 'flac', 'aiff', 'busy aif'])):
+            self.assertEqual([f.user for f in sorted(files, key=lambda f: choosing.order(f, 60, first))], wanted, first)
+
 
 class SearchText(unittest.TestCase):
     def test_punctuation_becomes_spaces(self):

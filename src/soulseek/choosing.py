@@ -67,10 +67,10 @@ def is_lossless(file):
     return parts(file.path)[1] in LOSSLESS
 
 
-def order(file, seconds, mp3_first=False):
-    """The best version first, then who is likely to send it soon."""
+def order(file, seconds, first=''):
+    """The best version first, then who is likely to send it soon. first: 'mp3' or 'aiff', when that's better than the others"""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return is_lossless(file) == mp3_first, not file.free, file.queue, away, -file.speed
+    return is_lossless(file) == (first == 'mp3'), first == 'aiff' and kind(file) != 'AIFF', not file.free, file.queue, away, -file.speed
 
 
 def kind(file):

@@ -39,10 +39,10 @@ class Finder:
 
     def __init__(self, home):
         self.home, self.files, self.asked, self.tracks, self.state, self.text = home, {}, [], [], 'idle', ''
-        self.mp3_first, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
+        self.first, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
 
-    def start(self, wanted, limit, folder, types, share, refuse, mp3_first):
-        self.mp3_first, self.state = mp3_first, 'working'
+    def start(self, wanted, limit, folder, types, share, refuse, first):
+        self.first, self.state = first, 'working'
         self.asked += [os.path.basename(w['path']) for w in wanted]
         self.refuse, self.types, self.picky = refuse, types, {w['path'] for w in wanted if w.get('lossless')}
         self.tracks = [dict(path=w['path'], state='waiting', text='', new='') for w in wanted]
@@ -218,6 +218,9 @@ class Pretend:
     def _memory(self):
         return self.memory
 
+    def _found_before(self, path):
+        return self.results.get(self.memory.get(path, 'found'))
+
     def _logged_in(self):
         return True
 
@@ -227,7 +230,7 @@ class Pretend:
     def _types(self, player):
         return soulseek.TYPES
 
-    def _find_better(self, tracks, types, useless, mp3_first):
+    def _find_better(self, tracks, types, useless, first):
         self.done.append(('search', *(os.path.basename(t['path']) for t in tracks)))
         self.found.update({t['path']: dict(state='looking', text='', new='') for t in tracks if t['path'] not in self.found})
         self.wanted = [t['path'] for t in tracks]

@@ -55,16 +55,16 @@ class Finder:
         self._ended.set()
         self._show('idle')
 
-    def start(self, wanted, limit, folder, types=choosing.TYPES, share='', refuse=None, mp3_first=False):
+    def start(self, wanted, limit, folder, types=choosing.TYPES, share='', refuse=None, first=''):
         """Looks for better versions. wanted: dicts with path, search and seconds, and lossless when nothing else helps.
         folder: where good files go. share: a folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
-        mp3_first: for a playlist that has to be small"""
+        first: 'mp3' for a playlist that has to be small, 'aiff' for one that has to be lossless"""
         with self._adding(folder, share):
             if self._looking_for_better():
                 return
             self._tracks = {w['path']: dict(path=w['path'], search=w['search'], state='waiting', text='', new='') for w in wanted}
             self._seconds = {w['path']: w.get('seconds') or 0 for w in wanted}
-            self._limit, self._types, self._mp3_first = limit, types, mp3_first
+            self._limit, self._types, self._first = limit, types, first
             self._searched, self._finished, self._hunting = set(), set(), True      # paths
             self._lossless = {w['path'] for w in wanted if w.get('lossless')}
             for path in self._tracks:
@@ -356,7 +356,7 @@ class Finder:
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
             good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit, types)]
             if good:
-                return sorted(good, key=lambda f: choosing.order(f, seconds, self._mp3_first))
+                return sorted(good, key=lambda f: choosing.order(f, seconds, self._first))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words, by_hand=False):

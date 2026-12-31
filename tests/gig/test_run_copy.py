@@ -32,7 +32,7 @@ class Copy(Gig):
         self.assertIn("isn't in the copy", self.row(self.gone)['text'])
         self.assertEqual(self.row(self.fake)['new'], os.path.join(self.home, 'Better.flac'))
         self.assertTrue(self.api._known(self.row(self.fake)['new']), 'to listen to it')
-        self.assertFalse(self.finder.mp3_first)
+        self.assertEqual(self.finder.first, '')
 
     def test_mp3(self):
         self.somebody('gone.mp3', 'There.mp3', 'libmp3lame', kbps=320)
@@ -40,7 +40,7 @@ class Copy(Gig):
         self.assertEqual((s['state'], self.waits()), ('almost', {'gone.mp3': 'new'}), 'nothing to compare')
         self.api.answer(self.gone, 'use')
         self.assertEqual(self.names(of='Friday (MP3 320)'), ['Good.mp3', 'Song.mp3', 'There.mp3', 'Better.mp3'])
-        self.assertTrue(self.finder.mp3_first)
+        self.assertEqual(self.finder.first, 'mp3')
 
     def test_the_tracks_of_the_copy(self):
         name = self.api.plan('1', goal('MP3 320'))['copy']
