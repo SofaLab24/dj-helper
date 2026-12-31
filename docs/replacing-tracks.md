@@ -50,7 +50,7 @@ You can change the folder or log out in **Settings > Soulseek**. **Log out** als
 
 The row shows **Use new** and **Keep old** when you have to decide. These tracks are also under **Not sure**, and at the top of [Activity](#activity). Click the track to see why, and to play the old and the new one.
 
-- **It may be another version.** Tracks shorter than about half a minute always end up here, because there is too little to compare.
+- **It may be another version.** It doesn't ask this when you [chose the version yourself](new-tracks.md#a-better-one-of-a-track-that-you-have). Tracks shorter than about half a minute always end up here, because there is too little to compare.
 - **The old one has cues.** They stay with the old track, so you would have to set them again on the new one.
 - **Your old file is gone**, so there is nothing to compare.
 

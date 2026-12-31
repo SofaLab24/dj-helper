@@ -113,8 +113,8 @@ class Tracks:
             r.update(state=q.state(r), bars=q.bars(r))
         return [{k: r[k] for k in ('path', 'said', 'state', 'bars')} for r in rows]
 
-    def now_is(self, old, fresh, added, places, how):
-        """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'"""
+    def now_is(self, old, fresh, added, places, how, doubt=''):
+        """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'. doubt: like in Api._swap()"""
         new, results = fresh['path'], self.results
         self.paths.add(new)
         if added:
@@ -122,7 +122,7 @@ class Tracks:
         lists, same = {p for p, *_ in places}, [r for r in results if files.same(r['path'], old)]
         there = next((r for r in results if files.same(r['path'], new)), None)
         c = dict(library=self.library, old=old, stamp=files.stamp(old), how=how, lists=sorted(lists), places=[list(p) for p in places],
-                 lost=[[old, sorted(lists)]], added=new in self.added)
+                 lost=[[old, sorted(lists)]], added=new in self.added, **({'doubt': doubt} if doubt else {}))
         if not same:                            # the check was stopped before it came to this one
             self._change(new, c)
             return
@@ -261,5 +261,5 @@ class Tracks:
         The path of the old one is '' when there is nothing to play."""
         changes = self.offered(r['path'])
         was = changes and next((self.rows[path] for path, _ in changes[-1]['lost'] if path in self.rows), None)
-        r.update(became=changes[-1]['how'] if changes else '', upgraded=any(self.upgrades(r['path'])), undo=[c['lists'] for c in changes],
+        r.update(became=changes[-1]['how'] if changes else '', doubt=str(changes[-1].get('doubt', '')) if changes else '', upgraded=any(self.upgrades(r['path'])), undo=[c['lists'] for c in changes],
                  was=dict(name=was['name'], state=was['state'], path=was['path'] if files.stamp(was['path']) else '') if was else None)

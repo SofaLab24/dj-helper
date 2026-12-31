@@ -38,11 +38,12 @@ Many people have FLAC or WAV. After the check, DJ Helper turns it into an AIFF t
 - **45%**, **Checking**: how far the download is.
 - **Converting**: the file is good, and becomes an AIFF or an MP3 320.
 - **Waiting**: it waits for its turn, or until you close rekordbox.
-- **In Friday**: it's in this playlist. When yours is an MP3 and people have it lossless, **AIFF** shows up under the mouse. [It takes the place of yours](#a-better-one-of-a-track-that-you-have).
+- **In Friday**: it's in this playlist, and the row shows your file. When yours is an MP3 and people have it lossless, **AIFF** shows up under the mouse. [It takes the place of yours](#a-better-one-of-a-track-that-you-have).
 - **You have it**: the same version is in your library, but not in this playlist. **Add** puts that track in and downloads nothing.
 - **AIFF** and **Your MP3**: you have it as an MP3, and people have it lossless. **Your MP3** puts that one in and downloads nothing. **AIFF** [takes its place](#a-better-one-of-a-track-that-you-have). The rest of the row is about the lossless one, and only the play button plays yours.
 - **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again. If you took the wrong format, the button for the other one is next to it. When nobody has a good one in that format, you still have the first file.
-- **Use new** and **Keep old**: the new one may be another version, or your old one has cues. Play the new one, then choose. [Why it asks](replacing-tracks.md#when-it-asks-you) is under the mouse.
+- **Use new** and **Keep old**: your old one has cues, and they [stay with it](replacing-tracks.md#when-it-asks-you). Choose if you want the new one anyway.
+- **May be another version**: the new one is in, but it doesn't sound the same as your old one, or the two couldn't be compared. Listen to it, and press **Undo** if it's the wrong one.
 - **Not added**: something was in the way. Put the mouse on it to see what.
 - **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. Put the mouse on the row to try again with **AIFF** or **MP3 320**.
 
@@ -52,7 +53,7 @@ The words are about the playlist you're in. A track that you added to Friday say
 
 Search for a track that you have as an MP3, and press **AIFF** in its row. The AIFF takes the place of your MP3 in every playlist. If the track wasn't in the playlist you're in, it goes to the end of it. For a fake or a track below 320, **MP3 320** does the same. A fake that already sounds like a 320 only has **AIFF**, because another 320 doesn't make it better.
 
-It works like [Upgrade](replacing-tracks.md), so your old file stays on the disk and rekordbox has to be closed. If a gig is getting ready, the row says **Waiting** until that is finished. If you close the app before the new one is in, press **Upgrade** in the row of your track the next time. It takes the file that is there.
+It works like [Upgrade](replacing-tracks.md), but you chose the version yourself, so it only asks when your old file has cues. Your old file stays on the disk and rekordbox has to be closed. If a gig is getting ready, the row says **Waiting** until that is finished. If you close the app before the new one is in, press **Upgrade** in the row of your track the next time. It takes the file that is there.
 
 **Undo** brings the old one back into all its playlists, and into this one if you added it here. Press **Undo** again to take it out.
 

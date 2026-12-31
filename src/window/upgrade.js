@@ -94,12 +94,12 @@ async function recall() {                        // a gig also finds out what no
 }
 function over(left, added) {
   if (gigging()) { recall(); return gigOver(); }
-  const ears = all.filter(asks).length;
+  const asking = all.filter(asks), ears = asking.length, there = at === acts || adding && asking.every(r => shelved.some(v => v.own === r));      // there: you see the question already
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
     return login(refused);
   }
-  const text = [went(tally, added), ears && `${needs(ears)}${at === acts ? '' : ': look in Activity'}.`];
+  const text = [went(tally, added), ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
   if (tally || added.length || ears) say(text.filter(Boolean).join(' '));
 }
 function banner() {                              // what the owner has to do, or why it waits

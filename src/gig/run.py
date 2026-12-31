@@ -22,6 +22,7 @@ from . import convert, copies, plan
 
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
+OTHER = 'May be another version'
 KEPT, WEEK = 'You kept the old one', 7 * 86400     # what nobody had is worth another search after a week
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
@@ -30,7 +31,7 @@ LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is close
 
 class Memory:
     """New files that belong to an old one, by the way they came: 'found' on Soulseek, or converted, which is the ending. 'same' is
-    a found one that is the same recording, or that the owner wants anyway. 'tried' has no new file, only why an upgrade leaves the old
+    a found one whose sound was compared and is the same. 'chosen' is one that the owner wants, whatever the sound says. 'tried' has no new file, only why an upgrade leaves the old
     one out, and since when. None of them counts when a file has changed since."""
 
     def __init__(self, path):
@@ -121,6 +122,7 @@ class _Track:
                                     # A copy, so that an answer in the list doesn't change what is just being done
         self.new, self.sure = None, False       # the result for a better version, and whether it may be used
         self.none = ''              # why there is no better version
+        self.doubt = ''             # the owner chose it, but it may be another recording
         self.broken = False         # the file that goes along can't be converted
         self.ask = ''               # what the owner has to decide: 'sound' or 'new'
         self.kept = self.told = False           # whether the owner kept the old one, and whether outcomes() had it
@@ -250,7 +252,7 @@ class Run:
         if answer == 'use':
             t.sure, t.agreed = True, t.cues
             if t.new:
-                self._remember(t.path, 'same', t.new['path'])
+                self._remember(t.path, 'chosen', t.new['path'])
                 self._rest(t, '')
         elif answer == 'keep' and (t.cues or not t.new):    # it can't be converted either without losing the cues
             t.none = '' if t.new else t.none
@@ -441,14 +443,15 @@ class Run:
             return
         t.new, t.broken, t.state, t.text = r, False, 'waiting', ''
         self._remember(t.path, 'found', new)
-        t.state, doubt = 'checking', ''
-        if self._goal['into'] != plan.LOOSE and self._api._memory().get(t.path, 'same') != new:
+        t.state, doubt, chosen = 'checking', '', self._api._memory().get(t.path, 'chosen') == new
+        if self._goal['into'] != plan.LOOSE and self._api._memory().get(t.path, 'same') != new and (self.upgrades() or not chosen):
             if not os.path.isfile(t.path):
                 doubt = 'Your old file is gone, so there is nothing to compare. Listen to the new one first'
             elif not self._api._same(t.path, new):
-                doubt = 'May be another version. Listen before you use it'
+                doubt = f'{OTHER}. Listen before you use it'
             else:
                 self._remember(t.path, 'same', new)
+        t.doubt, doubt = OTHER if doubt and chosen else '', '' if chosen else doubt     # chosen in a search: it's only said next to Undo
         t.sure, t.state = not doubt, 'waiting'
         if self._whole and q.bars(r) != '3':        # t.none says why, when that wasn't a search
             t.none = t.text = SPARE if not t.none or t.none.startswith(self._nobody(t)) else t.none
@@ -624,7 +627,7 @@ class Run:
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-            new = self._api._swap(t.r['path'], better, None, 'Replaced')
+            new = self._api._swap(t.r['path'], better, None, 'Replaced', t.doubt)
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # an AIFF sounds the same, so it goes everywhere, or the track would be there twice. An MP3 only goes into this one

@@ -610,8 +610,8 @@ class Api:
             return "Windows couldn't put it into the Recycle Bin"
         return ''
 
-    def _swap(self, old, fresh, playlists, how):
-        """Changes the library. fresh: the result for the new file. -> where the new file is now"""
+    def _swap(self, old, fresh, playlists, how, doubt=''):
+        """Changes the library. fresh: the result for the new file. doubt: what the owner should know next to Undo -> where the new file is now"""
         from library import replace
         now = self._list
         new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
@@ -627,9 +627,9 @@ class Api:
             self._gig.puts.append(put)
         elif self._gig and how == 'Replaced':
             self._write_down(dict(what='upgrade', name=stem(old), place=self._gig.place(old), was=q.bars(now.rows.get(old) or self._checked.result(old)),
-                                  now=q.bars(fresh), path=new, puts=[put]))
+                                  now=q.bars(fresh), path=new, text=doubt, puts=[put]))
         if self._list is now:                   # otherwise another check was started, and that sees it by itself
-            now.now_is(old, {**fresh, 'path': new}, added, places, how)
+            now.now_is(old, {**fresh, 'path': new}, added, places, how, doubt)
         return new
 
     def _folder_of(self, playlist):
@@ -643,8 +643,9 @@ class Api:
         """A download that takes the place of this track. It's written down first, so that an upgrade uses it whatever happens. -> why that
         can't start now, or ''"""
         with contextlib.suppress(OSError):
-            if self._memory().get(old, 'found') != new:
-                self._memory().keep(old, 'found', new)
+            for how in ('chosen', 'found'):         # in this order, because an upgrade that runs takes it as soon as it's found
+                if self._memory().get(old, how) != new:
+                    self._memory().keep(old, how, new)
         if self._list.folder != LIBRARY:
             return 'Waits until you open your rekordbox library again'
         if self._gig and not self._gig.upgrades() and (self._gig.working() or self._gig.state == 'almost'):

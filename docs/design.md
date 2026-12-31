@@ -111,10 +111,11 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 
 | Words | What they mean |
 |---|---|
-| **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** under the mouse |
+| **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist. The row shows the file that is there. When that is an MP3 and people have it lossless, **AIFF** is under the mouse |
 | **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** and **Your MP3** instead of these words |
 | **Downloaded** | the file is there, but not in rekordbox |
-| **Use new**, **Keep old** | the question of an upgrade is in this row too. Space and the play button play the new one |
+| **Use new**, **Keep old** | the question of an upgrade is in this row too, for a track with cues. Space and the play button play the new one |
+| **May be another version** | next to **Undo**, in the row of the search and in **Activity**: you chose it, but the sound isn't the same for sure. In the playlist it's under the mouse |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **12 files** | a search that runs, in **Activity**. When it's over, **5 versions** takes its place, or **Nobody has it**, **Only as MP3 192** or **Stopped** |
 | **Waiting** | for its turn, until rekordbox is closed, or until a gig is ready |

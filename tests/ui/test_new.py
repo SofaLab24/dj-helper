@@ -131,15 +131,17 @@ SWAP = HELP + r'''
   await kolm({ state: 'downloading', text: 'Downloading 45%', into: 'aiff', adds: to('1') }); said.way = [looks_()];
   await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\k.aiff', adds: to('1', 'waiting', 'Waits until Peak is ready for the gig') }); said.way.push(looks_()); said.waits = under('Kolm - Ninth Floor');
   await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\k.aiff' }, 'done'); await jobs('checking'); said.way.push(looks_());
-  await jobs('ask', 'new', 'May be another version', 'almost'); said.asks = [looks_(), under('Kolm - Ninth Floor')]; take(); focusOn(versions.get('new: Kolm - Ninth Floor')); key(' '); press('Use new', box('Kolm - Ninth Floor')); await wait(); await jobs('ask', 'new', '', 'almost'); press('Keep old', box('Kolm - Ninth Floor')); await wait(); said.answers = take();
-  await jobs('ready', '', 'You kept the old one', 'done'); said.kept = ends_()[0]; await jobs('ready', '', 'Another program uses it', 'done'); said.failed = [ends_()[0], under('Kolm - Ninth Floor')];
+  await jobs('ask', 'new', 'May be another version', 'almost'); said.ears = [text('said')]; $('done').click(); await jobs('checking'); await jobs('ask', 'new', 'May be another version', 'almost'); said.ears.push(text('said')); $('toNew').click(); said.asks = [looks_(), under('Kolm - Ninth Floor')]; take(); focusOn(versions.get('new: Kolm - Ninth Floor')); key(' '); press('Use new', box('Kolm - Ninth Floor')); await wait(); await jobs('ask', 'new', '', 'almost'); press('Keep old', box('Kolm - Ninth Floor')); await wait(); said.answers = take();
+  await jobs('ready', '', 'You kept the old one', 'done'); said.kept = looks_(); await jobs('ready', '', 'Another program uses it', 'done'); said.failed = [ends_()[0], under('Kolm - Ninth Floor')];
   answers.getting_ready = { state: 'idle' }; run = answers.getting_ready; say('');
   const old = all[0], { box: _, job: j_, homes: h_, kept: k_, ...plain_ } = old, aiff = { ...plain_, path: 'D:\\Music\\k.aiff', name: 'k.aiff', claims: 'AIFF lossless', bars: '3', became: 'Replaced', undo: [['1']], was: { name: old.name, state: 'good' } };
   answers.changed.push({ old: '', new: false, rows: [{ ...plain_, became: 'Added', undo: [['1']] }] }, { old: old.path, rows: [{ ...plain_, away: true, lists: [] }, aiff] });
   await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: aiff.path }, 'done'); said.replaced = [looks_(), text('said'), tally];
-  answers.undo = [{ ...aiff, lists: [], undo: [], became: '' }, { ...plain_, became: 'Added', undo: [['1']] }]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.back = [looks_()[3], take()]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.out = take();
+  const row_ = versions.get('new: Kolm - Ninth Floor').own; row_.doubt = 'May be another version'; tell(versions.get('new: Kolm - Ninth Floor')); said.doubt = [ends_()[0], under('Kolm - Ninth Floor')]; $('done').click(); paint(row_); said.doubt.push(row_.box.lastChild.title); row_.box.click(); await wait(); said.doubt.push(text('draw').includes('Listen to it, and press Undo')); shut(); $('toNew').click(); row_.doubt = '';
+  answers.undo = [{ ...aiff, lists: [], undo: [], became: '' }, { ...plain_, became: 'Added', undo: [['1']] }]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.back = [looks_(), take()]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.out = take();
   await finds([v('Paper Moths - Elevator', 'MP3 320', 320), { ...v('Ferro - Engines', 'MP3 320', 320, 'only fakes', '2 not good enough', 'D:\\DJ\\f.aiff'), into: 'aiff' }, { ...v('Loaded', 'FLAC', 900, 'only fakes', '2 not good enough', 'D:\\DJ\\l.aiff'), into: 'aiff' }], 'done'); said.nothing = ['Paper Moths - Elevator', 'Ferro - Engines', 'Loaded'].map(n => [...box(n).lastChild.children].map(c => c.textContent).join('/')); said.first = box('Loaded').children[5].textContent;
   $('done').click(); list('Saturday').click(); $('toNew').click(); said.saturday = [...box('Paper Moths - Elevator').lastChild.children].map(c => c.textContent).join('/');
+  take(); focusOn(versions.get('new: Paper Moths - Elevator')); key('Enter'); await wait(); said.mine = take();
 '''
 # a search from Enter until it's over, and what can be done with its versions meanwhile
 SEARCH = HELP + r'''
@@ -273,7 +275,7 @@ class NewTracks(Page):
 
     def test_the_buttons_for_a_track_that_is_there_already(self):
         """Not when a gig made it small, or when a lossless one is in the library too."""
-        self.says('swap', words=['In Friday/AIFF', 'AIFFMP3 320', 'AIFF', 'AIFFMP3 320', 'In Friday/Undo', 'In Friday'], looks=['', 'bars b3 raw', 'FLAC', 'In Friday/AIFF'],
+        self.says('swap', words=['In Friday/AIFF', 'AIFFMP3 320', 'AIFF', 'AIFFMP3 320', 'In Friday/Undo', 'In Friday'], looks=['st good', 'bars b2', 'MP3', 'In Friday/AIFF'],
                   title='Get it as AIFF. It takes the place of your MP3 in every playlist', fake=[f'Get it as {x}. It takes the place of your fake in every playlist' for x in ('AIFF', 'MP3 320')])
 
     def test_a_better_one_takes_the_place_of_the_old_one(self):
@@ -290,14 +292,22 @@ class NewTracks(Page):
     def test_the_question_is_in_the_row_too(self):
         path = r'D:\Music\Kolm - Ninth Floor.mp3'
         self.says('swap', asks=[['st good', 'bars b3', 'AIFF', 'Use newKeep old'], 'May be another version'], answers=[['play', r'D:\DJ\k.aiff'], ['answer', path, 'use', False], ['answer', path, 'keep', False]],
-                  kept='In Friday/AIFF', failed=['Not added/AIFF', 'Another program uses it'])
+                  kept=['st good', 'bars b2', 'MP3', 'In Friday/AIFF'], failed=['Not added/AIFF', 'Another program uses it'])
+
+    def test_it_only_says_where_the_question_is_when_you_do_not_see_it(self):
+        self.says('swap', ears=['1 needs your ears.', '1 needs your ears: look in Activity.'])
+
+    def test_it_may_be_another_version(self):
+        """The owner chose it, so it's in, and says so next to Undo, also while the mouse is on the row."""
+        listen = "May be another version. Listen to it, and press Undo if it's the wrong one"
+        self.says('swap', doubt=['May be another versionUndo', f'In Friday. {listen}', listen, True])
 
     def test_undo_twice(self):
         """The first one brings the old track back, and the second one takes it out. The AIFF that stays in the collection isn't in the way."""
-        self.says('swap', back=['In Friday/UndoAIFF', [['undo', r'D:\Music\k.aiff', ['1']]]], out=[['undo', r'D:\Music\Kolm - Ninth Floor.mp3', ['1']]])
+        self.says('swap', back=[['st good', 'bars b2', 'MP3', 'In Friday/UndoAIFF'], [['undo', r'D:\Music\k.aiff', ['1']]]], out=[['undo', r'D:\Music\Kolm - Ninth Floor.mp3', ['1']]])
 
     def test_nobody_has_a_better_one(self):
-        self.says('swap', nothing=['In Friday', 'Only fakes/AIFFMP3 320', 'Only fakes/AddMP3 320'], saturday='You have it')
+        self.says('swap', nothing=['In Friday', 'Only fakes/AIFFMP3 320', 'Only fakes/AddMP3 320'], saturday='You have it/Add', mine=[['add', 'new: Paper Moths - Elevator', '2', r'D:\Music\Paper Moths - Elevator.wav', None]])
 
     def test_the_first_file_is_still_there_when_the_other_format_does_not_work_out(self):
         self.says('swap', first='AIFF')

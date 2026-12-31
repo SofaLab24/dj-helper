@@ -365,7 +365,7 @@ class Pretend:
     def _converted_before(self, path, player, ending):
         return self.converted.get(path)
 
-    def _swap(self, old, fresh, playlists, how):
+    def _swap(self, old, fresh, playlists, how, doubt=''):
         self.before_swap()
         self.done.append((how, os.path.basename(old), os.path.basename(fresh['path']), playlists))
         return fresh['path']

@@ -52,6 +52,7 @@ BUTTONS = HELP + r'''
   $('stopAll').click(); said.stopping = [text('stopAll'), $('stopAll').disabled]; await wait(); said.all = take(); up([asks_('C')], 'almost'); await follow(); $('stopAll').click(); const word_ = text('stopAll'); await wait(); said.fresh = [word_, ...take()]; finds(); await follow();
   press('Try again', box_('G fake')); await wait(); said.again = take(); up([job(path('G'), 'looking')]); await follow(); said.running = box_('G fake').lastChild.textContent + doings.filter(a => a.name === 'G fake').map(a => ends(a)[0]).join();
   works('idle', []); await follow();
+  const u_ = all.find(r => r.path === log.find(e => e.name === 'U was').path); u_.doubt = log.find(e => e.name === 'U was').text = 'May be another version'; drawActs(); said.doubt = [end('U was'), box_('U was').lastChild.title]; u_.doubt = log.find(e => e.name === 'U was').text = ''; drawActs();
   answers.undo = 'Close rekordbox first'; press('Undo', box_('U was')); said.doing = end('U was'); await wait(); said.undo = [take(), text('said'), end('U was')]; press('Undo', box_('N')); await wait(); said.new_ = take(); press('Undo', box_('P')); await wait(); said.before = take();
   const back = (name, to) => { const { box, homes, kept, words, ...r } = row(name); return [{ ...r, undo: [], away: true, lists: [] }, ...to ? [{ ...r, path: to, name: to, undo: [], became: '', back: true }] : []]; };
   const api_ = window.pywebview.api; let hidden = all.find(r => r.name[0] === 'I'); all.splice(all.indexOf(hidden), 1);      // it was upgraded and then converted, so it's only there again after the first Undo
@@ -173,6 +174,9 @@ class Activity(Page):
 
     def test_an_answer(self):
         self.says('buttons', play=[[['play', r'D:\DJ\f.aiff']], 'Play new'], use=[['answer', FULL['C'], 'use', False]], keep=[['answer', FULL['C'], 'keep', False]])
+
+    def test_one_that_may_be_another_version(self):
+        self.says('buttons', doubt=['May be another versionUndo', "May be another version. Listen to it, and press Undo if it's the wrong one"])
 
     def test_undo(self):
         self.says('buttons', doing='Undoing', undo=[[['undo', FULL['U'], None]], 'Close rekordbox first', 'Undo'], new_=[['undo', FULL['N'], ['2']]], before=[['undo', FULL['P'], None]])

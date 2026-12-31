@@ -130,23 +130,53 @@ class Swapping(Instead):
 
 class Asking(Instead):
     def test_another_version(self):
-        """The old one is in this playlist until there is an answer."""
+        """The owner chose it, so it goes in without a question, and it says so next to Undo. That isn't written down as the same sound."""
         self.other = True
         self.swap(self.small, '3')
-        there = [*self.before()[:2], ['Good.wav', 'Song.wav', 'Small.mp3']]
-        self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, there))
-        self.api.answer(self.small, 'keep')
-        self.assertEqual((self.orders(), self.api._memory().tried(self.small)), (there, 'You kept the old one'))
-        self.press(self.small, '3')
+        new = os.path.join(self.music, 'Kolm.aiff')
+        self.assertEqual((self.waits(), [self.order(p)[-1] for p in '123']), ({}, ['Kolm.aiff'] * 3))
+        self.assertEqual([(e['what'], e['text']) for e in self.api.activity()], [('upgrade', run.OTHER), ('new', '')])
+        self.assertEqual([self.api._memory().get(self.small, how) for how in ('chosen', 'same')], [new, None])
+        self.reopened()
+        self.assertEqual(self.api._list.rows[new]['doubt'], run.OTHER)
+        self.api.undo(new, ['3'])
+        self.assertEqual((self.orders()[:2], self.api._list.rows[self.small]['doubt']), (self.before()[:2], ''))
+
+    def test_the_same_sound(self):
+        self.swap(self.small)
+        new = os.path.join(self.music, 'Kolm.aiff')
+        self.assertEqual((self.api._list.rows[new]['doubt'], self.api._memory().get(self.small, 'same')), ('', new))
+
+    def test_the_old_file_is_gone(self):
+        self.press(self.small)
+        os.remove(self.small)
+        self.arrives()
         self.over()
+        self.assertEqual((self.waits(), self.compared, self.order('2')[-1], self.api.activity()[0]['text']), ({}, [], 'Kolm.aiff', run.OTHER))
+
+    def test_the_app_still_asks_about_a_file_that_it_chose(self):
+        self.other = True
+        self.somebody('Small.mp3', 'Better.flac', 'flac')
+        self.api.upgrade([self.small], '1')
+        self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, self.before()))
         self.api.answer(self.small, 'use')
-        self.assertEqual((self.order('3'), len(self.downloaded)), (['Good.wav', 'Song.wav', 'Kolm.aiff'], 1))
+        self.assertEqual([bool(self.api._memory().get(self.small, how)) for how in ('chosen', 'same')], [True, False])
+        self.assertEqual(self.api.activity()[0]['text'], '', 'the owner knows it already')
+
+    def test_a_gig_compares_nothing_that_was_chosen(self):
+        self.other = True
+        self.arrives()
+        self.api._found_for(self.fake, self.version['new'])
+        self.ready('2')
+        self.assertEqual((self.compared, self.waits()), ([], {}))
 
     def test_cues(self):
         self.cues('Small.mp3', 2)
         self.swap(self.small)
         self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, self.before()))
         self.assertIn('Has 2 cues', self.row(self.small)['text'])
+        self.api.answer(self.small, 'use')
+        self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac', 'Kolm.aiff'])
 
 
 class Later(Instead):

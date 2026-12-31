@@ -118,7 +118,7 @@ const ready = v => !!v.new, isOwn = v => ready(v) && v.new.toLowerCase() === v.o
 const flawed = r => ['fake', 'low'].includes(r.state), held = r => !!r.doing || busy(r) || asks(r);        // held: something is done with it, or it has a question
 const settledIn = v => !!v.own && inPlace(v.own) && !flawed(v.own);
 const heard = v => v.own ? asks(v.own) ? v.own.job.new : v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
-const addable = v => !v.active && (!v.own || !held(v.own) && (flawed(v.own) ? swaps(v).length > 0 : !inPlace(v.own)));        // whether Enter adds it
+const addable = v => !v.active && (!v.own || !held(v.own) && (!inPlace(v.own) || flawed(v.own) && swaps(v).length > 0));        // whether Enter adds it
 const mp3 = path => /\.mp3$/i.test(path), has = v => !ready(v) ? '' : mp3(v.new) ? 'MP3 320' : 'AIFF';
 function swaps(v) {                              // you have it, and people have it better: what can take its place
   const r = v.own, bad = r && flawed(r), like320 = bad && r.state === 'fake' && !r.stops && r.level >= 320, made = r?.became === 'Converted' && r.was?.state === 'good';     // made: a gig made it small on purpose
@@ -137,18 +137,18 @@ function ending(v) {                             // the last column: a word or h
   if (v.active) return ['busy', onItsWay(v), 'stop', v.adds?.text || v.text];
   if (r && asks(r)) return ['word', '', 'use,keep', r.job.text];
   if (r && busy(r)) return ['busy', word(r.job), '', r.job.text];
-  if (r && inPlace(r) && !swap) return ['word', place, canUndo(r) ? 'undo' : '', full];
+  if (r && inPlace(r) && !swap) return ['word', doubted(r) ? r.doubt : place, canUndo(r) ? 'undo' : '', doubted(r) ? `${full || place}. ${doubted(r)}` : full];
   if (lost(v)) return ['word', 'Not added', ways(v), v.adds.text];
   if (swap && settled(r) && outcome(r.job) === 'Not upgraded') return ['word', 'Not added', ways(v), r.job.text];
   if (swap) return ['word', failed || (settledIn(v) ? place : ''), ways(v), failed ? v.text : settledIn(v) ? full : ''];
-  if (r && flawed(r)) return ['word', 'You have it', '', 'Yours sounds like a 320 already, and nobody has it lossless'];
+  if (r && flawed(r)) return ['word', 'You have it', 'add', 'Yours sounds like a 320 already, and nobody has it lossless'];
   if (r) return ['word', 'You have it', 'add', r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist'];
   if (ready(v)) return ['word', failed || 'Downloaded', ways(v), failed ? v.text : v.new];
   return ['word', failed, ways(v), v.text];
 }
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const r = swaps(v).length || v.own && !v.own.doing && held(v.own) || v.active && v.mine === false ? null : v.own, here = ready(v) && !isOwn(v), kind = (here || v.active) && v.into ? v.into === 'mp3' ? 'MP3 320' : 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
+  const r = swaps(v).length && !settledIn(v) || v.own && !v.own.doing && held(v.own) || v.active && v.mine === false ? null : v.own, here = ready(v) && !isOwn(v), kind = (here || v.active) && v.into ? v.into === 'mp3' ? 'MP3 320' : 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
   const type = r ? format(r.name) : kind.split(' ')[0], whole = ['WAV', 'AIFF', 'FLAC'].includes(type), rate = r ? r.kbps : whole ? '' : +kind.split(' ')[1] || v.kbps;
   const worth = r ? r.bars : whole ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
   const shows = JSON.stringify([v.name, v.seconds, type, rate, worth, state, path, v.people, v.whole, v.small]), ends = JSON.stringify([what, text, act, more, target(), addPlace.name]), c = v.box.children;
@@ -179,7 +179,9 @@ function tell(v) {                               // only what is different
   const does = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)),
     use: () => button('pill', '', 'Use new', () => answer(v.own, 'use')), keep: () => button('pill', '', 'Keep old', () => answer(v.own, 'keep')) };
   const b = act ? act.split(',').map(way => does[way]?.() || as(way)) : [];
-  put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length || swaps(v).length ? 'picks' : ''}`.trim(), ...b)] : []], more);
+  const both = act === 'undo' && !!doubted(v.own);       // you just pressed AIFF, so the mouse is still here, and the word has to stay next to Undo
+  v.box.classList.toggle('both-ends', both);
+  put(v, c[8], both ? [group('', el('span', 'sm', text), ...b)] : [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length || swaps(v).length ? 'picks' : ''}`.trim(), ...b)] : []], more);
 }
 
 async function seek(text, fresh = false) {       // fresh: also when the answers from before are there
@@ -199,7 +201,7 @@ async function seek(text, fresh = false) {       // fresh: also when the answers
   for (const s of finding.new || []) if (s.versions.some(used)) folded.add(s.text);
   closed = ''; await follow(); $('shelf').scrollTop = 0;
 }
-async function add(v, small = v.own && flawed(v.own) ? swaps(v)[0] !== 'AIFF' : v.own || ready(v) ? null : !v.whole, have = v.own?.path || '') {       // to the end of the playlist. small: null for what is there. With small and have, the new one takes the place of that track
+async function add(v, small = v.own && flawed(v.own) && swaps(v).length ? swaps(v)[0] !== 'AIFF' : v.own || ready(v) ? null : !v.whole, have = v.own?.path || '') {       // to the end of the playlist. small: null for what is there. With small and have, the new one takes the place of that track
   again = () => add(v, small, have);
   if (refused && small !== null && has(v) !== (small ? 'MP3 320' : 'AIFF')) return login(refused);
   if (await pywebview.api.add(v.path, target(), have, small) === 'login') return login('');
