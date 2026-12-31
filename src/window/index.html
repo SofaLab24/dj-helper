@@ -24,6 +24,7 @@
   <symbol id="i-again" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-2-4.500L16 7M16 3v4h-4"/></symbol>
   <symbol id="i-deck" viewBox="0 0 20 20"><rect x="3.5" y="2" width="13" height="16" rx="1.5"/><circle cx="10" cy="12" r="3.7"/><path d="M7 5.300h6"/></symbol>
   <symbol id="i-bin" viewBox="0 0 20 20"><path d="M4 6h12M8 6V3.500h4V6M5.500 6l.8 11h7.400l.8-11"/></symbol>
+  <symbol id="i-act" viewBox="0 0 20 20"><path d="M3 11h3l2-6 4 11 2-5h3"/></symbol>
   <symbol id="i-same" viewBox="0 0 20 20"><path d="M4 8h12M4 13h12"/></symbol>
   <symbol id="i-player" viewBox="0 0 50 62"><rect x="2" y="2" width="46" height="58" rx="4"/><rect x="11" y="7" width="28" height="15" rx="1" fill="currentColor" stroke="none" opacity=".85"/><circle cx="28" cy="40" r="14"/><circle cx="28" cy="40" r="5"/><circle cx="8" cy="46" r="2.300" fill="#ffae35" stroke="none"/><circle cx="8" cy="53" r="2.300" fill="#3ddc84" stroke="none"/></symbol>
 </svg>
@@ -44,12 +45,14 @@
       <div class="brand caps"><span class="bars b3"><i></i><i></i><i></i></span>DJ Helper</div>
       <label class="field"><svg><use href="#i-search"/></svg><input id="find" type="search" placeholder="Playlists" aria-label="Search playlists" spellcheck="false" autocomplete="off"></label>
       <div id="lists"></div>
+      <button class="pl" id="toActs"><svg><use href="#i-act"/></svg><span class="spin" hidden></span><span>Activity</span><b></b></button>
       <button class="set" id="settings" aria-expanded="false"><svg><use href="#i-set"/></svg>Settings</button>
     </aside>
     <main>
       <div class="top">
         <div><h1 id="title" class="caps cut"></h1><div id="about" class="sm"></div><div id="line" class="line"><i></i></div></div>
         <button class="big caps" id="halt"><svg><use href="#i-stop"/></svg>Stop</button>
+        <button class="big caps" id="stopAll"><svg><use href="#i-stop"/></svg>Stop all</button>
         <button class="big caps" id="toNew"><svg><use href="#i-search"/></svg>Find new tracks</button>
         <button class="big caps" id="toGig"></button>
         <button class="big caps" id="toss"><svg><use href="#i-bin"/></svg>Delete this copy</button>
@@ -58,6 +61,7 @@
       <div id="chips">
         <div id="kinds"></div>
         <div class="end">
+          <button class="pill" id="bin"><svg><use href="#i-bin"/></svg><span></span></button>
           <button class="set" id="save">Save list</button>
           <label class="field"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Tracks" aria-label="Search tracks" spellcheck="false" autocomplete="off"></label>
         </div>
@@ -69,6 +73,10 @@
         </div>
         <p id="empty" class="empty"></p>
         <button id="more" class="more"><svg><use href="#i-search"/></svg><span class="cut"></span></button>
+      </div>
+      <div id="acts" class="list acts" hidden>
+        <div role="grid" aria-label="Activity"><div id="doings" role="rowgroup"></div></div>
+        <p id="noActs" class="empty">Nothing here</p>
       </div>
       <form id="ask"><label class="field big-field"><svg><use href="#i-search"/></svg><input id="new" type="search" placeholder="Artist or title" aria-label="Artist or title" spellcheck="false" autocomplete="off"></label></form>
       <div id="shelf" class="list add">
@@ -119,5 +127,6 @@
 <script src="upgrade.js"></script>
 <script src="gig.js"></script>
 <script src="new.js"></script>
+<script src="activity.js"></script>
 <script src="start.js"></script>
 </html>

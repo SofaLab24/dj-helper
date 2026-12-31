@@ -18,7 +18,7 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
    - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one. With **Lossless**, a good MP3 also changes only in this one, so your other playlists keep the small file. So does one that the app isn't sure about.
 4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 
-You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
+You can close the window and use the app while it works. **Activity** at the bottom left shows how far it is, and so does the button that said **Get gig-ready**. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
 
 If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The next **Start** looks for them again. When Soulseek is down, the app waits until it can try again. **Skip** is there too, next to **Stop**, if you don't have the time.
 
@@ -31,7 +31,7 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 **Almost** means that only the tracks with a question are left. Press it to answer them:
 
 - **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one. Your answer [counts everywhere](quality.md#when-you-know-better), so it doesn't ask about this track again.
-- **Use it** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
+- **Use new** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
 
 A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.
 
@@ -43,7 +43,7 @@ A copy with open questions is never **Gig-ready**. If you closed the app before 
 2. For a copy, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. If you changed the playlist itself, select the new tracks and choose **Analyze Track**.
 3. Export the playlist to your USB stick as usual.
 
-After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more.
+After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more. To get the old tracks back, press **Undo all** in [Activity](replacing-tracks.md#activity).
 
 Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. With **Lossless**, a good MP3 that nobody has lossless stays an MP3, and a bad one becomes an MP3 320 if somebody has that. It says so next to the track. A track whose file is gone and that nobody has isn't in a copy.
 
@@ -51,7 +51,7 @@ Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, 
 
 ## The copy
 
-The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again.
+The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity).
 
 On your PC it's a folder in `Music\DJ Helper`. A copy that is still in your Downloads from an older version works there until you delete it. Only the converted tracks and the playlist file are in there. For all other tracks the copy uses the files you have, or the better versions, which are next to that folder.
 

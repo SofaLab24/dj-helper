@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 
@@ -100,7 +101,7 @@ def scenes(drawing, found):
     goal = dict(sound='320+', player='CDJ-2000', into='copy')
     friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find')
     base = dict(which_library=dict(path='x', chosen=False), account=dict(name='second_me', share=''), spectrogram=drawing, getting_ready=dict(state='idle'),
-                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], old_versions=[], status=status(rows),
+                finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], old_versions=[], activity=[], status=status(rows),
                 plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
@@ -115,10 +116,17 @@ def scenes(drawing, found):
               for r in friday]
     ready = dict(getting_ready=run('done', [job('Nightbus', 'ready'), job('Marta', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
                  copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
+    did = lambda id, what, days=0, state='done', **more: {**dict(id=id, when=time.time() - days * 86400, what=what, state=state, name=id, place='1', was='', now='', path='', paths=[], text='', into=''), **more}
+    others = [better(rows[0], name, search='', lists=['1'], became=became, undo=[['1']]) for name, became in (('Oru - Night Ferry.aiff', 'Added'), ('Lune - Coastline.aiff', 'Converted'))]
+    activity = dict(status=status(upgraded + others), getting_ready=upgrading, finding=dict(state='working', text='', new=[dict(typed, state='done', versions=typed['versions'][:1])]), copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')],
+                    activity=[did('Nightbus - Harbour Lights', 'upgrade', was='1', now='3', path=upgraded[1]['path']), did('Oru - Night Ferry', 'new', now='3', path=others[0]['path']),
+                              did('Kolm - Seventh Floor', 'upgrade', state='failed', place='2', was='1', text='Nobody has a better one'),
+                              did('Friday', 'gig', 1, into='copy', text='CDJ-2000'), did('Peak time', 'gig', 1, into='here', place='1', text='CDJ-2000', paths=[others[1]['path']])])
     return {name: (height, {**base, **answers}, steps) for name, height, answers, steps in (
         ('window', 640, {}, 'go(playlists[1])'),
         ('track', 560, {}, "go(playlists[1]); rows[1].box.click()"),
         ('upgrade', 560, dict(status=status(upgraded), getting_ready=upgrading), 'go(playlists[1])'),
+        ('activity', 640, activity, 'go(acts)'),
         ('new-tracks', 520, dict(status=status(rows + more), finding=dict(state='working', text='', new=[typed])), "go(playlists[1]); $('toNew').click()"),
         ('gig-ready', 600, {}, "go(playlists[1]); $('toGig').click()"),
         ('copy', 560, ready, "go(lines[0]); setTimeout(() => $('toGig').click(), 200)"))}
