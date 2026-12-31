@@ -145,7 +145,7 @@ chose, take out the others, and move the card then.
 
 The main chat passes it on to the user. Start with what they will do, as numbered steps, and the sketch.
 Then the questions, only about choices that are really theirs, the defaults you took, and the split if
-there is one. Then the limits, what couldn't be tested, and the numbers of the tickets with their columns. If they only asked to investigate, recommend one
-option and write no ticket.
+there is one. Then the limits, what couldn't be tested, and the numbers of the tickets with their columns. If they only asked
+to investigate, recommend one option and write no ticket.
 
 Don't build anything. That's for the `builder`.
