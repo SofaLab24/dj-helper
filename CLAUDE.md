@@ -81,7 +81,7 @@ place that says how far it is.
 The app and every script here only read music files. Nothing renames, moves, repairs or
 deletes them. There are two exceptions. A file that DJ Helper downloaded or converted itself:
 an upgrade moves it into the folder of the old track, **Add** moves a downloaded new track into the folder where most tracks
-of its playlist are, and Undo moves them back. And an old fake can go to the Recycle Bin, see below. The original of a
+of its playlist are, and Undo moves them back. And an old version can go to the Recycle Bin, see below. The original of a
 converted track is only read.
 
 Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
@@ -89,9 +89,9 @@ the check), and only those that it converted itself for a copy of a playlist: li
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
-Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old fake that an upgrade
-replaced: only when the owner presses **Delete 2 old fakes** or **Delete the old fake**. `Api.delete_old` checks everything
-again after each press: the old one is still a fake, in no playlist, unchanged since the upgrade, not needed by a copy
+Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old version, which is a fake or a track below 320 that an
+upgrade replaced: only when the owner presses **Delete 2 old versions** or **Delete the old version**. `Api.delete_old` checks everything
+again after each press: the old one is still a fake or below 320, in no playlist, unchanged since the upgrade, not needed by a copy
 and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When one of
 these isn't sure, the file stays. Never delete them any other way.
 
