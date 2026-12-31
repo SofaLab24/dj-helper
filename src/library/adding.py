@@ -1,4 +1,5 @@
-"""New tracks that are on their way into a playlist: after the download, and as soon as rekordbox is closed."""
+"""New tracks that are on their way into a playlist: after the download, and as soon as rekordbox is closed. One that takes the place of
+a track is handed to an upgrade then."""
 import os
 import threading
 import time
@@ -19,10 +20,12 @@ class Adding:
         self._lock = threading.Lock()               # held while something is added or stopped, and while it looks if anything is left
         self._ask = 0                               # when to ask for rekordbox again
 
-    def add(self, path, playlist, have=''):
-        """playlist: None for only the collection. have: the path of the same track in the list, or ''"""
-        new = dict(path=path, playlist=playlist, have=have, library=self._api._list.library, state='waiting' if have else 'coming', text='',
-                   folder=None if have else self._api._folder_of(playlist))
+    def add(self, path, playlist, have='', into=''):
+        """playlist: None for only the collection. into: 'aiff' or 'mp3', what it's downloaded as, or '' for what is there already. have: the path of
+        the same track in the list, or ''. That one is put in, but with into the download takes its place everywhere"""
+        old = have if into else ''
+        new = dict(path=path, playlist=playlist, have='' if old else have, old=old, into=into, library=self._api._list.library, state='coming' if old or not have else 'waiting',
+                   text='', folder=None if have else self._api._folder_of(playlist))
         with self._lock:
             self._all = {key: e for key, e in self._all.items() if e['state'] != 'failed'}
             self._all.setdefault((path, playlist), new)
@@ -36,8 +39,8 @@ class Adding:
             self._all = {key: e for key, e in self._all.items() if paths is not None and e['path'] not in paths}
 
     def status(self):
-        """-> path of the version: playlist, state and text. state: 'coming' while it's downloaded, 'waiting' for a check or another
-        track, 'rekordbox' while that is open, or 'failed', and text says why. What is in isn't in here anymore"""
+        """-> path of the version: playlist, state and text. state: 'coming' while it's downloaded, 'waiting' for a check, another
+        track or a gig, 'rekordbox' while that is open, or 'failed', and text says why. What is in isn't in here anymore"""
         with self._lock:
             return {e['path']: dict(playlist=e['playlist'], state=e['state'], text=e['text']) for e in self._all.values()}
 
@@ -59,12 +62,16 @@ class Adding:
         if self._dropped(e):
             return False
         version = next((v for v in self._api._versions() if v['path'] == e['path']), None)      # now, because the one before may have moved it
-        file = e['have'] or version and version['new']
+        there = version and e['into'] in ('', version['into'])      # or what it has is still the other format
+        file = e['have'] or there and version['new']
         if not file:                                # nothing came, or it was stopped or deleted
             self._now(e, 'coming')
             if version and version['state'] in ('not found', 'only fakes'):
                 self._write_down(e, version['name'], 'Nobody has a good one' + (f'. {version["text"]}' if version['text'][:1].isdigit() else ''))
             return bool(version) and version['state'] in BUSY
+        if e['old'] and (why := self._api._found_for(e['old'], file)):
+            self._now(e, 'waiting', why)
+            return True
         if not self._closed():
             self._now(e, 'rekordbox', replace.OPEN)
             return True
@@ -77,8 +84,11 @@ class Adding:
                     return False
                 if self._api._list.state == 'scanning':         # it has just read the playlists
                     return True
-                self._api._put_in(file, e['playlist'], e['folder'])
-            return False
+                if not e['old']:
+                    self._api._put_in(file, e['playlist'], e['folder'])
+                elif not self._api._is_in(e['old'], e['playlist']):      # then the upgrade reaches this playlist too, also when it asks something
+                    self._api._put_in(e['old'], e['playlist'], None)
+            return bool(e['old'] and self._api.upgrade([e['old']], e['playlist']))      # a text when something else was started just now
         except replace.Stop as why:
             if replace.is_closed():                 # otherwise it was opened just now
                 self._failed(e, file, str(why))

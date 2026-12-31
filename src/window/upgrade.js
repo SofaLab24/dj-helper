@@ -46,9 +46,9 @@ async function stop() {
 }
 
 const looking = () => ['connecting', 'working', 'pausing', 'rekordbox'].includes(finding.state);
-async function follow() {                        // what happened since the last time. Every second while there is work
+async function follow() {                        // what happened since the last time. Every second while there is work. The new tracks come first, because one of them can turn into an upgrade
   const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
-  const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
+  const found = await pywebview.api.finding(), now = await pywebview.api.getting_ready(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
   if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
   const before = finding, going = live();
   run = now; finding = found; made = copies || made;
@@ -56,7 +56,7 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
-  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) tally++; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
+  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
   lay(); attach(); stock(); drawGig(); pulse();
   const goes = live();
@@ -64,7 +64,7 @@ async function follow() {                        // what happened since the last
   const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
   if (fresh.length) joined.clear();
   if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
-  if (was && !working()) { askOlds(); over(left, fresh); }
+  if ((was || tally) && !working()) { askOlds(); over(left, fresh); tally = 0; }
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
 function attach() {                              // gives each track what the run says about it

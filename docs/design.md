@@ -40,7 +40,7 @@ If a feature fits nowhere here, think about the feature again before you add a p
 | Buttons at the end of a row with a question | 2 |
 | Sizes of letters | 40, 28, 20, 16, 14 |
 
-In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to, and in **Activity** it has a button that plays the new one. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. The chips, the button and the search are always in one line, also in the smallest window with four digits in three of the chips. That's what the smallest window is made for. Every list of tracks has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. **Activity** has the name, what it was, the bars before and after, and the button. Only names of playlists, tracks and files may be cut off, and in **Activity** why something didn't work. They show all of it under the mouse.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to, and in **Activity** it has a button that plays the new one. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add**, **Your MP3** or **Undo** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. The chips, the button and the search are always in one line, also in the smallest window with four digits in three of the chips. That's what the smallest window is made for. Every list of tracks has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. **Activity** has the name, what it was, the bars before and after, and the button. Only names of playlists, tracks and files may be cut off, and in **Activity** why something didn't work. They show all of it under the mouse.
 
 ## Marks, bars and colours
 
@@ -79,7 +79,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
-| **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
+| **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library. When you have the track as an MP3 or worse, the new one takes its place in every playlist |
 | **Your MP3** | next to **AIFF**: put the MP3 that you have into the playlist, without a download |
 | **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong, also in **Activity** |
@@ -111,12 +111,13 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 
 | Words | What they mean |
 |---|---|
-| **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist |
+| **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** under the mouse |
 | **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** and **Your MP3** instead of these words |
 | **Downloaded** | the file is there, but not in rekordbox |
+| **Use new**, **Keep old** | the question of an upgrade is in this row too. Space and the play button play the new one |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **12 files** | a search that runs, in **Activity**. When it's over, **5 versions** takes its place, or **Nobody has it**, **Only as MP3 192** or **Stopped** |
-| **Waiting** | for its turn, or until rekordbox is closed |
+| **Waiting** | for its turn, until rekordbox is closed, or until a gig is ready |
 | **Converting** | the download is good, and becomes an AIFF or an MP3 320 |
 
 ## How it behaves

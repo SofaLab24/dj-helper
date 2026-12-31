@@ -1,0 +1,195 @@
+"""python -m unittest - a new track that takes the place of one that is there: from the button to rekordbox and back, with a pretend finder."""
+import os
+import time
+from unittest import mock
+
+import settings
+from gig import run
+from library import adding, replace
+from tests.pretend.gig import NEW, NOISE, Gig, goal
+from tests.sounds import write
+
+
+class Instead(Gig):
+    """Small.mp3 is a good MP3 320 in Friday and Saturday, and Fake.flac is a fake in both. Somebody has the version Kolm lossless."""
+
+    def setUp(self):
+        super().setUp()
+        for target, name, value in ((adding, 'LOOK', .01), (adding, 'ASK', .02)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        settings.save(player=NEW)
+        self.small = self.add('Small.mp3', 'libmp3lame', '1', '2', kbps=320)
+        self.api.library()
+        self.version, self.downloaded = dict(path='Kolm', name='Kolm', state='', text='', new=''), []
+        status = self.finder.status
+        self.finder.status = lambda: {**status(), 'new': [dict(text='x', versions=[dict(self.version)])]}
+        self.finder.download, self.finder.follow = self.download, self.follow
+        self.api._soulseek()
+        self.addCleanup(lambda: self.api._adding.stop())
+
+    def download(self, paths, folder, share, refuse, small):
+        self.downloaded.append((*paths, small))
+        self.version.update(state='waiting', new='', into='mp3' if small else 'aiff')
+
+    def follow(self, before, now):
+        if self.version['new'] == before:
+            self.version['new'] = now
+
+    def arrives(self, name='Kolm.aiff', codec='pcm_s16be', **more):
+        os.makedirs(self.home, exist_ok=True)
+        path = os.path.join(self.home, name)
+        write(path, codec, NOISE, **more)
+        self.version.update(state='found', new=path)
+        return path
+
+    def press(self, old, playlist='1', small=False):
+        self.assertEqual(self.api.add('Kolm', playlist, old, small), '')
+
+    def until(self, what):
+        end = time.monotonic() + 10
+        while not what():
+            self.assertLess(time.monotonic(), end, f'still {self.api._adding.status()}')
+            time.sleep(.005)
+
+    def over(self):
+        self.until(lambda: self.api._adding._thread is None)
+
+    def waits_for(self, text):
+        self.until(lambda: self.api._adding.status().get('Kolm', {}).get('text') == text)
+        self.assertEqual(self.orders(), self.before())
+
+    def swap(self, *args, **more):
+        self.press(*args, **more)
+        self.arrives()
+        self.over()
+
+    def before(self):
+        return [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac', 'Small.mp3'], ['Song.wav', 'Fake.flac', 'Small.mp3'], ['Good.wav', 'Song.wav']]
+
+
+class Swapping(Instead):
+    def test_into_every_playlist(self):
+        self.swap(self.small)
+        self.assertEqual(self.orders(), [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac', 'Kolm.aiff'], ['Song.wav', 'Fake.flac', 'Kolm.aiff'], ['Good.wav', 'Song.wav']])
+        self.assertEqual((self.downloaded, self.finder.asked, os.path.isfile(self.small)), ([('Kolm', False)], [], True), 'nobody searches for it')
+        self.assertEqual([(e['what'], e['was'], e['now'], e['place']) for e in self.api.activity()], [('upgrade', '2', '3', '1')])
+        self.right()
+
+    def test_one_from_another_playlist_and_back(self):
+        """First Undo brings the old one back everywhere, also here, and the second one takes it out."""
+        self.swap(self.small, '3')
+        new = os.path.join(self.music, 'Kolm.aiff')
+        self.assertEqual(self.orders(), [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac', 'Kolm.aiff'], ['Song.wav', 'Fake.flac', 'Kolm.aiff'], ['Good.wav', 'Song.wav', 'Kolm.aiff']])
+        self.right()
+        self.api.undo(new, ['3'])
+        self.assertEqual(self.orders(), [*self.before()[:2], ['Good.wav', 'Song.wav', 'Small.mp3']])
+        self.assertEqual([(e['what'], e['path']) for e in self.api.activity()], [('new', self.small)])
+        self.api.undo(self.small, ['3'])
+        self.assertEqual((self.orders(), self.api.activity()), (self.before(), []))
+        self.right()
+
+    def test_only_in_the_collection(self):
+        self.swap(self.small, None)
+        self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac', 'Kolm.aiff'])
+        self.assertEqual(self.order('3'), ['Good.wav', 'Song.wav'])
+
+    def test_an_mp3_320_for_a_fake(self):
+        with mock.patch.dict(self.api._list.rows[self.fake], level=128):
+            self.press(self.fake, small=True)
+            self.arrives('Kolm.mp3', 'libmp3lame', kbps=320)
+            self.over()
+        self.assertEqual((self.downloaded, self.order('2')), ([('Kolm', True)], ['Song.wav', 'Kolm.mp3', 'Small.mp3']))
+
+    def test_what_is_downloaded_already(self):
+        self.arrives()
+        self.version['state'] = 'only fakes'        # the other format didn't work out
+        self.login = None
+        self.press(self.small)
+        self.over()
+        self.assertEqual((self.downloaded, self.order('2')), ([], ['Song.wav', 'Fake.flac', 'Kolm.aiff']))
+
+    def test_never_the_other_format(self):
+        """The row still has the first file when nobody has a good one."""
+        self.press(self.small)
+        path = self.arrives('Kolm.mp3', 'libmp3lame', kbps=320)
+        self.version.update(state='only fakes', text='2 not good enough')
+        self.over()
+        self.assertEqual((self.orders(), os.path.isfile(path)), (self.before(), True))
+        self.assertEqual([(e['what'], e['text']) for e in self.api.activity()], [('new', 'Nobody has a good one. 2 not good enough')])
+
+    def test_the_old_one_left_the_library(self):
+        self.press(self.small)
+        self.change("DELETE FROM djmdContent WHERE ID = 'Small.mp3'", "DELETE FROM djmdSongPlaylist WHERE ContentID = 'Small.mp3'")
+        self.api.library()
+        self.arrives()
+        self.over()
+        self.assertEqual(self.api._adding.status()['Kolm']['text'], "It isn't in your rekordbox library")
+
+
+class Asking(Instead):
+    def test_another_version(self):
+        """The old one is in this playlist until there is an answer."""
+        self.other = True
+        self.swap(self.small, '3')
+        there = [*self.before()[:2], ['Good.wav', 'Song.wav', 'Small.mp3']]
+        self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, there))
+        self.api.answer(self.small, 'keep')
+        self.assertEqual((self.orders(), self.api._memory().tried(self.small)), (there, 'You kept the old one'))
+        self.press(self.small, '3')
+        self.over()
+        self.api.answer(self.small, 'use')
+        self.assertEqual((self.order('3'), len(self.downloaded)), (['Good.wav', 'Song.wav', 'Kolm.aiff'], 1))
+
+    def test_cues(self):
+        self.cues('Small.mp3', 2)
+        self.swap(self.small)
+        self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, self.before()))
+        self.assertIn('Has 2 cues', self.row(self.small)['text'])
+
+
+class Later(Instead):
+    def test_a_gig_is_getting_ready(self):
+        """Also while the gig waits for an answer, because something else would end it."""
+        self.api._gig = gig = run.Run(self.api, dict(id='1', name='Friday'), [], goal())
+        self.press(self.small, '3')
+        self.arrives()
+        for gig.state in ('working', 'rekordbox', 'almost'):
+            looks = []
+            with mock.patch.object(self.api, '_found_for', lambda *args, real=self.api._found_for: (looks.append(1), real(*args))[1]):
+                self.until(lambda: len(looks) > 2 or not self.api._adding._thread)
+            self.waits_for('Waits until Friday is ready for the gig')
+            self.assertEqual((self.api._adding.status()['Kolm']['state'], self.api._gig), ('waiting', gig))
+        gig.state = 'done'
+        self.over()
+        self.assertEqual(self.order('3'), ['Good.wav', 'Song.wav', 'Kolm.aiff'])
+
+    def test_a_folder_is_open_meanwhile(self):
+        self.press(self.small)
+        self.api.scan(self.music)
+        self.arrives()
+        self.waits_for('Waits until you open your rekordbox library again')
+        self.api.library()
+        self.over()
+        self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac', 'Kolm.aiff'])
+
+    def test_the_app_closes_while_rekordbox_is_open(self):
+        """Then Upgrade in the list takes the file, without a search and a login."""
+        self.running.add('rekordbox.exe')
+        self.press(self.small, '3')
+        self.arrives()
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop()
+        self.running.discard('rekordbox.exe')
+        self.reopened()
+        self.login = None
+        self.assertEqual(self.api.upgrade([self.small], '1'), '')
+        self.assertEqual((self.finder.asked, self.order('2')), ([], ['Song.wav', 'Fake.flac', 'Kolm.aiff']))
+
+    def test_something_else_starts_just_before(self):
+        real, busy = self.api.upgrade, ['DJ Helper is getting Friday ready', '']
+        with mock.patch.object(self.api, 'upgrade', lambda *args: busy.pop(0) or real(*args)):
+            self.swap(self.small, '3')
+        self.assertEqual((busy, self.order('3')), ([], ['Good.wav', 'Song.wav', 'Kolm.aiff']))
+        self.right()

@@ -115,6 +115,32 @@ LOGIN = HELP + r'''
   refused = 'Wrong name or password'; press('MP3 320', box('Oru')); await wait(); said.refused = [$('login').open, take()]; $('cancel').click();
   press('Add', box('Loaded')); await wait(); said.there = [$('login').open, take()];
 '''
+# tracks that are in the library already and that people have better: only in Friday, in both, a fake, one that sounds like a 320, one below that, and one that a gig made small
+worse = [track('Kolm - Ninth Floor.mp3', lists='1'), track('Ferro - Engines.mp3', 'FAKE', level=128, lists='1'), track('Paper Moths - Elevator.wav', 'FAKE', claims='WAV lossless', kbps=1411, lists='1'),
+         track('Hale - Wind.mp3', claims='MP3 192', level=192, kbps=192, lists='1'), track('Selma - Undertow.mp3', lists='1', became='Converted', was=dict(name='Selma - Undertow.wav', state='good', path='x'), undo=[['1']]),
+         track('Oru - Static.mp3', lists='1'), track('Oru - Static.wav', claims='WAV lossless', kbps=1411, lists='2')]
+SWAP = HELP + r'''
+  list('Friday').click(); $('toNew').click();
+  const names_ = ['Kolm - Ninth Floor', 'Ferro - Engines', 'Paper Moths - Elevator', 'Hale - Wind', 'Selma - Undertow', 'Oru - Static'], lossless_ = names_.map(n => v(n, 'FLAC', 900)), kolm = (more, app) => finds(lossless_.map((x, i) => i ? x : { ...x, ...more }), app);
+  const ends_ = () => names_.map(n => [...box(n).lastChild.children].map(c => c.textContent).join('/')), looks_ = () => { const c = box('Kolm - Ninth Floor').children; return [c[1].firstChild?.className || '', c[4].firstChild.className.trim(), c[5].textContent, ends_()[0]]; };
+  const jobs = (state, ask = '', text = '', app = 'working') => { answers.getting_ready = { state: app, text: '', playlist: '1', login: false, goal: { sound: 'upgrade' }, tracks: [{ path: all[0].path, place: '1', do: 'find', state, text, ask, new: 'D:\\DJ\\k.aiff' }] }; return follow(); };
+  await finds(lossless_, 'done'); said.words = ends_(); said.looks = looks_(); said.title = box('Kolm - Ninth Floor').querySelector('.picks button').title; said.fake = [...box('Ferro - Engines').querySelectorAll('.picks button')].map(b => b.title);
+  focusOn(versions.get('new: Kolm - Ninth Floor')); key('Enter'); await wait(); said.enter = take(); press('AIFF', box('Kolm - Ninth Floor')); await wait(); press('MP3 320', box('Ferro - Engines')); await wait(); said.sends = take();
+  refused = 'Wrong name or password'; press('AIFF', box('Kolm - Ninth Floor')); await wait(); said.login = [$('login').open]; $('cancel').click();
+  await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\k.aiff' }, 'done'); press('AIFF', box('Kolm - Ninth Floor')); await wait(); said.login.push($('login').open, take()); refused = '';
+  await kolm({ state: 'downloading', text: 'Downloading 45%', into: 'aiff', adds: to('1') }); said.way = [looks_()];
+  await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\k.aiff', adds: to('1', 'waiting', 'Waits until Peak is ready for the gig') }); said.way.push(looks_()); said.waits = under('Kolm - Ninth Floor');
+  await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\k.aiff' }, 'done'); await jobs('checking'); said.way.push(looks_());
+  await jobs('ask', 'new', 'May be another version', 'almost'); said.asks = [looks_(), under('Kolm - Ninth Floor')]; take(); focusOn(versions.get('new: Kolm - Ninth Floor')); key(' '); press('Use new', box('Kolm - Ninth Floor')); await wait(); await jobs('ask', 'new', '', 'almost'); press('Keep old', box('Kolm - Ninth Floor')); await wait(); said.answers = take();
+  await jobs('ready', '', 'You kept the old one', 'done'); said.kept = ends_()[0]; await jobs('ready', '', 'Another program uses it', 'done'); said.failed = [ends_()[0], under('Kolm - Ninth Floor')];
+  answers.getting_ready = { state: 'idle' }; run = answers.getting_ready; say('');
+  const old = all[0], { box: _, job: j_, homes: h_, kept: k_, ...plain_ } = old, aiff = { ...plain_, path: 'D:\\Music\\k.aiff', name: 'k.aiff', claims: 'AIFF lossless', bars: '3', became: 'Replaced', undo: [['1']], was: { name: old.name, state: 'good' } };
+  answers.changed.push({ old: '', new: false, rows: [{ ...plain_, became: 'Added', undo: [['1']] }] }, { old: old.path, rows: [{ ...plain_, away: true, lists: [] }, aiff] });
+  await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: aiff.path }, 'done'); said.replaced = [looks_(), text('said'), tally];
+  answers.undo = [{ ...aiff, lists: [], undo: [], became: '' }, { ...plain_, became: 'Added', undo: [['1']] }]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.back = [looks_()[3], take()]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.out = take();
+  await finds([v('Paper Moths - Elevator', 'MP3 320', 320), { ...v('Ferro - Engines', 'MP3 320', 320, 'only fakes', '2 not good enough', 'D:\\DJ\\f.aiff'), into: 'aiff' }, { ...v('Loaded', 'FLAC', 900, 'only fakes', '2 not good enough', 'D:\\DJ\\l.aiff'), into: 'aiff' }], 'done'); said.nothing = ['Paper Moths - Elevator', 'Ferro - Engines', 'Loaded'].map(n => [...box(n).lastChild.children].map(c => c.textContent).join('/')); said.first = box('Loaded').children[5].textContent;
+  $('done').click(); list('Saturday').click(); $('toNew').click(); said.saturday = [...box('Paper Moths - Elevator').lastChild.children].map(c => c.textContent).join('/');
+'''
 # a search from Enter until it's over, and what can be done with its versions meanwhile
 SEARCH = HELP + r'''
   list('Friday').click(); $('toNew').click(); const lead = () => $('versions').firstChild, wheel = () => lead().querySelector('.spin'), line = () => [shown(wheel()), lead().lastChild.textContent];
@@ -143,7 +169,7 @@ SEARCH = HELP + r'''
 
 
 class NewTracks(Page):
-    pages = dict(new=(NEW, dict(status=checked(some, few))), way=(WAY, dict(status=checked(mine, lists))), beside=(BESIDE, dict(status=checked(mine, lists))), login=(LOGIN, dict(status=checked(mine, lists))),
+    pages = dict(new=(NEW, dict(status=checked(some, few))), way=(WAY, dict(status=checked(mine, lists))), swap=(SWAP, dict(status=checked(worse, playlists(worse, ('1', 'Friday', 0, ''), ('2', 'Saturday', 0, ''))))), beside=(BESIDE, dict(status=checked(mine, lists))), login=(LOGIN, dict(status=checked(mine, lists))),
                  **{f'rows{size[0]}': (ROWS, dict(status=checked(mine, lists), size=size)) for size in SIZES},
                  **{f'search{size[0]}': (SEARCH, dict(status=checked(mine, lists), size=size)) for size in SIZES})
 
@@ -241,9 +267,40 @@ class NewTracks(Page):
 
     def test_you_have_the_mp3_and_people_have_it_lossless(self):
         name, file = 'new: Lanterns - Vesna K', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3'
-        self.rows(both=[1, ['Get it as AIFF and put it into Friday', 'The one you have. Put it into Friday, without a download'], 'Add as'],
-                  lossless=[[['add', name, '1', '', False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['WAV', 'Only fakes/AIFFYour MP3', 'Only fakes, 3 of them'],
-                            ['AIFF', 'AIFFYour MP3'], [['add', name, '1', '', None]], ['MP3', 'You have it/Add']])
+        self.rows(both=[1, ['Get it as AIFF. It takes the place of your MP3 in every playlist, and goes into Friday', 'The one you have. Put it into Friday, without a download'], 'Add as'],
+                  lossless=[[['add', name, '1', file, False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['WAV', 'Only fakes/AIFFYour MP3', 'Only fakes, 3 of them'],
+                            ['AIFF', 'AIFFYour MP3'], [['add', name, '1', file, False]], ['MP3', 'You have it/Add']])
+
+    def test_the_buttons_for_a_track_that_is_there_already(self):
+        """Not when a gig made it small, or when a lossless one is in the library too."""
+        self.says('swap', words=['In Friday/AIFF', 'AIFFMP3 320', 'AIFF', 'AIFFMP3 320', 'In Friday/Undo', 'In Friday'], looks=['', 'bars b3 raw', 'FLAC', 'In Friday/AIFF'],
+                  title='Get it as AIFF. It takes the place of your MP3 in every playlist', fake=[f'Get it as {x}. It takes the place of your fake in every playlist' for x in ('AIFF', 'MP3 320')])
+
+    def test_a_better_one_takes_the_place_of_the_old_one(self):
+        """Enter does nothing for a good track that is in the playlist."""
+        self.says('swap', enter=[], sends=[['add', 'new: Kolm - Ninth Floor', '1', r'D:\Music\Kolm - Ninth Floor.mp3', False], ['add', 'new: Ferro - Engines', '1', r'D:\Music\Ferro - Engines.mp3', True]])
+
+    def test_a_downloaded_one_needs_no_login(self):
+        self.says('swap', login=[True, False, [['add', 'new: Kolm - Ninth Floor', '1', r'D:\Music\Kolm - Ninth Floor.mp3', False]]])
+
+    def test_the_row_until_it_is_replaced(self):
+        self.says('swap', way=[['', 'bars b3 raw', 'AIFF', '45%/Stop'], ['st good', 'bars b3', 'AIFF', 'Waiting/Stop'], ['st good', 'bars b3', 'AIFF', 'Checking']], waits='Waits until Peak is ready for the gig',
+                  replaced=[['st good', 'bars b3', 'AIFF', 'In Friday/Undo'], '1 track upgraded. In rekordbox, select it and choose Analyze Track.', 0])
+
+    def test_the_question_is_in_the_row_too(self):
+        path = r'D:\Music\Kolm - Ninth Floor.mp3'
+        self.says('swap', asks=[['st good', 'bars b3', 'AIFF', 'Use newKeep old'], 'May be another version'], answers=[['play', r'D:\DJ\k.aiff'], ['answer', path, 'use', False], ['answer', path, 'keep', False]],
+                  kept='In Friday/AIFF', failed=['Not added/AIFF', 'Another program uses it'])
+
+    def test_undo_twice(self):
+        """The first one brings the old track back, and the second one takes it out. The AIFF that stays in the collection isn't in the way."""
+        self.says('swap', back=['In Friday/UndoAIFF', [['undo', r'D:\Music\k.aiff', ['1']]]], out=[['undo', r'D:\Music\Kolm - Ninth Floor.mp3', ['1']]])
+
+    def test_nobody_has_a_better_one(self):
+        self.says('swap', nothing=['In Friday', 'Only fakes/AIFFMP3 320', 'Only fakes/AddMP3 320'], saturday='You have it')
+
+    def test_the_first_file_is_still_there_when_the_other_format_does_not_work_out(self):
+        self.says('swap', first='AIFF')
 
     def test_its_row_shows_what_people_have(self):
         """With the bars and the format of your MP3, the AIFF next to it would look like a fake."""
@@ -253,19 +310,19 @@ class NewTracks(Page):
         self.rows(word='visible', swaps='hidden')
 
     def test_the_words_are_about_the_playlist_of_now(self):
-        self.rows(saturday=['You have it/Add', 'MP3 320', 'In Saturday', 'AIFFMP3 320', 'Downloaded/Add', 'Downloaded/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
+        self.rows(saturday=['You have it/Add', 'MP3 320', 'In Saturday/AIFF', 'AIFFMP3 320', 'Downloaded/Add', 'Downloaded/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
                   second=[['add', 'new: Kolm - Ninth Floor (Original Mix)', '2', r'D:\Music\01 Kolm.wav', None]])
 
     def test_only_the_collection(self):
-        words = ['In rekordbox', 'MP3 320', 'In rekordbox', 'AIFFMP3 320', 'Downloaded/Add']
+        words = ['In rekordbox', 'MP3 320', 'In rekordbox/AIFF', 'AIFFMP3 320', 'Downloaded/Add']
         self.rows(everywhere=words, folder=words, back=['In rekordbox/Undo', [['undo', r'D:\DJ\loaded.mp3', None]]], alone=[['add', 'new: Loaded', None, '', None]])
 
     def test_a_row_shows_the_track_that_is_there(self):
-        self.rows(own=[['st good', 'bars b3', 'WAV', '1411', True], ['', 'bars b3 raw', 'WAV', '', False]])
+        self.rows(own=[['st good', 'bars b3', 'WAV', '1411', True], ['', 'bars b3 raw', 'WAV', '', True]])
 
     def test_keys(self):
-        self.rows(enter=[[], [['add', 'new: Lanterns - Vesna K', '1', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3', None]], [['add', 'new: Loaded', '1', '', None]], [], [['add', 'new: Ferro - Engines', '1', '', False]], [['add', 'new: Fakes', '1', '', True]]],
-                  space=[[['play', r'D:\Music\01 Kolm.wav']], [['play', r'D:\DJ\loaded.mp3']], []])
+        self.rows(enter=[[], [['add', 'new: Lanterns - Vesna K', '1', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3', None]], [['add', 'new: Loaded', '1', '', None]], [], [['add', 'new: Ferro - Engines', '1', r'D:\Music\Ferro - Engines.mp3', False]], [['add', 'new: Fakes', '1', '', True]]],
+                  space=[[['play', r'D:\Music\01 Kolm.wav']], [['play', r'D:\DJ\loaded.mp3']], [['play', r'D:\Music\Ferro - Engines.mp3']]])
 
     def test_a_long_name_is_cut_off(self):
         self.rows(long=[True, True, True, True], wide=True)

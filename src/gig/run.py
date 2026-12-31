@@ -373,6 +373,11 @@ class Run:
                     self._searched(t, spare)
             if self._stop.is_set():
                 return finder.stop_better()
+            for t in self._missing() if self.upgrades() else ():        # the new tracks bring some too, and nobody has to look for those
+                if new := self._api._memory().get(t.path, 'found'):
+                    self._take(t, new)
+                    if t.new:
+                        left.pop(t.path, None)
             if over:
                 break
             if self.alone:                          # the owner doesn't want to wait for Soulseek

@@ -440,16 +440,19 @@ class Api:
         return ''
 
     def add(self, path, playlist, have='', small=None):
-        """A version of a new track goes to the end of this playlist, or only into the collection for None. have: the path of the same track in
-        the list. Then that one is put in, and nothing is downloaded. small: like in download(), or None for what is downloaded already.
+        """A version of a new track goes to the end of this playlist, or only into the collection for None. small: like in download(), or None for
+        what is there already. have: the path of the same track in the list. With small the new one takes its place in every playlist, and in
+        this one too. Without it, that one is put in and nothing is downloaded.
         -> 'login' when a download needs that first, or ''"""
         now, version = self._list, next((v for v in self._versions() if v['path'] == path), None)
         if not version or now.folder != LIBRARY or not now.library or have and have not in now.rows \
                 or playlist is not None and not any(p['id'] == playlist and not p['folder'] for p in now.playlists):
             return ''
-        if not have and (small is not None or not version['new']) and self.download([path], bool(small)):
+        into = '' if small is None else 'mp3' if small else 'aiff'
+        there = version['new'] and version['into'] == into or small is None and (have or version['new'])
+        if not there and self.download([path], bool(small)):
             return 'login'
-        self._adding.add(path, playlist, have)
+        self._adding.add(path, playlist, have, into)
         return ''
 
     def finding(self):
@@ -635,6 +638,26 @@ class Api:
         folders = [os.path.dirname(p) for p in paths if os.path.isfile(p)]
         names, copies = {os.path.normcase(f): f for f in folders}, self._copies().places()
         return next((names[f] for f, _ in collections.Counter(map(os.path.normcase, folders)).most_common() if f not in copies), '')
+
+    def _found_for(self, old, new):
+        """A download that takes the place of this track. It's written down first, so that an upgrade uses it whatever happens. -> why that
+        can't start now, or ''"""
+        with contextlib.suppress(OSError):
+            if self._memory().get(old, 'found') != new:
+                self._memory().keep(old, 'found', new)
+        if self._list.folder != LIBRARY:
+            return 'Waits until you open your rekordbox library again'
+        if self._gig and not self._gig.upgrades() and (self._gig.working() or self._gig.state == 'almost'):
+            return f'Waits until {self._gig.name} is ready for the gig'
+        return ''
+
+    def _is_in(self, path, playlist):
+        """Whether this track of the list is in the playlist, or in the collection for None."""
+        from library import replace
+        r = next((r for r in self._list.results if r['path'] == path), None)
+        if not r:
+            raise replace.NotThere
+        return playlist is None or playlist in r['lists']
 
     def _put_in(self, path, playlist, folder):
         """A new track goes into the library. folder: like in replace.add()"""

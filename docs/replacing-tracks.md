@@ -19,6 +19,8 @@ You can upgrade more tracks while it works. **Stop all** in [Activity](#activity
 
 An MP3 320 is fine, so **Upgrade** leaves it alone when you look at **All**. If you want it lossless, press **320** above the list, then **Upgrade 48** for all of them or **Upgrade** in one row. The button is also on the right side when you click a track. It only takes lossless files and turns them into an AIFF, which goes into every playlist that has the MP3.
 
+You can also choose the version yourself: [search for the track](new-tracks.md#a-better-one-of-a-track-that-you-have) and press **AIFF**.
+
 Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made from your lossless file doesn't count, because **Undo** gets that one back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 
 ## Activity
