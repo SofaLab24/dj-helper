@@ -3,7 +3,7 @@ import time
 import unittest
 
 from soulseek import choosing, finder
-from soulseek.choosing import safe_name, shorter
+from soulseek.choosing import looser, matching, safe_name, shorter
 from tests.soulseek.world import file
 
 
@@ -19,6 +19,16 @@ def sorted_out(typed, *files):
 
 
 class Choosing(unittest.TestCase):
+    def test_only_the_first_artist(self):
+        for line in ('Ann Lee & Bob - Song', 'Ann Lee, Bob - Song', 'Ann Lee + Bob - Song', 'Ann Lee / Bob - Song', 'Ann Lee x Bob - Song', 'Ann Lee X Bob - Song',
+                     'Ann Lee vs Bob - Song', 'Ann Lee vs. Bob - Song', 'Ann Lee and Bob - Song', 'Ann Lee with Bob - Song', 'Ann Lee, Bob & Carl – Song'):
+            self.assertEqual(looser(line), 'Ann Lee - Song', line)
+        self.assertEqual(looser('Simon & Garfunkel - Me and You - Live'), 'Simon - Me and You - Live')
+
+    def test_one_artist_stays(self):
+        for line in ('Ann - Song', 'AC/DC - Song', 'Malcolm X - Song', 'Sandy Maxx - You & Me', '& Me - Song', 'Simon & Garfunkel', 'Ann-Lee and Bob', ''):
+            self.assertEqual(looser(line), line)
+
     def test_every_word_has_to_be_there(self):
         self.assertTrue(fits(r'Music\Artist - Song.mp3'))
         self.assertFalse(fits(r'Music\Artist - Other.mp3'))
@@ -157,6 +167,25 @@ class Versions(unittest.TestCase):
     def test_strange_names(self):
         for name in ('.mp3', '-WEB.mp3', 'A1. .mp3', '____.mp3', '(kolm).mp3', '<img src=x> kolm.mp3', 'kolm' * 200 + '.mp3', r'\\\.mp3', 'A1.kolm'):
             sorted_out('kolm', name, (name, 0))
+
+    def matched(self, before, now, busy=()):
+        """Each letter is a file."""
+        return matching(*([[file(c) for c in v] for v in x.split()] for x in (before, now)), busy)
+
+    def test_a_version_stays_the_one_with_most_files_in_common(self):
+        self.assertEqual(self.matched('abc de', 'x de abcy'), [None, 1, 0])
+        self.assertEqual(self.matched('abc', 'a bc'), [None, 0], 'two of one')
+        self.assertEqual(self.matched('a bc', 'abc'), [1], 'one of two')
+        self.assertEqual(self.matched('a b', 'ab'), [0], 'the first one when it says nothing')
+        self.assertEqual(self.matched('abcd ef', 'abce df'), [0, 1], 'nobody gets the same one twice')
+        self.assertEqual(self.matched('', 'a'), [None])
+
+    def test_a_version_that_somebody_uses_goes_first(self):
+        self.assertEqual(self.matched('abc d', 'abcd', {1}), [1])
+        self.assertEqual(self.matched('abc de', 'abcd e', {1}), [0, 1], 'but not when it only has some of its files')
+
+    def test_the_same_path_of_somebody_else_is_another_file(self):
+        self.assertEqual(matching([[file('x', 'anna')]], [[file('x', 'ben')]], ()), [None])
 
     def test_most_people_first(self):
         found = choosing.versions([file('Kolm - A.mp3', u, seconds=100) for u in 'aaaa'] + [file('Kolm - B.mp3', u, seconds=200) for u in 'bc'], 'kolm')

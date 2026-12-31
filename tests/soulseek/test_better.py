@@ -8,6 +8,18 @@ from tests.soulseek.world import Finding, file
 
 
 class Tracks(Finding):
+    def test_only_the_first_artist_when_nobody_has_the_whole_name(self):
+        self.has('a', line='ann song', name='Ann, Bob - Song.mp3')
+        self.assertEqual(self.run_all('Ann & Bob - Song (feat. Carl)')['tracks'][0]['state'], 'found')
+        self.assertEqual(self.world.what('search'), ['ann bob song feat carl', 'ann bob song', 'ann song'])
+
+    def test_not_only_the_first_artist_without_a_length(self):
+        """It could be another track, and nobody would notice."""
+        self.has('a', line='ann song', name='Ann - Song.mp3')
+        self.finder.start([dict(path='C:/x.mp3', search='Ann & Bob - Song', seconds=0)], 320, self.folder)
+        self.assertTrue(self.finder._ended.wait(20))
+        self.assertEqual((self.finder.status()['tracks'][0]['state'], self.world.what('search')), ('not found', ['ann bob song']))
+
     def test_nothing_happens_before_start(self):
         self.assertEqual(self.finder.status(), dict(state='idle', text='', until=0, total=0, searched=0, done=0, found=0,
                                                      downloading=0, tracks=[], better=False, new=[]))

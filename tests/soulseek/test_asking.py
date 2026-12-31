@@ -178,7 +178,7 @@ class AskingSeveral(Finding):
 
     def test_lost_connection_while_several_wait(self):
         self.has('a', 'b', 'c')
-        self.world.late, self.world.lose = dict(a=99, b=99, c=13), [12 + 25]
+        self.world.late, self.world.lose = dict(a=99, b=99, c=13), [20 + 25]
         s = self.run_all('Artist - Song')
         self.assertEqual((s['state'], s['tracks'][0]['state'], self.files()), ('done', 'found', ['Artist - Song.mp3']))
         self.assertEqual(self.world.what('download'), ['a', 'b', 'c'] * 2)

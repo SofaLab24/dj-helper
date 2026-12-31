@@ -91,10 +91,19 @@ class Searching(ByHand):
         self.assertEqual([(v['kind'], v['people']) for v in s['versions']], [('FLAC', 2)])
         self.assertEqual(len(self.world.what('search')), 1)
 
-    def test_no_more_than_thirty(self):
-        self.world.answers['artist'] = [file(f'Artist - Song {i}.mp3', f'u{n}', seconds=100 + 10 * i) for i in range(40) for n in range(i + 1)]
+    def test_no_more_than_a_hundred(self):
+        self.world.answers['artist'] = [file(f'Artist - Song {i}.mp3', f'u{n}', seconds=100 + 10 * i) for i in range(130) for n in range(1 + (i >= 40))]
         s, = self.look('Artist')
-        self.assertEqual(([v['people'] for v in s['versions']], s['worse']), (list(range(40, 10, -1)), 0))
+        self.assertEqual(([v['people'] for v in s['versions']], s['more'], s['worse']), ([2] * 90 + [1] * 10, 30, 0))
+        self.assertEqual((s['files'], s['people']), (220, 2), 'of all of them')
+
+    def test_counts_who_has_what(self):
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a'), file('b\\Artist - Song.mp3', 'a'), file('Artist - Song.flac', 'a'), file('Artist - Song.wav', 'b'),
+                                             file('Artist - Song.aiff', 'c'), file('Artist - Song.mp3', 'd', kbps=192), file('Artist - Song (Live).mp3', 'd')]
+        self.finder.good_enough(320, ALL)
+        s, = self.look('Artist - Song')
+        self.assertEqual([(v['name'], v['people'], v['whole'], v['small']) for v in s['versions']], [('Artist - Song', 3, 3, 1), ('Artist - Song (Live)', 1, 0, 1)])
+        self.assertEqual((s['files'], s['people'], s['more']), (6, 4, 0))
 
     def test_no_login(self):
         none = Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
@@ -105,9 +114,9 @@ class Searching(ByHand):
 
     def test_stays_connected_for_five_minutes_only_after_a_search_by_hand(self):
         self.look('Artist - Song')
-        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], 12 + 5 * 60)
+        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], 45 + 5 * 60)
         self.run_all('Artist - Other')
-        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], 12)
+        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], 20)
 
     def test_logged_in_somewhere_else_while_only_connected(self):
         self.world.kick = [100]

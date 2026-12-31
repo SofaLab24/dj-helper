@@ -122,15 +122,15 @@ class NextDay(ByHand):
             self.assertRegex(s['note'], r'^\d\d:\d\d$')
         self.assertEqual(len(self.world.what('search')), 1)
 
-    def test_not_more_than_twenty_searches_and_two_thousand_files(self):
+    def test_not_more_than_twenty_searches_and_five_thousand_files(self):
         kept = memory.Answers(self.kept, self.world.time)
         for i in range(25):
             kept.keep(f'text {i}', self.world.time, [file('x.mp3')])
         self.assertEqual(list(memory.Answers(self.kept, self.world.time)), [f'text {i}' for i in range(5, 25)])
-        self.world.answers['artist'] = [file(f'Artist - {i}.mp3', f'u{i}') for i in range(2500)]
+        self.world.answers['artist'] = [file(f'Artist - {i}.mp3', f'u{i}') for i in range(5500)]
         self.look('Artist')
         with open(self.kept, encoding='utf-8') as f:
-            self.assertEqual(len(json.load(f)['artist']['files']), 2000)
+            self.assertEqual(len(json.load(f)['artist']['files']), 5000)
 
     def test_better_versions_leave_nobodys_name_behind(self):
         self.has('stranger')
