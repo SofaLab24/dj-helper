@@ -140,7 +140,7 @@ class Gig(Page):
         self.says('working', elsewhere='1 needs your ears: look in Activity.')
 
 
-made = [dict(folder=n, playlist=p, when=1, tracks=1, size=1, state=s, goal=dict(sound='MP3 320' if s else '320+', into='copy')) for n, p, s in (('Friday (CDJ-2000)', '1', ''), ('<b>Friday</b>', '1', 'unfinished'), ('Old party (CDJ-3000)', '9', ''))]
+made = [dict(folder=n, playlist=p, kind='CDJ-2000' if n[-1] == ')' else n, when=1, tracks=1, size=1, state=s, goal=dict(sound='MP3 320' if s else '320+', into='copy')) for n, p, s in (('Friday (CDJ-2000)', '1', ''), ('<b>Friday</b>', '1', 'unfinished'), ('Old party (CDJ-3000)', '9', ''))]
 copied = [{k: v for k, v in track(n, **more).items() if k not in ('lists', 'undo')} for n, more in (
     ('G fake.mp3', dict(verdict=FAKE, level=128, size=2 ** 20)), ('E <i>odd</i>.mp3', dict(size=2 ** 20)), ('B fake.aiff', dict(verdict=FAKE, claims='AIFF lossless', level=160)))]
 COPIES = GIG + r'''
@@ -156,20 +156,22 @@ COPIES = GIG + r'''
   answers.delete_copy = { used: ['a.mp3'], original: ['b.mp3', 'c.mp3'] }; copy('Old party (CDJ-3000)').button.click(); await wait(); answers.copies.pop(); $('toss').click(); await wait(60); said.stay = [text('title'), text('said')];
   copy('<b>Friday</b>').button.click(); await wait(); said.unfinished = [text('title'), text('toGig')]; plan([]); take(); await open(); said.again = take(); $('gigClose').click(); list('Friday').click(); await open(); said.again.push(...take()); $('gigClose').click(); await wait(); copy('<b>Friday</b>').button.click(); await wait(); answers.delete_copy = 'It could not be written down'; $('toss').click(); await wait(60); said.cannot = [text('title'), text('said')];
 '''
-# the names of copies under Friday, and then under the same playlist with another name
+# the names of copies on the left, and then under the same playlist with another name
 CALLED = GIG + r'''
   await wait(); said.friday = lines.map(c => c.button.children[1].textContent);
   answers.status.playlists[1].name = 'Friday Night'; await lookAgain(); await wait(400); said.renamed = lines.map(c => c.button.children[1].textContent);
 '''
-FOLDERS = ['Friday (CDJ-2000)', 'Friday (CDJ-2000 lossless)', 'Friday (CDJ-2000) (2)', 'Friday Night (CDJ-3000)', 'Party (MP3 320)', 'Friday']
+FOLDERS = [('Friday (CDJ-2000)', 'CDJ-2000', '1'), ('Friday (CDJ-2000 lossless)', 'CDJ-2000 lossless', '1'), ('Party (CDJ-3000)', 'CDJ-3000', '1'),
+           ('Friday (MP3 320)', 'MP3 320', '1'), ('Party (MP3 320)', 'MP3 320', '1'), ('Odd (CDJ-2000) (2)', 'CDJ-2000', '2')]
 
 
 class Copies(Page):
     pages = dict(copies=(COPIES, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)),
-                 called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f) for f in FOLDERS])))
+                 called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f, kind=k, playlist=p) for f, k, p in FOLDERS])))
 
-    def test_a_copy_does_not_repeat_the_name_of_its_playlist(self):
-        self.says('called', friday=['CDJ-2000', 'CDJ-2000 lossless', '(CDJ-2000) (2)', *FOLDERS[3:]], renamed=[*FOLDERS[:3], 'CDJ-3000', *FOLDERS[4:]])
+    def test_a_copy_only_says_what_it_is_for(self):
+        names = ['CDJ-2000', 'CDJ-2000 lossless', 'CDJ-3000', 'Friday (MP3 320)', 'Party (MP3 320)', 'CDJ-2000']
+        self.says('called', friday=names, renamed=names)
         self.says('copies', mouse='Friday (CDJ-2000)')
 
     def test_copies_on_the_left(self):

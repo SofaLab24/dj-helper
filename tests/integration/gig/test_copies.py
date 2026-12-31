@@ -668,7 +668,9 @@ class InTheLibrary(Case):
         for c in self.api.copies():
             offer = self.api.plan('1', c['goal'])
             self.assertEqual((offer['copy'], offer['goal']['sound'], offer['goal']['into']), (c['folder'], sounds[c['folder']], 'copy'))
-            self.assertEqual((self.api.get_ready('1', offer['goal']), self.api.getting_ready()['folder']), ('', c['folder']))
+            self.assertEqual(self.api.get_ready('1', offer['goal']), '')
+            now = self.api.getting_ready()
+            self.assertEqual((now['folder'], now['kind'], offer['kind']), (c['folder'], c['kind'], c['kind']))
         self.assertEqual(len(self.api.copies()), 2)
 
     def test_a_converted_track_in_a_playlist_of_the_owner(self):

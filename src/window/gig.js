@@ -37,7 +37,7 @@ function haunt() {                               // the dashed line where the ne
   const c = gig?.view === 'set' && gig.plan?.goal.into === 'copy' && gig.plan.copy, name = c && !lines.some(l => l.copy === c) ? c : '';
   if (name === (ghost?.name || '')) return;
   ghost = name ? { name, p: gig.p, line: el('div', 'pl ghost') } : null;
-  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', short(name, gig.p))); ghost.line.title = name; ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
+  if (ghost) { ghost.line.append(icon('deck'), el('span', 'cut', gig.plan.kind)); ghost.line.title = name; ghost.line.style.paddingLeft = indent(gig.p.depth, true); }
   place(); ghost?.line.scrollIntoView({ block: 'nearest' });
 }
 
@@ -63,14 +63,14 @@ async function start(p, plan, alone = false) {
     if (open && gig === open) { gig.why = why === 'login' ? '' : why; drawGig(); } else if (why !== 'login') say(why);
     return why === 'login' ? login('', skip) : undefined;
   }
-  begun({ playlist: p.id, name: p.name, goal: plan.goal, folder: plan.goal.into === 'copy' ? plan.copy : '', tracks: [], done: 0, total: 0 });
+  begun({ playlist: p.id, name: p.name, goal: plan.goal, folder: plan.goal.into === 'copy' ? plan.copy : '', kind: plan.kind, tracks: [], done: 0, total: 0 });
   if (open && gig === open) openGig({ view: 'run' });
   haunt(); await follow();
 }
 function gigOver() {
   if (at.copy && at.copy === run.folder) load(at);
   const open = gig?.view === 'run';
-  if (run.login) { const p = from(run), { goal, folder, tracks } = run, plan = { goal, copy: folder, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
+  if (run.login) { const p = from(run), { goal, folder, kind, tracks } = run, plan = { goal, copy: folder, kind, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
   else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
 }

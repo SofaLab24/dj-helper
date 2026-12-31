@@ -62,10 +62,12 @@ BUTTONS = HELP + r'''
 '''
 # two copies for the same player, the newest first, and their playlist has another name by now
 RENAMED = HELP + r'''
-  answers.copies = ['Night (CDJ-2000)', 'Party (CDJ-2000)'].map(f => made_(f, '1')); const gig_ = answers.activity.find(e => e.name === 'Friday 2');
+  answers.copies = ['Night (CDJ-2000)', 'Party (CDJ-2000)'].map(f => ({ ...made_(f, '1'), goal: { sound: f } })); const gig_ = answers.activity.find(e => e.name === 'Friday 2');
   answers.activity = [{ ...gig_, id: 'p', name: 'Party', path: 'Party (CDJ-2000)' }, { ...gig_, id: 'g', name: 'Deleted', path: 'Deleted (CDJ-2000)' }, ...answers.activity];
   await copies(); await enter(); said.opens = [];
   for (const name of ['Party', 'Friday 2', 'Deleted', 'Friday 3']) { box_(name).click(); await wait(); said.opens.push($('gig').open && $('gigTitle').textContent); if ($('gig').open) shutGig(); await wait(); }
+  answers.activity = ['Party (CDJ-2000)', 'Deleted (CDJ-2000)', ''].map(path => ({ ...gig_, id: path, name: path || 'Before', path, state: 'failed', text: 'Not answered' })); await askActs(); answers.plan = 'x'; take();
+  said.again = []; for (const a of answers.activity) { press('Try again', box_(a.name)); await wait(); said.again.push(...take()); shutGig(); await wait(); }
 '''
 GIGS = HELP + r'''
   answers.copies = [made_(COPY, '1')]; const some = [job(path('B'), 'ready'), job(path('C'), 'looking'), job(path('G'), 'waiting'), job(path('E'), 'ask', 'Nobody knows', 'sound')];
@@ -196,6 +198,9 @@ class Activity(Page):
 
     def test_a_gig_opens_its_copy_after_the_playlist_got_another_name(self):
         self.says('renamed', opens=['Party (CDJ-2000)', 'Night (CDJ-2000)', False, False])
+
+    def test_try_again_opens_the_choices_of_the_copy(self):
+        self.says('renamed', again=[['plan', '1', dict(sound='Party (CDJ-2000)')], ['plan', '1', None], ['plan', '1', None]])
 
     def test_a_gig_is_one_row(self):
         self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], did('All 13', 'Now 2')[:3]], later=['50%Stop', True, True], window='Friday (CDJ-2000)',

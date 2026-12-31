@@ -58,10 +58,6 @@ function sidebar() {
 }
 const indent = (depth, copy) => 8 + 18 * Math.min(depth || 0, 4) + (copy ? 9 : 0) + 'px';     // a copy only a little, or its name gets cut
 const from = c => playlists.find(p => p.id === c.playlist);     // the playlist that a copy was made of
-const short = (copy, p) => {                    // under its playlist a copy is only called what is behind that name
-  const rest = p && copy.startsWith(`${p.name} (`) ? copy.slice(p.name.length + 1) : copy;
-  return rest === copy ? copy : rest.replace(/^\(([^()]*)\)$/, '$1');
-};
 const places = () => [whole, ...playlists.flatMap(p => [p, ...lines.filter(c => c.playlist === p.id)]), ...lines.filter(c => !from(c))];
 function place() {
   const nodes = places().map(p => p.button);
@@ -75,14 +71,14 @@ async function copies() {
 }
 function lay() {                                 // a line for each copy, also for the one that is being made
   const want = scan || folder !== LIBRARY ? [] : [...made];
-  if (!scan && gigging() && alive() && run.folder && !want.some(c => c.folder === run.folder)) want.unshift({ folder: run.folder, playlist: run.playlist, state: 'working' });
+  if (!scan && gigging() && alive() && run.folder && !want.some(c => c.folder === run.folder)) want.unshift({ folder: run.folder, playlist: run.playlist, state: 'working', kind: run.kind });
   const shows = JSON.stringify(want);
   if (shows === lay.shows) return;
   lay.shows = shows;
   lines = want.map(({ folder, playlist, state, kind, goal }) => {
-    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state, kind, goal }), p = from(c);
+    const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state, kind, goal }), p = from(c), twins = want.filter(x => x.playlist === playlist && x.kind === kind).length > 1;
     if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b'), el('b', 'ears')); c.button.onclick = () => go(c); }
-    c.button.children[1].textContent = short(folder, p); c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
+    c.button.children[1].textContent = p && !twins ? kind : folder; c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
     return c;
   });
   place();

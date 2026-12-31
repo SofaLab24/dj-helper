@@ -55,7 +55,7 @@ Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, 
 
 ## The copy
 
-The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity). A copy keeps its name when you give the playlist another one in rekordbox, and **Start** still updates that copy.
+The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. The whole name is under the mouse. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity). A copy keeps its name when you give the playlist another one in rekordbox, and **Start** still updates that copy.
 
 On your PC it's a folder in `Music\DJ Helper`. A copy that is still in your Downloads from an older version works there until you delete it. Only the converted tracks and the playlist file are in there. For all other tracks the copy uses the files you have, or the better versions, which are next to that folder.
 

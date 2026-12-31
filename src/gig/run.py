@@ -217,11 +217,12 @@ class Run:
         """tracks: only those with something to do or to know. do: like in plan.what(). state: waiting, looking, downloading or checking like in
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
-        login: only a new login helps. place: the playlist where the button was"""
+        kind: what it's for. login: only a new login helps. place: the playlist where the button was"""
         tracks = [t for t in self._all() if t.do or t.text]
         rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]
-        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder, login=self.login,
+        return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder,
+                    kind=plan.kind(self._goal) if self.folder else '', login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
 
     def _finished(self, t):

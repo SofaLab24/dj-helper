@@ -120,9 +120,9 @@ few = playlists(some, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))
 # Steps are done one after the other on the page, and the tests look at what each one said. These are shared by all that need the export window
 GIG = r'''
   const goal = more => ({ sound: '320+', player: 'CDJ-2000', into: 'copy', ...more }), COPY = 'Friday (CDJ-2000)', path = name => row(name).path;
-  const plan = (does, more) => { const { size = 512 * 2 ** 20, seconds = 250, ...rest } = more || {}; answers.plan = { goal: goal(rest), copy: COPY, tracks: does.map((d, i) => ({ path: all[i].path, do: d })), size, seconds }; };
+  const plan = (does, more) => { const { size = 512 * 2 ** 20, seconds = 250, ...rest } = more || {}; answers.plan = { goal: goal(rest), copy: COPY, kind: 'CDJ-2000', tracks: does.map((d, i) => ({ path: all[i].path, do: d })), size, seconds }; };
   const job = (path, state, text = '', ask = '', new_ = '') => ({ path, do: 'find', state, text, ask, new: new_ });
-  const works = (state, tracks, more) => { answers.getting_ready = { state, text: '', playlist: '1', name: 'Friday', goal: goal(), folder: COPY, file: '', login: false, done: tracks.filter(t => t.state === 'ready').length, total: tracks.length, tracks, ...more }; };
+  const works = (state, tracks, more) => { answers.getting_ready = { state, text: '', playlist: '1', name: 'Friday', goal: goal(), folder: COPY, kind: 'CDJ-2000', file: '', login: false, done: tracks.filter(t => t.state === 'ready').length, total: tracks.length, tracks, ...more }; };
   const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : numbers_(e)].filter(Boolean).join(' '));
   const on = () => [$('gig').querySelector('select').value, ...[...$('gig').querySelectorAll('[aria-pressed=true]')].map(b => b.textContent)];
   const box = () => $('gig').open ? [$('gigTitle').textContent, $('gigBody').textContent] : 'closed';
