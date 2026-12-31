@@ -236,7 +236,7 @@ class ByHand(Finding):
 
     def later(self, found):
         """What look() shows when nothing was sent for it. found: what it showed after the only search"""
-        return [{**s, 'when': self.world.when('search')[0]} for s in found]
+        return [{**s, 'when': self.world.when('search')[0], 'asked': mock.ANY} for s in found]
 
     def end(self, finder=None):
         self.assertTrue((finder or self.finder)._ended.wait(60))

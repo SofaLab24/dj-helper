@@ -65,7 +65,7 @@ If you haven't analyzed it yet and no other playlist has it, it also leaves the 
 
 For **AIFF** it only takes lossless files. For **MP3 320** it takes the MP3s first, and a lossless one if there is no good MP3. If a file is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-You can search for the next track while the last one is downloading, and go to other playlists. [Activity](replacing-tracks.md#activity) at the bottom left shows how far all of them are. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
+You can search for the next track while the last one is downloading, and go to other playlists. [Activity](replacing-tracks.md#activity) at the bottom left shows how far all of them are, and your searches too. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
 
 ## Why it waits sometimes
 

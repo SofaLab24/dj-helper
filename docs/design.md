@@ -86,6 +86,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken** | the chips above a playlist: only show these |
 | **Activity** | everything that is running, that needs you and that is finished |
+| **5 versions** | what a search found, in **Activity**. It goes there |
 | **Needs you**, **Now**, **Done**, **Gigs**, **Didn't work** | the chips in **Activity**. **All** is there too |
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While an upgrade runs, **Stop** is there instead, and **Stop all** while several new tracks are on their way |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
@@ -114,6 +115,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** and **Your MP3** instead of these words |
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
+| **12 files** | a search that runs, in **Activity**. When it's over, **5 versions** takes its place, or **Nobody has it**, **Only as MP3 192** or **Stopped** |
 | **Waiting** | for its turn, or until rekordbox is closed |
 | **Converting** | the download is good, and becomes an AIFF or an MP3 320 |
 

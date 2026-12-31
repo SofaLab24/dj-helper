@@ -13,11 +13,13 @@ function deed(id, more) {
   return Object.assign(deeds.get(id), { n: 1, state: '', r: null, new: '', was: '', now: '', text: '', word: '', back: [], paths: [], open: null, stop: null, again: null }, more);
 }
 
+const search = s => ({ what: 'search', name: s.text, kind: into('Search', sought.get(s.text)), text: message(s), open: folder === LIBRARY ? () => toSearch(s.text) : null });
 const coming = () => [...new Set((finding.new || []).flatMap(s => s.versions))].filter(v => v.active);      // the new tracks that are on their way
 function live() {                                // what waits for an answer, and then what is running
   const tracks = run.tracks || [], list = [], ears = run.state === 'almost', todo = tracks.filter(t => ears ? t.ask : t.state !== 'ready' && !t.ask);
   if (alive() && gigging()) list.push(deed('gig', { part: ears ? 'Needs you' : 'Now', what: 'gig', name: run.name, kind: run.folder ? `Gig, copy for ${short(run.folder, from(run))}` : 'Gig', n: todo.length || 1,
     word: stopping ? 'Stopping' : run.state === 'rekordbox' ? 'Waiting' : `${gigShare()}%`, text: run.text, stop, open: () => openGig({ view: 'run' }) }));
+  for (const s of finding.new || []) if (searching(s)) list.push(deed(`search ${s.text}`, { ...search(s), part: 'Now', word: s.state === 'waiting' ? 'Waiting' : s.files ? plural(s.files, 'file') : 'Searching', stop: () => endSearch(s.text) }));
   for (const v of coming()) list.push(deed(`new ${v.path}`, { part: 'Now', what: 'new', name: v.name, kind: into('New', v.adds?.playlist), word: onItsWay(v), text: v.adds?.text || v.text, stop: () => drop(v) }));
   if (alive() && !gigging()) for (const t of tracks) {
     const ask = t.ask === 'new', r = known(t.path);
@@ -29,13 +31,17 @@ function live() {                                // what waits for an answer, an
 function finished() {                             // what is finished, the newest first, and at the end what was done before the app wrote it down
   const seen = new Set(), told = new Set(log.flatMap(e => [e.path, ...e.paths]));
   const days = when => { const d = new Date(when * 1000), n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return n < 1 ? 'Today' : n === 1 ? 'Yesterday' : day.format(d); };
+  const over = folder !== LIBRARY ? [] : (finding.new || []).filter(s => !searching(s) && !s.versions.some(used)).map(s => {        // once something was taken from it, that is in the list
+    const n = s.versions.length + (s.more || 0), none = s.state === 'stopped' ? 'Stopped' : s.worse ? `Only as ${and(s.kinds)}` : 'Nobody has it';
+    return { when: s.asked, a: deed(`search ${s.text}`, { ...search(s), part: days(s.asked), state: n ? 'done' : 'failed', word: n ? plural(n, 'version') : '', text: n ? message(s) : none, again: n ? null : () => toSearch(s.text, true) }) };
+  });
   const list = log.map(e => {
     const r = known(e.path), lists = e.place && e.what !== 'upgrade' ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
     const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && short(c.copy, p) === e.text);
     for (const r of back) seen.add(r.path + lists);        // only the last one can be taken back
     const again = !failed ? null : gig ? p && (() => choose(p)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && can(r) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
-    return deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) });
-  });
+    return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
+  }).concat(over).sort((a, b) => b.when - a.when).map(x => x.a);
   if (alive() && gigging()) for (const t of run.tracks) told.add(t.new);       // it's written down when the gig is over
   for (const r of all) if (!told.has(r.path) && canUndo(r, null)) {
     const lists = r.undo.at(-1), what = { Added: 'New', Converted: 'Converted' }[r.became] || 'Upgrade';
@@ -93,6 +99,7 @@ function ends(a) {                               // the last column: what it is,
   if (a.back.some(r => r.doing)) return ['busy', 'Undoing', ''];
   if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : ['ask', '', a.text];
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
+  if (a.word && a.what === 'search') return ['found', a.word, a.text];
   if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
   return [a.back.length ? a.what === 'gig' ? 'all' : 'undo' : a.open ? 'ready' : '', '', ''];
 }
@@ -119,7 +126,7 @@ function paintDeed(a) {
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
-    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
+    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))], found: () => [group('', b('search', text, () => a.open()))] }[what]?.() || [], more);
 }
 
 function drawBin() {                             // the button for all old versions
@@ -129,4 +136,4 @@ function drawBin() {                             // the button for all old versi
   b.lastChild.replaceChildren('Delete ', el('span', 'weight', old.length > 1 ? `${old.length} ` : 'the '), old.length > 1 ? 'old versions' : 'old version', el('span', 'weight', `, ${size}`));      // how many and how big only when there is room
 }
 $('toActs').onclick = () => go(acts);
-$('stopAll').onclick = () => { const paths = coming().map(v => v.path); if (working()) stop(); if (paths.length) quit(paths); };
+$('stopAll').onclick = () => { const paths = coming().map(v => v.path); if (working()) stop(); if ((finding.new || []).some(searching)) quit(); else if (paths.length) quit(paths); };
