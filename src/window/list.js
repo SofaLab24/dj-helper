@@ -136,7 +136,7 @@ const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes)
 const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
 const upgrader = r => button('pill', ...UP(), () => upgrade([r]));
 function undoer(r) {
-  const g = group('was', button('pill', 'back', 'Undo', () => takeBack([r])));
+  const g = group(r.kept || ['up', 'conv'].includes(chip) ? 'was' : 'shy', button('pill', 'back', 'Undo', () => takeBack([r])));      // it's there for good, so it only stands out where it's new
   if (r.was && (chip === 'conv' || chip === 'up' && r.became === 'Replaced')) g.prepend(el('span', 'sm', `was ${format(r.was.name)}`), ...r.was.state === 'fake' ? [mark('fake')] : []);
   return g;
 }

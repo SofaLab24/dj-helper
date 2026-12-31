@@ -59,6 +59,7 @@ UPGRADE = r'''
   list('All tracks').click(); said.everywhere = text('banner').startsWith('Close rekordbox'); list('Friday').click(); press('Fake 2'); said.away = names();
   works([job('C fake.wav', 'ready', 'Nobody has a better one'), job('F small.mp3', 'ask', 'May be another version. Listen before you use it', 'new', 'D:\\DJ\\f.wav')], { state: 'almost' });
   await wait(1200); said.over = [last('C').startsWith('No better one found'), text('banner'), text('said'), text('head').includes('Stop'), kinds()];
+  press('Upgraded 1'); row('B').box.click(); await wait(); said.just = text('draw').includes('In rekordbox, select it and choose Analyze Track.'); shut();
   press('Not sure 2'); said.doubt = [names(), last('F'), row('F').box.children[1].firstChild.className, row('F').box.lastChild.title];
   row('F').box.click(); await wait(); said.both = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play new', $('draw')); press('Play old', $('draw')); said.played = take(); shut();
   works([job('F small.mp3', 'checking')]); press('Use it', row('F').box); await wait(); said.use = take();
@@ -74,9 +75,10 @@ UPGRADE = r'''
   press('Stop', $('head')); await wait(); said.stop = take();
 '''
 CONVERTED = r'''
-  press('Converted 2'); said.shown = [names(), last('H')]; said.everywhere = text('head').includes('Undo all'); list('Friday').click();
+  const sees = () => getComputedStyle(row('H').box.querySelector('.last .pill').parentNode).opacity; said.calm = [last('H'), sees()];
+  press('Converted 2'); said.calm.push(sees()); said.shown = [names(), last('H')]; said.everywhere = text('head').includes('Undo all'); list('Friday').click();
   if (chip !== 'conv') press('Converted 2');
-  row('H').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
+  row('H').box.click(); await wait(); said.old_news = text('draw').includes('Analyze Track'); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
   const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], upgraded: false, became: '', away: true }, { ...r, path: r.path + 'x', undo: [], upgraded: false, became: '', back: true }]; };
   answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
 '''
@@ -125,13 +127,13 @@ class Upgrade(Page):
 
     def test_play_the_old_and_the_new_one(self):
         self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
-        self.says('converted', listen=['Play'])
+        self.says('converted', listen=['Play'], old_news=False)
 
     def test_upgrade_all_leaves_out_what_was_taken_back(self):
-        self.says('upgrade', these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
+        self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
 
     def test_undo_all(self):
-        self.says('converted', shown=['HI', 'was WAVUndo'], everywhere=False, first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
+        self.says('converted', calm=['Undo', '0', '1'], shown=['HI', 'was WAVUndo'], everywhere=False, first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
 
     def test_the_button_for_the_old_fakes(self):
         size = ['Delete 2 old fakes, 91 MB', '2 files, 91 MB, for the Recycle Bin. 1 old fake with cues stays', False]

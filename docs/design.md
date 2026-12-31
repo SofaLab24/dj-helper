@@ -101,6 +101,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
 - There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old fake goes to the Recycle Bin, and can be restored there.
+- A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip it always shows.
 - The list never jumps. A new track takes the row of the old one until you go to another list.
 - Up and Down go through a list, Enter opens or downloads, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.

@@ -3,6 +3,7 @@
 // ---------------------------------------------- an upgrade: it's found, checked and put into the playlists with one press
 
 let stopping = false;
+const just = new Set();                          // the tracks that rekordbox didn't analyze yet, as far as we know: what went in since the app was opened
 async function upgrade(tracks) {
   again = () => upgrade(tracks);
   if (refused) return login(refused);
@@ -55,7 +56,7 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length; tally += news.length;
-  for (const n of news) renew(all.find(r => r.path === n.old), n.rows);
+  for (const n of news) { just.add(n.rows.at(-1).path); renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
   lay(); attach(); stock(); drawGig();
   if (was && !working()) { askOlds(); over(left); }

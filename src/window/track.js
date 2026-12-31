@@ -29,7 +29,7 @@ function info() {
   if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
   parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
-  if (canUndo(r)) parts.push(button('pill below', 'back', 'Undo, put the old one back', () => takeBack([r])));
+  if (canUndo(r)) parts.push(button('pill below', 'back', 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
   parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
