@@ -37,7 +37,7 @@ function info() {
   else if (before) {
     const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues));
     if (before.cues) parts.push(p(`The old version has ${plural(before.cues, 'cue')}.`));
-    b.title = 'It goes to the Recycle Bin'; b.disabled = undoing; parts.push(b);
+    b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
   if (!same) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys

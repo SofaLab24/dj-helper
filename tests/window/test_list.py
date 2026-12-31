@@ -183,7 +183,7 @@ class Chips(Page):
     def test_an_mp3_320_gets_a_lossless_one(self):
         """Above the list, on the right and in its row. It isn't bad, so the large button isn't green and it doesn't count under All."""
         ask = ['upgrade', [r'D:\Music\E good.mp3'], None]
-        self.says('chips', small=['Find 1 track lossless. It takes the place of the old one. About 34 MB more, because the old ones stay on the disk', 'bars b3', '1', 'Find it lossless. Your MP3 stays on the disk', 'bars b3'],
+        self.says('chips', small=['Find 1 track lossless. It takes the place of the old one. About 34 MB more, because the old one stays on the disk', 'bars b3', '1', 'Find it lossless. Your MP3 stays on the disk', 'bars b3'],
                   right=['bars b3', False], asks=[ask] * 3)
 
     def test_an_mp3_320_that_can_be_undone(self):

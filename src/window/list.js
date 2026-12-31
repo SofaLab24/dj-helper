@@ -69,7 +69,7 @@ function offer() {                               // the button for all of these.
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
   const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
   b.title = !n ? 'Nothing to upgrade here' : [whole_ ? `Find ${plural(n, 'track')} lossless` : `Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'),
-    whole_ && `About ${space(more)} more, because the old ones stay on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
+    whole_ && `About ${space(more)} more, because the old ${n === 1 ? 'one stays' : 'ones stay'} on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
 function bar() {                                 // the headings, and the button above them
