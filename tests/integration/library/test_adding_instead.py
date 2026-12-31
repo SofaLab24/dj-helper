@@ -187,8 +187,9 @@ class Asking(Instead):
         self.assertEqual([self.api._memory().get(self.small, how) for how in ('chosen', 'found')], [None, None])
         self.api.upgrade([self.small], '1')
         self.assertEqual((len(self.finder.asked), self.orders()), (1, self.before()), 'it searches instead')
-        self.swap(self.small)
-        self.assertEqual(self.order('2')[-1], 'Kolm.aiff')
+        self.press(self.small)                      # the file is there already, so nothing arrives
+        self.over()
+        self.assertEqual((len(self.downloaded), self.order('2')[-1]), (1, 'Kolm.aiff'))
 
     def test_one_half_can_not_be_written_down(self):
         """Then it still knows the file, and asks about it."""
