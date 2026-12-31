@@ -85,7 +85,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Download**, **Download it**, **Download all** | get the file, without a playlist |
-| **Delete 2 old fakes**, **Delete the old fake** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. The size is behind it, or under the mouse when the window is small. One with cues only has the button on the right |
+| **Delete 2 old fakes**, **Delete the old fake** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when the window is small. One with cues only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back** | the old track goes back into its playlists. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
 | **Use it**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |

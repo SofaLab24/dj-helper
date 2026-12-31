@@ -122,7 +122,7 @@ class Upgrade(Page):
         self.says('converted', shown=['HI', 'was WAVUndo'], everywhere=False, first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
 
     def test_the_button_for_the_old_fakes(self):
-        size = ['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin. 1 old fake with cues stays', False]
+        size = ['Delete 2 old fakes, 91 MB', '2 files, 91 MB, for the Recycle Bin. 1 old fake with cues stays', False]
         self.says('fakes', nowhere=[0, False], button=[1, size, 'PQRST', 'was MP3Undo'], playlist=[2, size], none=False)
 
     def test_an_old_fake_on_the_right(self):
@@ -130,8 +130,8 @@ class Upgrade(Page):
 
     def test_delete_one_with_its_cues(self):
         kinds = ['All 5', 'Upgraded 4']
-        self.says('fakes', busy=[['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin. 1 old fake with cues stays', True], True],
-                  one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', [], kinds, ['Delete 2 old fakes, 91 MB', '91 MB for the Recycle Bin', False]])
+        self.says('fakes', busy=[['Delete 2 old fakes, 91 MB', '2 files, 91 MB, for the Recycle Bin. 1 old fake with cues stays', True], True],
+                  one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', [], kinds, ['Delete 2 old fakes, 91 MB', '2 files, 91 MB, for the Recycle Bin', False]])
 
     def test_delete_all_and_they_stay_in_the_list_for_now(self):
         self.says('fakes', all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'PQRST', '', False, 1, ['All 5', 'Upgraded 2']], later='ST')

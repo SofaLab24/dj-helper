@@ -54,7 +54,7 @@ const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) &&
 function bar() {                                 // the headings, and what can be done with all of them
   const n = todo().length, undo = chip === 'conv' && here() ? rows.filter(canUndo).length : 0;      // not for every gig there ever was
   const can_go = chip === 'up' ? rows.map(oldOf).filter(o => o && !o.why) : [], old = can_go.filter(o => !o.cues), cues = can_go.length - old.length;
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', old.length === 1 ? 'Delete the old fake' : `Delete ${old.length} old fakes`, space(old.reduce((sum, o) => sum + o.size, 0)), cues, old.map(o => o.old)] : null;
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', old.length === 1 ? 'Delete the old fake' : 'Delete old fakes', space(old.reduce((sum, o) => sum + o.size, 0)), cues, old.map(o => o.old)] : null;
   const shows = JSON.stringify([sort, dir, what, undoing]);
   $('save').hidden = chip !== 'fake' || !rows.length;
   if (shows === bar.shows) return;
@@ -72,9 +72,11 @@ function bar() {                                 // the headings, and what can b
     } else if (i === 7 && what) {
       const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)), bin: () => discard(old, false) }[what[0]] || (() => upgrade(todo())));
       b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b);
-      if (what[2]) {                              // the size only when there is room
-        const text = el('span', '', what[1]); text.append(el('span', 'weight', `, ${what[2]}`)); b.lastChild.replaceWith(text);
-        b.title = `${what[2]} for the Recycle Bin${cues ? `. ${plural(cues, 'old fake')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
+      if (what[2]) {                              // how many and how big only when there is room
+        const text = el('span', '', 'Delete '), many = old.length > 1;
+        if (many) text.append(el('span', 'weight', `${old.length} `));
+        text.append(what[1].slice(7), el('span', 'weight', `, ${what[2]}`)); b.lastChild.replaceWith(text);
+        b.title = `${plural(old.length, 'file')}, ${what[2]}, for the Recycle Bin${cues ? `. ${plural(cues, 'old fake')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
       }
       cell.append(s);
     }
