@@ -109,7 +109,7 @@ class Api:
                 if not was or not self._getting():
                     now.library = self.which_library()['path'] or was
                     if was and not files.same(was, now.library):
-                        now.changes, self._gig = {}, None       # they belong to the other one
+                        now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
                 now.recall()
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))

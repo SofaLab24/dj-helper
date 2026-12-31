@@ -29,6 +29,14 @@ class Buttons(unittest.TestCase):
         self.finder.look.assert_not_called()
         self.assertEqual(self.api.look('ab1'), '')
 
+    def test_what_a_search_gets(self):
+        self.assertEqual(self.api.look('  Kolm - Ninth Floor '), '')
+        self.assertEqual([c[0] for c in self.finder.method_calls], ['good_enough', 'look'], 'first which versions the player takes')
+        self.finder.look.assert_called_once_with('Kolm - Ninth Floor', 'C:/new', 'C:/share')
+
+    def test_nothing_was_looked_for_yet(self):
+        self.assertEqual(self.api.finding(), dict(state='idle', new=[]))
+
     def test_login_first(self):
         self.login = None
         self.assertEqual((self.api.look('Kolm'), self.api.download(['x'])), ('login', 'login'))

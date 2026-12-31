@@ -223,5 +223,17 @@ class Used(unittest.TestCase):
             self.assertEqual(len(os.listdir(tmp)), 1, 'nothing was made')
 
 
+class Names(unittest.TestCase):
+    def test_a_file_that_is_gone_has_no_size(self):
+        self.assertEqual((files.size(None), files.size([7, 1])), (0, 7))
+
+    def test_a_name_has_255_letters_at_most(self):
+        self.assertEqual(files.clean('x' * 300), 'x' * 255)
+
+    def test_an_emoji_is_never_cut_in_half(self):
+        self.assertEqual(files.clean('x' * 254 + '\U0001f600'), 'x' * 254)
+        self.assertEqual(files.clean('\U0001f600' * 200), '\U0001f600' * 127)
+
+
 if __name__ == '__main__':
     unittest.main()

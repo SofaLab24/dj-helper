@@ -1,10 +1,14 @@
-"""python -m unittest - which rekordbox library the app uses, what is in a saved list, and the Soulseek account."""
+"""python -m unittest - which rekordbox library the app uses, starting and stopping a check, the picture of the sound, what is in a
+saved list, and the Soulseek account."""
+import base64
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import zlib
 from unittest import mock
 
 import api
@@ -12,8 +16,11 @@ import files
 import settings
 import soulseek
 from api import Api
+from check import players
 from check import realquality as q
 from library import rekordbox
+from tests.sounds import NOISE, write
+from tracks import LIBRARY
 
 
 class SavedListName(unittest.TestCase):
@@ -27,9 +34,7 @@ class SavedListName(unittest.TestCase):
             self.assertEqual(api.file_name(name), file)
 
     def test_long_name_keeps_the_quality(self):
-        name = api.file_name('Gigs / ' * 50 + 'Friday below 320k')
-        self.assertLess(len(name), 110)
-        self.assertTrue(name.endswith('Friday below 320k.txt'))
+        self.assertEqual(api.file_name('x' * 200 + 'Friday below 320k'), 'x' * 83 + 'Friday below 320k.txt')
 
     def test_is_suggested_when_saving(self):
         api = Api()
@@ -89,6 +94,109 @@ class SavedList(unittest.TestCase):
         self.opened.assert_not_called()
 
 
+class PictureOfTheSound(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path, self.broken = (os.path.join(tmp.name, n) for n in ('a.wav', 'broken.wav'))
+        write(self.path, 'pcm_s16le', NOISE)
+        with open(self.broken, 'w') as f:
+            f.write('no sound')
+        self.api = Api()
+
+    def test_a_png_that_every_browser_can_read(self):
+        self.api._list.paths.add(self.path)
+        kind, _, data = self.api.spectrogram(self.path).partition(',')
+        data, chunks = base64.b64decode(data), []
+        self.assertEqual((kind, data[:8]), ('data:image/png;base64', b'\x89PNG\r\n\x1a\n'))
+        data = data[8:]
+        while data:
+            end = 8 + struct.unpack('>I', data[:4])[0]
+            self.assertEqual(data[end:end + 4], struct.pack('>I', zlib.crc32(data[4:end])), f'the checksum of {data[4:8]}')
+            chunks.append((data[4:8], data[8:end]))
+            data = data[end + 4:]
+        self.assertEqual([name for name, _ in chunks], [b'IHDR', b'IDAT', b'IEND'])
+        self.assertEqual(struct.unpack('>IIBBBBB', chunks[0][1]), (640, 336, 8, 0, 0, 0, 0), '8 bits of grey')
+        self.assertEqual(chunks[2][1], b'')
+        rows = b''.join(b'\0' + row.tobytes() for row in q.spectrogram(self.path, 640, 336))
+        self.assertTrue(zlib.decompress(chunks[1][1]) == rows, 'another picture')      # without printing all of it
+
+    def test_none_for_other_files_and_broken_ones(self):
+        self.assertIsNone(self.api.spectrogram(self.path), 'not in the list')
+        self.api._list.paths.add(self.broken)
+        self.assertIsNone(self.api.spectrogram(self.broken))
+
+
+class OnThisPC(unittest.TestCase):
+    def test_a_damaged_file_only_crashes_another_process(self):
+        self.assertNotIn(api.apart(os.getpid), (None, os.getpid()))
+        self.assertEqual(api.apart(max, 3, 7), 7)
+
+    def test_the_players_and_rekordbox(self):
+        with mock.patch.object(os, 'startfile') as opened:
+            for program in ('', 'C:/rekordbox.exe'):
+                with mock.patch.object(rekordbox, 'program', lambda: program):
+                    self.assertEqual(Api().choices(), dict(players=list(players.PLAYERS), rekordbox=program != ''))
+                    Api().open_rekordbox()
+        opened.assert_called_once_with('C:/rekordbox.exe')
+
+
+class Checks(unittest.TestCase):
+    """One check after the other. They only run when a test says so."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder, self.begun = os.path.join(tmp.name, 'Music'), []
+        self.track = os.path.join(self.folder, 'House', 'a.mp3')
+        os.makedirs(os.path.dirname(self.track))
+        open(self.track, 'w').close()
+        for target, name, value in ((settings, 'SETTINGS', os.path.join(tmp.name, 'app', 'settings.json')),
+                                    (q, 'scan', lambda paths, stop: [q.result(p, q.OK) for p in paths]),
+                                    (rekordbox, 'find', lambda: 'master.db'), (rekordbox, 'read', lambda path: ({self.track: ['1']}, [])),
+                                    (threading, 'Thread', lambda target, daemon: mock.Mock(start=lambda: self.begun.append(target)))):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.api = Api()
+        self.api._window = mock.Mock()
+
+    def test_the_folder_that_was_picked(self):
+        self.api._window.create_file_dialog.return_value = (self.folder + os.sep,)
+        self.assertEqual(self.api.choose(), self.folder)
+        self.begun.pop()()
+        s = self.api.status(0)
+        self.assertEqual((s['folder'], s['error'], [(r['path'], r['folder']) for r in s['results']]), (self.folder, '', [(self.track, 'House')]))
+
+    def test_no_folder_was_picked(self):
+        self.api._window.create_file_dialog.return_value = None
+        self.assertIsNone(self.api.choose())
+        self.assertEqual((self.begun, self.api.status(0)['state']), ([], 'idle'))
+
+    def test_cancel(self):
+        self.api.scan(self.folder)
+        self.assertFalse(self.api.status(0)['stopped'])
+        self.api.cancel()
+        self.assertTrue(self.api.status(0)['stopped'])
+
+    def test_a_new_one_stops_the_old_one(self):
+        self.api.scan(self.folder)
+        old = self.api._list
+        self.assertEqual(self.api.library(), LIBRARY)
+        self.assertTrue(old.stop.is_set())
+        s = self.api.status(0)
+        self.assertEqual((s['folder'], s['stopped']), (LIBRARY, False))
+
+    def test_an_old_one_that_comes_to_the_library_too_late(self):
+        self.api.library()
+        old = self.api._list
+        self.api.library()
+        self.begun[0]()
+        self.assertEqual((old.state, old.error, old.results), ('done', '', []))
+        self.begun[1]()
+        self.assertEqual([r['path'] for r in self.api.status(0)['results']], [self.track])
+
+
 class StoppedEarly(unittest.TestCase):
     def test_playlists_are_known_even_when_stopped_while_reading_the_library(self):
         api = Api()
@@ -132,6 +240,12 @@ class ChosenLibrary(unittest.TestCase):
     def test_choice_is_remembered(self):
         self.assertEqual(self.choose(self.other), '')
         self.assertEqual(self.used(), dict(path=self.other, chosen=True))
+
+    def test_where_the_dialog_opens(self):
+        for usual, folder in ((self.usual, os.path.dirname(self.usual)), (None, os.path.dirname(rekordbox.ROOT))):
+            with mock.patch.object(rekordbox, 'find', lambda: usual):
+                self.choose(None)
+            self.assertEqual(self.api._window.create_file_dialog.call_args.kwargs['directory'], folder)
 
     def test_choosing_the_usual_one_goes_back_to_automatic(self):
         self.choose(self.other)

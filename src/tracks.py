@@ -42,6 +42,7 @@ class Tracks:
         self.stop = threading.Event()
         self.library = before and before.library    # the path of the rekordbox library that is read, and the only one that gets changed
         self.changes = before.changes if before else {}     # new file -> what it replaced in this library, for Undo. The last one is at the end
+        self.added = before.added if before else set()      # new files that we put into the collection
         self._checked = None                    # the results of earlier checks
 
     def check(self, find, checked):
@@ -89,6 +90,8 @@ class Tracks:
         for new, was in files.load(settings.beside('undo.json')).items():
             if new not in self.changes and isinstance(was, list):
                 self.changes[new] = [c for c in was if _fine(c) and files.same(c['library'], self.library or '')]
+                if any(c['added'] for c in self.changes[new]):
+                    self.added.add(new)
 
     def _write(self, new):
         """What can be taken back from this file. Without it, Undo is only there until the app is closed."""
@@ -111,10 +114,12 @@ class Tracks:
         """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'"""
         new, results = fresh['path'], self.results
         self.paths.add(new)
+        if added:
+            self.added.add(new)
         lists, same = {p for p, *_ in places}, [r for r in results if files.same(r['path'], old)]
         there = next((r for r in results if files.same(r['path'], new)), None)
         c = dict(library=self.library, old=old, stamp=files.stamp(old), how=how, lists=sorted(lists), places=[list(p) for p in places],
-                 lost=[[old, sorted(lists)]], added=added or self._added(new))
+                 lost=[[old, sorted(lists)]], added=new in self.added)
         if not same:                            # the check was stopped before it came to this one
             self._change(new, c)
             return
@@ -142,13 +147,9 @@ class Tracks:
         self.changes.setdefault(new, []).append(c)
         self._write(new)
 
-    def _added(self, new):
-        """Whether we put this file into the collection."""
-        return any(c['added'] for c in self.changes.get(new, ()))
-
     def can_leave(self, new):
         """Whether an Undo may take this file out of the collection again."""
-        return self._added(new) and not any(c['old'] == new for changes in self.changes.values() for c in changes)     # for the Undo of another track
+        return new in self.added and not any(c['old'] == new for changes in self.changes.values() for c in changes)     # for the Undo of another track
 
     def put_back(self, r, c, left):
         """After an Undo. c: the change, one of self.changes. left: whether the new file is out of the collection. -> like Api.undo()"""
@@ -176,6 +177,7 @@ class Tracks:
                 results.append(was)
         if left or 'lists' not in r:
             results.remove(r)
+            self.added.discard(new)
         self._can_undo(r)
         return [r if r in results else {**r, 'away': True}, *(was for was, _ in back)]
 

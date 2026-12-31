@@ -1,12 +1,20 @@
-"""What the tests of getting a playlist ready share: a pretend finder, and a library with a playlist that needs something."""
+"""What the tests of getting a playlist ready share: a pretend finder, and a library with a playlist that needs something. Direct has
+a Run by itself, with everything around it pretended."""
+import contextlib
 import os
 import shutil
+import tempfile
+import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
 
+import files
+import settings
 import soulseek
 from api import Api
+from check import players
 from check import realquality as q
 from gig import convert, run
 from library import replace
@@ -158,3 +166,174 @@ class Gig(Case):
 
     def halves(self):
         return [f for _, _, files in os.walk(self.tmp) for f in files if f.endswith(('.part', '.new'))]
+
+
+def track(claims, seconds, verdict=q.OK, level=320, rate=RATE, bits=0, channels=2, size=0, problems=(), path='x', reason=''):
+    return {**q.result(path, verdict, reason), 'claims': claims, 'seconds': seconds, 'level': level, 'rate': rate, 'bits': bits, 'channels': channels,
+            'size': size, 'problems': list(problems)}
+
+
+class Copy:
+    """Pretends to be the one that copies.py makes. meanwhile() happens while it works."""
+
+    def __init__(self):
+        self.ready, self.why, self.state, self.text, self.folder, self.stopped = set(), {}, 'done', '', 'Friday', False
+        self.meanwhile = lambda: None
+
+    def stop(self):
+        self.stopped = True
+
+    def work(self):
+        if self.stopped:
+            self.state = 'stopped'
+        else:
+            self.meanwhile()
+
+
+class Pretend:
+    """In place of the Api, and also of its finder, its copies and its results. It writes down what it was asked for."""
+
+    def __init__(self, folder):
+        self.folder, self.done = folder, []         # done: everything that happened, in this order
+        self.results, self.cues, self.converted, self.same, self.saved = {}, {}, {}, True, 0
+        self.found, self.search = {}, dict(state='working', text='', better=True, done=0)      # found: path -> its row
+        self.copy, self.plans, self.before_copy, self.before_swap = Copy(), [], lambda: None, lambda: None
+        self.entering = lambda: None
+        self._list, self._checked = SimpleNamespace(state='done'), SimpleNamespace(result=lambda p: self.results[p], save=self._save)
+        self.opened()
+
+    def opened(self):
+        """The app was closed and opened: it only knows what is in the file."""
+        self.memory = run.Memory(os.path.join(self.folder, 'gig.json'))
+
+    def _save(self):
+        self.saved += 1
+
+    @property
+    @contextlib.contextmanager
+    def _replacing(self):
+        self.entering()
+        yield
+
+    def _memory(self):
+        return self.memory
+
+    def _logged_in(self):
+        return True
+
+    def _soulseek(self):
+        return self
+
+    def _types(self, player):
+        return soulseek.TYPES
+
+    def _find_better(self, tracks, types, useless, mp3_first):
+        self.done.append(('search', *(os.path.basename(t['path']) for t in tracks)))
+        self.found.update({t['path']: dict(state='looking', text='', new='') for t in tracks if t['path'] not in self.found})
+        self.wanted = [t['path'] for t in tracks]
+
+    def status(self):
+        return dict(self.search, total=len(self.wanted), tracks=[dict(self.found[p], path=p) for p in self.wanted])
+
+    def stop(self):
+        self.done.append(('stop the search',))
+
+    def over(self, state='done', text='', done=None):
+        """The search has ended. done: with how many tracks, all of them when nobody says it"""
+        self.search = dict(state=state, text=text, better=False, done=len(self.found) if done is None else done)
+
+    def _same(self, old, new):
+        self.done.append(('compare', os.path.basename(new)))
+        return self.same
+
+    def _cues(self, path):
+        if not replace.is_closed():
+            raise replace.Stop('rekordbox is open')
+        return self.cues.get(path, '')
+
+    def _converted_before(self, path, player, ending):
+        return self.converted.get(path)
+
+    def _swap(self, old, fresh, playlists, how):
+        self.before_swap()
+        self.done.append((how, os.path.basename(old), os.path.basename(fresh['path']), playlists))
+        return fresh['path']
+
+    def _copies(self):
+        return self
+
+    def called(self, _, name, kind):
+        return f'{name} ({kind})'
+
+    def start(self, playlist, name, kind, tracks, into):
+        self.before_copy()
+        self.plans.append({os.path.basename(r['path']): into(r) for r in tracks})
+        return self.copy
+
+    def asks(self, folder, some):
+        """Written down for the next time."""
+
+
+class Waiting:
+    """In place of the event that stops a Run. Nobody really waits, and each time the next one of steps happens."""
+
+    def __init__(self, *steps):
+        self.steps, self.waits, self.stopped = list(steps), [], False
+
+    def is_set(self):
+        return self.stopped
+
+    def set(self):
+        self.stopped = True
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        if not self.steps:
+            raise AssertionError('it still waits, and nothing more happens')
+        self.steps.pop(0)()
+
+
+class Direct(unittest.TestCase):
+    """A Run without the app, without sound and without a library. rekordbox is closed as long as self.closed is True."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp, self.closed = tmp.name, True
+        for target, name, value in ((replace, 'is_closed', lambda: self.closed), (settings, 'new_files', lambda: os.path.join(self.tmp, 'new'))):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.api = Pretend(self.tmp)
+
+    def track(self, name, claims='MP3 320', seconds=100, **more):
+        path = os.path.join(self.tmp, name)
+        files.write(path, name)
+        self.api.results[path] = r = track(claims, seconds, path=path, reason='Hard to tell', **more)
+        return r
+
+    def fake(self, name='Old.mp3'):
+        return self.track(name, verdict=q.FAKE, level=128)
+
+    def wav(self, name='High.wav', seconds=100):
+        """24 bits and 96 kHz, which has to become an AIFF for a CDJ-2000."""
+        return self.track(name, 'WAV lossless', seconds, rate=96000, bits=24, problems=players.problems('WAV', 'wav', 96000, 24))
+
+    def flac(self, name='Better.flac'):
+        return self.track(name, 'FLAC lossless', bits=16, problems=players.problems('FLAC', 'flac', RATE, 16))
+
+    def found(self, old, new):
+        self.api.found[old['path']] = dict(state='found', text='', new=new['path'])
+
+    def begin(self, *tracks, steps=(), **more):
+        """A gig. steps: what happens each time that it waits"""
+        r = run.Run(self.api, dict(id='1', name='Friday'), tracks, goal(**more))
+        r._stop = Waiting(*steps)
+        return r
+
+    def upgrade(self, *tracks, **more):
+        return self.begin(*tracks, **{'sound': 'upgrade', 'into': 'here', **more})
+
+    def rows(self, r, *what):
+        """-> name: what the window knows about it"""
+        return {os.path.basename(t['path']): tuple(t[w] for w in what) if len(what) > 1 else t[what[0]] for t in r.status()['tracks']}

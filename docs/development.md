@@ -81,6 +81,18 @@ To find files that stop in the middle, it jumps to 5 seconds before the end that
 
 Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own `feature/` branch and gets to `main` through a pull request with green tests. The page of this guide that it changes is part of the same pull request.
 
+What to change for what:
+
+- **A new player:** a line in `PLAYERS` in `check/players.py`, and the same line in the table of `wont-play.md`. The window gets its list from `PLAYERS`. Add the player to `NO_32_KHZ` too if its manual leaves out 32 kHz for MP3 and AAC, because no test can know that. `tests/check/test_players.py` tells you what is missing: `test_the_table_in_the_guide_is_right` fails until the table fits, and the others until the lists and the number of players in that file fit too.
+- **A new file type:** its ending in `AUDIO` in `check/realquality.py`, and its name in `kind()` in `check/facts.py`. If it's lossless, `analyze()` in `realquality.py` has to know that. In `check/players.py`, `PLAYERS` says who plays it and `ENDINGS` how its files are called. If it isn't lossless, `_problem()` there needs it next to MP3 and AAC. FFmpeg has to be able to read it, and `vendor/ffmpeg.sh` lists what ours can read.
+  - To put it into rekordbox, add its number to `TYPES` in `library/replace.py`.
+  - To download it, add it to `TYPES` in `soulseek/choosing.py`, and to `LOSSLESS` there if it is. If only some players take it, do it like FLAC: `_types()` in `api.py` and `TYPES` in `gig/run.py`.
+- **A new reason why a track won't play:** `_problem()` in `check/players.py`. **Get gig-ready** then converts the track or looks for a better one. The list doesn't show it.
+- **A new problem with the sound:** `analyze()`, `state()`, `good_enough()` and `bars()` in `check/realquality.py`, and `what()` in `gig/plan.py`, which decides what happens to the track before a gig. For a new mark, the window needs its sign and words in `basics.js` (`MARKS`, `mark()`, `CHIPS`, `verdict()`), its place when you sort in `KEYS` in `list.js`, and its colour in `look.css`.
+- **A new button:** the file of its part in `window/`, a function in `api.py` for what it does, and its icon in `index.html` if there isn't one that fits. [How the window is designed](design.md) says where it goes.
+
+Then run `tests\mistakes.py` on the lines that are new, to see which mistakes in them no test would notice.
+
 ## A new version of PyAV
 
 The PyAV that `pip` installs brings all of FFmpeg, and most of that is for video. Ours makes the .exe 26 MB smaller. To move to a newer one:
