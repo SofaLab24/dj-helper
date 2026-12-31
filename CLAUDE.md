@@ -41,21 +41,21 @@ the agents. For each thing in the message:
 | Something is wrong or annoying today, and the fix is small | The `builder`, with the owner's words and what their picture shows |
 | The same, but bigger, or you aren't sure | The `refiner`, then the `builder`, as above |
 | "I'd like X", "I was wondering if..." | The `refiner`. Build it when the owner says so |
-| "Refine #91", "refine the backlog" | A `refiner` for each ticket. Wait for all of them and ask their questions in one go |
+| "Refine #91", "refine the backlog" | A `refiner` for each ticket. Wait for all of them and ask their questions in one go. Then the `builder` for each that is Ready, without asking again, unless the owner only wanted it refined |
 | "Add it to the backlog", "that could be a later ticket" | A `general-purpose` agent with `model: "sonnet"`, which writes it down as "For later" in the `ticket` skill says |
 | A question | Answer it. If you'd have to search for long, a `general-purpose` agent with `model: "sonnet"` does that |
 | "What's next?" | Answer from the board, as the end of the `ticket` skill says |
 
 - **Tell an agent only what it can't find:** the number or the owner's own words, what was decided in the chat, what is
-  done already, what it may not touch, and whether it may merge.
+  done already, and what it may not touch.
 - **Agents can't ask the owner.** Ask the questions from their reports in the chat, with the sketches, because the owner
   chooses by looking. Show an HTML sketch with the skill `orca-native-chat:orca-chat-visuals` if `ORCA_CHAT_SCRATCH_DIR` is
   set, and otherwise say where the file is.
 - **Send the answers to the same agent** with `SendMessage`, because it still knows everything. If it's gone, start a new
   one with the number and the answers.
-- **The main chat keeps** decisions, releases, and what takes less than writing a brief, like moving a card.
-- **A report proves nothing by itself, and it's never the owner's yes.** Look at the pull request and
-  its tests, or at the ticket, before you pass it on.
+- **The main chat keeps** decisions, merging, releases, and what takes less than writing a brief, like moving a card.
+- **A report proves nothing by itself, and it's never the owner's yes.** Read the changes and look at the
+  tests before you merge, and read the ticket before you pass it on.
 - **Two builders at once only when they change different files.** Each `builder` gets a worktree of its own. Start any
   other agent that changes files with `isolation: "worktree"`.
 - **Keep runs short.** An agent reads everything it has seen again at each step, so start a new one for each ticket, and
@@ -80,16 +80,21 @@ the agents. For each thing in the message:
 - **Everybody can read this repo**, also the tickets, their older versions and what the tests print. No names of the owner's tracks,
   no folders of their PC, and nothing about other repos in there.
   The board is private and stays that way, so a link to it only works for the owner.
-- **`main` can become the next version at any time.** So merge only after the owner has
-  tried what only they can try. GitHub runs the tests for each push to a pull request,
-  and builds the .exe only for a release.
+- **Merge first, the owner tries it later.** The main chat merges when the tests are green and its own review
+  is fine. Then the card goes to **In review**, which means: in `main`, and ready for the owner to try.
+- **`main` always has to work.** Something half finished doesn't get merged if it shows in the app. When a test by
+  the owner fails, `main` gets fixed or the change taken back before the next release.
 - **The owner decides when to release.** Never start a release without being asked. When
-  they say so, look at what changed since the last version, choose patch, minor or major,
+  they ask, say first what is still in In review. Then look at what changed
+  since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
   on `main` become the list of changes, and a merged pull request is one commit with its
   title. Write both for somebody who uses the app.
-- **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
+- **Tickets carry the work.** Anything bigger than a quick fix gets one, and so does a quick fix
+  that the owner has to try. It stays
   up to date while the work goes on, its card on the board too. Use the `ticket` skill.
+- **Work in batches.** When about five tickets are merged, refine the next five without being asked, and leave out what is on hold.
+  Bring their questions all at once, and build the ones without a question in the meantime.
 - **Keep going.** When stuck on one thing, check that it really is stuck, then move on
   to the next and report it at the end. Don't stop for a choice that has a sensible
   default.
@@ -149,13 +154,13 @@ files needs the owner's yes first.
 - After a change to the analysis, scan the owner's real folder with the old and the new code
   and compare every verdict.
 - Look at the real window after a change in `src/window/`, as the end of `docs/design.md` says.
-- The owner tests by hand on their PC and in rekordbox, but has no CDJ or XDJ. Tell them exactly what to
-  click and what should happen, and say what was not tested.
+- The owner tests by hand on their PC and in rekordbox, but has no CDJ or XDJ. They do it after the merge, with
+  what is in In review. Tell them exactly what to click and what should happen, and say what was not tested.
 
 ## Things that bite
 
-- The owner uses `DJ Helper.exe` in the main folder, which isn't in Git. `build.bat` makes it in the worktree of the
-  branch, and the main chat copies it over when there is something to try. That doesn't work while the app
+- The owner uses `DJ Helper.exe` in the main folder, which isn't in Git. After each merge that changes the app,
+  the main chat makes it there from `main` with `build.bat`. That doesn't work while the app
   is open: ask, don't close their window.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
   through `_frames` in `check/realquality.py`, which skips them.
