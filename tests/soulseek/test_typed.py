@@ -166,6 +166,12 @@ class Downloading(ByHand):
         v = self.take('Artist - Song')[0]['versions'][0]
         self.assertEqual((v['state'], v['text']), ('not found', 'only worse files'))
 
+    def test_stays_connected_for_five_minutes_after_a_download(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        self.assertGreaterEqual(self.world.when('close')[1] - self.world.when('drop')[0], 5 * 60)
+
     def test_uses_the_connection_of_the_search(self):
         self.has('a')
         real = self.finder._show

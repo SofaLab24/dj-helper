@@ -91,7 +91,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
 | **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
 | **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
-| **Stop**, **Stopping**, **Close** | end the work and keep what is finished. **Close** only puts something away |
+| **Stop**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. Everything else goes on. **Close** only puts something away |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
 | **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |

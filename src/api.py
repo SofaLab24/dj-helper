@@ -361,7 +361,8 @@ class Api:
 
     def log_out(self):
         import soulseek
-        self.stop_finding()
+        if self._finder:
+            self._finder.stop()                     # everything
         soulseek.forget_login()
         settings.save(share='')
 
@@ -520,6 +521,7 @@ class Api:
         with contextlib.suppress(OSError):
             files.save(settings.beside('replaced.json'), **{os.path.normcase(path): new})
 
-    def stop_finding(self):
+    def stop_finding(self, path=''):
+        """Only the new tracks, or only the download of the version with this path. A gig or an upgrade goes on."""
         if self._finder:
-            self._finder.stop()
+            self._finder.stop_new(path)

@@ -10,7 +10,14 @@ NEW = r'''
   const box = name => [...versions.values()].find(x => x.name === name).box;
   said.versions = lines(); said.grey = [box('Oru (Dub)').children[1].firstChild.className, box('Oru (Dub)').children[4].firstChild.className, $('versions').querySelectorAll('i i, em').length];
   press('Download', box('Oru')); await wait(); said.download = take();
-  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 45%'); await follow(); said.progress = [box('Oru').lastChild.textContent, list('Friday').lastChild.textContent, text('shelfHead').includes('Stop')];
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 45%'); await follow(); said.progress = [box('Oru').querySelector('.word').textContent, list('Friday').lastChild.textContent, text('shelfHead').includes('Stop')];
+  const stop = box('Oru').querySelector('.shy button'), sees = e => +getComputedStyle(e).opacity; said.hidden = [stop.textContent, sees(stop.parentNode)];
+  box('Oru').focus(); stop.focus(); said.keyboard = [stop.tabIndex, document.activeElement === stop, sees(stop.parentNode), getComputedStyle(box('Oru').querySelector('.word')).visibility];
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 60%'); await follow(); said.later = [document.activeElement === stop, box('Oru').querySelector('.word').textContent, box('Oru').lastChild.title];
+  stop.click(); await wait(); said.stop = take();
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320); await follow(); said.stopped = [box('Oru').lastChild.textContent, document.activeElement === box('Oru'), text('shelfHead').includes('Stop')];
+  answers.finding.new.unshift(search('waits', [], { state: 'waiting' })); await follow(); press('Stop', $('shelfHead')); await wait(); said.all = take(); answers.finding.new.shift();
+  answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 60%'); await follow();
   $('done').click(); said.back = [shown($('list')), names(), $('search').value]; list('All tracks').click(); $('toNew').click(); said.stay = lines().length;
   answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'found', 'MP3 320', 'D:\\DJ\\oru.mp3'); await follow();
   said.found = [box('Oru').lastChild.textContent, box('Oru').children[1].firstChild.className, box('Oru').children[4].firstChild.className.trim()];
@@ -39,6 +46,12 @@ class NewTracks(Page):
     def test_download(self):
         self.says('new', download=[['download', ['new: Oru']]], progress=['45%', '46%', True], found=['Show the file', 'st good', 'bars b2'],
                   file=[['reveal', r'D:\DJ\oru.mp3'], ['play', r'D:\DJ\oru.mp3']])
+
+    def test_stop_in_a_row(self):
+        self.says('new', hidden=['Stop', 0], keyboard=[0, True, 1, 'hidden'], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', 'new: Oru']], stopped=['Download', True, False])
+
+    def test_stop_above_the_versions(self):
+        self.says('new', all=[['stop_finding']])
 
     def test_going_away_and_back(self):
         self.says('new', back=[True, 'BCDEFG', ''], stay=3)

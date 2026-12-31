@@ -280,11 +280,11 @@ class Run:
                     t.none = t.text = 'Nobody has a better one' + (f'. {row["text"]}' if row['text'][:1].isdigit() else '')      # like "2 not good enough"
                     t.state = 'waiting'
             if self._stop.is_set():
-                return finder.stop()
+                return finder.stop_better()
             if over:
                 break
             if self.alone:                          # the owner doesn't want to wait for Soulseek
-                finder.stop()
+                finder.stop_better()
                 s['text'] = 'Soulseek could not be reached'
                 break
             waits = self._soon() if self.upgrades() else ''

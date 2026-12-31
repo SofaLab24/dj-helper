@@ -59,6 +59,15 @@ class Buttons(unittest.TestCase):
             refuse = self.finder.download.call_args.args[3]
             self.assertEqual(refuse(dict(problems=players.problems('FLAC', 'flac', 44100, 16))), not flac)
 
+    def test_stop_ends_only_the_new_tracks(self):
+        self.api.stop_finding()                     # nothing was looked for yet
+        self.api.look('Kolm')
+        self.api.stop_finding()
+        self.api.stop_finding('new: kolm')
+        self.assertEqual(self.finder.stop_new.call_args_list, [mock.call(''), mock.call('new: kolm')])
+        self.finder.stop.assert_not_called()
+        self.finder.stop_better.assert_not_called()
+
     def test_plays_only_what_it_downloaded(self):
         new = dict(path='new: kolm', state='found', new=__file__)
         self.finder.status.side_effect = lambda: dict(state='done', text='', new=[dict(versions=[dict(new), dict(new, new='C:/gone.mp3')])])

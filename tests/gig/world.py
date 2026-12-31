@@ -70,8 +70,8 @@ class Finder:
         return dict(state=self.state, text=self.text, better=self.state == 'working', new=[],
                     done=sum(t['state'] in ('found', 'only fakes', 'not found') for t in self.tracks), total=len(self.tracks), tracks=[dict(t) for t in self.tracks])
 
-    def stop(self):
-        self.state, self.stops = 'stopped', self.stops + 1
+    def stop_better(self):
+        self.state, self.stops = 'done', self.stops + 1
 
     def look(self, *_):
         """New tracks."""

@@ -85,7 +85,9 @@ function tell(v) {                               // only what is different
   c[4].replaceChildren(bars(real ? 3 : 2, here ? '' : 'raw'));
   c[5].textContent = type; c[6].textContent = +rate || v.kbps || '';
   c[7].replaceChildren(icon('people'), String(v.people)); c[7].title = v.people === 1 ? '1 person has it' : `${v.people} people have it`;
-  put(v, c[8], v.active ? [progress(word(v))] : here ? [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(v.new)))]
+  const busy = v.active && c[8].querySelector('.spin');
+  if (busy) { busy.nextSibling.data = word(v); c[8].title = v.text; }       // the button and the focus stay
+  else put(v, c[8], v.active ? [progress(word(v), 'word'), group('shy again', button('pill', 'stop', 'Stop', () => drop(v)))] : here ? [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(v.new)))]
     : failed ? [group('word', el('span', '', failed)), group('shy again', get())] : [group('', get())], here ? v.new : v.text);
 }
 
@@ -106,7 +108,8 @@ async function download(v) {
   closed = ''; await follow();
 }
 let quitting = false;
-async function quit() {                          // everything on Soulseek
+async function drop(v) { await pywebview.api.stop_finding(v.path); await follow(); }
+async function quit() {                          // all new tracks
   quitting = true; if (adding) shelve();
   await pywebview.api.stop_finding();
   quitting = false; shelves = ''; await follow();

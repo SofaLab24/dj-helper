@@ -26,7 +26,7 @@ If you already have a track like it, a line above the versions says so, with its
 
 It takes the best file of the version first, and lossless ones before MP3s. If that one is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-You can search for the next track while the last one is downloading, and go to other playlists. **Stop** ends everything on Soulseek, also upgrades. Your searches stay there until you close the app.
+You can search for the next track while the last one is downloading, and go to other playlists. **Stop** in a row ends only that download, and the one above ends all your new tracks. Gigs and upgrades go on. Your searches stay there until you close the app.
 
 ## Why it waits sometimes
 

@@ -51,4 +51,5 @@ if __name__ == '__main__':
     app._checked.save()     # when the window was closed in the middle of a check
     with app._replacing:    # a file that is being replaced gets finished first
         pass
-    app.stop_finding()      # the window is gone by now, this only takes back what isn't finished
+    if app._finder:
+        app._finder.stop()  # the window is gone by now, this only takes back what isn't finished
