@@ -61,7 +61,11 @@ class Adding:
         """One step. -> False when there is nothing left to do for this one"""
         if self._dropped(e):
             return False
-        version = next((v for v in self._api._versions() if v['path'] == e['path']), None)      # now, because the one before may have moved it
+        look = lambda: next((v for v in self._api._versions() if v['path'] == e['path']), None)
+        version = look()                            # now, because the one before may have moved it
+        if version and version['state'] == 'found' and not version['new']:
+            with self._api._replacing:              # while a gig moves the file, it's nowhere for a moment
+                version = look()
         there = version and e['into'] in ('', version['into'])      # or what it has is still the other format
         file = e['have'] or there and version['new']
         if not file:                                # nothing came, or it was stopped or deleted
@@ -84,6 +88,12 @@ class Adding:
                     return False
                 if self._api._list.state == 'scanning':         # it has just read the playlists
                     return True
+                if e['old'] and not os.path.isfile(file):       # it was moved since the look above
+                    return True
+                if e['old'] and any(files.same(c['old'], e['old']) for c in self._api._list.changes.get(file, [])):
+                    if not self._api._is_in(file, e['playlist']):       # a gig that went on after an answer has put it in already
+                        self._api._put_in(file, e['playlist'], None)
+                    return False
                 if not e['old']:
                     self._api._put_in(file, e['playlist'], e['folder'])
                 elif not self._api._is_in(e['old'], e['playlist']):      # then the upgrade reaches this playlist too, also when it asks something

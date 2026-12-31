@@ -45,8 +45,8 @@ FULL = GIG + r'''
   await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
   await show('fake on the right', () => row('B').box.click());
   await show('not sure on the right', () => row('D').box.click());
-  await show('answered', async () => { answers.answer = [{ path: path('D'), said: 'good', state: 'good', bars: '2' }]; await answer(row('D'), 'good'); });
-  answers.answer = [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }]; await answer(row('D'), ''); answers.answer = [];
+  await show('answered', async () => { answers.answer = { rows: [{ path: path('D'), said: 'good', state: 'good', bars: '2' }] }; await answer(row('D'), 'good'); });
+  answers.answer = { rows: [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }] }; await answer(row('D'), ''); answers.answer = { rows: [] };
   await show('upgraded on the right', () => row('U').box.click()); shut();
   await show('upgraded with cues on the right', () => row('V').box.click()); shut();
   answers.activity = log_; await upgrades('working'); answers.finding.new = typed_; await follow(); await show('activity', async () => { go(acts); await wait(); }); await show('activity is stopping', () => { stopping = true; bar(); }); stopping = false;

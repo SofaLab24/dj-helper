@@ -4,6 +4,7 @@ import time
 from unittest import mock
 
 import settings
+from check import realquality as q
 from gig import run
 from library import adding, replace
 from tests.pretend.gig import NEW, NOISE, Gig, goal
@@ -254,4 +255,24 @@ class Later(Instead):
         with mock.patch.object(self.api, 'upgrade', lambda *args: busy.pop(0) or real(*args)):
             self.swap(self.small, '3')
         self.assertEqual((busy, self.order('3')), ([], ['Good.wav', 'Song.wav', 'Kolm.aiff']))
+        self.right()
+
+    def test_the_gig_takes_it_first(self):
+        """The owner pressed Skip, and takes that back while AIFF waits. Then the gig looks again, and finds what AIFF brought."""
+        skipped, bad, other = (self.add(name, 'mp3', '3', kbps=192) for name in ('Skipped.mp3', 'Bad.mp3', 'Other.mp3'))
+        self.api.library()
+        for path in (skipped, bad, other):
+            self.api._list.rows[path].update(verdict=q.CHECK, state='unsure')
+        self.ready('3', into='here')
+        self.api.answer(skipped, 'fake', True)
+        self.api.answer(bad, 'fake')
+        self.press(bad, '1')
+        self.arrives()
+        self.until(lambda: self.api._adding.status()['Kolm']['text'] == 'Waits until Sunday is ready for the gig')
+        self.api.answer(skipped, '')
+        self.until(lambda: 'Kolm.aiff' in self.order('3'))
+        for path in (skipped, other):
+            self.api.answer(path, 'good')
+        self.over()
+        self.assertEqual((self.api._adding.status(), [self.order(p).count('Kolm.aiff') for p in '13']), ({}, [1, 1]))
         self.right()

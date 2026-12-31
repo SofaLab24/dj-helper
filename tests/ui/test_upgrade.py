@@ -60,7 +60,7 @@ UPGRADE = r'''
   press('All 6'); row('B').box.click(); await wait(); said.just = text('draw').includes('In rekordbox, select it and choose Analyze Track.'); shut();
   press('Not sure 2'); said.doubt = [names(), last('F'), row('F').box.children[1].firstChild.className, row('F').box.lastChild.title];
   row('F').box.click(); await wait(); said.both = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play new', $('draw')); press('Play old', $('draw')); said.played = take(); shut();
-  works([job('F small.mp3', 'checking')]); press('Use new', row('F').box); await wait(); said.use = take();
+  works([job('F small.mp3', 'checking')]); answers.answer = { rows: [], gig: true }; press('Use new', row('F').box); await wait(); said.use = take();
   answers.changed.push(swapped('F', 'F new.wav')); answers.getting_ready = { state: 'done', tracks: [] }; await wait(1200); said.used = [last('F').includes('Undo'), text('said')];
   answers.undo = 'Close rekordbox first'; list('Friday').click(); said.upgraded = [last('B'), last('F')];
   row('B').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play old', $('draw')); press('Play new', $('draw')); said.listened = take();
@@ -92,7 +92,7 @@ TRIED = r'''
   said.first = [up()[0], ...['B', 'C', 'D', 'E'].map(last)]; said.calm = [opacity('B'), opacity('C')];
   press('320 1'); said.lossless = up(); press('All 6');
   list('Other').click(); said.none = up(); list('Real').click(); said.nothing = up(); list('All tracks').click();
-  const says = async (name, what, state, bars) => { answers.answer = [{ path: row(name).path, said: what, state, bars }]; await answer(row(name), what); };
+  const says = async (name, what, state, bars) => { answers.answer = { rows: [{ path: row(name).path, said: what, state, bars }] }; await answer(row(name), what); };
   await says('B', 'fake', 'fake', '1'); said.fake = [up()[0], last('B')];
   await says('C', 'good', 'good', '2'); said.good = [up()[0]]; press('320 2'); said.lossless_now = up()[0]; press('All 6');
   const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: ask && 'x' });

@@ -8,8 +8,8 @@
 #gigBody { min-height: 0; }
 #gigBody > * { flex: none; }
 #gigBody > .many { flex: 0 1 auto; min-height: 92px; overflow: auto; scrollbar-width: thin; }
-#gig .pill { background: var(--bg); }
-#gig .pill:hover { background: var(--text); }
+#gigBody .pill { background: var(--bg); }
+#gigBody .pill:hover { background: var(--text); }
 .tiles { display: grid; grid-template-columns: 140px minmax(0, 1fr) 196px; gap: 10px; margin: 18px 0; }
 .tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 10px; border-radius: 10px; background: var(--bg); }
 .tile > div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 86px; }
@@ -51,6 +51,7 @@
 .steps .go b { background: var(--ink); color: var(--go); }
 .steps .pill { margin-top: 7px; }
 .many { margin-top: 16px; }
+.ears ~ .many { padding-bottom: 24px; }          /* the last question can be scrolled above #said */
 .none { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
 .none > .cut { flex: 1; }
 .none > .sm { flex: none; max-width: 55%; text-align: right; }

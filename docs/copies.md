@@ -30,8 +30,10 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 
 **Almost** means that only the tracks with a question are left. Press it to answer them:
 
-- **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one. Your answer [counts everywhere](quality.md#when-you-know-better), so it doesn't ask about this track again.
+- **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one. Your answer [counts everywhere](quality.md#when-you-know-better), so it doesn't ask about this track again. Pressed the wrong one? **Undo** is at the bottom of the window for a few seconds, and on the right side of the track after that. The question comes back, also when the playlist is **Gig-ready** already, as long as you didn't start anything else or close the app.
 - **Use new** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both. After **Keep old**, no gig asks about a better version of this track again.
+
+If you aren't logged in to Soulseek, **Fake** opens the login. **Skip** there counts for the whole gig: it doesn't look for better versions of the other tracks either. **Undo** takes back your answer and the **Skip**. After **Change it**, the new file may be in your playlist already. Then press **Undo** in its row instead.
 
 A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.
 

@@ -93,7 +93,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Add** | the same for a track that you have or that is downloaded already. After a download, the other format is next to it |
 | **Download** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
 | **Delete 2 old versions**, **Delete the old version** | in **Activity**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too. One with cues, or whose new one may be another version, only has the button on the right |
-| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is in **Activity**, for a gig with **Change it**. **Undo** also takes back what you said about a track |
+| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is in **Activity**, for a gig with **Change it**. **Undo** also takes back what you said about a track, and a gig that asked about it asks again |
 | **Use new**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
@@ -129,7 +129,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 - What waits for Soulseek shows a wheel. Next to a search it turns from Enter until the search is over.
 - The list never jumps. A new track takes the row of the old one until you go to another list. While a search runs, new versions come at the end. In **Activity**, what is under the mouse stays where it is when something else comes or goes.
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
-- What the app has to say shows up at the bottom for a few seconds.
+- What the app has to say shows up at the bottom for a few seconds, also over the window of **Get gig-ready**. It never covers a button of a question there.
 - Names come from strangers. They go in as text, never as HTML.
 - The smallest window is 1200 by 600, and everything has to work there.
 
