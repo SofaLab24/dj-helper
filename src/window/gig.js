@@ -118,7 +118,7 @@ function drawRun() {
     return [name, el('p', 'wrong', run.text), ...from(run) ? [node('div', 'two', button('big caps go', 'again', 'Try again', redo))] : []];
   }
   if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
-  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.path)?.state, called(t.path), t.text]));
+  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [t.new ? 'good' : known(t.path)?.state, called(t.path), t.text]));
   const now = ['converting', 'checking', 'downloading', 'looking'].map(state => run.tracks?.find(t => t.state === state)).find(Boolean), over = run.tracks?.length && run.tracks.every(t => portion(t) >= .95);
   const ring = el('div', 'ring'), circle = colour => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 75, cy: 75, r: 68, stroke: `var(--${colour})`, pathLength: 100 })) c.setAttribute(k, v); return c; };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), part = circle('go');

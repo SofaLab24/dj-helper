@@ -37,8 +37,8 @@ WORKING = GIG + r'''
   line(0).querySelector('.play').click(); press('Old', line(1)); press('New', line(1)); said.played = take();
   works('working', [asks_[0], job(path('D'), 'downloading', 'Downloading 45%'), asks_[2]]); answers.answer = 'login'; answers.account.name = ''; press('Fake', line(0)); await wait(); said.skip = [$('login').open, text('skip')]; answers.answer = []; answers.account.name = 'me'; $('skip').click(); await wait(); said.fake = [take(), [...$('gigBody').querySelectorAll('.none')].map(e => e.textContent)];
   works('working', [asks_[0], job(path('D'), 'ready'), job(path('F'), 'converting')]); press('Keep old', line(1)); await wait(); said.keep = [take(), box()[1]];
-  answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready')]); await wait(1200);
-  said.done = [box(), line(0).firstChild.className, $('gigBody').querySelectorAll('.none').length, left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
+  answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready'), job(path('C'), 'ready', 'It is an MP3 320 now', '', 'D:\\DJ\\c.mp3')]); await wait(1200);
+  said.done = [box(), [...$('gigBody').querySelectorAll('.none')].map(e => e.firstChild.className), left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
   works('almost', [asks_[2]], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await open(); works('working', [job(path('F'), 'converting')], { goal: goal({ into: 'here' }), folder: '' }); press('Use it', line(0)); await wait(); said.use = [take(), left()];
   works('done', [], { goal: goal({ into: 'here' }), folder: '' }); choice.rekordbox = false; await wait(1200); said.changed = [box(), $('gigBody').querySelectorAll('button').length]; $('gigClose').click(); await wait();
   const begin_ = async () => { past = true; works('working', some); await open(); $('gig').querySelector('.start').click(); await wait(); take(); };
@@ -112,7 +112,7 @@ class Gig(Page):
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'
-        self.says('working', done=[['Friday (CDJ-2000)', steps + 'B fakeNobody has a better one'], 'st fake', 1, self.left('CDJ-2000')],
+        self.says('working', done=[['Friday (CDJ-2000)', steps + 'B fakeNobody has a better oneC fakeIt is an MP3 320 now'], ['st fake', 'st good'], self.left('CDJ-2000')],
                   steps=[['open_rekordbox'], ['show_copy', 'Friday (CDJ-2000)']], after='Get gig-ready')
 
     def test_a_changed_playlist_is_ready(self):
