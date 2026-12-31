@@ -248,18 +248,28 @@ class Copies:
         """-> its tracks in their order, as the path and the original. That is '' for one that wasn't converted"""
         c = next((c for c in self._seen() if c['folder'] == folder and not c['deleted'] and self._ours(c)), None)
         try:
-            with open(self._list(c), encoding='utf-8', newline='') as f:
-                paths = [line for line in f.read().split('\r\n') if line and line[0] != '#']
+            paths = self._lines(c)
         except (OSError, ValueError, TypeError):        # it was deleted, or never finished
             return []
         made = {os.path.normcase(os.path.join(self._folder(c), n)): was[0] for n, was in c['files'].items()}
         return [(p, made.get(os.path.normcase(p), '')) for p in paths]
 
+    def _lines(self, c):
+        with open(self._list(c), encoding='utf-8', newline='') as f:
+            return [line for line in f.read().split('\r\n') if line and line[0] != '#']
+
     def originals(self):
         """The tracks of the owner that a copy needs, without capitals: _remove() only deletes a converted file while its original is there,
-        and what didn't have to be converted is in the playlist as it is. OSError when the memory can't be read"""
-        copies = self._read()
-        return {os.path.normcase(p) for c in copies for p in (*(was[0] for was in (*c['files'].values(), *c['plan'].values())), *(t for t, _ in self.tracks(c['folder'])))}
+        and what didn't have to be converted is in the playlist file as it is. OSError when anything of that can't be read"""
+        needs = set()
+        for c in self._read():
+            needs.update(was[0] for was in (*c['files'].values(), *c['plan'].values()))
+            if os.path.lexists(self._list(c)):
+                try:
+                    needs.update(self._lines(c))
+                except ValueError as e:
+                    raise OSError(0, f"{c['folder']}.m3u8 is damaged") from e
+        return set(map(os.path.normcase, needs))
 
     def _one(self, copies, playlist, name, kind):
         """-> this copy: the one from before, or a new one that isn't in the memory yet"""

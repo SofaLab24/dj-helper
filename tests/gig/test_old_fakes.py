@@ -217,6 +217,20 @@ class Staying(World):
             f.write(f'#EXTM3U\r\n{self.fake}\r\n')
         self.stays('A copy of a playlist was made from it')
 
+    def test_the_playlist_file_of_a_copy_can_not_be_read(self):
+        self.copy()
+        path = os.path.join(self.home, 'Friday (CDJ-2000)', 'Friday (CDJ-2000).m3u8')
+        for what, why in ((b'\xff\xfe damaged', 'Friday (CDJ-2000).m3u8 is damaged'), (None, 'Permission denied')):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if what:
+                with open(path, 'wb') as f:
+                    f.write(what)
+            else:
+                os.remove(path)
+                os.mkdir(path)                      # nobody can open that
+            self.assertEqual(self.api.delete_old([self.fake]), dict(rows=[], text=f"DJ Helper can't read which copies it made: {why}"))
+            self.assertTrue(os.path.isfile(self.fake), why)
+
     def test_nobody_knows_the_copies(self):
         real = files.read
         with mock.patch.object(files, 'read', lambda path: real(path) if 'copies' not in path else (_ for _ in ()).throw(OSError(13, 'Permission denied'))):
