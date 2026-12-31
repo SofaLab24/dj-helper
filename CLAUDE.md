@@ -90,8 +90,11 @@ the agents. For each thing in the message:
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
   on `main` become the list of changes, and a merged pull request is one commit with its
   title. Write both for somebody who uses the app.
-- **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
+- **Tickets carry the work.** Anything bigger than a quick fix gets one, and so does a quick fix
+  that the owner has to try. It stays
   up to date while the work goes on, its card on the board too. Use the `ticket` skill.
+- **Work in batches.** When about five tickets are merged, refine the next five without being asked, and leave out what is on hold.
+  Bring their questions all at once, and build the ones without a question in the meantime.
 - **Keep going.** When stuck on one thing, check that it really is stuck, then move on
   to the next and report it at the end. Don't stop for a choice that has a sensible
   default.
