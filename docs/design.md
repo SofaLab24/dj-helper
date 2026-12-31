@@ -86,7 +86,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Add** | put a new track at the end of the playlist. It gets downloaded first if you don't have it. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
-| **Delete 2 old versions**, **Delete the old version** | under **Upgraded**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. The smallest window has no room for the icon and "the" either. One with cues only has the button on the right |
+| **Delete 2 old versions**, **Delete the old version** | under **Upgraded**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too, and in the smallest window the icon. One with cues only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
 | **Use it**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
