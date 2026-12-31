@@ -3,7 +3,7 @@ name: fresh-eyes
 description: Looks at a pull request or a sketch as somebody who has never seen it, and checks if the whole app would still make sense if it were merged as it is. Use it after opening a pull request that changes what the app does or shows, and for the sketch of a bigger change to the window. It reads and reports, and changes nothing.
 tools: Read, Grep, Glob, Bash
 model: opus
-# Opus, because after it only the owner notices what is wrong. Medium, because it reads little and lists seven gaps at most.
+# Opus, because after it only the owner notices what is wrong. Medium is enough so far. If it misses gaps, try high.
 effort: medium
 ---
 
