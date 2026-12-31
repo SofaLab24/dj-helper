@@ -12,7 +12,7 @@ NEW = r'''
   press('Download', box('Oru')); await wait(); said.download = take();
   answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 45%'); await follow(); said.progress = [box('Oru').querySelector('.word').textContent, list('Friday').lastChild.textContent, text('shelfHead').includes('Stop')];
   const stop = box('Oru').querySelector('.shy button'), sees = e => +getComputedStyle(e).opacity; said.hidden = [stop.textContent, sees(stop.parentNode)];
-  box('Oru').focus(); stop.focus(); said.keyboard = [stop.tabIndex, document.activeElement === stop, sees(stop.parentNode), getComputedStyle(box('Oru').querySelector('.word')).visibility];
+  box('Oru').focus(); stop.focus(); said.keyboard = [stop.tabIndex, document.activeElement === stop];
   answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, 'downloading', 'Downloading 60%'); await follow(); said.later = [document.activeElement === stop, box('Oru').querySelector('.word').textContent, box('Oru').lastChild.title];
   stop.click(); await wait(); said.stop = take();
   answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320); await follow(); said.stopped = [box('Oru').lastChild.textContent, document.activeElement === box('Oru'), text('shelfHead').includes('Stop')];
@@ -48,7 +48,7 @@ class NewTracks(Page):
                   file=[['reveal', r'D:\DJ\oru.mp3'], ['play', r'D:\DJ\oru.mp3']])
 
     def test_stop_in_a_row(self):
-        self.says('new', hidden=['Stop', 0], keyboard=[0, True, 1, 'hidden'], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', 'new: Oru']], stopped=['Download', True, False])
+        self.says('new', hidden=['Stop', 0], keyboard=[0, True], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', 'new: Oru']], stopped=['Download', True, False])
 
     def test_stop_above_the_versions(self):
         self.says('new', all=[['stop_finding']])

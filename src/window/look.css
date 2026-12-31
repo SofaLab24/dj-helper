@@ -137,8 +137,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .last { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .last > * { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .last .shy { opacity: 0; }
-.item:hover .shy, .item:focus .shy, .shy:focus-within, .always .shy:not(.again) { opacity: 1; }
-.item:hover .word, .item:focus .word, .item:focus-within .word { visibility: hidden; }
+.item:hover .shy, .item:focus-visible .shy, .shy:focus-within, .always .shy:not(.again) { opacity: 1; }
+.item:hover .word, .item:focus-visible .word, .item:has(:focus-visible) .word { visibility: hidden; }
 .more { display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); margin: 10px 12px; padding: 9px 14px; border-radius: 8px; background: var(--panel); }
 .empty { padding: 40px 12px; text-align: center; color: var(--grey); overflow-wrap: anywhere; }
 .lead { padding: 14px 12px 6px; }

@@ -43,7 +43,7 @@ class Network:
     """The few things we need from aioslsk. It's only imported here, so nobody waits for it who doesn't use it."""
 
     def __init__(self):
-        self._client, self._said = None, ''
+        self._client, self._said, self._was_open = None, '', False
 
     @staticmethod
     def settings(name, password, share, folder):
@@ -78,6 +78,7 @@ class Network:
             raise Lost from None
         except Exception:
             raise Lost from None
+        self._was_open = True
 
     def _kicked(self, event):
         self._said = 'kicked'
@@ -91,8 +92,8 @@ class Network:
             self._announced(event.message)
 
     def trouble(self):
-        """-> '', 'kicked' or 'lost'"""
-        return self._said or ('' if self._client.session else 'lost')
+        """-> '', 'kicked' or 'lost'. While it is only being opened, nothing can be lost yet"""
+        return self._said or ('lost' if self._was_open and not self._client.session else '')
 
     async def close(self):
         if self._client:
