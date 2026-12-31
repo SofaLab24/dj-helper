@@ -52,7 +52,7 @@ Click a track. **Versions** on the right lists every file that you have of it, t
 
 ![The right side of a fake MP3. Versions lists an AIFF that is in no playlist, and the fake with its playlists and 3 cues](pictures/track.png)
 
-Files belong together when DJ Helper made one from the other, or when they have the same artist and title, are at most 3 seconds apart and sound the same. It compares the sound by itself after the check. That takes a second or two for each pair, and you can use the list meanwhile. Afterwards it remembers the result, until one of the files changes.
+Files belong together when DJ Helper made one from the other, or when they have the same artist and title, are at most 3 seconds apart and sound the same. It compares the sound by itself after the check. That takes a second or two for each pair, and you can use the list meanwhile. During an upgrade or a gig it waits until that's over. Afterwards it remembers the result, until one of the files changes.
 
 It only compares five places of 10 seconds, so a clean version with the same name and length can end up here too. Files shorter than about half a minute can't be compared. With a folder instead of the rekordbox library, each file stands alone.
 
