@@ -58,7 +58,7 @@ class Upgrades(Written):
     def test_stopped(self):
         self.finder.meanwhile = lambda: self.finder.looks > 2 and self.api.stop_getting_ready()
         self.api.upgrade([self.gone, self.fake], None)
-        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('stopped', []))
+        self.assertEqual((self.api.getting_ready()['state'], self.seen('name', 'text')), ('stopped', [('gone', 'Nobody has a better one')]), 'only what was finished')
 
     def test_an_answer_later(self):
         self.cues('Fake.flac')
@@ -241,6 +241,96 @@ class Gigs(Written):
         with mock.patch.object(convert, 'check_space', fails):
             self.api.get_ready('1', goal(into='here'))
         self.assertEqual(self.api.activity(), [])
+
+
+class NotAnswered(Written):
+    """Something else starts, or the app closes, while only an answer is missing."""
+
+    def setUp(self):
+        super().setUp()
+        self.more = self.add('More.flac', 'flac', '3', sound=DULL)
+        self.api.library()
+
+    def gig_waits(self):
+        self.before = self.order('1')
+        self.cues('11')
+        self.ready(into='here')
+        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('almost', []))
+        self.assertNotEqual(self.order('1'), self.before)
+
+    def upgrade_waits(self):
+        self.cues('Fake.flac')
+        self.api.upgrade([self.fake], '2')
+        self.assertEqual((self.waits(), self.api.activity()), ({'Fake.flac': 'new'}, []))
+
+    def says_so_and_goes_back(self):
+        e, = [e for e in self.api.activity() if e['text'] == 'Not answered']
+        self.assertEqual((e['what'], e['state'], e['name'], e['place'], self.files_of(e)), ('gig', 'failed', 'Friday', '1', ['Better.aiff', 'Better.flac']))
+        for path in e['paths']:
+            self.assertIsInstance(self.api.undo(path, [e['place']]), list)
+        self.assertEqual((self.order('1'), 'Not answered' in self.seen('text')), (self.before, False))
+
+    def test_a_gig_and_then_an_upgrade(self):
+        self.gig_waits()
+        self.assertEqual(self.api.upgrade([self.more], '3'), '')
+        self.says_so_and_goes_back()
+
+    def test_a_gig_and_then_another_gig(self):
+        self.gig_waits()
+        self.ready('3')
+        self.says_so_and_goes_back()
+
+    def test_a_gig_and_then_the_app_closes(self):
+        self.gig_waits()
+        self.api._leave()
+        self.api._leave()
+        self.assertEqual(self.api.getting_ready()['state'], 'stopped')
+        self.reopened()
+        self.says_so_and_goes_back()
+
+    def test_a_gig_and_then_another_library(self):
+        self.gig_waits()
+        second = os.path.join(self.tmp, 'second.db')
+        library.make(second).close()
+        settings.save(library=second)
+        self.api.library()
+        self.assertEqual((self.api.activity(), self.api.getting_ready()['state']), ([], 'idle'), 'the line belongs to the old one')
+        settings.save(library=None)
+        self.api.library()
+        self.says_so_and_goes_back()
+
+    def test_the_same_library_again_ends_nothing(self):
+        self.gig_waits()
+        self.api.library()
+        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('almost', []))
+
+    def test_an_upgrade_and_then_a_gig(self):
+        self.upgrade_waits()
+        self.ready('3', player=NEW)
+        self.assertEqual([(e['what'], e['state'], e['name'], e['place'], e['path']) for e in self.api.activity() if e['text'] == 'Not answered'], [('upgrade', 'failed', 'Fake', '2', self.fake)])
+        self.finder.asked.clear()
+        self.api.upgrade([self.fake], '2')
+        self.assertEqual((self.waits(), self.finder.asked), ({'Fake.flac': 'new'}, []), 'it asks at once')
+
+    def test_what_does_not_start_ends_nothing(self):
+        self.gig_waits()
+        self.login = None
+        self.assertEqual((self.api.upgrade([self.more], '3'), self.api.get_ready('3', goal())), ('login', 'login'))
+        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('almost', []))
+
+    def test_the_app_closes_while_an_upgrade_works(self):
+        """It is stopped, and what it asked until then is written down when it is over."""
+        self.cues('Fake.flac')
+        self.finder.meanwhile = lambda: self.waits() and self.api._leave()
+        self.api.upgrade([self.fake, self.more], None)
+        self.assertEqual((self.api.getting_ready()['state'], self.api.activity()), ('almost', []))
+        self.api._leave()
+        self.assertEqual(self.seen('name', 'text'), [('Fake', 'Not answered')])
+
+    def test_one_that_is_over_is_not_written_down_again(self):
+        self.api.upgrade([self.fake], None)
+        self.api._leave()
+        self.assertEqual((self.api.getting_ready()['state'], self.seen('state')), ('done', ['done']))
 
 
 if __name__ == '__main__':

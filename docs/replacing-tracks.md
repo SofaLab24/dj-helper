@@ -11,7 +11,7 @@
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-The bars in the button show what you get: 320 or better. It doesn't count tracks that are being upgraded already, that you want to keep, or that nobody has better today.
+The bars in the button show what you get: 320 or better. It doesn't count tracks that are being upgraded already, that you want to keep, or that nobody had better when you just tried.
 
 You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
 
@@ -22,8 +22,9 @@ You can upgrade more tracks while it works. **Stop all** in [Activity](#activity
 ![Activity: one upgrade has a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
 - **Needs you** is at the top. Play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse.
-- **Now** is what is running. You can stop a new track or a gig in its row. **Stop all** ends everything, also the upgrades, and keeps what is finished.
+- **Now** is what is running. You can stop a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
 - After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, it's **Undo all**.
+- A question waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again** or **Undo all**.
 
 Click a track to see everything about it. The list is still there after you close the app. What you can't undo leaves it after a week. Tracks from before this list existed are under **Earlier**, as long as you can undo them.
 
@@ -48,7 +49,6 @@ The row shows **Use new** and **Keep old** when you have to decide. These tracks
 ## When there is no better one
 
 - **No better one found**: nobody had one, or they were all fakes. Click the track to see which. For a track by two artists, it also searched with only the first one.
-- **Searched today**: it only sends the same search once in 24 hours, so try again tomorrow.
 - **Not upgraded**: something was in the way. Click the track to see what.
 
 It only takes files that pass the check at 320 or better. It takes lossless ones first, also FLAC and WAV, and turns them into an AIFF that plays on every CDJ and XDJ. So your MP3 can end up as an AIFF, which is about four times as large as an MP3 320. For a fake that already sounds like a 320 it only takes a really lossless one. Listen to the new ones before you play them out, because [some fakes pass the check](quality.md#when-not-to-trust-it).

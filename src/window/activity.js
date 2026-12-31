@@ -10,7 +10,7 @@ const playlist = id => playlists.find(p => p.id === id);
 const into = (what, id) => playlist(id) ? `${what}, ${playlist(id).name}` : what;
 function deed(id, more) {
   if (!deeds.has(id)) deeds.set(id, { id });
-  return Object.assign(deeds.get(id), { state: '', r: null, new: '', was: '', now: '', text: '', word: '', back: [], paths: [], open: null, stop: null, again: null }, more);
+  return Object.assign(deeds.get(id), { n: 1, state: '', r: null, new: '', was: '', now: '', text: '', word: '', back: [], paths: [], open: null, stop: null, again: null }, more);
 }
 
 const coming = () => [...new Set((finding.new || []).flatMap(s => s.versions))].filter(v => v.active);      // the new tracks that are on their way
@@ -18,11 +18,11 @@ function live() {                                // what waits for an answer, an
   const tracks = run.tracks || [], list = [], ears = run.state === 'almost', todo = tracks.filter(t => ears ? t.ask : t.state !== 'ready' && !t.ask);
   if (alive() && gigging()) list.push(deed('gig', { part: ears ? 'Needs you' : 'Now', what: 'gig', name: run.name, kind: run.folder ? `Gig, copy for ${short(run.folder, from(run))}` : 'Gig', n: todo.length || 1,
     word: stopping ? 'Stopping' : run.state === 'rekordbox' ? 'Waiting' : `${gigShare()}%`, text: run.text, stop, open: () => openGig({ view: 'run' }) }));
-  for (const v of coming()) list.push(deed(`new ${v.path}`, { part: 'Now', what: 'new', name: v.name, kind: into('New', v.adds?.playlist), n: 1, word: onItsWay(v), text: v.adds?.text || v.text, stop: () => drop(v) }));
+  for (const v of coming()) list.push(deed(`new ${v.path}`, { part: 'Now', what: 'new', name: v.name, kind: into('New', v.adds?.playlist), word: onItsWay(v), text: v.adds?.text || v.text, stop: () => drop(v) }));
   if (alive() && !gigging()) for (const t of tracks) {
     const ask = t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
-    list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', run.playlist), n: 1, r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
+    list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   return list.sort((a, b) => (b.part === 'Needs you') - (a.part === 'Needs you'));
 }
@@ -69,7 +69,7 @@ function drawActs() {                            // only what is different. What
   const now = live(), left = count(now, 'Now'), ears = count(now, 'Needs you'), box = $('acts'), had = box.contains(document.activeElement) && cur, i = acted.indexOf(cur);
   doings = [...now, ...finished()]; acted = doings.filter(ACTS[chip][1]);
   for (const [id, a] of deeds) if (!doings.includes(a)) deeds.delete(id);
-  $('about').textContent = [left && `${left} left`, ears && `${ears} need${ears === 1 ? 's' : ''} your ears`].filter(Boolean).join(', ') || 'Nothing is running';
+  $('about').textContent = [left && `${left} left`, ears && needs(ears)].filter(Boolean).join(', ') || 'Nothing is running';
   $('stopAll').hidden = !left; $('stopAll').disabled = stopping || quitting; $('stopAll').lastChild.data = stopping || quitting ? 'Stopping' : 'Stop all';
   chips(); drawBin();
   const items = [...$('doings').querySelectorAll('.item')], top = e => e.getBoundingClientRect().top;
@@ -91,7 +91,7 @@ function drawActs() {                            // only what is different. What
 
 function ends(a) {                               // the last column: what it is, a text, and what is under the mouse
   if (a.back.some(r => r.doing)) return ['busy', 'Undoing', ''];
-  if (a.part === 'Needs you') return [a.what === 'gig' ? 'almost' : 'ask', '', a.text];
+  if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : ['ask', '', a.text];
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
   if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
   return [a.back.length ? a.what === 'gig' ? 'all' : 'undo' : a.open ? 'ready' : '', '', ''];
@@ -117,7 +117,7 @@ function paintDeed(a) {
   const play = () => { const p = player(a.new, a.name); p.className = 'pill play'; p.title = 'Play new'; p.setAttribute('aria-label', `Play new: ${a.name}`); return p; };
   const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists));
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
-  put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', b('', 'Almost', () => a.open()))],
+  put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
     undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
 }

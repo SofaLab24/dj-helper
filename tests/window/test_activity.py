@@ -22,7 +22,7 @@ given = dict(status=checked(rows, playlists(rows, ('1', 'Friday', 0, ''), ('2', 
 
 HELP = GIG + r'''
   answers.activity = answers.activity.map(e => ({ ...e, when: new Date().setHours(12, 0, 0, 0) / 1000 - e.when * 86400 }));
-  const up = (tracks, state = 'working', more) => works(state, tracks, { goal: { sound: 'upgrade' }, folder: '', ...more }), F = 'D:\\DJ\\f.aiff', asks_ = name => job(path(name), 'ask', 'May be another version', 'new', F);
+  const up = (tracks, state = 'working', more) => works(state, tracks.map(t => ({ place: '1', ...t })), { goal: { sound: 'upgrade' }, folder: '', ...more }), F = 'D:\\DJ\\f.aiff', asks_ = name => job(path(name), 'ask', 'May be another version', 'new', F);
   const fresh = (name, state, text = '', adds = 'coming', to = '2') => ({ path: 'new: ' + name, name, seconds: 200, kind: 'WAV', kbps: 1411, people: 3, whole: 3, small: 0, into: 'aiff', state, text, new: '', adds: adds && { playlist: to, state: adds, text: '' } });
   const finds = (...list) => { answers.finding = { state: list.length ? 'working' : 'done', text: '', new: [{ text: 'x', state: 'done', wait: 0, note: '', worse: 0, kinds: [], files: 1, people: 1, more: 0, versions: list }] }; };
   const deed_ = name => doings.find(a => a.name.startsWith(name)), box_ = name => deed_(name).box, end = name => box_(name).lastChild.textContent, cells = name => [...box_(name).children].map(c => c.textContent);
@@ -65,6 +65,11 @@ GIGS = HELP + r'''
   take(); press('Stop', box_('Friday')); said.stopping = end('Friday'); await wait(); said.stop = take(); stopping = false; works('rekordbox', some, { text: OPEN }); await follow(); said.waits = [end('Friday'), box_('Friday').lastChild.title];
   const earlier = () => lines().Earlier; said.made = [earlier()]; works('almost', [...some, job(path('P'), 'ready', '', '', path('P'))]); await follow(); said.made.push(earlier()); works('almost', some); await follow(); said.almost = [left_(), text('about'), lines()['Needs you'], end('Friday'), text('stopAll')]; press('Almost', box_('Friday')); await wait(); said.questions = box()[1].includes('Nobody knows'); shutGig(); await wait();
   works('idle', []); await follow(); answers.copy_tracks = []; press('Gig-ready', box_('Friday 2')); await wait(); said.ready = [box(), text('title')]; shutGig(); works('working', some, { goal: goal({ into: 'here' }), folder: '' }); await follow(); said.here = cells('Friday')[1];
+  const two = [job(path('B'), 'ready'), job(path('E'), 'ask', 'Nobody knows', 'sound'), job(path('C'), 'ask', 'May be another version', 'new', 'D:\\DJ\\f.aiff')];
+  works('almost', two); await follow(); await wait(); said.two = [text('about'), left_()[0], kinds()[1], end('Friday'), text('said')];
+  answers.activity = [{ ...answers.activity[0], id: 'left', what: 'gig', state: 'failed', name: 'Left', path: '', was: '', now: '', text: 'Not answered', into: 'copy' }, ...answers.activity]; up([job(path('G'), 'looking')]);
+  press('Try again', box_('G fake')); await wait(); said.gone = [lines()['Needs you'] ?? '', cells('Left').slice(1)];
+  up([job(path('B'), 'looking'), { ...job(path('G'), 'looking'), place: '2' }, { ...job(path('C'), 'looking'), place: null }]); await follow(); said.places = ['B', 'G fake', 'C'].map(n => cells(n)[1]);
 '''
 MOVES = HELP + r'''
   const jobs = (...names) => names.map(n => job(path(n), 'downloading', 'Downloading 5%')), top = name => Math.round(box_(name).getBoundingClientRect().top), view = $('acts');
@@ -101,6 +106,8 @@ SIZE = HELP + r'''
   const wide = e => e.scrollWidth <= e.clientWidth + 1, whole_ = b => { const x = b.getBoundingClientRect(), y = b.closest('.last').getBoundingClientRect(); return x.left >= y.left - 1 && x.right <= y.right + 1; };
   said.fits = [wide($('acts')), [...$('doings').querySelectorAll('button')].filter(b => !whole_(b)).map(b => b.textContent), ['Gig, changed', 'Gig, copy for CDJ-2000'].filter(t => ![...$('doings').querySelectorAll('.sm')].filter(e => e.textContent === t).every(wide))];
   said.before = shown(box_('U was').querySelector('.before')); said.name = box_('B fake').firstChild.offsetWidth > 150; said.line = $('toActs').getBoundingClientRect().bottom <= $('settings').getBoundingClientRect().top;
+  works('almost', all.slice(0, 2).map(r => job(r.path, 'ask', 'Nobody knows', 'sound'))); await follow(); const [ears, almost] = box_('Friday').lastChild.firstChild.children;
+  said.gig = [ears, almost].map(e => [e.textContent, wide(e) && whole_(e) && getComputedStyle(e).visibility === 'visible' && !e.closest('.shy')]);
 '''
 FOLDER = HELP + r'''
   await wait(); said.line = shown($('toActs')); await enter(); go(whole); up([job(path('B'), 'looking')]); await follow(); await enter(); said.rows = [lines().Now, left_()[0], looks, end('Lost')];
@@ -160,14 +167,22 @@ class Activity(Page):
         self.says('buttons', gig=[[['undo', FULL['H'], ['1']], ['undo', FULL['I'], ['1']]], '2 tracks are back as they were', False, 1])
 
     def test_try_again(self):
-        self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost']], 'Acid', 'Lost'])
+        self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
 
     def test_a_gig_is_one_row(self):
-        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 13', 'Now 1', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
+        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 13', 'Now 2', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
                   stopping='Stopping', stop=[['stop_getting_ready']], waits=['WaitingStop', OPEN], here='Gig')
 
     def test_a_gig_with_questions(self):
-        self.says('gigs', almost=[['1 needs you', 'ears', False], '1 needs your ears', ['Friday'], 'Almost', ''], questions=True)
+        self.says('gigs', almost=[['1 needs you', 'ears', False], '1 needs your ears', ['Friday'], '1 needs your earsAlmost', ''], questions=True,
+                  two=['2 need your ears', '2 need you', 'Needs you 2', '2 need your earsAlmost', 'Friday needs your ears'])
+
+    def test_a_gig_that_nobody_answered(self):
+        """Something else was started from here, so its line has to be there right away."""
+        self.says('gigs', gone=['', ['Gig', '', 'Not answeredTry again']])
+
+    def test_the_playlist_where_the_button_was(self):
+        self.says('gigs', places=['Upgrade, Friday', 'Upgrade, Acid', 'Upgrade'])
 
     def test_what_a_gig_made_until_now_is_not_from_earlier(self):
         self.says('gigs', made=[['O before', 'P before', 'Q before'], ['O before', 'Q before']])
@@ -199,7 +214,7 @@ class Activity(Page):
 
     def test_both_sizes(self):
         for size in SIZES:
-            self.says(str(size), fits=[True, [], []], before=size != SIZES[0], name=True, line=True)
+            self.says(str(size), fits=[True, [], []], before=size != SIZES[0], name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
 
     def test_in_a_folder(self):
         self.says('folder', line=True, rows=[['B fake'], '1 left', 0, 'Only fakes'])

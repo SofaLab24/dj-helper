@@ -97,7 +97,8 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
 | **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
 | **Show the file** | open its folder |
-| **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. In **Activity**, **Stop all** ends the upgrade or the gig, and all new tracks. One track of an upgrade can't be stopped alone. **Close** only puts something away |
+| **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. In **Activity**, **Stop all** ends the upgrade or the gig, and all new tracks. What an upgrade asked still waits for the answer. When something else starts or the app closes before that, it goes to **Didn't work** as "Not answered". One track of an upgrade can't be stopped alone. **Close** only puts something away |
+| **Search again** | next to a search that is over, where **Stop** was. It sends the same words once more, and what is new comes below |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
 | **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |
@@ -109,7 +110,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | Words | What they mean |
 |---|---|
 | **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist |
-| **You have it** | it's in the library, but not in this playlist |
+| **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, **AIFF** and **MP3 320** are there instead, without the mouse on it |
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **Waiting** | for its turn, or until rekordbox is closed |

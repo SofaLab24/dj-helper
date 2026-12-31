@@ -41,7 +41,7 @@ function render() {                              // the whole middle. paint() is
 
 function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
   const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), mp3: () => bars('2'), whole: () => bars('3'), all: () => '' };
-  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
   const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
   chips.shows = shows;
@@ -56,7 +56,7 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
   if (focus) $('kinds').querySelector(`[data-chip=${focus}]`)?.focus();
 }
 
-const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody|Already)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better today
+const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better right now
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It keeps its place, whatever is in the list
   const n = todo().length, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits]), b = $('up');

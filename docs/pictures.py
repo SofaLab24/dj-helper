@@ -95,7 +95,7 @@ def scenes(drawing, found):
     lists = lambda rows: [dict(id=str(i), name=n, full=f'Gigs / {n}' if d else n, depth=d, folder=f, holds=list('0123') if f else [str(i)],
                                tracks=[] if f else [r['path'] for r in rows if str(i) in r['lists']]) for i, (n, d, f) in enumerate(PLAYLISTS)]
     status = lambda rows: dict(state='done', total=len(rows), error='', folder=api.LIBRARY, stopped=False, results=rows, playlists=lists(rows))
-    job = lambda name, state, text='', ask='', new='': dict(path=path[name], do='find', state=state, text=text, ask=ask, new=new)
+    job = lambda name, state, text='', ask='', new='': dict(path=path[name], place='1', do='find', state=state, text=text, ask=ask, new=new)
     run = lambda state, tracks, **more: dict(dict(state=state, text='', playlist='1', name='Friday', goal={}, folder='', login=False,
                                                   done=sum(t['state'] == 'ready' for t in tracks), total=len(tracks), tracks=tracks), **more)
     goal = dict(sound='320+', player='CDJ-2000', into='copy')

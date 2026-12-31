@@ -59,7 +59,9 @@ class Finder:
         self._tracks, self._searched, self._finished, self._hunting = {}, set(), set(), False   # the better versions
         self._typed = {}                            # the searches by hand, the newest is the last one
         self._answers, self._checked, self._kept = {}, {}, None      # kept while the app is open, so that you can stop and go on
-        self._asking = set()                        # the texts that were sent, until all their answers are here
+        self._asking = {}                           # the texts that were sent, until all their answers are here -> the number of that search
+        self._number, self._sent, self._when = 0, {}, {}      # of the last search, and for each text: of the last one that brought its answers, and when it was sent
+        self._since = 1                             # answers for better versions count from this search on
         self._rules, self._tries = {}, {}           # for each download: the limit, refuse and small, and what was tried
         self._for_better, self._for_new = {}, {}    # the tasks: 'better' or 'search: ' and the text for the searches, and the path of each download
         self._moves, self._begun = [], False        # files that were moved and aren't in the memory yet, and whether that was read for this work
@@ -77,6 +79,8 @@ class Finder:
         with self._adding(folder, share):
             if self._looking_for_better():
                 return
+            if len(self._finished) >= len(self._tracks):        # otherwise it was stopped, and goes on with the same answers
+                self._since = self._number + 1
             self._tracks = {w['path']: dict(path=w['path'], search=w['search'], state='waiting', text='', new='') for w in wanted}
             self._seconds = {w['path']: w.get('seconds') or 0 for w in wanted}
             self._limit, self._small = limit, small
@@ -85,16 +89,18 @@ class Finder:
             for path in self._tracks:
                 self._begin(path, limit, partial(_no_use, refuse) if path in self._lossless else refuse, small)
 
-    def look(self, text, folder, share=''):
-        """A search by hand. Again for the same text only shows what it found."""
+    def look(self, text, folder, share='', fresh=False):
+        """A search by hand. Again for the same text only shows what it found, but with fresh it's sent again, and adds what is new."""
         key = choosing.spaced(text).lower()
         with self._adding(folder, share):
             s = self._typed.get(key)
             if s and s['state'] in WORKING:
                 return
-            if not self._shows(s):
-                found = [v for v in s['found'] if v[0]['state'] in WORKING] if s else []
-                s = dict(typed=text, key=key, state='waiting', text='', when=0, found=found)
+            if self._shows(s) and not fresh:
+                s['old'] = True
+            else:
+                found = [v for v in s['found'] if fresh or v[0]['state'] in WORKING] if s else []
+                s = dict(typed=text, key=key, state='waiting', text='', when=0, found=found, fresh=fresh, since=self._number + 1)
             self._typed.pop(key, None)
             self._typed[key] = s
 
@@ -103,8 +109,8 @@ class Finder:
         return self._shows(self._typed.get(choosing.spaced(text).lower()))
 
     def _shows(self, s):
-        """Whether a search by hand is finished and less than a day old. Any other is sent again."""
-        return bool(s) and s['state'] == 'done' and abs(self._clock.now() - s['when']) < DAY
+        """Whether a search by hand found something less than a day ago. Any other is sent again."""
+        return bool(s) and s['state'] == 'done' and bool(s['found']) and abs(self._clock.now() - s['when']) < DAY
 
     def download(self, wanted, folder, share='', refuse=None, small=False):
         """wanted: paths of versions from status(). small: as an MP3, otherwise as an AIFF, and then nobody is asked for an MP3.
@@ -246,7 +252,8 @@ class Finder:
     def _result_of(self, s):
         """A search by hand for the screen. wait: seconds until it's sent. files, people: what is good enough, of all versions.
         more: how many versions are too many for the screen. worse: how many versions are left out because
-        nobody has a file that is good enough, and kinds: what there is of them. note: when it can search again
+        nobody has a file that is good enough, and kinds: what there is of them.
+        when: 0, or when this was searched for, if nothing was sent for it this time
         In a version, whole and small: how many people have it lossless, and as a good MP3"""
         rows, rest, fine, worse, wait = [], [], set(), 0, 0
         for row, files in s['found']:
@@ -267,7 +274,7 @@ class Finder:
             wait = round(wait + pace.SEARCH_GAP * (line.index(s['key']) if s['key'] in line else 0))
         mp3 = [f for f in rest if choosing.parts(f.path)[1] == '.mp3']      # of those only the best one is worth a word
         kinds = sorted({choosing.kind(f) for f in rest if f not in mp3}) + [choosing.kind(f) for f in sorted(mp3, key=lambda f: -f.kbps)[:1]]
-        return dict(text=s['typed'], state=s['state'], note=s['text'] if s['state'] == 'again' else '', wait=wait, versions=shown,
+        return dict(text=s['typed'], state=s['state'], when=s['when'] if s.get('old') and s['state'] == 'done' else 0, wait=wait, versions=shown,
                     files=len(fine), people=len({user for user, _ in fine}), more=len(rows) - len(shown), worse=worse, kinds=kinds)
 
     def _best_first(self, row, files):
@@ -322,7 +329,8 @@ class Finder:
         self._save_moves(self._line.memory)
         if self._kept is None:
             self._kept = Answers(os.path.join(os.path.dirname(self._file), 'answers.json'), self._clock.now())
-            self._answers = {text: a['files'] for text, a in self._kept.items()}
+            for text, a in self._kept.items():
+                self._answers[text], self._when[text], self._sent[text] = a['files'], a['when'], 0
         self._checking = asyncio.Semaphore(CHECKS)
         self._sending = asyncio.Lock()              # what the owner typed is sent in this order
         self._downloads.sweep()
@@ -371,7 +379,7 @@ class Finder:
                 self._for_better['better'] = asyncio.create_task(self._better())
             for s in self._waiting():
                 if (name := 'search: ' + s['key']) not in self._for_new:
-                    by_hand = by_hand or not self._line.sent_today(s['key'])        # otherwise it's only shown
+                    by_hand = by_hand or not self._settled(s)        # otherwise it's only shown
                     self._for_new[name] = asyncio.create_task(self._search_typed(s))
             for row, _ in self._versions():
                 if row['state'] == 'waiting' and row['path'] not in self._for_new:
@@ -402,7 +410,7 @@ class Finder:
 
     def _next_typed(self):
         """What the owner typed and has to be sent, the first one first."""
-        return next((s for s in self._waiting() if not self._line.sent_today(s['key'])), None)
+        return next((s for s in self._waiting() if s['key'] not in self._asking and not self._settled(s)), None)
 
     def _waiting(self):
         return [s for s in list(self._typed.values()) if s['state'] == 'waiting']
@@ -419,22 +427,31 @@ class Finder:
     # ------------------------------------------------ one track
 
     async def _search_typed(self, s):
-        key, again = s['key'], None
+        key, began = s['key'], self._clock.now()
         try:
-            _, again = await self._look(s, key, choosing.words(s['typed']), by_hand=True)
-        finally:                                    # when it was stopped in the middle, this is all there is today. It can't be sent again
-            sent = self._line.sent_today(key)
-            if sent and key not in self._asking:    # otherwise an upgrade still collects the answers
-                if self._answers.get(key):
-                    self._group(s)
-                    if self._kept.get(key, {}).get('when') != sent['when']:
-                        self._kept.keep(key, sent['when'], self._answers[key])
-                elif again is None and not sent['nothing']:
-                    again = sent['when'] + DAY
-                if again:
-                    s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
-                else:
-                    s.update(state='done', when=sent['when'])
+            await self._look(s, key, choosing.words(s['typed']), partial(self._settled, s), by_hand=True)
+        except BaseException:                       # it was stopped, or the connection was lost
+            if self._settled(s):
+                self._show_answers(s, began)
+            raise
+        self._show_answers(s, began)
+
+    def _show_answers(self, s, began):
+        key = s['key']
+        when = self._when[key]
+        if self._answers.get(key):
+            self._group(s)
+            if self._kept.get(key, {}).get('when') != when:
+                self._kept.keep(key, when, self._answers[key])
+        s.update(state='done', when=when, old=when < began, fresh=False)
+
+    def _has(self, text, since):
+        """Whether its answers are here, from this search on and not older than a day."""
+        return self._sent.get(text, -1) >= since and abs(self._clock.now() - self._when[text]) < DAY
+
+    def _settled(self, s):
+        """Whether a search by hand doesn't have to be sent."""
+        return self._has(s['key'], s['since']) or not s['fresh'] and self._has(s['key'], 0) and bool(self._answers.get(s['key']))
 
     def _group(self, s):
         """Sorts all answers so far into versions. The rows from before keep their dict and their place, and new ones come after them."""
@@ -487,55 +504,51 @@ class Finder:
             if not text or text in texts:
                 continue
             texts.add(text)
-            files, again = await self._look(track, text, choosing.words(line))
-            if again:                               # nobody knows what it found, so don't guess
-                clock = time.strftime('%H:%M', time.localtime(again))
-                return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
+            files = await self._look(track, text, choosing.words(line), partial(self._has, text, self._since))
             good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit)
                     and (choosing.is_lossless(f) or track['path'] not in self._lossless)]
             if good:
                 return sorted(good, key=lambda f: choosing.order(f, seconds, self._small))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
-    async def _look(self, track, text, words, by_hand=False):
-        """-> files, and 0 or when this may be searched again, if the answers from before are gone"""
-        if known := await self._known(text):
-            return known
+    async def _look(self, track, text, words, known, by_hand=False):
+        """-> files. known(): whether the answers from before are enough"""
+        if await self._here(text, known):
+            return self._answers.get(text, [])
         async with self._sending if by_hand else contextlib.nullcontext():
             await self._line.online()
             if not by_hand:
                 track.update(state='looking', text='Waiting for the next search')
             await self._line.turn(by_hand)
-            if known := await self._known(text):    # the other kind of search sent it meanwhile
-                return known
+            if await self._here(text, known):       # the other kind of search sent it meanwhile
+                return self._answers.get(text, [])
             now = self._clock.now()
-            recent = {t: s for t, s in self._line.memory['searches'].items() if abs(now - s['when']) < DAY}
-            self._answers = {t: files for t, files in self._answers.items() if t in recent}
+            self._answers = {t: files for t, files in self._answers.items() if abs(now - self._when[t]) < DAY and (t != text or by_hand and track['fresh'])}
             track.update(state='looking', text='Searching')
-            # Saved before it is sent: if the app closes right now, the next start still knows about it.
-            self._line.memory.save(search=now, searches={**recent, text: dict(when=now, nothing=False)})
-            self._asking.add(text)
+            self._line.memory.save(search=now)      # before it is sent: if the app closes right now, the next start still waits long enough
+            self._number += 1
+            self._asking[text], self._when[text] = number, _ = self._number, now
+        before, over = self._answers.get(text), False
         try:
-            files = await self._listen(track, text, words, by_hand)
-        finally:
-            self._asking.discard(text)
-        if not files:
-            self._line.memory['searches'][text]['nothing'] = True
-            self._line.memory.save()
-        return files, 0
+            await self._listen(track, text, words, by_hand)
+            over = True
+        finally:                                    # what came until it was stopped or the connection was lost counts. It isn't sent again by itself
+            if over or self._answers.get(text) is not before:
+                self._sent[text] = number
+            del self._asking[text]
+        return self._answers.get(text, [])
 
-    async def _known(self, text):
-        """-> what _look gives back, or None when it has to be sent"""
-        while text in self._asking:
+    async def _here(self, text, known):
+        """Whether it doesn't have to be sent. Waits while somebody else listens for the same."""
+        while number := self._asking.get(text):
             await self._line.sleep(.5)
-        if before := self._line.sent_today(text):
-            if text in self._answers or before['nothing']:
-                return self._answers.get(text, []), 0
-            return [], before['when'] + DAY
+            if self._sent.get(text, 0) >= number:
+                return True
+        return known()
 
     async def _listen(self, track, text, words, by_hand):
         """Sends it and collects the answers. Those to a search by hand are on the screen while it listens."""
-        got = {}
+        got, old = {}, {(f.user, f.path): f for f in self._answers.get(text, [])}      # old: only when the owner searches again
 
         def hear():
             before = len(got)
@@ -543,7 +556,7 @@ class Finder:
                 if len(got) < MOST and choosing.parts(f.path)[1] in q.AUDIO and words <= choosing.words(f.path):      # no pictures
                     got.setdefault((f.user, f.path), f)
             if len(got) > before:
-                self._answers[text] = list(got.values())
+                self._answers[text] = list({**old, **got}.values())
                 return True
 
         request = await self._line.net.search(text)
@@ -556,7 +569,7 @@ class Finder:
                 others = others or bool(self._next_typed() and self._line.left(self._line.memory['search'], pace.SEARCH_GAP))
                 if by_hand and hear():
                     self._group(track)
-        finally:                                    # also when stopped: this search can't be repeated today
+        finally:                                    # also when stopped, so that nothing is lost
             hear()
             self._line.net.forget(request)
         return list(got.values())

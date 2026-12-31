@@ -34,7 +34,9 @@ class Buttons(unittest.TestCase):
     def test_what_a_search_gets(self):
         self.assertEqual(self.api.look('  Kolm - Ninth Floor '), '')
         self.assertEqual([c[0] for c in self.finder.method_calls], ['look'])
-        self.finder.look.assert_called_once_with('Kolm - Ninth Floor', 'C:/new', 'C:/share')
+        self.finder.look.assert_called_once_with('Kolm - Ninth Floor', 'C:/new', 'C:/share', False)
+        self.api.look('Kolm', True)
+        self.finder.look.assert_called_with('Kolm', 'C:/new', 'C:/share', True)
 
     def test_nothing_was_looked_for_yet(self):
         self.assertEqual(self.api.finding(), dict(state='idle', new=[]))

@@ -234,6 +234,10 @@ class ByHand(Finding):
         finder.look(text, self.folder)
         return self.end(finder) if wait else None
 
+    def later(self, found):
+        """What look() shows when nothing was sent for it. found: what it showed after the only search"""
+        return [{**s, 'when': self.world.when('search')[0]} for s in found]
+
     def end(self, finder=None):
         self.assertTrue((finder or self.finder)._ended.wait(20))
         return (finder or self.finder).status()['new']

@@ -29,11 +29,12 @@ class StateFile(Finding):
         self.assertEqual(len(self.world.what('search')), 1, 'not saved, so not sent')
 
     def test_in_use_for_a_moment(self):
+        self.has('a')
         self.run_all('Artist - Song')
-        before = self.saved()['searches']
+        before = self.saved()['tracks']
         with busy(self.state, 1):
             self.assertEqual(self.run_all('Artist - Other', finder=self.opened())['state'], 'done')
-        self.assertEqual({**self.saved()['searches'], **before}, self.saved()['searches'], 'it still knows the first search')
+        self.assertEqual({**self.saved()['tracks'], **before}, self.saved()['tracks'], 'it still knows the first track')
 
     def test_nothing_is_sent_while_it_stays_in_use(self):
         self.run_all('Artist - Song')
@@ -63,7 +64,7 @@ class NextDay(ByHand):
         self.has('a', 'b')
         before = self.look('Artist - Song')
         again = self.opened()
-        self.assertEqual(self.look('Artist - Song', again), before)
+        self.assertEqual(self.look('Artist - Song', again), self.later(before))
         self.assertEqual((len(self.world.what('search')), len(self.world.what('login'))), (1, 1))
         self.assertEqual(self.take('Artist - Song', finder=again)[0]['versions'][0]['state'], 'found')
 
@@ -106,7 +107,7 @@ class NextDay(ByHand):
         self.has('a')
         before = self.look('Artist - Song')
         with busy(self.kept, 1):
-            self.assertEqual(self.look('Artist - Song', self.opened()), before)
+            self.assertEqual(self.look('Artist - Song', self.opened()), self.later(before))
         self.assertEqual(len(self.world.what('search')), 1)
 
     def test_damaged_file(self):
@@ -114,13 +115,13 @@ class NextDay(ByHand):
         self.look('Artist - Song')
         with open(self.kept, encoding='utf-8') as f:
             good = f.read()
-        for bad in ('', '{"art', '[]', '{"artist song": 5}', '{"artist song": {"when": "x", "files": []}}', good.replace('60', '"60"'), good.replace('"a"', '7')):
+        bads = ('', '{"art', '[]', '{"artist song": 5}', '{"artist song": {"when": "x", "files": []}}', good.replace('60', '"60"'), good.replace('"a"', '7'))
+        for bad in bads:
             with open(self.kept, 'w', encoding='utf-8') as f:
                 f.write(bad)
             s, = self.look('Artist - Song', self.opened())
-            self.assertEqual(s['state'], 'again', bad)
-            self.assertRegex(s['note'], r'^\d\d:\d\d$')
-        self.assertEqual(len(self.world.what('search')), 1)
+            self.assertEqual((s['state'], s['when'], len(s['versions'])), ('done', 0, 1), bad)
+        self.assertEqual((len(self.world.what('search')), min(self.gaps()) >= 20), (1 + len(bads), True), 'the answers are gone, so it was sent again')
 
     def test_not_more_than_twenty_searches_and_five_thousand_files(self):
         kept = memory.Answers(self.kept, self.world.time)

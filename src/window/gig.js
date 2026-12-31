@@ -72,7 +72,7 @@ function gigOver() {
   const open = gig?.view === 'run';
   if (run.login) { const p = from(run), { goal, folder, tracks } = run, plan = { goal, copy: folder, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
-  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears: press Almost`);
+  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
 }
 
 function drawGig(anew) {                         // only when something is different, and the focus stays

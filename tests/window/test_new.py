@@ -35,9 +35,13 @@ NEW = HELP + r'''
   box('Oru').querySelector('.play').click(); said.file = take();
   answers.finding.new.unshift(search('ab cd', [], { state: 'waiting', wait: 20 })); type('new', 'ab cd'); $('ask').requestSubmit(); await wait(); said.next = [take(), lines()[0], shelved.map(x => x.name)];
   answers.look = 'short'; type('new', 'a'); $('ask').requestSubmit(); await wait(); said.short = text('said');
-  said.messages = [{ state: 'looking' }, { state: 'done' }, { state: 'done', worse: 2, kinds: ['MP3 192', 'OGG'] }, { state: 'again', note: '18:00' }, { state: 'waiting' }].map(s => message(search('x', [], s)));
+  said.messages = [{ state: 'looking' }, { state: 'done' }, { state: 'done', worse: 2, kinds: ['MP3 192', 'OGG'] }, { state: 'waiting' }].map(s => message(search('x', [], s)));
   const got = more => message(search('x', [v('One', 'FLAC', 900)], more)); said.counts = [got({ state: 'looking' }), got({ state: 'looking', files: 1, people: 1 }), got(), got({ worse: 2, kinds: ['OGG'], more: 3 }), got({ state: 'stopped' })];
   finding.state = 'connecting'; said.counts.push(message(search('x', [], { state: 'waiting', wait: 9 })));
+  const at_ = (days, h, m) => { const d = new Date(); d.setDate(d.getDate() - days); return d.setHours(h, m, 5, 0) / 1000; };
+  said.earlier = [got({ when: at_(0, 9, 5) }), got({ when: at_(1, 23, 45), worse: 1, kinds: ['OGG'] }), message(search('x', [], { when: at_(0, 9, 5), worse: 2, kinds: ['OGG'] }))];
+  const had_ = answers.finding; answers.finding = { state: 'done', text: '', new: [search('oru', [v('One', 'FLAC', 900)])] }; answers.look = ''; await follow(); take(); const tools = () => [...$('versions').firstChild.firstChild.children].slice(1).map(shown), more_ = $('versions').querySelector('.lead .pill:last-child');
+  said.again = [tools()]; more_.focus(); answers.finding = { state: 'working', text: '', new: [search('oru', [v('One', 'FLAC', 900)], { state: 'looking' })] }; more_.click(); await wait(); said.again.push(take(), tools(), document.activeElement.textContent); answers.finding = had_;
   said.owned = [owned('good e'), owned('nothing'), owned('b fake')];
   answers.finding = { state: 'working', text: '', new: [search('good e', [], { state: 'looking' })] }; await follow(); said.early = [...$('versions').firstChild.querySelectorAll('p')].map(p => p.textContent);
   answers.finding = { state: 'pausing', text: 'Soulseek sent us away. It goes on in 10 minutes', new: [] }; await follow(); said.pause = text('banner');
@@ -59,6 +63,12 @@ ROWS = HELP + r'''
   said.enter = [await on('Kolm - Ninth Floor (Original Mix)', 'Enter'), await on('Lanterns - Vesna K', 'Enter'), await on('Loaded', 'Enter'), await on('Waits', 'Enter'), await on('Ferro - Engines', 'Enter'), await on('Fakes', 'Enter')];
   said.space = [await on('Kolm - Ninth Floor (Original Mix)', ' '), await on('Loaded', ' '), await on('Ferro - Engines', ' ')];
   const kolm = box('Kolm - Ninth Floor (Original Mix)'); kolm.focus(); said.word = getComputedStyle(kolm.querySelector('.word')).visibility; const add_ = box('Loaded'); add_.focus(); said.swaps = getComputedStyle(add_.querySelector('.word')).visibility;
+  said.both = [sees(box('Lanterns - Vesna K').querySelector('.picks')), [...box('Lanterns - Vesna K').querySelectorAll('.picks button')].map(b => b.title), $('shelfHead').lastChild.textContent];
+  press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless = [take()]; press('MP3 320', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
+  const vesna = more => finds(all_.map(x => x.name === 'Lanterns - Vesna K' ? { ...x, ...more } : x)), like_ = () => [box('Lanterns - Vesna K').children[5].textContent, ends()[2]];
+  versions.get('new: Lanterns - Vesna K').mine = false; await vesna({ state: 'downloading', text: 'Downloading 5%', into: 'aiff', adds: to('1') }); said.lossless.push(like_()); await vesna({ state: 'only fakes', text: 'Only fakes, 3 of them' }); said.lossless.push([...like_(), under('Lanterns - Vesna K')]);
+  await vesna({ state: 'found', text: 'AIFF', into: 'aiff', new: 'D:\\DJ\\v.aiff' }); said.lossless.push(like_()); press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
+  await vesna({ whole: 0, kind: 'MP3 320', kbps: 320 }); said.lossless.push(like_()); await finds(all_);
   $('done').click(); list('Saturday').click(); $('toNew').click(); said.saturday = ends(); press('Add', kolm); await wait(); said.second = take();
   $('done').click(); list('All tracks').click(); $('toNew').click(); said.everywhere = ends().slice(0, 5); press('Add', box('Loaded')); await wait(); said.alone = take();
   $('done').click(); list('Gigs').click(); $('toNew').click(); said.folder = ends().slice(0, 5); comes('D:\\DJ\\loaded.mp3', []); await follow(); press('Undo', box('Loaded')); await wait(); said.back = [ends()[4], take()];
@@ -186,7 +196,7 @@ class NewTracks(Page):
         self.search(failed=['Only fakesAIFFMP3 320', 0, 1])
 
     def test_from_the_track_search(self):
-        self.says('new', sent=[[['look', 'oru copper']], 'Friday', 'oru copper', False, 'Done'])
+        self.says('new', sent=[[['look', 'oru copper', False]], 'Friday', 'oru copper', False, 'Done'])
 
     def test_versions(self):
         self.says('new', versions=['oru copper9 files from 7 people. 1 more version is only there as MP3 192.', '||Oru (Dub)|3:20||WAV||9|AIFFMP3 320', '||Oru|3:20||MP3|320|9|MP3 320'],
@@ -199,7 +209,7 @@ class NewTracks(Page):
         self.says('new', hidden=['Stop', 0], keyboard=[0, True], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', ['new: Oru']]], stopped=['MP3 320', True, False])
 
     def test_stop_next_to_the_wheel_ends_only_that_search(self):
-        self.says('new', one=[[['stop_finding', None, 'waits']], [True, False]])
+        self.says('new', one=[[['stop_finding', None, 'waits']], [True, False, False, True]])
 
     def test_stop_all_above_the_versions(self):
         """Only the downloads, and only when there are several."""
@@ -209,18 +219,31 @@ class NewTracks(Page):
         self.says('new', back=[True, 'BCDEFG', ''], stay=3)
 
     def test_the_next_search_goes_on_top(self):
-        self.says('new', next=[[['look', 'ab cd']], 'ab cdStarts in 20 seconds. Soulseek blocks people who search too quickly.', ['Oru']], short='Type at least 3 letters or digits.')
+        self.says('new', next=[[['look', 'ab cd', False]], 'ab cdStarts in 20 seconds. Soulseek blocks people who search too quickly.', ['Oru']], short='Type at least 3 letters or digits.')
 
     def test_what_a_search_says(self):
         self.says('new', messages=['Searching', 'Nobody has it right now. Check the spelling, or try fewer words.', 'People only have it as MP3 192 and OGG.',
-                                   'Already searched for today. It can search again after 18:00.', 'Starts in a moment'],
+                                   'Starts in a moment'],
                   counts=['9 files from 7 people so far', '1 file from 1 person so far', '9 files from 7 people', '9 files from 7 people. 2 more versions are only there as OGG. These are the first 1 versions. Type more words to find others.',
                           'Stopped. Search again to go on.', 'Logging in to Soulseek'],
                   owned=['You already have E good (Friday)', '', 'You already have B fake (a fake, Friday)'], pause='Soulseek sent us away. It goes on in 10 minutesStop')
 
+    def test_answers_from_earlier_say_so(self):
+        """Otherwise it looks as if Enter did nothing."""
+        self.says('new', earlier=['9 files from 7 people. Searched at 09:05.', '9 files from 7 people. Searched yesterday at 23:45. 1 more version is only there as OGG.', 'People only have it as OGG. Searched at 09:05.'])
+
+    def test_search_again(self):
+        self.says('new', again=[[False, False, True], [['look', 'oru', True]], [True, True, False], 'Stop'])
+
     def test_the_words_in_a_row(self):
-        self.rows(friday=['In Friday', 'MP3 320', 'You have it/Add', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
-                  titles=['In Gigs / Friday', 'In Gigs / Saturday', r'D:\DJ\loaded.mp3', 'The disk is full', OPEN])
+        self.rows(friday=['In Friday', 'MP3 320', 'AIFFMP3 320', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
+                  titles=['In Gigs / Friday', '', r'D:\DJ\loaded.mp3', 'The disk is full', OPEN])
+
+    def test_you_have_the_mp3_and_people_have_it_lossless(self):
+        name, file = 'new: Lanterns - Vesna K', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3'
+        self.rows(both=[1, ['Get it as AIFF and put it into Friday', 'You have this one. Put it into Friday, without a download'], 'Add as'],
+                  lossless=[[['add', name, '1', '', False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['MP3', 'Only fakes/AIFFMP3 320', 'Only fakes, 3 of them'],
+                            ['MP3', 'AIFFMP3 320'], [['add', name, '1', '', None]], ['MP3', 'You have it/Add']])
 
     def test_a_word_only_leaves_for_a_button(self):
         self.rows(word='visible', swaps='hidden')

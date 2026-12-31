@@ -17,7 +17,7 @@ async function upgrade(tracks, place = at.id ?? null) {
   if (!was) begun();
   await follow();
 }
-function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
   const r = { path }, asked = what && alive() && run.tracks?.some(t => t.path === path && t.ask === (['use', 'keep'].includes(what) ? 'new' : 'sound'));
   again = () => answer(r, what);
@@ -87,12 +87,12 @@ function went(upgraded, added) {                 // added: for each of them, whe
 }
 function over(left, added) {
   if (gigging()) return gigOver();
-  const list = all.filter(asks), ears = list.length, away = ears && !list.some(r => inside(at).includes(r)) ? ' in All tracks' : '';
+  const ears = all.filter(asks).length;
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
     return login(refused);
   }
-  const text = [went(tally, added), ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears${at === acts ? '' : `: look under Not sure${away}`}.`];
+  const text = [went(tally, added), ears && `${needs(ears)}${at === acts ? '' : ': look in Activity'}.`];
   if (tally || added.length || ears) say(text.filter(Boolean).join(' '));
 }
 function banner() {                              // what the owner has to do, or why it waits

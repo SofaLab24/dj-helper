@@ -143,9 +143,9 @@ class Session(ByHand):
             if self.better:                         # stopped
                 self.assertEqual(t['state'], self.better[t['path']], t)
             else:
-                self.assertIn(t['state'], ('found', 'only fakes', 'not found') if not t['text'].startswith('Already') else ('waiting',), t)
+                self.assertIn(t['state'], ('found', 'only fakes', 'not found'), t)
         for n in s['new']:
-            self.assertIn(n['state'], [self.typed[n['text']]] if self.typed[n['text']] else ('done', 'again'), n)
+            self.assertIn(n['state'], [self.typed[n['text']]] if self.typed[n['text']] else ('done',), n)
         there = self.versions()
         for path, was in self.downloads.items():
             if path in there:

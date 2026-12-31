@@ -37,7 +37,7 @@ def create():
     api._window = webview.create_window('DJ Helper', html=page(), js_api=api, width=1240, height=820,
                                         min_size=(860, 560), background_color=paper())
     api._window.events.closing += lambda: api.cancel()
-    api._window.events.closing += lambda: api.stop_getting_ready()
+    api._window.events.closing += lambda: api._leave()
     return api
 
 
@@ -48,6 +48,7 @@ if __name__ == '__main__':
     webview.start(gui='edgechromium')
     while app._getting():   # what is finished is kept
         time.sleep(.1)
+    app._leave()            # an upgrade that was stopped may have asked something
     app._checked.save()     # when the window was closed in the middle of a check
     app._adding.stop()
     with app._replacing:    # a file that is being replaced gets finished first

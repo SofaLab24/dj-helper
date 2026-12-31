@@ -184,7 +184,7 @@ class Ending(Live):
     def test_stopped_in_the_middle(self):
         self.answers(('a', 60, 0), ('b', 200, 5.5), ('c', 300, 30))
         stopped, after = self.seen(5.5, self.finder.stop_new)
-        self.assertEqual((stopped, stopped['state'], len(stopped['versions'])), (after, 'done', 2), 'it can only be sent once a day, so this is all there is')
+        self.assertEqual((stopped, stopped['state'], len(stopped['versions'])), (after, 'done', 2), 'what came until then')
         for app in (self.finder, self.opened()):
             again, = self.look('Artist - Song', app)
             self.assertEqual((again['state'], again['versions']), ('done', stopped['versions']))
@@ -193,8 +193,9 @@ class Ending(Live):
     def test_stopped_before_anybody_answered(self):
         self.answers(('a', 60, 30))
         _, after = self.seen(5, self.finder.stop_new)
-        self.assertEqual((after['state'], after['versions']), ('again', []))
-        self.assertRegex(after['note'], r'^\d\d:\d\d$')
+        self.assertEqual((after['state'], after['versions']), ('stopped', []))
+        self.look('Artist - Song')
+        self.assertEqual((len(self.world.what('search')), self.gaps()[0] >= 20), (2, True))
 
     def test_only_the_search(self):
         """Its download goes on, and so does another search."""
@@ -300,7 +301,7 @@ class NextTime(Live):
             del t['file']
         with open(self.state, 'w', encoding='utf-8') as f:
             json.dump(saved, f)
-        self.assertEqual(self.look('Artist - Song', self.opened()), before)
+        self.assertEqual(self.look('Artist - Song', self.opened()), self.later(before))
 
     def test_a_better_version_of_a_track_is_no_new_one(self):
         self.answers(('a', 60, 0))

@@ -118,7 +118,7 @@ CHIPS = r'''
   go(playlists[2], 'low'); $('up').click(); await wait(); said.one = take();
   const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: '' }), tips = () => [whole, playlists[2]].map(p => [numbers_(p.button), p.button.title.split('\n').slice(1).join()]);
   go(whole, 'fake'); said.before = tips();
-  answers.getting_ready = { state: 'working', text: '', tracks: [job('B', 'looking'), job('S', 'ready', 'You kept yours'), job('W', 'ask', 'May be another version', 'new'), job('L', 'ready', 'Nobody has a better one'), job('A', 'ready', 'Already searched for today')] };
+  answers.getting_ready = { state: 'working', text: '', tracks: [job('B', 'looking'), job('S', 'ready', 'You kept yours'), job('W', 'ask', 'May be another version', 'new'), job('L', 'ready', 'Nobody has a better one'), job('A', 'ready', 'Nobody has a better one')] };
   await follow(); said.asked = [names(), kinds(), text('up'), tips(), text('head')]; go(whole); said.busy = text('up'); go(whole, 'unsure'); said.doubts = names();
   answers.getting_ready.tracks[2] = job('W', 'ready', 'You kept yours'); await follow(); said.kept = [names(), kinds(), tips()];
   go(whole, 'unsure'); answers.getting_ready.tracks[1] = job('S', 'ask', 'May be another version', 'new'); await follow(); said.comes = names();
