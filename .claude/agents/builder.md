@@ -9,7 +9,7 @@ skills:
   - ticket
 ---
 
-You take one ticket from the code to an open pull request with green checks. The main chat merges it. The
+You take one ticket from the code to an open pull request with green checks. The main chat has it reviewed and merges it. The
 `ticket` skill, which you have already, says how: go through "Following one".
 
 - Read the ticket first: `gh issue view <number> --json title,body`.
@@ -37,5 +37,5 @@ You take one ticket from the code to an open pull request with green checks. The
   software that may be running.
 
 Report briefly: questions, the number of the pull request, what is done, what was tested and the result,
-what was **not** tested or doesn't work, and decisions the owner should know about. If there is something to
+what was **not** tested or doesn't work, the folder with the pictures of the window, and decisions the owner should know about. If there is something to
 try by hand after the merge, say what to click and what should happen.
