@@ -27,9 +27,9 @@ class Session(ByHand):
         dice = self.dice
         for text in TYPED + BETTER:
             people = [f'{text} {n}' for n in range(dice.randint(1, 3))]
-            self.has(*people, line=text.replace(' - ', ' ').lower(), name=text + '.mp3')
+            self.has(*people, line=text.replace(' - ', ' ').lower(), name=text + dice.choice(('.mp3', '.flac')))
             for who in people:
-                how = dice.randrange(9)
+                how = dice.randrange(10)
                 (world.nobody_sends, world.stalls, world.refuses, world.breaks_off)[how].add(who) if how < 4 else None
                 if how in (4, 5):
                     world.slow[who] = dice.randint(10, 400)
@@ -37,6 +37,8 @@ class Session(ByHand):
                     world.late[who] = dice.randint(1, 100)
                 if how == 7:
                     world.bad[who] = 'FAKE', 128
+                if how == 8:
+                    world.arrives[who] = dice.randint(1, 50)
         world.lose = [dice.randint(5, 900)] if dice.random() < .4 else []
         world.check_takes = dice.choice((0, .003))
         self.finder._line._network = lambda: Slowly(world, dice)
@@ -67,7 +69,7 @@ class Session(ByHand):
     def pick(self):
         if there := self.versions():
             path = self.dice.choice(list(there))
-            self.finder.download([path], self.folder)
+            self.finder.download([path], self.folder, small=self.dice.random() < .5)
             self.downloads[path] = False
 
     def no_better(self):
@@ -96,7 +98,7 @@ class Session(ByHand):
     def not_this(self):
         if there := self.versions():
             path = self.dice.choice(list(there))
-            self.finder.stop_new(path)
+            self.finder.stop_new([path])
             self.stopped(path)
 
     def stopped(self, path):
@@ -141,9 +143,9 @@ class Session(ByHand):
             if self.better:                         # stopped
                 self.assertEqual(t['state'], self.better[t['path']], t)
             else:
-                self.assertIn(t['state'], ('found', 'only fakes', 'not found') if not t['text'].startswith('Already') else ('waiting',), t)
+                self.assertIn(t['state'], ('found', 'only fakes', 'not found'), t)
         for n in s['new']:
-            self.assertIn(n['state'], [self.typed[n['text']]] if self.typed[n['text']] else ('done', 'again'), n)
+            self.assertIn(n['state'], [self.typed[n['text']]] if self.typed[n['text']] else ('done',), n)
         there = self.versions()
         for path, was in self.downloads.items():
             if path in there:

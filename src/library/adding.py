@@ -6,7 +6,7 @@ import files
 
 from . import replace
 
-BUSY = 'waiting', 'looking', 'downloading', 'checking'       # states of a version that isn't finished
+BUSY = 'waiting', 'looking', 'downloading', 'checking', 'converting'      # states of a version that isn't finished
 LOOK, ASK = .5, 3           # seconds until it looks again how far the downloads are, and if rekordbox is closed
 
 
@@ -29,10 +29,10 @@ class Adding:
                 self._thread = threading.Thread(target=self._work, daemon=True)
                 self._thread.start()
 
-    def stop(self, path=''):
-        """All of them, or only this version. What was downloaded stays where it is. Comes back when none of them can go in anymore."""
+    def stop(self, paths=None):
+        """All of them, or only these versions. What was downloaded stays where it is. Comes back when none of them can go in anymore."""
         with self._api._replacing, self._lock:
-            self._all = {key: e for key, e in self._all.items() if path not in ('', e['path'])}
+            self._all = {key: e for key, e in self._all.items() if paths is not None and e['path'] not in paths}
 
     def status(self):
         """-> path of the version: playlist, state and text. state: 'coming' while it's downloaded, 'waiting' for a check or another

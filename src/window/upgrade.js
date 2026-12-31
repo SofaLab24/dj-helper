@@ -103,7 +103,7 @@ function banner() {                              // what the owner has to do, or
   $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', (ofRun ? run : finding).state === 'rekordbox');
   if (line.textContent !== text) line.textContent = text;
   b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends; b.hidden = adding && works && !its;      // there is one above the versions
-  b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : quit;
+  b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : () => quit();
 }
 
 // ---------------------------------------------- back to the old ones
@@ -126,6 +126,8 @@ async function takeBack(tracks) {                   // one by one, until somethi
     }
   } finally { undoing = false; }
   if (n) past = true;
+  if (n && versions.size) finding = await pywebview.api.finding();       // the file of a new track is somewhere else now
+  if (all !== list) return;
   stock(); bar(); gigButton(); askOlds();
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }

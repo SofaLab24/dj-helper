@@ -63,7 +63,7 @@ class Lossless(Gig):
 class Copy(Lossless):
     def test_everything_becomes_lossless(self):
         s = self.ready()
-        self.assertEqual((s['state'], s['folder'], self.finder.first), ('done', f'Friday ({CDJ} lossless)', 'aiff'))
+        self.assertEqual((s['state'], s['folder'], self.finder.small), ('done', f'Friday ({CDJ} lossless)', False))
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Better.aiff', 'Large.aiff'], 'what the owner has stays a WAV')
         self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac', 'Small.mp3'])
 

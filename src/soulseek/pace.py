@@ -4,7 +4,7 @@ Nobody may loosen them: no number gets smaller, and nothing goes around Line."""
 import asyncio
 import time
 
-from .memory import DAY, Memory
+from .memory import Memory
 from .network import BadLogin, Lost, Problem
 
 SEARCH_GAP, LOGIN_GAP = 20, 60      # seconds
@@ -107,7 +107,3 @@ class Line:
             if by_hand or not self._next_typed():
                 return
             await self.sleep(.5)
-
-    def sent_today(self, text):
-        before = self.memory['searches'].get(text)
-        return before if before and abs(self.clock.now() - before['when']) < DAY else None

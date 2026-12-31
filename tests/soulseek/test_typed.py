@@ -1,11 +1,11 @@
 """python -m unittest - new tracks that the owner types in: searching, and downloading what it found."""
+import asyncio
 import os
+import time
 from unittest import mock
 
-from soulseek import Finder, choosing, downloads, memory
-from tests.soulseek.world import ByHand, PretendNetwork, file
-
-ALL = choosing.TYPES + ('.flac',)
+from soulseek import downloads, finder, memory, pace
+from tests.soulseek.world import ByHand, file
 
 
 class Searching(ByHand):
@@ -23,6 +23,15 @@ class Searching(ByHand):
             self.assertEqual(len(self.look(text)), 1)
         self.assertEqual((len(self.world.what('search')), len(self.world.what('login'))), (1, 1))
 
+    def test_it_says_when_the_answers_are_from_before(self):
+        self.has('a')
+        self.assertEqual(self.look('Artist - Song')[0]['when'], 0)
+        sent = self.world.when('search')[0]
+        self.world.time += 5000
+        self.assertEqual([self.look('Artist - Song', f)[0]['when'] for f in (self.finder, self.opened())], [sent, sent], 'also after opening the app again')
+        self.world.time += memory.DAY
+        self.assertEqual(self.look('Artist - Song')[0]['when'], 0, 'it was sent again')
+
     def test_same_text_again_a_day_later(self):
         self.has('a')
         self.look('Artist - Song')
@@ -37,7 +46,7 @@ class Searching(ByHand):
         before = self.take('Artist - Song')
         self.assertEqual(before[0]['versions'][0]['state'], 'only fakes')
         self.world.time += memory.DAY - 1000
-        self.assertEqual(self.look('Artist - Song'), before)
+        self.assertEqual(self.look('Artist - Song'), self.later(before))
 
     def test_same_text_again_after_it_was_stopped(self):
         self.during('search', lambda: self.look('Artist - Other', wait=False), lambda: (self.look('Artist - Song', wait=False), self.finder.stop()))
@@ -59,7 +68,7 @@ class Searching(ByHand):
         self.assertIs(self.finder.knows('ARTIST  song'), True)
         os.remove(os.path.join(os.path.dirname(self.state), 'answers.json'))
         again = self.opened()
-        self.assertEqual((self.look('Artist - Song', again)[0]['state'], again.knows('Artist - Song')), ('again', False))
+        self.assertEqual((self.look('Artist - Song', again)[0]['when'], again.knows('Artist - Song'), len(self.world.what('search'))), (0, True, 2), 'its answers are gone, so it was sent again')
 
     def test_does_not_know_a_search_from_yesterday(self):
         """It would be sent again, and that needs the login."""
@@ -70,11 +79,91 @@ class Searching(ByHand):
         self.world.time += 1000
         self.assertIs(self.finder.knows('Artist - Song'), False)
 
-    def test_also_after_nobody_had_it(self):
+    def test_what_nobody_had_is_sent_again(self):
+        """There is nothing to show, and somebody may have it by now."""
         for finder in (self.finder, self.finder, self.opened()):
             s, = self.look('Artist - Song', finder)
             self.assertEqual((s['state'], s['versions'], s['worse']), ('done', [], 0))
-        self.assertEqual(len(self.world.what('search')), 1)
+        self.assertEqual((len(self.world.what('search')), min(self.gaps()) >= 20), (3, True))
+
+
+class Again(ByHand):
+    """The owner pressed Search again."""
+
+    def again(self, finder=None, wait=True):
+        (finder or self.finder).look('Artist - Song', self.folder, fresh=True)
+        return self.end(finder)[0] if wait else None
+
+    def test_it_is_sent_after_the_usual_gap(self):
+        self.has('a')
+        with mock.patch.multiple(finder, BY_HAND=6, LINGER=0), mock.patch.object(pace, 'LOGIN_GAP', 0):       # shorter than the gap
+            self.look('Artist - Song')
+            for _ in range(3):
+                self.assertEqual((self.again()['state'], self.finder.status()['new'][0]['when']), ('done', 0))
+        self.assertEqual((self.world.what('search'), self.gaps()), (['artist song'] * 4, [20] * 3))
+
+    def test_what_is_new_comes_after_what_is_there(self):
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a')]
+        before, = self.look('Artist - Song')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99), file('Artist - Song.mp3', 'c')]
+        s = self.again()
+        self.assertEqual([(v['name'], v['people']) for v in s['versions']], [('Artist - Song', 2), ('Artist - Song (Dub)', 1)], 'whoever is gone for a moment stays')
+        self.assertEqual((s['versions'][0]['path'], s['files']), (before['versions'][0]['path'], 3))
+        self.assertEqual(len(self.look('Artist - Song', self.opened())[0]['versions']), 2, 'also after opening the app again')
+
+    def test_the_list_stays_while_it_searches(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'], seen = [], []
+        self.during('search', lambda: self.again(wait=False), lambda: seen.append(self.finder.status()['new'][0]), count=1)
+        s, = self.end()
+        self.assertEqual((seen[0]['state'], len(seen[0]['versions']), s['state'], len(s['versions'])), ('looking', 1, 'done', 1))
+
+    def test_a_download_stays_as_it_is(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.take('Artist - Song')
+        self.assertEqual((self.again()['versions'][0]['state'], len(self.world.what('download'))), ('found', 1))
+
+    def test_stopped_before_anybody_answered(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'] = []
+        self.during('search', lambda: self.again(wait=False), self.finder.stop_new, count=1)
+        s, = self.end()
+        self.assertEqual((s['state'], len(s['versions'])), ('stopped', 1), 'what was there before')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99)]
+        self.assertEqual((len(self.again()['versions']), len(self.world.what('search'))), (2, 3))
+
+    def test_stopped_after_somebody_new_answered(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.answers['artist song'] = [file('Artist - Song (Dub).mp3', 'b', seconds=99)]
+
+        def stop():
+            while len(self.finder.status()['new'][0]['versions']) < 2:      # it shows them after 3 seconds
+                time.sleep(.001)
+            self.finder.stop_new()
+        real = self.world.sleep
+
+        async def sleep(seconds):                   # so that it still listens when it's stopped
+            await asyncio.sleep(.01)
+            await real(seconds)
+        with mock.patch.object(self.world, 'sleep', sleep), mock.patch.object(finder, 'LINGER', 0):
+            self.again(wait=False)
+            stop()
+            s, = self.end()
+        self.assertEqual((s['state'], s['when'], [v['name'] for v in s['versions']]), ('done', 0, ['Artist - Song', 'Artist - Song (Dub)']))
+
+    def test_pressed_twice(self):
+        self.has('a')
+        self.look('Artist - Song')
+        self.again(wait=False)
+        self.again()
+        self.assertEqual(len(self.world.what('search')), 2)
+
+
+class Finding(ByHand):
 
     def test_newest_first_and_the_same_one_comes_back_to_the_top(self):
         for text in ('one two', 'three four', 'one two'):
@@ -82,22 +171,35 @@ class Searching(ByHand):
         self.assertEqual([s['text'] for s in self.finder.status()['new']], ['one two', 'three four'])
 
     def test_only_worse_files(self):
-        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a', kbps=192), file('Artist - Song.flac', 'b'), file('Artist - Song.m4a', 'c'),
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a', kbps=192), file('Artist - Song.ogg', 'b'), file('Artist - Song.m4a', 'c'),
                                              file('Artist - Song.mp3', 'd', kbps=128)]
         s, = self.look('Artist - Song')
-        self.assertEqual((s['versions'], s['worse'], s['kinds']), ([], 1, ['FLAC', 'M4A', 'MP3 192']))
-        self.finder.good_enough(192, ALL)               # another sentence at the top, without another search
-        s, = self.finder.status()['new']
-        self.assertEqual([(v['kind'], v['people']) for v in s['versions']], [('FLAC', 2)])
+        self.assertEqual((s['versions'], s['worse'], s['kinds']), ([], 1, ['M4A', 'OGG', 'MP3 192']))
         self.assertEqual(len(self.world.what('search')), 1)
 
-    def test_no_more_than_thirty(self):
-        self.world.answers['artist'] = [file(f'Artist - Song {i}.mp3', f'u{n}', seconds=100 + 10 * i) for i in range(40) for n in range(i + 1)]
+    def test_no_more_than_a_hundred(self):
+        self.world.answers['artist'] = [file(f'Artist - Song {i}.mp3', f'u{n}', seconds=100 + 10 * i) for i in range(130) for n in range(1 + (i >= 40))]
         s, = self.look('Artist')
-        self.assertEqual(([v['people'] for v in s['versions']], s['worse']), (list(range(40, 10, -1)), 0))
+        self.assertEqual(([v['people'] for v in s['versions']], s['more'], s['worse']), ([2] * 90 + [1] * 10, 30, 0))
+        self.assertEqual((s['files'], s['people']), (220, 2), 'of all of them')
+
+    def test_counts_who_has_what(self):
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a'), file('b\\Artist - Song.mp3', 'a'), file('Artist - Song.flac', 'a'), file('Artist - Song.wav', 'b'),
+                                             file('Artist - Song.aiff', 'c'), file('Artist - Song.mp3', 'd', kbps=192), file('Artist - Song (Live).mp3', 'd')]
+        s, = self.look('Artist - Song')
+        self.assertEqual([(v['name'], v['people'], v['whole'], v['small']) for v in s['versions']], [('Artist - Song', 3, 3, 1), ('Artist - Song (Live)', 1, 0, 1)])
+        self.assertEqual((s['files'], s['people'], s['more']), (6, 4, 0))
+
+    def test_the_other_format_afterwards(self):
+        self.world.answers['artist song'] = [file('Artist - Song.flac', 'a')]
+        self.look('Artist - Song')
+        for small, new in ((True, ['Artist - Song.mp3']), (True, ['Artist - Song.mp3']), (False, ['Artist - Song.aiff', 'Artist - Song.mp3']), (False, ['Artist - Song.aiff', 'Artist - Song.mp3'])):
+            v, = self.take('Artist - Song', small=small)[0]['versions']
+            self.assertEqual((v['state'], os.path.basename(v['new']), self.files()), ('found', 'Artist - Song.mp3' if small else 'Artist - Song.aiff', new))
+        self.assertEqual(self.world.what('download'), ['a', 'a'], 'what is there already stays')
 
     def test_no_login(self):
-        none = Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
+        none = self.opened(login=None)
         self.assertEqual(self.look('Artist - Song', none)[0]['state'], 'stopped')
         self.assertEqual((none.status()['state'], self.world.log), ('login', []))
         none._line._login = lambda: ('me', 'x')               # now there is one
@@ -105,9 +207,9 @@ class Searching(ByHand):
 
     def test_stays_connected_for_five_minutes_only_after_a_search_by_hand(self):
         self.look('Artist - Song')
-        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], 12 + 5 * 60)
+        self.assertEqual(self.world.when('close')[0] - self.world.when('search')[0], 45 + 5 * 60)
         self.run_all('Artist - Other')
-        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], 12)
+        self.assertEqual(self.world.when('close')[1] - self.world.when('search')[1], 20)
 
     def test_logged_in_somewhere_else_while_only_connected(self):
         self.world.kick = [100]
@@ -118,14 +220,15 @@ class Searching(ByHand):
 
 class Downloading(ByHand):
     def test_the_best_file_and_the_next_one_after_a_fake(self):
-        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'mp3', speed=99), file('Artist - Song.wav', 'fake', free=False),
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'mp3', speed=99), file('Artist - Song.flac', 'fake'), file('Artist - Song.wav', 'good', free=False),
                                              file('Artist - Song (Joe Remix).wav', 'remix')]
         self.world.bad = dict(fake=('FAKE', 128))
         self.look('Artist - Song')
-        s, = self.take('Artist - Song')
+        s, = self.take('Artist - Song', small=False)
         got = {v['name']: v for v in s['versions']}['Artist - Song']
-        self.assertEqual((got['state'], got['text'], got['new']), ('found', 'MP3 320', os.path.join(self.folder, 'Artist - Song.mp3')))
-        self.assertEqual((self.world.what('download'), self.files()), (['fake', 'mp3'], ['Artist - Song.mp3']))
+        self.assertEqual((got['state'], got['text'], got['new']), ('found', 'AIFF lossless', os.path.join(self.folder, 'Artist - Song.aiff')))
+        self.assertEqual((self.world.what('download'), self.files()), (['fake', 'good'], ['Artist - Song.aiff']))
+        self.assertEqual(self.world.what('convert'), [('good', '.aiff')], 'the fake is thrown away before that')
         self.assertEqual(self.finder.status()['done'], 0, 'the better versions are something else')
 
     def test_the_next_one_after_a_cut_off_file(self):
@@ -136,10 +239,10 @@ class Downloading(ByHand):
         self.assertEqual((self.world.what('download'), self.files()), (['cut', 'whole'], ['Artist - Song.mp3']))
 
     def test_a_higher_bitrate_goes_first(self):
-        self.finder.good_enough(192, ALL)
         self.world.answers['artist song'] = [file('Artist - Song.mp3', 'small', kbps=192, speed=99), file('Artist - Song.mp3', 'large')]
-        self.look('Artist - Song')
-        self.take('Artist - Song')
+        with mock.patch.object(finder, 'LIMIT', 192):
+            self.look('Artist - Song')
+            self.take('Artist - Song')
         self.assertEqual(self.world.what('download'), ['large'])
 
     def test_only_fakes_and_a_player_that_refuses(self):
@@ -153,18 +256,47 @@ class Downloading(ByHand):
         self.look('Artist - Other')
         self.assertEqual(self.take('Artist - Other', refuse=lambda r: True)[0]['versions'][0]['text'], "1 won't play on your player")
 
-    def test_the_sentence_at_the_top_changes_after_the_download_began(self):
-        self.has('a')
-        self.world.answers['artist song'][0] = file('Artist - Song.mp3', 'a', kbps=192)
-        self.world.bad = dict(a=('OK', 192))
-        self.finder.good_enough(192, ALL)
+    def mixed(self):
+        """People have this version as MP3 and lossless."""
+        self.world.answers['artist song'] = [file('Artist - Song.flac', 'flac'), file('Artist - Song.mp3', 'mp3', free=False),
+                                             file('Artist - Song.mp3', 'other mp3', free=False, queue=9)]
         self.look('Artist - Song')
-        self.during('download', lambda: self.take('Artist - Song', wait=False), lambda: self.finder.good_enough(320, ALL))
-        v = self.end()[0]['versions'][0]
-        self.assertEqual((v['state'], v['kind']), ('found', 'MP3 192'))
-        os.remove(v['new'])
-        v = self.take('Artist - Song')[0]['versions'][0]
-        self.assertEqual((v['state'], v['text']), ('not found', 'only worse files'))
+
+    def test_as_mp3_the_mp3s_go_first(self):
+        self.mixed()
+        self.world.bad = {u: ('FAKE', 128) for u in ('mp3', 'other mp3')}
+        self.assertEqual(self.take('Artist - Song')[0]['versions'][0]['text'], 'MP3 320')
+        self.assertEqual((self.world.what('download'), self.world.what('convert'), self.files()),
+                         (['mp3', 'other mp3', 'flac'], [('flac', '.mp3')], ['Artist - Song.mp3']))
+
+    def test_what_it_says_while_it_converts(self):
+        self.mixed()
+        seen = []
+        for small in (False, True):
+            self.world.nobody_sends = {'mp3', 'other mp3'}
+            self.during('convert', lambda: self.take('Artist - Song', wait=False, small=small),
+                        lambda: (seen.append([self.finder.status()['new'][0]['versions'][0][k] for k in ('state', 'text', 'into')]), self.finder.stop()),
+                        count=len(seen) + 1)
+        self.assertEqual(seen, [['converting', 'Making the AIFF', 'aiff'], ['converting', 'Making the MP3', 'mp3']])
+        self.assertEqual((self.files(), self.finder.status()['new'][0]['versions'][0]['state']), ([], ''))
+
+    def test_as_aiff_nobody_is_asked_for_an_mp3(self):
+        self.mixed()
+        self.world.bad = dict(flac=('FAKE', 320))
+        self.assertEqual(self.take('Artist - Song', small=False)[0]['versions'][0]['state'], 'only fakes')
+        self.assertEqual((self.world.what('download'), self.files()), (['flac'], []))
+
+    def test_as_aiff_an_mp3_with_the_name_of_a_flac_is_no_use(self):
+        self.mixed()
+        self.world.claims = dict(flac='MP3 320')
+        self.assertEqual(self.take('Artist - Song', small=False)[0]['versions'][0]['state'], 'not found')
+        self.assertEqual(self.files(), [])
+
+    def test_only_mp3s_can_not_become_an_aiff(self):
+        self.has('mp3')
+        self.look('Artist - Song')
+        v = self.take('Artist - Song', small=False)[0]['versions'][0]
+        self.assertEqual((v['state'], v['text'], self.world.what('download')), ('not found', 'only worse files', []))
 
     def test_stays_connected_for_five_minutes_after_a_download(self):
         self.has('a')

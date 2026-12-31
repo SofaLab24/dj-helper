@@ -19,7 +19,7 @@ STILL = 30                  # for a download that stands still
 PATIENT = 5                 # people who are asked for a lossless file, before one with an MP3 is next
 DOWNLOADS = 5               # tracks at once
 UNFINISHED = 'DJ Helper unfinished'
-OURS = re.compile(r'djhelper-[0-9a-f]{32}\.\w+')        # what a download is called in there
+OURS = re.compile(r'djhelper-[0-9a-f]{32}\.\w+(\.part)?')     # what a download is called in there, and what is made from it
 
 
 class Downloads:
@@ -78,7 +78,7 @@ class Downloads:
                     self._room(file.size)
                     seen.add(file)
                     self._busy.add(file.user)
-                    path = os.path.join(self.unfinished, f'djhelper-{uuid.uuid4().hex}{choosing.parts(file.path)[1]}')
+                    path = self.place(choosing.parts(file.path)[1])
                     asked[file] = path, None
                     asked[file] = path, await self._line.net.download(file, path)
                     last, due = now, now + NEXT
@@ -131,8 +131,14 @@ class Downloads:
         if shutil.disk_usage(self.unfinished).free < sum(self._needed.values()) + size + 5e8:
             raise Problem('The disk is almost full.')
 
+    def place(self, ending):
+        """-> where an unfinished file can be"""
+        return os.path.join(self.unfinished, f'djhelper-{uuid.uuid4().hex}{ending}')
+
     def keep(self, path, file):
-        stem, ext = os.path.splitext(choosing.safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))
+        """path: what was downloaded, or what was made from it. file: gives it its name"""
+        stem = os.path.splitext(choosing.safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))[0]
+        ext = os.path.splitext(path)[1]
         n = 1
         while True:
             new = os.path.join(self._folder, f'{stem} ({n}){ext}' if n > 1 else stem + ext)
@@ -145,7 +151,7 @@ class Downloads:
             n += 1
 
     def delete(self, path):
-        """Only ever a download of our own."""
+        """Only ever a download of our own, or what was made from it."""
         if os.path.dirname(path) == self.unfinished and OURS.fullmatch(os.path.basename(path)):
             with contextlib.suppress(OSError):
                 files.patiently(os.remove, path)

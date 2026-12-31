@@ -1,5 +1,6 @@
 """python -m unittest - the buttons for new tracks, without a network and without the real login."""
 import os
+import tempfile
 import unittest
 from unittest import mock
 
@@ -7,6 +8,7 @@ import settings
 import soulseek
 from api import Api
 from check import players
+from tracks import LIBRARY
 
 
 class Buttons(unittest.TestCase):
@@ -31,8 +33,10 @@ class Buttons(unittest.TestCase):
 
     def test_what_a_search_gets(self):
         self.assertEqual(self.api.look('  Kolm - Ninth Floor '), '')
-        self.assertEqual([c[0] for c in self.finder.method_calls], ['good_enough', 'look'], 'first which versions the player takes')
-        self.finder.look.assert_called_once_with('Kolm - Ninth Floor', 'C:/new', 'C:/share')
+        self.assertEqual([c[0] for c in self.finder.method_calls], ['look'])
+        self.finder.look.assert_called_once_with('Kolm - Ninth Floor', 'C:/new', 'C:/share', False)
+        self.api.look('Kolm', True)
+        self.finder.look.assert_called_with('Kolm', 'C:/new', 'C:/share', True)
 
     def test_nothing_was_looked_for_yet(self):
         self.assertEqual(self.api.finding(), dict(state='idle', new=[]))
@@ -48,23 +52,43 @@ class Buttons(unittest.TestCase):
         self.login, self.finder.knows.return_value = None, True
         self.assertEqual(self.api.look('Kolm'), '')
 
-    def test_the_player_decides(self):
-        for goal, flac in (({}, False), (dict(player='CDJ-2000NXS'), False), (dict(player='CDJ-3000'), True), (dict(player='XDJ-XZ'), True),
-                               (dict(player='CDJ-2000NXS', goal=dict(player='CDJ-3000')), True)):       # the last one of a gig
+    def test_the_player_only_matters_for_an_mp3(self):
+        """A lossless file gets converted. 32 kHz is too low for a CDJ-3000 as MP3."""
+        for goal, no in ((dict(player='CDJ-2000'), False), (dict(player='CDJ-3000'), True), (dict(player='CDJ-2000', goal=dict(player='CDJ-3000')), True)):
             with mock.patch.object(settings, 'load', lambda: goal):
-                self.api.look('Kolm')
                 self.api.download(['x'])
-            got, types = self.finder.good_enough.call_args.args
-            self.assertEqual((got, '.flac' in types), (320, flac))
             refuse = self.finder.download.call_args.args[3]
-            self.assertEqual(refuse(dict(problems=players.problems('FLAC', 'flac', 44100, 16))), not flac)
+            self.assertEqual(refuse(dict(claims='MP3 320', problems=players.problems('MP3', 'mp3', 32000))), no)
+            self.assertFalse(refuse(dict(claims='FLAC lossless', problems=players.problems('FLAC', 'flac', 192000, 24))))
+
+    def test_as_aiff_or_as_mp3(self):
+        self.api.download(['x'])
+        self.api.download(['x'], True)
+        self.assertEqual([c.args[4] for c in self.finder.download.call_args_list], [False, True])
+
+    def test_adding_says_what_it_becomes(self):
+        self.finder.status.side_effect = lambda: dict(state='done', text='', new=[dict(versions=[dict(path='new: kolm', state='', new='')])])
+        self.api.look('Kolm')
+        self.api._list.folder, self.api._list.library, self.api._adding = LIBRARY, 'C:/master.db', mock.Mock()
+        self.api.add('new: kolm', None)
+        self.api.add('new: kolm', None, small=True)
+        self.assertEqual([(c.args[0], c.args[4]) for c in self.finder.download.call_args_list], [(['new: kolm'], False), (['new: kolm'], True)])
+
+    def test_what_a_download_became(self):
+        with tempfile.TemporaryDirectory() as folder:
+            new = [os.path.join(folder, n) for n in ('a.aiff', 'a.mp3', 'a.flac', 'gone.mp3')]
+            for path in new[:3]:
+                open(path, 'w').close()
+            self.finder.status.side_effect = lambda: dict(state='done', text='', new=[dict(versions=[dict(path=p, new=p) for p in new])])
+            self.api.look('Kolm')
+            self.assertEqual([v['into'] for v in self.api.finding()['new'][0]['versions']], ['aiff', 'mp3', '', ''])
 
     def test_stop_ends_only_the_new_tracks(self):
         self.api.stop_finding()                     # nothing was looked for yet
         self.api.look('Kolm')
         self.api.stop_finding()
-        self.api.stop_finding('new: kolm')
-        self.assertEqual(self.finder.stop_new.call_args_list, [mock.call(''), mock.call('new: kolm')])
+        self.api.stop_finding(['new: kolm'])
+        self.assertEqual(self.finder.stop_new.call_args_list, [mock.call(None, ''), mock.call(['new: kolm'], '')])
         self.finder.stop.assert_not_called()
         self.finder.stop_better.assert_not_called()
 
@@ -73,10 +97,12 @@ class Buttons(unittest.TestCase):
         self.api.look('Kolm')
         self.api._adding = self.finder.adding
         with mock.patch.object(soulseek, 'forget_login'), mock.patch.object(settings, 'save'):
-            self.api.stop_finding('new: kolm')
+            self.api.stop_finding(['new: kolm'])
+            self.api.stop_finding(None, 'Kolm')
             self.api.log_out()
         self.assertEqual([c for c in self.finder.mock_calls if 'stop' in c[0]],
-                         [mock.call.adding.stop('new: kolm'), mock.call.stop_new('new: kolm'), mock.call.adding.stop(), mock.call.stop()])
+                         [mock.call.adding.stop(['new: kolm']), mock.call.stop_new(['new: kolm'], ''), mock.call.stop_new(None, 'Kolm'), mock.call.adding.stop(), mock.call.stop()],
+                         'what is added goes on when only a search ends')
 
     def test_what_it_says_while_something_is_added(self):
         self.finder.status.side_effect = lambda: dict(state=finder, text='from the finder', new=[dict(versions=[dict(path='a', new=''), dict(path='b', new='')])])

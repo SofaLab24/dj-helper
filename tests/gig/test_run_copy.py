@@ -5,13 +5,16 @@ import shutil
 import unittest
 from unittest import mock
 
+import numpy as np
+
 import settings
 import soulseek
 from check import players
 from check import realquality as q
 from gig import convert, copies
 from tests.gig.test_one_playlist import CDJ, content
-from tests.gig.world import DULL, NEW, Direct, Gig, goal
+from tests.gig.world import DULL, NEW, NOISE, Direct, Gig, goal
+from tests.sounds import read
 from tests.soulseek.world import PretendNetwork, World, file
 
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
@@ -32,7 +35,7 @@ class Copy(Gig):
         self.assertIn("isn't in the copy", self.row(self.gone)['text'])
         self.assertEqual(self.row(self.fake)['new'], os.path.join(self.home, 'Better.flac'))
         self.assertTrue(self.api._known(self.row(self.fake)['new']), 'to listen to it')
-        self.assertEqual(self.finder.first, '')
+        self.assertEqual(self.finder.small, False)
 
     def test_mp3(self):
         self.somebody('gone.mp3', 'There.mp3', 'libmp3lame', kbps=320)
@@ -40,7 +43,7 @@ class Copy(Gig):
         self.assertEqual((s['state'], self.waits()), ('almost', {'gone.mp3': 'new'}), 'nothing to compare')
         self.api.answer(self.gone, 'use')
         self.assertEqual(self.names(of='Friday (MP3 320)'), ['Good.mp3', 'Song.mp3', 'There.mp3', 'Better.mp3'])
-        self.assertEqual(self.finder.first, 'mp3')
+        self.assertEqual(self.finder.small, True)
 
     def test_the_tracks_of_the_copy(self):
         name = self.api.plan('1', goal('MP3 320'))['copy']
@@ -219,11 +222,12 @@ class Copy(Gig):
 
 
 class RealFinder(Gig):
-    """With the real finder, a pretend Soulseek and its clock."""
+    """With the real finder and the real converter, a pretend Soulseek and its clock."""
 
-    def test_from_the_search_to_the_copy(self):
-        world = World()
-        real = {'flac': self.better, 'fake': self.fake, 'mp3': self.somebody('x', 'x.mp3', 'libmp3lame', kbps=320)}
+    def people(self):
+        world = self.world = World()
+        real = {'flac': self.better, 'fake': self.fake, 'mp3': self.somebody('x', 'x.mp3', 'libmp3lame', kbps=320),
+                'high': self.somebody('x', 'High.wav', 'pcm_s24le', sr=96000, sound=np.tile(NOISE, 3))}
 
         class Network(PretendNetwork):
             def progress(self, t):
@@ -231,18 +235,52 @@ class RealFinder(Gig):
                 if state == 'done':
                     shutil.copyfile(real[t['file'].user], t['path'])
                 return state, got
+        self.network = lambda: Network(world)
+
+    def real_finder(self, name):
+        """The app was never open before."""
+        self.api._finder = finder = FINDER(os.path.join(self.tmp, name, 'soulseek.json'), lambda: ('me', 'x'), self.network, self.world,
+                                           into=convert.into, convert=convert.alone)
+        self.addCleanup(finder.stop)
+        self.api._kept = None
+        if os.path.exists(settings.beside('gig.json')):
+            os.remove(settings.beside('gig.json'))
+        self.world.log.clear()
+
+    def test_an_upgrade_becomes_an_aiff_for_every_player(self):
+        self.people()
+        for player, who, name in ((CDJ, 'flac', 'Fake.flac'), (NEW, 'flac', 'Fake.flac'), (CDJ, 'high', 'Fake.wav')):
+            settings.save(player=player)
+            self.world.answers['fake'] = [file(name, who, seconds=0)]
+            self.real_finder(player + who)
+            with mock.patch.object(asyncio, 'to_thread', self.world.to_thread):
+                self.assertEqual(self.api.upgrade([self.fake], None), '')
+            new, = [p for p in self.api._list.rows if os.path.basename(p).startswith('Fake') and p.endswith('.aiff')]
+            r = q.analyze(new)
+            self.assertEqual((r['claims'], r['problems'], self.names_with('.flac', '.wav')), ('AIFF lossless', [], []), player)
+            if who == 'flac':
+                np.testing.assert_array_equal(read(new), read(self.better))
+            self.api.undo(new, None)
+            self.api._list.rows.pop(new, None)
+
+    def names_with(self, *endings):
+        """The new files with these endings, also the unfinished ones."""
+        return [f for _, _, found in os.walk(self.home) for f in found if f.endswith(endings)]
+
+    def test_from_the_search_to_the_copy(self):
+        self.people()
+        world = self.world
         world.answers['fake'] = [file('Fake.mp3', 'mp3', seconds=5), file('Fake.flac', 'fake', seconds=5, speed=9), file('Fake.flac', 'flac', seconds=5)]
         with mock.patch.object(asyncio, 'to_thread', world.to_thread):
-            for sound, first in (('320+', ['fake', 'flac']), ('MP3 320', ['mp3'])):
-                self.api._finder = finder = FINDER(os.path.join(self.tmp, sound, 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world)
-                self.api._kept = None
-                if os.path.exists(settings.beside('gig.json')):
-                    os.remove(settings.beside('gig.json'))
-                world.log.clear()
+            for sound, first, ending in (('320+', ['fake', 'flac'], '.aiff'), ('Lossless', ['fake', 'flac'], '.aiff'), ('MP3 320', ['mp3'], '.mp3'),
+                                         ('MP3 320', ['flac'], '.mp3')):
+                if first == ['flac']:               # nobody has an MP3
+                    world.answers['fake'] = [file('Fake.flac', 'flac', seconds=5)]
+                self.real_finder(sound + first[-1])
                 s = self.ready(sound=sound)
                 self.assertEqual((s['state'], world.what('download')), ('done', first))
-                self.assertEqual(os.path.splitext(self.row(self.fake)['new'])[1], '.flac' if sound == '320+' else '.mp3')
-                finder.stop()
+                self.assertEqual(os.path.splitext(self.row(self.fake)['new'])[1], ending)
+                self.assertEqual(self.names_with('.flac'), [])
 
 
 class MakingIt(Direct):

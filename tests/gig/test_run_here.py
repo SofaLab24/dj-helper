@@ -287,7 +287,7 @@ class ChangingIt(Direct):
         self.assertEqual(self.api.done[1:3], [('space', 28_800_000 + 4_000_000, os.path.join(self.tmp, 'new')), ('convert', {'High.wav': False, 'Odd.ogg': True})])
 
     def test_why_it_was_not_looked_for_stays(self):
-        ogg, why = self.track('Odd.ogg', 'OGG 320', problems=players.problems('OGG', 'ogg', 44100)), 'Already searched for today. It can search again after 21:40.'
+        ogg, why = self.track('Odd.ogg', 'OGG 320', problems=players.problems('OGG', 'ogg', 44100)), 'Something else was in the way'
         self.api.found[ogg['path']] = dict(state='waiting', text=why, new='')
         self.api.over()
         r = self.begin(ogg, into='here')

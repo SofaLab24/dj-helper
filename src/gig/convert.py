@@ -193,6 +193,28 @@ def many(sources, home, stop, heard):
                 os.remove(new + '.part')
 
 
+def lossless(r):
+    return r['claims'].endswith(' lossless')
+
+
+def into(r, small):
+    """What a good file from Soulseek has to become: '.mp3', '.aiff', or '' when it stays as it is. In the end there are only MP3s, and
+    AIFFs that play everywhere. r: the result of the check"""
+    if small or not lossless(r):
+        return '.mp3' if lossless(r) else ''
+    return '.aiff' if not r['claims'].startswith('AIF') or players.refused(r, '', False) else ''
+
+
+def alone(source, target, small, stop):
+    """One file. target is only there when it worked. -> what went wrong, like in one()"""
+    said = {}
+    several({target: (source, target, small)}, stop, said.__setitem__)
+    why = said.get(target, 'stopped')
+    if not why:
+        files.patiently(os.rename, target + '.part', target)
+    return why
+
+
 def new_name(path, folder, ending, taken):
     """For a converted file. It's taken from now on."""
     stem = files.clean(os.path.splitext(os.path.basename(path))[0], max(20, 220 - len(folder))) or 'Track'

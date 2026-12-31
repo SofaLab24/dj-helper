@@ -34,13 +34,18 @@ class Stopping(Finding):
         self.world.freeze = ''
         self.world.frozen.clear()
         self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
-        self.assertEqual(self.world.what('search'), ['artist song'])
+        self.assertEqual(self.world.what('search').count('artist song'), 1)
 
     def test_while_checking(self):
         self.has('a')
         self.world.bad = dict(a=('FAKE', 128))
         self.world.check_takes = .1                 # or it may be finished before it's stopped
         self.stop_at('check')
+
+    def test_while_converting(self):
+        self.has('a', name='Artist - Song.flac')
+        self.stop_at('convert')
+        self.assertEqual((self.world.what('convert'), self.world.what('gave up')), ([('a', '.aiff')], ['a']), 'stop() waits for it')
 
     def slowly(self, name):
         """The connection takes a moment for this. -> the patch, and an event when it begins"""
@@ -117,6 +122,7 @@ class OnlyOneKind(ByHand):
         """Who sends something right now."""
         return sorted(set(self.world.what('download')) - set(self.world.what('drop')))
 
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that the next one is still waiting
     def test_the_better_versions_while_a_download_goes_on(self):
         for phase, count in (('search', 2), ('download', 2), ('check', 1)):
             with self.subTest(phase):
@@ -151,9 +157,9 @@ class OnlyOneKind(ByHand):
                         self.look('Artist - Track', wait=False)
                     else:
                         self.take('Artist - Other', wait=False)
-                    while phase == 'download' and self.in_use() != ['anna', 'bob']:     # that needs no time
+                    while phase == 'download' and self.in_use() != ['anna', 'bob'] or phase == 'search' and len(self.world.what('search')) < 2:     # that needs no time
                         time.sleep(.001)
-                    if phase != 'download':
+                    if phase == 'check':
                         self.world.frozen.clear()
 
                 def stop():
@@ -170,7 +176,7 @@ class OnlyOneKind(ByHand):
         path = next(v['path'] for v in self.look('Artist - Other')[0]['versions'] if v['name'] == 'Artist - Other')
 
         def stop():
-            self.finder.stop_new(path)
+            self.finder.stop_new([path])
             self.assertEqual(self.in_use(), ['carl'])
         self.during('download', lambda: self.take('Artist - Other', 'Artist - Other (Live)', wait=False), stop, 2)
         states = {v['name']: v['state'] for v in self.end()[0]['versions']}
@@ -188,7 +194,7 @@ class OnlyOneKind(ByHand):
             await real(*args)
 
         def again():
-            stopping = threading.Thread(target=self.finder.stop_new, args=[path])
+            stopping = threading.Thread(target=self.finder.stop_new, args=[[path]])
             stopping.start()
             while self.typed() != ('done', ['']):
                 time.sleep(.001)
@@ -207,7 +213,7 @@ class OnlyOneKind(ByHand):
 
         def stop():
             left, = [v for v in self.finder.status()['new'][0]['versions'] if v['state'] == 'waiting']
-            self.finder.stop_new(left['path'])
+            self.finder.stop_new([left['path']])
         self.during('download', lambda: self.take(*[f'Artist - Other {n}' for n in range(6)], wait=False), stop, 5)
         self.assertEqual(sorted(v['state'] for v in self.end()[0]['versions']), [''] + ['found'] * 5)
         self.assertEqual(len(self.world.what('download')), 5)
@@ -219,7 +225,7 @@ class OnlyOneKind(ByHand):
         path = self.finder.status()['new'][0]['versions'][0]['path']
 
         def stop():
-            first = threading.Thread(target=self.finder.stop_new, args=[path])
+            first = threading.Thread(target=self.finder.stop_new, args=[[path]])
             first.start()
             while self.typed() != ('done', ['']):
                 time.sleep(.001)
@@ -281,7 +287,7 @@ class OnlyOneKind(ByHand):
         for finder in (self.finder, self.opened()):
             finder.stop_better()
             finder.stop_new()
-            finder.stop_new('new: gone')
+            finder.stop_new(['new: gone'])
         self.assertEqual((self.finder.status()['state'], self.world.log), ('idle', []))
         self.run_all('Artist - Song')
         self.finder.stop_better()
@@ -344,10 +350,11 @@ class OnlyItsOwnFiles(Finding):
         unfinished = os.path.join(self.folder, downloads.UNFINISHED)
         os.makedirs(unfinished)
         left = os.path.join(unfinished, f'djhelper-{"0" * 32}.mp3')     # from a crash
-        for path in (left, os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
+        half, other = left[:-3] + 'aiff.part', left[:-3] + 'aiff.part.txt'      # it crashed while it converted
+        for path in (left, half, other, os.path.join(unfinished, 'mine.aiff.part'), os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
             open(path, 'w').close()
         self.run_all('Artist - Song')
-        self.assertEqual(self.files(), ['Artist - Song.mp3', os.path.join(downloads.UNFINISHED, 'mine.mp3')])
+        self.assertEqual(self.files(), ['Artist - Song.mp3', *(os.path.join(downloads.UNFINISHED, n) for n in (os.path.basename(other), 'mine.aiff.part', 'mine.mp3'))])
 
     def test_refuses_a_path_outside_its_folder(self):
         self.run_all()

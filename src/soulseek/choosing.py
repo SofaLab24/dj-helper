@@ -4,12 +4,13 @@ import os
 import re
 import unicodedata
 from collections import Counter, defaultdict, namedtuple
+from functools import lru_cache
 
 from check import names
 from check import realquality as q
 
-TYPES = ('.mp3', '.wav', '.aiff', '.aif')
 LOSSLESS = ('.flac', '.wav', '.aiff', '.aif')
+TYPES = ('.mp3', *LOSSLESS)
 TOGETHER = 3                # how many seconds may be between two files of the same version
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
@@ -27,11 +28,12 @@ def spaced(text):
                             for c in unicodedata.normalize('NFC', text)).split())
 
 
+@lru_cache(2 ** 15)          # the answers to a search are sorted again each time that there are new ones
 def words(text):
     """To compare: without accents, capitals and the apostrophe in "don't"."""
     text = unicodedata.normalize('NFKD', re.sub("['’‘`´]", '', text)).casefold()
     text = ''.join(c for c in text if unicodedata.category(c) != 'Mn')
-    return set(spaced(text.translate(str.maketrans('øłđı', 'oldi'))).split())
+    return frozenset(spaced(text.translate(str.maketrans('øłđı', 'oldi'))).split())
 
 
 def shorter(line):
@@ -42,22 +44,29 @@ def shorter(line):
     return re.sub(r'\s+', ' ', line).strip(' -')
 
 
+def looser(line):
+    """Only the first of several artists, because people write the others in many ways."""
+    artist, *title = re.split(r'\s[-–—]\s', line, maxsplit=1)
+    first = re.split(r'\s*,\s+|\s+(?:[&+/,]|x|vs\.?|and|with)\s+', artist.strip(), maxsplit=1, flags=re.I)[0]
+    return f'{first} - {title[0]}' if title and first else line
+
+
 def parts(path):
     name = re.split(r'[\\/]', path)[-1]
     return os.path.splitext(name)[0], os.path.splitext(name)[1].lower()
 
 
-def promises(file, limit, types):
+def promises(file, limit):
     """Whether it says that it's good enough. Only the check knows if that's true."""
     ext = parts(file.path)[1]
-    return ext in types and file.size > 0 and not (ext == '.mp3' and file.kbps and file.kbps < limit)
+    return ext in TYPES and file.size > 0 and not (ext == '.mp3' and file.kbps and file.kbps < limit)
 
 
-def fits(file, line, whole, seconds, limit, types):
+def fits(file, line, whole, seconds, limit):
     """line: what was searched for. whole: the full name of the track, which says if it should be a remix."""
     stem = parts(file.path)[0]
     name, title = words(stem), words(re.split(r'\s[-–—]\s', line, maxsplit=1)[-1])
-    return (promises(file, limit, types)
+    return (promises(file, limit)
             and title <= name and words(line) <= words(file.path)
             and not name & VERSIONS - words(whole)
             and not (seconds and file.seconds and abs(file.seconds - seconds) > 5))
@@ -67,10 +76,10 @@ def is_lossless(file):
     return parts(file.path)[1] in LOSSLESS
 
 
-def order(file, seconds, first=''):
-    """The best version first, then who is likely to send it soon. first: 'mp3' or 'aiff', when that's better than the others"""
+def order(file, seconds, small=False):
+    """Lossless files first, or MP3s when it has to be small. Then who is likely to send it soon."""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return is_lossless(file) == (first == 'mp3'), first == 'aiff' and kind(file) != 'AIFF', not file.free, file.queue, away, -file.speed
+    return is_lossless(file) == small, not file.free, file.queue, away, -file.speed
 
 
 def kind(file):
@@ -80,6 +89,7 @@ def kind(file):
     return 'AIFF' if ext == '.aif' else ext[1:].upper()
 
 
+@lru_cache(2 ** 15)
 def _readable(path):
     """The name of a file without track numbers, underscores and what else people put around it."""
     stem = parts(path)[0]
@@ -139,6 +149,22 @@ def versions(files, typed):
         return max(exact, key=lambda n: (searched <= words(n), same[n.casefold()], ' - ' in n, not (n.islower() or n.isupper()), len(extra(n)), exact[n], n))
     return sorted((Version(best(names), seconds, files) for seconds, _, files, names in groups),
                   key=lambda v: (-len({f.user for f in v.files}), v.name, v.seconds))
+
+
+def matching(before, now, busy):
+    """Which version from before each of the new ones is, or None. before, now: the files of each version. The one with the most
+    files in common, but first those in busy that have all their files in it: something was done with these, so they have to stay."""
+    had = defaultdict(list)
+    for old, files in enumerate(before):
+        for f in files:
+            had[f.user, f.path].append(old)
+    shared = Counter((new, old) for new, files in enumerate(now) for f in files for old in had.get((f.user, f.path), ()))
+    result, taken = [None] * len(now), set()
+    for new, old in sorted(shared, key=lambda pair: (not (pair[1] in busy and shared[pair] == len(before[pair[1]])), -shared[pair], pair[1], pair[0])):
+        if result[new] is None and old not in taken:
+            result[new] = old
+            taken.add(old)
+    return result
 
 
 def safe_name(path, longest=120):

@@ -108,15 +108,20 @@ class Network:
             raise Lost from None
 
     def answers(self, request):
+        """What came since the last time."""
         from aioslsk.protocol.primitives import AttributeKey
-        self._client.searches.remove_request(request)
+        results, request.results = request.results, []
         found = []
-        for r in request.results:
+        for r in results:
             for f in r.shared_items:                # the locked ones are in another list
                 a = f.get_attribute_map()
                 found.append(File(r.username, f.filename, f.filesize, a.get(AttributeKey.BITRATE, 0),
                                   a.get(AttributeKey.DURATION, 0), r.has_free_slots, r.queue_size, r.avg_speed))
         return found
+
+    def forget(self, request):
+        """Nothing comes for it anymore."""
+        self._client.searches.remove_request(request)
 
     async def download(self, file, path):
         """Not started until it knows where to save: by itself it would use the name that the other one sent."""

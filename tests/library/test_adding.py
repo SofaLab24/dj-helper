@@ -97,7 +97,7 @@ class Coming(Adding):
         change, = self.api.changed(seen)
         self.assertEqual((change['old'], [(r['path'], r['lists'], r['became'], r['was'], r['undo']) for r in change['rows']]),
                          ('', [(new, ['1'], 'Added', None, [['1']])]))
-        self.assertEqual(self.api.finding()['new'][0]['versions'][0], dict(path='Kolm', state='found', text='', new=new, adds=None))
+        self.assertEqual(self.api.finding()['new'][0]['versions'][0], dict(path='Kolm', state='found', text='', new=new, into='', adds=None))
         self.right()
 
     def test_one_after_another(self):
@@ -121,7 +121,7 @@ class Coming(Adding):
 
     def test_while_it_is_on_its_way(self):
         self.add()
-        for state in ('waiting', 'looking', 'downloading', 'checking'):
+        for state in ('waiting', 'looking', 'downloading', 'checking', 'converting'):
             self.version('Kolm')['state'] = state
             self.looks()
             self.assertEqual(self.states(), dict(Kolm='coming'), state)
@@ -200,7 +200,7 @@ class Waiting(Adding):
         paths = [self.arrives('Kolm'), self.arrives('Naktis')]
         self.add('Kolm')
         self.add('Naktis')
-        self.api.stop_finding('Kolm')
+        self.api.stop_finding(['Kolm'])
         self.until(lambda: self.states() == dict(Naktis='rekordbox'))
         self.api.stop_finding()
         self.assertEqual(self.states(), {})

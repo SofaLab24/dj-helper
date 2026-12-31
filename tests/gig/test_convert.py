@@ -1,11 +1,13 @@
 """python -m unittest - converting tracks for a copy: which ones, into what, and with which tags."""
 import base64
 import errno
+import multiprocessing
 import os
 import shutil
 import struct
 import threading
 import wave
+from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from unittest import mock
 
@@ -54,6 +56,52 @@ class Small(Case):
             self.assertAlmostEqual(seconds, facts(source)[3], delta=.1)
             with av.open(made) as f:
                 self.assertAlmostEqual(f.streams.audio[0].codec_context.bit_rate, 320000, delta=1000)
+
+
+class Downloads(Case):
+    """What comes from Soulseek, in a process of its own like in the app."""
+
+    def setUp(self):
+        super().setUp()
+        self.patch(convert, 'ProcessPoolExecutor', ProcessPoolExecutor)
+
+    def test_what_it_becomes(self):
+        aiff = dict(claims='AIFF lossless', problems=players.problems('AIFF', 'aiff', 44100, 16))
+        high = dict(claims='AIFF lossless', problems=players.problems('AIFF', 'aiff', 96000, 24))
+        odd = dict(claims='AIFF lossless', problems=players.problems('WAV', 'aiff', 44100, 16))
+        for r, whole, small in ((aiff, '', '.mp3'), (high, '.aiff', '.mp3'), (odd, '.aiff', '.mp3'), ({**aiff, 'claims': 'AIF lossless'}, '', '.mp3'), (dict(claims='MP3 320', problems=[]), '', ''),
+                                *((dict(claims=f'{kind} lossless', problems=[]), '.aiff', '.mp3') for kind in ('FLAC', 'WAV', 'ALAC'))):
+            self.assertEqual((convert.into(r, False), convert.into(r, True)), (whole, small), r['claims'])
+
+    def test_a_flac_becomes_an_aiff_with_the_same_sound(self):
+        source, new = self.encoded('a.flac', 'flac', title='Kolm', artist='Naktis'), self.path('new.aiff')
+        self.assertEqual(convert.alone(source, new, False, multiprocessing.Event()), '')
+        np.testing.assert_array_equal(read(source), read(new))
+        self.assertEqual([str(AIFF(new).tags[t]) for t in ('TIT2', 'TPE1')], ['Kolm', 'Naktis'])
+        self.assertEqual(sorted(os.listdir(self.music)), ['a.flac', 'new.aiff'])
+
+    def test_a_wav_that_is_too_good_plays_everywhere(self):
+        source, new = self.encoded('a.wav', 'pcm_s24le', sr=96000), self.path('new.aiff')
+        self.assertTrue(players.refused(q.analyze(source), 'CDJ-2000'))
+        self.assertEqual(convert.alone(source, new, False, multiprocessing.Event()), '')
+        r = q.analyze(new)
+        self.assertEqual((r['claims'], r['bits'], r['rate'], r['problems'], convert.into(r, False)), ('AIFF lossless', 24, 48000, [], ''))
+
+    def test_as_mp3_it_is_a_good_320(self):
+        source, new = self.path('a.flac'), self.path('new.mp3')
+        write(source, 'flac', np.tile(NOISE, 3))        # long enough to judge it
+        self.assertEqual(convert.alone(source, new, True, multiprocessing.Event()), '')
+        r = q.analyze(new)
+        self.assertEqual((r['claims'], q.good_enough(r)), ('MP3 320', True))
+
+    def test_a_damaged_one_and_a_stop_leave_nothing(self):
+        damaged, stop = self.path('damaged.flac'), multiprocessing.Event()
+        with open(damaged, 'wb') as f:
+            f.write(b'fLaC' + b'x' * 999)
+        self.assertEqual(convert.alone(damaged, self.path('new.aiff'), False, stop), 'broken')
+        stop.set()
+        self.assertEqual(convert.alone(self.encoded('a.flac', 'flac'), self.path('new.aiff'), False, stop), 'stopped')
+        self.assertEqual(sorted(os.listdir(self.music)), ['a.flac', 'damaged.flac'])
 
 
 class ForAPlayer(Case):

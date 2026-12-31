@@ -11,7 +11,7 @@ from check import realquality as q
 from . import convert, copies
 
 SMALL, BETTER, WHOLE = copies.SMALL, '320+', 'Lossless'      # the sounds to choose from
-UPGRADE = 'upgrade'                         # in the place of a sound: only bad tracks get a better one, and nothing is converted
+UPGRADE = 'upgrade'                         # in the place of a sound: only bad tracks get a better one, and only what is found is converted
 COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes to the new files
 ENDINGS = {'mp3': '.mp3', 'aiff': '.aiff'}
 LENGTH = 6 * 60             # seconds, for a track when nobody knows how long it is
@@ -35,7 +35,7 @@ def what(r, goal, none=False, found=False):
     whole = goal['sound'] == WHOLE
     if q.bars(r) != '3' if whole and not (found and q.state(r) == 'good') else not q.good_enough(r):
         return 'ask' if q.state(r) == 'unsure' and (not whole or lossless and not found) else 'find'     # an MP3 is no use, sure or not
-    if lossless and goal['sound'] == SMALL or no or whole and found and lossless and not r['claims'].startswith('AIFF'):
+    if lossless and goal['sound'] == SMALL or no or whole and found and lossless and not r['claims'].startswith('AIF'):
         return into if lossless and not r.get('broken') else 'find'
     return ''
 

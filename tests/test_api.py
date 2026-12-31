@@ -347,8 +347,8 @@ class Account(unittest.TestCase):
 
     def shared(self):
         """What a search gives to others."""
-        self.api._find_better([], (), None, False)
-        return self.finder.start.call_args.args[4]
+        self.api._find_better([], None, False)
+        return self.finder.start.call_args.args[3]
 
     def test_play_and_show_only_known_files(self):
         self.api.play('C:/new/good.mp3')                # nothing was looked for yet

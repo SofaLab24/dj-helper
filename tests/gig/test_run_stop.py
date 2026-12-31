@@ -332,7 +332,8 @@ class NextToNewTracks(Gig):
         patch.start()
         self.addCleanup(patch.stop)
         settings.save(player=NEW)
-        self.api._finder = self.real = FINDER(os.path.join(self.tmp, 'app', 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world)
+        self.api._finder = self.real = FINDER(os.path.join(self.tmp, 'app', 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world,
+                                                      into=convert.into, convert=convert.alone)
         self.addCleanup(self.real.stop)
         self.api.look('Other')
         self.assertTrue(self.real._ended.wait(20))
@@ -352,7 +353,7 @@ class NextToNewTracks(Gig):
                 self.world.frozen.clear()
             return look()
         with mock.patch.object(self.real, 'status', status):
-            self.assertEqual(self.api.download([self.new()['path']]), '')
+            self.assertEqual(self.api.download([self.new()['path']], small=True), '')
             self.assertEqual(start(), '')
         self.assertTrue(acted)
         self.assertTrue(self.real._ended.wait(20))
@@ -369,7 +370,7 @@ class NextToNewTracks(Gig):
                 self.world.log.clear()
 
     def test_stopping_the_new_tracks_does_not_end_the_run(self):
-        for name, stop in (('gig', lambda: self.api.stop_finding()), ('upgrade', lambda: self.api.stop_finding(self.new()['path']))):
+        for name, stop in (('gig', lambda: self.api.stop_finding()), ('upgrade', lambda: self.api.stop_finding([self.new()['path']]))):
             with self.subTest(name):
                 self.setUp()
                 self.assertEqual((self.both(dict(self.runs())[name], stop), self.new()['state']), ('done', ''))

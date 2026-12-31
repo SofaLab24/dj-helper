@@ -1,5 +1,5 @@
 """Gets a playlist ready for a gig: every track good enough, and in a format that the player takes. An upgrade of single tracks is the
-same work without the converting.
+same work, and only what comes from Soulseek is converted for it.
 
 plan.py decides what happens to each track, and a Run does it. The work itself is somewhere else: soulseek/ looks for better versions,
 convert.py converts, copies.py makes the copy, and api.py puts a file into the library. A Memory knows the new files from before.
@@ -13,7 +13,6 @@ import threading
 
 import files
 import settings
-import soulseek
 from check import players
 from check import realquality as q
 from library import replace
@@ -22,7 +21,6 @@ from . import convert, copies, plan
 
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
-TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
 
@@ -272,8 +270,9 @@ class Run:
             for t in left.values():
                 t.none = t.text = 'Not searched, because you pressed Skip' if self.alone else 'Log in to Soulseek to look for a better one'
             return
-        finder, types = self._api._soulseek(), self._api._types(self._goal['player']) if self.upgrades() else TYPES
-        self._api._find_better([{**t.r, 'lossless': self._picky(t) or t.path in spare} for t in left.values()], types, self._useless, {plan.SMALL: 'mp3', plan.WHOLE: 'aiff'}.get(self._goal['sound'], ''))
+        finder = self._api._soulseek()
+        self._api._find_better([{**t.r, 'lossless': self._picky(t) or t.path in spare} for t in left.values()],
+                               self._useless, self._goal['sound'] == plan.SMALL)
         while True:
             s = finder.status()                     # it may be busy with new tracks after this
             over = not s['better'] and (s['done'] >= s['total'] or s['state'] not in ('connecting', 'working', 'pausing'))
@@ -316,7 +315,7 @@ class Run:
                 t.none = t.text = s['text'] or self._nobody(t)
                 t.state = 'waiting'
         else:
-            for t in left.values():                 # searched for today already, and nobody knows anymore what was there
+            for t in left.values():                 # nobody knows what became of them
                 t.none, t.state = t.text or self._nobody(t), 'waiting'
 
     def _picky(self, t):
@@ -327,11 +326,15 @@ class Run:
         return 'Nobody has it lossless' if self._whole and self._picky(t) else 'Nobody has a better one'
 
     def _useless(self, r):
-        """A file that somebody has. For an upgrade it also has to play as it is."""
-        return plan.what(r, self._goal, found=True) == 'find' or self.upgrades() and players.refused(r, self._goal['player'])
+        """A file that somebody has. A lossless one gets converted, so the player doesn't matter for it."""
+        return plan.what(r, self._goal, found=True) == 'find' or not convert.lossless(r) and self._refused(r)
+
+    def _refused(self, r):
+        """Whether it's no use for an upgrade as it is, because it won't play."""
+        return self.upgrades() and players.refused(r, self._goal['player'])
 
     def _helps(self, t, r):
-        return not self._useless(r) and (not self._picky(t) or q.bars(r) == '3')
+        return not self._useless(r) and not self._refused(r) and (not self._picky(t) or q.bars(r) == '3')
 
     def _take(self, t, new):
         """A better version is here. Is it the same recording?"""

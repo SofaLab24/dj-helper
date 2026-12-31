@@ -110,7 +110,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .list { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; }
 .r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 212px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
      content-visibility: auto; contain-intrinsic-size: auto 41px; scroll-margin-top: 34px; font-size: 14px; }
-.add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 150px; }
+.add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 178px; }
 .r > * { min-width: 0; }
 .item:hover { background: var(--hover); }
 .item.open { background: var(--panel); }
@@ -142,15 +142,19 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .more { display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); margin: 10px 12px; padding: 9px 14px; border-radius: 8px; background: var(--panel); }
 .empty { padding: 40px 12px; text-align: center; color: var(--grey); overflow-wrap: anywhere; }
 .lead { padding: 14px 12px 6px; }
+.asked { display: flex; align-items: center; gap: 12px; min-height: 27px; }
 .lead h2 { font-size: 20px; line-height: 1.2; }
 .lead p { margin-top: 3px; color: var(--grey); font-size: 14px; }
 @container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 236px; } }
 @container (max-width: 999px) { .weight { display: none; } }
 @container (max-width: 780px) {
   .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 140px; gap: 9px; padding: 0 8px; }
-  .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 44px 104px; gap: 8px; }
+  .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 38px 44px 42px 52px 42px 114px; gap: 7px; }
   .last .was .st, #every:has(.weight) svg { display: none; }
   .pill { padding-inline: 8px; }
+  .last > .picks { gap: 4px; }
+  .picks .pill { padding-inline: 7px; }
+  .picks svg { display: none; }
 }
 
 /* one track */

@@ -6,31 +6,44 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file and pu
 
 1. Click a playlist and press **Find new tracks**. You can also type into **Tracks** above a list, and press **Find "..." as a new track** below it.
 2. Type an artist or a title and press Enter. The first time it asks for a [Soulseek login](replacing-tracks.md#the-first-time).
-3. After about 15 seconds you see the versions that people have. Press **Add** next to the one you want.
+3. The first versions show up after about 3 seconds. Press **AIFF** or **MP3 320** next to the one you want. You don't have to wait until the search is over.
 4. Close rekordbox if a bar at the top asks for it. It goes on by itself.
 5. The row says **In Friday**, or whatever your playlist is called. In rekordbox, select the new tracks, right-click and choose **Analyze Track**. A track that you had before doesn't need that.
 
 **Done** goes back to the playlist.
 
-![Find new tracks: the versions of one track. One is downloading, one is in Friday, and one is somewhere else in the library](pictures/new-tracks.png)
+![Find new tracks: the versions of one track. The search is still running, one version is downloading, one is in Friday, and one is somewhere else in the library](pictures/new-tracks.png)
 
 ## The versions
 
-A row is one version, no matter how many people have it. It has the same columns as your own tracks, and the number next to the little people is how many have it. The bars are grey until the file was downloaded and checked. The version that most people have is at the top. You see up to 30 of them, so type more words if yours isn't there.
+A row is one version, no matter how many people have it. So 12 files can be a single row, with FLAC, AIFF and MP3 together. The row shows the best of them. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
+
+The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. **Stop** next to the wheel ends it when you've seen enough. Your downloads go on. The line below counts the files so far, and how many versions they are. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
 
 A radio edit and an extended mix are often called the same. The length tells them apart. Remixes, edits and live versions have their own rows.
 
-If you already have a track like it, a line above the versions says so, with its playlists, and if yours is a fake. Only files at 320 or better are listed, and a line says if people have worse ones. FLAC is only there if the player you last chose in **Get gig-ready** plays it.
+If you already have a track like it, a line above the versions says so as soon as you press Enter, with its playlists, and if yours is a fake. Only files at 320 or better are listed, and a line says if people have worse ones.
+
+## AIFF or MP3 320
+
+- **AIFF** is lossless. Take it for a big system, or if you slow tracks down a lot. It's about four times as large as an MP3 320.
+- **MP3 320** is fine for most gigs, and more tracks fit on your USB stick.
+
+Both play on every CDJ and XDJ. If people only have a version as MP3, there is only **MP3 320**, because saving an MP3 as AIFF doesn't make it better.
+
+Many people have FLAC or WAV. After the check, DJ Helper turns it into an AIFF that sounds the same, or into an MP3 320 if you chose that. It doesn't keep the FLAC or WAV.
 
 ## What the row says
 
 - **45%**, **Checking**: how far the download is.
+- **Converting**: the file is good, and becomes an AIFF or an MP3 320.
 - **Waiting**: it waits for its turn, or until you close rekordbox.
 - **In Friday**: it's in this playlist.
 - **You have it**: the same version is in your library, but not in this playlist. **Add** puts that track in and downloads nothing.
-- **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again.
+- **AIFF** and **Your MP3**: you have it as an MP3, and people have it lossless. **Your MP3** puts that one in and downloads nothing. **AIFF** gets the lossless one, and your MP3 stays where it is. The rest of the row is about the lossless one, and only the play button plays yours.
+- **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again. If you took the wrong format, the button for the other one is next to it.
 - **Not added**: something was in the way. Put the mouse on it to see what.
-- **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. You can press **Add** again later.
+- **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. Put the mouse on the row to try again with **AIFF** or **MP3 320**.
 
 The words are about the playlist you're in. A track that you added to Friday says **You have it** when you search in Saturday.
 
@@ -50,14 +63,14 @@ If you haven't analyzed it yet and no other playlist has it, it also leaves the 
 
 ## The download
 
-It takes the best file of the version first, and lossless ones before MP3s. If that one is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
+For **AIFF** it only takes lossless files. For **MP3 320** it takes the MP3s first, and a lossless one if there is no good MP3. If a file is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-You can search for the next track while the last one is downloading, and go to other playlists. The number next to a playlist on the left is how far its new tracks are. **Stop** in a row ends only that track, and the one above the versions ends all your new tracks. Gigs and upgrades go on. Your searches stay there until you close the app.
+You can search for the next track while the last one is downloading, and go to other playlists. The number next to a playlist on the left is how far its new tracks are. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
 
 ## Why it waits sometimes
 
 Soulseek blocks people who search too often, so there are [at least 20 seconds between two searches](replacing-tracks.md#why-it-takes-a-while). What you type goes before the upgrades.
 
-It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app.
+It keeps the answers of the last 20 searches for 24 hours. So you can type one again and see the same versions right away, even after closing the app. The line above them says when it searched. If you want to know who has it now, press **Search again** next to it. New versions come below the ones that are there.
 
 After a search it stays connected to Soulseek for five minutes. During that time your account can't be logged in anywhere else.
