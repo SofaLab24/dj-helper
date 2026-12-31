@@ -69,7 +69,7 @@ def run(steps, size=None, **answers):
       const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
       dispatchEvent(new Event('pywebviewready'));
-      setTimeout(async () => {{ {steps}; put_(said); }}, 100);
+      setTimeout(async () => {{ for (let i = 0; i < 30 && !document.hasFocus(); i++) await wait(); {steps}; put_(said); }}, 100);       // on a busy computer the page has the focus later, and without it no row is told about it
     </script></html>'''
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = os.path.join(tmp, 'page.html')
