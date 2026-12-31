@@ -21,6 +21,15 @@ class Searching(ByHand):
             self.assertEqual(len(self.look(text)), 1)
         self.assertEqual((len(self.world.what('search')), len(self.world.what('login'))), (1, 1))
 
+    def test_it_says_when_the_answers_are_from_before(self):
+        self.has('a')
+        self.assertEqual(self.look('Artist - Song')[0]['when'], 0)
+        sent = self.saved()['searches']['artist song']['when']
+        self.world.time += 5000
+        self.assertEqual([self.look('Artist - Song', f)[0]['when'] for f in (self.finder, self.opened())], [sent, sent], 'also after opening the app again')
+        self.world.time += memory.DAY
+        self.assertEqual(self.look('Artist - Song')[0]['when'], 0, 'it was sent again')
+
     def test_same_text_again_a_day_later(self):
         self.has('a')
         self.look('Artist - Song')
@@ -35,7 +44,7 @@ class Searching(ByHand):
         before = self.take('Artist - Song')
         self.assertEqual(before[0]['versions'][0]['state'], 'only fakes')
         self.world.time += memory.DAY - 1000
-        self.assertEqual(self.look('Artist - Song'), before)
+        self.assertEqual(self.look('Artist - Song'), self.later(before))
 
     def test_same_text_again_after_it_was_stopped(self):
         self.during('search', lambda: self.look('Artist - Other', wait=False), lambda: (self.look('Artist - Song', wait=False), self.finder.stop()))

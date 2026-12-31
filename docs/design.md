@@ -109,7 +109,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | Words | What they mean |
 |---|---|
 | **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist |
-| **You have it** | it's in the library, but not in this playlist |
+| **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, **AIFF** and **MP3 320** are there instead, without the mouse on it |
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **Waiting** | for its turn, or until rekordbox is closed |

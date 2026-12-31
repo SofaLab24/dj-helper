@@ -38,6 +38,8 @@ NEW = HELP + r'''
   said.messages = [{ state: 'looking' }, { state: 'done' }, { state: 'done', worse: 2, kinds: ['MP3 192', 'OGG'] }, { state: 'again', note: '18:00' }, { state: 'waiting' }].map(s => message(search('x', [], s)));
   const got = more => message(search('x', [v('One', 'FLAC', 900)], more)); said.counts = [got({ state: 'looking' }), got({ state: 'looking', files: 1, people: 1 }), got(), got({ worse: 2, kinds: ['OGG'], more: 3 }), got({ state: 'stopped' })];
   finding.state = 'connecting'; said.counts.push(message(search('x', [], { state: 'waiting', wait: 9 })));
+  const at_ = (days, h, m) => { const d = new Date(); d.setDate(d.getDate() - days); return d.setHours(h, m, 5, 0) / 1000; };
+  said.earlier = [got({ when: at_(0, 9, 5) }), got({ when: at_(1, 23, 45), worse: 1, kinds: ['OGG'] }), message(search('x', [], { when: at_(0, 0, 0) })), message(search('x', [], { when: at_(0, 9, 5), worse: 2, kinds: ['OGG'] }))];
   said.owned = [owned('good e'), owned('nothing'), owned('b fake')];
   answers.finding = { state: 'working', text: '', new: [search('good e', [], { state: 'looking' })] }; await follow(); said.early = [...$('versions').firstChild.querySelectorAll('p')].map(p => p.textContent);
   answers.finding = { state: 'pausing', text: 'Soulseek sent us away. It goes on in 10 minutes', new: [] }; await follow(); said.pause = text('banner');
@@ -59,6 +61,12 @@ ROWS = HELP + r'''
   said.enter = [await on('Kolm - Ninth Floor (Original Mix)', 'Enter'), await on('Lanterns - Vesna K', 'Enter'), await on('Loaded', 'Enter'), await on('Waits', 'Enter'), await on('Ferro - Engines', 'Enter'), await on('Fakes', 'Enter')];
   said.space = [await on('Kolm - Ninth Floor (Original Mix)', ' '), await on('Loaded', ' '), await on('Ferro - Engines', ' ')];
   const kolm = box('Kolm - Ninth Floor (Original Mix)'); kolm.focus(); said.word = getComputedStyle(kolm.querySelector('.word')).visibility; const add_ = box('Loaded'); add_.focus(); said.swaps = getComputedStyle(add_.querySelector('.word')).visibility;
+  said.both = [sees(box('Lanterns - Vesna K').querySelector('.picks')), [...box('Lanterns - Vesna K').querySelectorAll('.picks button')].map(b => b.title), $('shelfHead').lastChild.textContent];
+  press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless = [take()]; press('MP3 320', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
+  const vesna = more => finds(all_.map(x => x.name === 'Lanterns - Vesna K' ? { ...x, ...more } : x)), like_ = () => [box('Lanterns - Vesna K').children[5].textContent, ends()[2]];
+  versions.get('new: Lanterns - Vesna K').mine = false; await vesna({ state: 'downloading', text: 'Downloading 5%', into: 'aiff', adds: to('1') }); said.lossless.push(like_()); await vesna({ state: 'only fakes', text: 'Only fakes, 3 of them' }); said.lossless.push([...like_(), under('Lanterns - Vesna K')]);
+  await vesna({ state: 'found', text: 'AIFF', into: 'aiff', new: 'D:\\DJ\\v.aiff' }); said.lossless.push(like_()); press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
+  await vesna({ whole: 0, kind: 'MP3 320', kbps: 320 }); said.lossless.push(like_()); await finds(all_);
   $('done').click(); list('Saturday').click(); $('toNew').click(); said.saturday = ends(); press('Add', kolm); await wait(); said.second = take();
   $('done').click(); list('All tracks').click(); $('toNew').click(); said.everywhere = ends().slice(0, 5); press('Add', box('Loaded')); await wait(); said.alone = take();
   $('done').click(); list('Gigs').click(); $('toNew').click(); said.folder = ends().slice(0, 5); comes('D:\\DJ\\loaded.mp3', []); await follow(); press('Undo', box('Loaded')); await wait(); said.back = [ends()[4], take()];
@@ -218,9 +226,21 @@ class NewTracks(Page):
                           'Stopped. Search again to go on.', 'Logging in to Soulseek'],
                   owned=['You already have E good (Friday)', '', 'You already have B fake (a fake, Friday)'], pause='Soulseek sent us away. It goes on in 10 minutesStop')
 
+    def test_answers_from_earlier_say_so(self):
+        """Otherwise it looks as if Enter did nothing."""
+        again = 'Searched at 09:05, and it can search for this again tomorrow at 09:05.'
+        self.says('new', earlier=['9 files from 7 people. ' + again, '9 files from 7 people. Searched yesterday at 23:45, and it can search for this again today at 23:45. 1 more version is only there as OGG.',
+                                  'Nobody had it. Searched at 00:00, and it can search for this again tomorrow at 00:00.', 'People only have it as OGG. ' + again])
+
     def test_the_words_in_a_row(self):
-        self.rows(friday=['In Friday', 'MP3 320', 'You have it/Add', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
-                  titles=['In Gigs / Friday', 'In Gigs / Saturday', r'D:\DJ\loaded.mp3', 'The disk is full', OPEN])
+        self.rows(friday=['In Friday', 'MP3 320', 'AIFFMP3 320', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
+                  titles=['In Gigs / Friday', '', r'D:\DJ\loaded.mp3', 'The disk is full', OPEN])
+
+    def test_you_have_the_mp3_and_people_have_it_lossless(self):
+        name, file = 'new: Lanterns - Vesna K', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3'
+        self.rows(both=[1, ['Get it as AIFF and put it into Friday', 'You have this one. Put it into Friday, without a download'], 'Add as'],
+                  lossless=[[['add', name, '1', '', False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['MP3', 'Only fakes/AIFFMP3 320', 'Only fakes, 3 of them'],
+                            ['MP3', 'AIFFMP3 320'], [['add', name, '1', '', None]], ['MP3', 'You have it/Add']])
 
     def test_a_word_only_leaves_for_a_button(self):
         self.rows(word='visible', swaps='hidden')

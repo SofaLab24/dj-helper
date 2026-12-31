@@ -300,7 +300,7 @@ class NextTime(Live):
             del t['file']
         with open(self.state, 'w', encoding='utf-8') as f:
             json.dump(saved, f)
-        self.assertEqual(self.look('Artist - Song', self.opened()), before)
+        self.assertEqual(self.look('Artist - Song', self.opened()), self.later(before))
 
     def test_a_better_version_of_a_track_is_no_new_one(self):
         self.answers(('a', 60, 0))

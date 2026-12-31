@@ -40,6 +40,7 @@ Many people have FLAC or WAV. After the check, DJ Helper turns it into an AIFF t
 - **Waiting**: it waits for its turn, or until you close rekordbox.
 - **In Friday**: it's in this playlist.
 - **You have it**: the same version is in your library, but not in this playlist. **Add** puts that track in and downloads nothing.
+- **AIFF** and **MP3 320** next to a track with a green mark: you have it as an MP3, and people have it lossless. **MP3 320** puts yours in and downloads nothing. **AIFF** gets the lossless one, and your MP3 stays where it is.
 - **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again. If you took the wrong format, the button for the other one is next to it.
 - **Not added**: something was in the way. Put the mouse on it to see what.
 - **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. Put the mouse on the row to try again with **AIFF** or **MP3 320**.
@@ -70,6 +71,6 @@ You can search for the next track while the last one is downloading, and go to o
 
 Soulseek blocks people who search too often, so there are [at least 20 seconds between two searches](replacing-tracks.md#why-it-takes-a-while). What you type goes before the upgrades.
 
-It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app. If you stopped a search, that's what came until then.
+It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app. The line above them says when it searched, and when it can search for that again. If you stopped a search, that's what came until then.
 
 After a search it stays connected to Soulseek for five minutes. During that time your account can't be logged in anywhere else.
