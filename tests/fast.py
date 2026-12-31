@@ -13,6 +13,8 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 MAIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CORES = os.cpu_count()
+ATONCE = CORES if os.environ.get('CI') else max(2, CORES * 2 // 5)       # a PC keeps room for the DJ software that may be running, GitHub has nothing else to do
 sys.path.insert(0, MAIN)
 
 
@@ -37,25 +39,28 @@ def classes(tests):
 
 def run(name):
     start = time.monotonic()
-    p = subprocess.run([sys.executable, '-m', 'unittest', name], cwd=MAIN, capture_output=True, encoding='utf-8', errors='replace')
+    p = subprocess.run([sys.executable, '-m', 'unittest', name], cwd=MAIN, capture_output=True, encoding='utf-8', errors='replace', env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
     return name, time.monotonic() - start, p.returncode, p.stderr
 
 
 def main(files):
     load, chosen = unittest.defaultTestLoader, {module(m) for f in files for m in files_of(f)}
     found = classes(load.loadTestsFromNames(chosen) if files else load.discover('tests', top_level_dir=MAIN))
+    if load.errors:
+        sys.exit('\n'.join(load.errors))        # a file with tests that can't be opened
     start, failed = time.monotonic(), 0
-    with ThreadPoolExecutor(max(2, os.cpu_count() * 2 // 5)) as pool:      # leaves room for the DJ software that may be running
+    with ThreadPoolExecutor(ATONCE) as pool:
         done = list(pool.map(run, sorted(found, key=found.get, reverse=True)))      # the large ones first
     for name, _, code, said in done:
         if code:
             failed += 1
             print(f'{"=" * 70}\n{name}\n{said}')
     slowest = max(done, key=lambda d: d[1])
-    print(f'{sum(found.values())} tests, {failed} of {len(done)} classes failed, {time.monotonic() - start:.0f} s. The slowest: {slowest[0]}, {slowest[1]:.0f} s')
+    print(f'{sum(found.values())} tests, {failed} of {len(done)} classes failed, {ATONCE} at a time, {time.monotonic() - start:.0f} s. The slowest: {slowest[0]}, {slowest[1]:.0f} s')
     return bool(failed)
 
 
 if __name__ == '__main__':
     os.chdir(MAIN)
+    sys.stdout.reconfigure(encoding='utf-8')       # a failed test may show any letters
     sys.exit(main(sys.argv[1:]))

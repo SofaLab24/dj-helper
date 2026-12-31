@@ -38,7 +38,7 @@ jobs:
         run: call build.bat
 
       - name: Run the tests
-        run: .venv\Scripts\python -m unittest
+        run: .venv\Scripts\python tests\fast.py
 
       - name: Open the .exe once
         run: |
