@@ -181,9 +181,9 @@ class SizeAndTime(unittest.TestCase):
         self.fake = track('MP3 320', 100, q.FAKE, 128, size=1, path='fake.mp3')
         self.old = track('MP3 320', 100, q.FAKE, 128, size=1, path='old.mp3')
 
-    def plan(self, *tracks, sound='MP3 320', **found):
-        """found: the better version of old.mp3"""
-        p = plan.playlist(tracks, goal(sound), {'old.mp3': found.get('better')}.get)
+    def plan(self, *tracks, sound='MP3 320', kept=(), **found):
+        """found: the better version of old.mp3. kept: the paths that the owner kept"""
+        p = plan.playlist(tracks, goal(sound), {'old.mp3': found.get('better')}.get, lambda path: path in kept)
         return [t['do'] for t in p['tracks']], p['size'], p['seconds']
 
     def test_one_of_each_as_mp3(self):
@@ -210,6 +210,13 @@ class SizeAndTime(unittest.TestCase):
 
     def test_what_was_found_is_no_use_for_this_goal(self):
         self.assertEqual(self.plan(self.old, better=track('MP3 320', 500, q.FAKE, 128, size=777)), (['find'], 4_000_000, 80))
+
+    def test_a_kept_one_stays_and_the_others_are_searched(self):
+        self.assertEqual(self.plan(self.fake, self.old, kept=['old.mp3'], better=track('MP3 320', 100, size=777)), (['find', ''], 4_000_000 + 1, 80))
+
+    def test_a_kept_one_that_is_not_sure_is_still_a_question(self):
+        unsure = track('MP3 320', 100, q.CHECK, 160, size=5, path='unsure.mp3')
+        self.assertEqual(self.plan(unsure, kept=['unsure.mp3']), (['ask'], 5, 0))
 
     def test_as_lossless(self):
         flac = track('FLAC lossless', 10000, bits=16, size=1)
