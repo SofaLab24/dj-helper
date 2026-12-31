@@ -39,9 +39,9 @@ function render() {                              // the whole middle. paint() is
   settleCur(); info();
 }
 
-function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
+function chips(mine = at === acts ? doings : inside(at)) {      // each with its number. All of them are always there, so that nothing moves
   const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), mp3: () => bars('2'), whole: () => bars('3'), all: () => '' };
-  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]);
   const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
   chips.shows = shows;
@@ -49,7 +49,7 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
     const b = el('button', 'chip');
     const sign = at !== acts && (signs[k] || (() => mark(k)))();
     if (sign) sign.setAttribute('aria-hidden', true);
-    b.append(sign || '', group('', `${text} `, el('span', 'n', n))); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
+    b.append(sign || '', group('', `${text} `, el('span', n ? 'n' : '', n))); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
     b.onclick = () => go(at, k);
     return b;
   }));
@@ -58,16 +58,16 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
 
 const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better right now
 $('up').onclick = () => upgrade(todo());
-function offer() {                               // the button for all of these. It keeps its place, whatever is in the list
+function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
   const n = todo().length, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits]), b = $('up');
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
   const count = el('span', '', n), gets = bars('up');
   count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
-  b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.style.visibility = n ? '' : 'hidden';
+  b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
   const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
-  b.title = [`Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'), minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
+  b.title = !n ? 'Nothing to upgrade here' : [`Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'), minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
 function bar() {                                 // the headings, and the button above them

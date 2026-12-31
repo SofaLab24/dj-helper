@@ -160,6 +160,14 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .lead h2 { font-size: 20px; line-height: 1.2; }
 .lead p { margin-top: 3px; color: var(--grey); font-size: 14px; }
 @container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 236px; } }
+@container (max-width: 1099px) {          /* the chips, the button and the search in one line, down to the smallest window */
+  #chips { gap: 2px; padding: 0 16px 8px 14px; }
+  .chip { gap: 4px; padding-inline: 5px; }
+  .chip > svg, .chip > .st { width: 14px; height: 14px; }
+  .end { gap: 4px; }
+  .end .pill { padding-inline: 8px; }
+  .end .field { min-width: 92px; padding-inline: 8px; gap: 6px; }
+}
 @container (max-width: 999px) { .weight { display: none; } }
 @container (max-width: 780px) {
   .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 146px; gap: 9px; padding: 0 8px; }
