@@ -145,14 +145,16 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .asked { display: flex; align-items: center; gap: 12px; min-height: 27px; }
 .lead h2 { font-size: 20px; line-height: 1.2; }
 .lead p { margin-top: 3px; color: var(--grey); font-size: 14px; }
+@container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 236px; } }
+@container (max-width: 999px) { .weight { display: none; } }
 @container (max-width: 780px) {
   .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 140px; gap: 9px; padding: 0 8px; }
   .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 38px 44px 42px 52px 42px 114px; gap: 7px; }
+  .last .was .st, #every:has(.weight) svg { display: none; }
   .pill { padding-inline: 8px; }
   .last > .picks { gap: 4px; }
   .picks .pill { padding-inline: 7px; }
   .picks svg { display: none; }
-  .last .was .st, .weight { display: none; }
 }
 
 /* one track */

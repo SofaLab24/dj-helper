@@ -491,10 +491,10 @@ class Api:
             except OSError as e:
                 return files.went_wrong(e)
 
-    # the old fakes. Nothing else takes away music of the owner, so a file stays when anything about it isn't sure
+    # the old versions. Nothing else takes away music of the owner, so a file stays when anything about it isn't sure
 
-    def old_fakes(self):
-        """The fakes that the upgraded tracks in the list replaced, each of them once. why: '' when it can go to the Recycle Bin.
+    def old_versions(self):
+        """The fakes and the tracks below 320 that the upgraded tracks in the list replaced, each of them once. why: '' when it can go to the Recycle Bin.
         -> new, old, size, cues and why. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
         from library import replace
         now, wanted = self._list, {}
@@ -502,7 +502,7 @@ class Api:
         for r in list(now.results):
             for c in now.upgrades(r['path']) if r.get('upgraded') else ():
                 key = os.path.normcase(c['old'])
-                if key not in kept and q.state(self._checked.result(c['old'])) == 'fake':
+                if key not in kept and q.state(self._checked.result(c['old'])) in ('fake', 'low'):
                     wanted.setdefault(key, []).append((r['path'], c))
         if not wanted:
             return []
@@ -538,12 +538,12 @@ class Api:
         return '' if bin.holds(old) else 'Its drive has no Recycle Bin'
 
     def delete_old(self, olds, cues=False):
-        """Puts these old fakes into the Recycle Bin, if they still can go. cues: also those with cues.
+        """Puts these old versions into the Recycle Bin, if they still can go. cues: also those with cues.
         -> rows: the tracks that are different now, like in undo(). text: what happened"""
         with self._replacing:
             if why := self._getting():
                 return dict(rows=[], text=why)
-            now, found = self._list, self.old_fakes()
+            now, found = self._list, self.old_versions()
             if isinstance(found, str):
                 return dict(rows=[], text=found)
             found, gone, stay = {os.path.normcase(f['old']): f for f in found}, [], []
@@ -552,7 +552,7 @@ class Api:
                     stay.append(why)
                 else:
                     gone.append(found[key]['old'])
-            text = [('The old fake is' if len(gone) == 1 else f'{len(gone)} old fakes are') + ' in the Recycle Bin. To take '
+            text = [('The old version is' if len(gone) == 1 else f'{len(gone)} old versions are') + ' in the Recycle Bin. To take '
                     + ('it' if len(gone) == 1 else 'them') + ' out of rekordbox too, plug in your drives and choose File > Display All Missing Files there.'] if gone else []
             if stay:
                 text.append(f"{len(stay)} {'stays' if len(stay) == 1 else 'stay'}: {stay[0]}.")
@@ -560,9 +560,9 @@ class Api:
 
     @staticmethod
     def _throw(f, cues):
-        """f: from old_fakes(), or None. -> why it stays, or '' when it's in the Recycle Bin"""
+        """f: from old_versions(), or None. -> why it stays, or '' when it's in the Recycle Bin"""
         if not f:
-            return "It isn't an old fake anymore"
+            return "It isn't an old version anymore"
         if f['why'] or f['cues'] and not cues:
             return f['why'] or 'It has cues'
         if files.used(f['old']):

@@ -70,6 +70,6 @@ If a drive isn't plugged in, its tracks are missing for rekordbox too. Don't del
 
 ### What DJ Helper deletes
 
-DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays. The only files of your own that it ever takes away are [old fakes](replacing-tracks.md#delete-the-old-fakes) that you upgraded, when you press the button for it.
+DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays. The only files of your own that it ever takes away are [old versions](replacing-tracks.md#delete-the-old-versions) of tracks that you upgraded, when you press the button for it.
 
 A file whose original is gone stays, because it may be the only one you have. It also stays when the original is on a drive that isn't plugged in. A file that another program is using stays too. Close it there and press **Delete this copy** again.

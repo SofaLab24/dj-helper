@@ -9,21 +9,22 @@ DESIGN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track('G good.flac', claims='FLAC lossless', lists='1', kbps=900), *(dict(r, size=2 ** 28) for r in some), track('L low.mp3', claims='MP3 128', level=128, kbps=128, lists='1'),
         *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake', path=f'{n} old.mp3')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted'), ('V', 'Replaced'), ('W', 'Replaced'))),
         track('Oru - Copper Wire (Edit).mp3', became='Added', undo=[['1']], lists='1', seconds=100), track('Oru - Wire.mp3', lists='', seconds=100)]
-old_fakes = [dict(new=[rf'D:\Music\{n} new.wav'], old=f'{n} old.mp3', size=999 * 2 ** 20, cues=cues, why='') for n, cues in (('U', 0), ('V', 3), ('W', 0))]
+old_versions = [dict(new=[rf'D:\Music\{n} new.wav'], old=f'{n} old.mp3', size=999 * 2 ** 20, cues=cues, why='') for n, cues in (('U', 0), ('V', 3), ('W', 0))]
 typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=12, versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, whole=0 if k == 'MP3 320' else 14, small=9, into='', state=st, text=t, new=new, adds=adds and dict(playlist='1', state=adds, text='')) for n, k, b, st, t, new, adds in (
     ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', '', 'coming'), ('Oru - Copper Wire', 'WAV', 1411, '', '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x', ''), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', '', ''),
     ('Oru (Dub)', 'MP3 320', 320, 'found', 'MP3 320', 'y', 'rekordbox'), ('Oru (VIP)', 'MP3 320', 320, 'found', 'MP3 320', 'z', 'failed'))]),
     dict(text='oru', state='done', wait=0, note='', worse=0, kinds=[], files=4, people=3, more=0, versions=[dict(path=n + '2', name=n, seconds=100, kind='MP3 320', kbps=320, people=2, whole=2, small=0, into='', state='', text='', new='', adds=None) for n in ('Oru - Copper Wire (Edit)', 'Oru - Wire')])]
-limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'), old_fakes=old_fakes)
+limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'), old_versions=old_versions)
 # Every state with as much in it as there can be. look() writes down what docs/design.md has limits for
 FULL = GIG + r'''
   said.size = [innerWidth, innerHeight]; said.seen = {};
+  const every_old = answers.old_versions;
   const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
   const worded = b => (b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
-    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(/^Delete \d+ old fakes$/, 'Delete 2 old fakes').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
   const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
-    return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > words(next).left; };      // a heading of a column only has to end before the next one
+    return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > (next.querySelector('.pill')?.getBoundingClientRect() || words(next)).left; };      // a heading of a column only has to end before the next one
   const look = name => {
     const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
     const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|^GoodFake$|(AIFF|MP3 320|Your MP3)$/.test(e.textContent);
@@ -38,6 +39,7 @@ FULL = GIG + r'''
   await show('playlist', () => list('Friday').click());
   for (const i of [1, 2, 3, 4, 5, 6]) await show('sorted by ' + i, () => $('head').children[i].querySelector('button').click()); sort = '';
   for (const k of ['fake', 'unsure', 'low', 'broken', 'up', 'conv']) await show(k, () => go(at, k));
+  answers.old_versions = answers.old_versions.slice(0, 1); await show('one old version', () => go(at, 'up')); answers.old_versions = every_old;
   await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
   await show('fake on the right', () => row('B').box.click());
   await show('not sure on the right', () => row('D').box.click());
