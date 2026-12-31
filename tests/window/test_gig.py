@@ -14,6 +14,8 @@ SETTINGS = GIG + r'''
   plan(['find', 'mp3', 'ask', '', 'find', 'find'], { sound: 'MP3 320', size: 40 * 2 ** 20, seconds: 20 }); press('MP3 320', $('gig')); await wait(); said.sound = [take(), on(), [...$('gig').querySelectorAll('.what > *, .tile > .sm')].map(e => e.textContent), document.activeElement.textContent, text('gigBody').includes('less than a minute')];
   plan(['find'], { sound: 'Lossless' }); press('Lossless', $('gig')); await wait(); said.lossless = [take(), on(), [...$('gig').querySelectorAll('.opt')].map(b => b.textContent), $('gig').querySelector('.start').textContent];
   plan(['find'], { player: '', into: 'here' }); press('Change it', $('gig')); await wait(); said.here = [take()[0][2].into, on(), box()[1].includes('Friday changes'), left()];
+  const odd = playlists.find(p => p.id === '2'), B_ = row('B'); B_.homes.push(odd); const under = async (does, more) => { plan([does], { into: 'here', ...more }); await choose(playlists.find(p => p.id === '1'), {}); await wait(); const e = [...$('gig').querySelectorAll('.tile > .sm')].at(-1); return [e.textContent, e.title]; };
+  said.changes = [await under('find'), await under('aiff'), await under('mp3', { sound: 'MP3 320' }), await under('find', { into: 'copy' })]; B_.homes.pop(); take(); plan(['find'], { player: '', into: 'here' }); await choose(playlists.find(p => p.id === '1'), {}); await wait(); take();
   const select = $('gig').querySelector('select'); select.value = 'CDJ-3000'; select.dispatchEvent(new Event('change')); await wait(); said.player = take()[0][2].player;
   answers.plan = 'Only checked in part'; press('New copy', $('gig')); await wait(); said.cannot = [$('gig').querySelector('.what').textContent, $('gig').querySelector('.start').disabled, left()]; $('gigClose').click(); await wait();
   plan(['find']); await open(); answers.get_ready = 'DJ Helper is upgrading tracks'; take(); $('gig').querySelector('.start').click(); await wait(); said.why = [$('gig').querySelector('.wrong').textContent, $('gig').querySelector('.start').disabled]; take();
@@ -70,6 +72,10 @@ class Gig(Page):
         self.says('settings', players=['CDJ-3000', 'CDJ-2000', 'Every player'], dashed=self.left('CDJ-2000 dashed'),
                   open=[[['plan', '1', None]], ['CDJ-2000', '320+', 'New copy'], 'Get Friday gig-ready', ['1stays', '1to AIFF', '3upgrade', '1for your ears'],
                         ['Player', 'Sound', '6 MB → 512 MB', 'Playlist', 'Friday (CDJ-2000)'], 'Startabout 4 min'])
+
+    def test_which_playlists_change(self):
+        all_ = ['Changes 2 playlists', 'Gigs / Friday and <i>Odd</i>']
+        self.says('settings', changes=[all_, all_, ['Friday changes'] * 2, ['Friday (CDJ-2000)'] * 2])
 
     def test_each_click_asks_for_a_new_plan(self):
         self.says('settings', sound=[[['plan', '1', dict(self.GOAL, sound='MP3 320')]], ['CDJ-2000', 'MP3 320', 'New copy'],

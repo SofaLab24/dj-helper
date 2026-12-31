@@ -9,7 +9,7 @@ from check import players
 from gig import convert, run
 from library import replace
 from tests.gig.test_one_playlist import content
-from tests.gig.world import NEW, Direct, Gig
+from tests.gig.world import DULL, NEW, Direct, Gig
 from tests.library import world as library
 
 
@@ -17,7 +17,7 @@ class Here(Gig):
     def test_everything_that_is_needed(self):
         s = self.ready(into='here')
         self.assertEqual((s['state'], s['done'], s['total']), ('done', 3, 3))
-        self.assertEqual(self.orders(), [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['Song.wav', 'Better.flac'], ['Good.wav', 'Song.wav']])
+        self.assertEqual(self.orders(), [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['Song.aiff', 'Better.aiff'], ['Good.wav', 'Song.aiff']])
         self.assertEqual((os.listdir(self.home), self.api.copies()), ([], []), 'all of it is with the music now')
         self.right()
 
@@ -37,6 +37,35 @@ class Here(Gig):
     def test_mp3(self):
         self.ready(into='here', sound='MP3 320')
         self.assertEqual(self.orders(), [['Good.mp3', 'Song.mp3', 'gone.mp3', 'Better.mp3'], ['Song.wav', 'Better.flac'], ['Good.wav', 'Song.wav']])
+        self.right()
+
+    def in_all_three(self):
+        """A good FLAC, a good WAV with 32 bits and a fake that nobody has better. -> the orders"""
+        self.finder.files.clear()
+        self.add('Own.flac', 'flac', '1', '2', '3')
+        self.add('Dull.flac', 'flac', '1', '2', '3', sound=DULL)
+        self.api.library()
+        return self.orders()
+
+    def test_an_aiff_is_the_same_file_in_every_playlist(self):
+        before = self.in_all_three()
+        self.ready(into='here')
+        for playlist in '123':
+            there = [n for n in self.order(playlist) if n.startswith(('Song', 'Own', 'Dull'))]
+            self.assertEqual(there, ['Song.aiff', 'Own.aiff', 'Dull.aiff'], playlist)
+        paths = {p for p, in self.ask('SELECT DISTINCT FolderPath FROM djmdSongPlaylist s JOIN djmdContent c ON c.ID = ContentID')}
+        self.assertEqual(len(paths), len({os.path.splitext(p)[0] for p in paths}), f'no track is there in two formats: {paths}')
+        self.right()
+        for name in ('Song.aiff', 'Own.aiff', 'Dull.aiff', 'Fake.aiff'):
+            self.assertIsInstance(self.api.undo(os.path.join(self.music, name), None), list, name)
+        self.assertEqual(self.orders(), before, 'one Undo for each')
+        self.right()
+
+    def test_an_mp3_only_changes_this_playlist(self):
+        before = self.in_all_three()
+        self.ready(into='here', sound='MP3 320')
+        self.assertEqual(self.order('1')[:2] + self.order('1')[4:5], ['Good.mp3', 'Song.mp3', 'Own.mp3'])
+        self.assertEqual(self.orders()[1:], before[1:], 'the others keep the large ones')
         self.right()
 
     def test_a_converted_mp3_is_no_aiff(self):
@@ -61,7 +90,7 @@ class Here(Gig):
         self.cues('Fake.flac')
         self.ready(into='here')
         self.api.answer(self.fake, 'keep')
-        self.assertEqual((self.api.getting_ready()['state'], self.orders()[:2]), ('done', [['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.flac'], ['Song.wav', 'Fake.flac']]))
+        self.assertEqual((self.api.getting_ready()['state'], self.orders()[:2]), ('done', [['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.flac'], ['Song.aiff', 'Fake.flac']]))
 
     def test_another_version_and_cues_are_one_question(self):
         self.other = True
@@ -69,12 +98,12 @@ class Here(Gig):
         self.ready(into='here')
         self.assertIn('Has 2 cues, and they stay with the old track. May be another version', self.row(self.fake)['text'])
         self.api.answer(self.fake, 'use')
-        self.assertEqual((self.api.getting_ready()['state'], self.order('2')), ('done', ['Song.wav', 'Better.flac']))
+        self.assertEqual((self.api.getting_ready()['state'], self.order('2')), ('done', ['Song.aiff', 'Better.aiff']))
 
     def test_nobody_has_a_better_one(self):
         self.finder.files.clear()
         self.ready(into='here')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.aiff'], ['Song.wav', 'Fake.flac']], 'converted only here')
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.aiff'], ['Song.aiff', 'Fake.aiff']], 'converted everywhere')
 
     def rekordbox(self, looks):
         """It's open for so many looks."""
@@ -109,7 +138,7 @@ class Here(Gig):
             s = self.ready(into='here')
         self.assertEqual(s['state'], 'done')
         self.assertGreater(len(puts), 3, 'some of them again')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['Song.wav', 'Better.flac']])
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['Song.aiff', 'Better.aiff']])
         self.right()
 
     def test_cues_when_rekordbox_was_open(self):
@@ -121,7 +150,7 @@ class Here(Gig):
         self.api.answer(self.fake, 'use')
         self.assertIn('Has 1 cue', self.row(self.fake)['text'], 'nobody could know that before')
         self.api.answer(self.fake, 'use')
-        self.assertEqual((self.api.getting_ready()['state'], self.order('2')), ('done', ['Song.wav', 'Better.flac']))
+        self.assertEqual((self.api.getting_ready()['state'], self.order('2')), ('done', ['Song.aiff', 'Better.aiff']))
 
     def test_stop_while_it_waits_for_rekordbox(self):
         looks = []
@@ -168,7 +197,7 @@ class Here(Gig):
         real = convert.one
         with mock.patch.object(convert, 'one', lambda source, *more: 'broken' if source == self.song else real(source, *more)):
             self.ready(into='here')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Whole.wav', 'gone.mp3', 'Better.aiff'], ['Whole.wav', 'Better.flac']])
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Whole.wav', 'gone.mp3', 'Better.aiff'], ['Whole.wav', 'Better.aiff']])
 
     def test_a_better_one_that_can_not_be_converted(self):
         with mock.patch.object(convert, 'one', return_value='broken'):
@@ -315,7 +344,7 @@ class ChangingIt(Direct):
         r = self.begin(wav, into='here')
         with mock.patch.object(convert, 'check_space', side_effect=AssertionError('nothing to convert')):
             r.work()
-        self.assertEqual((r.state, self.api.done), ('done', [('Converted', 'High.wav', 'Before.aiff', ['1'])]))
+        self.assertEqual((r.state, self.api.done), ('done', [('Converted', 'High.wav', 'Before.aiff', None)]))
         self.assertEqual(self.rows(r, 'state', 'new'), {'High.wav': ('ready', os.path.join(self.tmp, 'Before.aiff'))}, 'what took its place')
 
     def test_stopped_just_before_it_converts(self):
@@ -339,7 +368,7 @@ class ChangingIt(Direct):
         self.api.entering = begins
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self.api._list, 'state', 'done')])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff', ['1'])))
+        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff', None)))
 
     def test_rekordbox_is_opened_right_then(self):
         def opened():
@@ -349,17 +378,17 @@ class ChangingIt(Direct):
         self.api.before_swap = opened
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self, 'closed', True)])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff', ['1'])))
+        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff', None)))
 
     def test_a_better_one_that_has_to_be_converted(self):
-        """The better one goes into every playlist, the converted one only into this one."""
+        """The better one goes into every playlist, and its AIFF too."""
         old = self.fake()
         self.found(old, self.flac())
         self.api.over()
         r = self.begin(old, into='here')
         r.work()
         self.assertEqual(self.api.done, [('search', 'Old.mp3'), ('compare', 'Better.flac'), ('convert', {'Better.flac': False}),
-                                         ('Replaced', 'Old.mp3', 'Better.flac', None), ('Converted', 'Better.flac', 'Better.aiff', ['1'])])
+                                         ('Replaced', 'Old.mp3', 'Better.flac', None), ('Converted', 'Better.flac', 'Better.aiff', None)])
         self.assertEqual(self.rows(r, 'state', 'text', 'new'), {'Old.mp3': ('ready', '', os.path.join(self.tmp, 'Better.aiff'))})
 
     def test_nothing_to_change_needs_no_closed_rekordbox(self):

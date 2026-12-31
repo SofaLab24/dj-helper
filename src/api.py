@@ -334,7 +334,7 @@ class Api:
         return rows
 
     def upgrade(self, paths, place):
-        """Finds better versions of these, and puts them into every playlist that has the old one. Outside of the library they only
+        """Finds better versions of these, or a lossless one of an MP3 320, and puts them into every playlist that has the old one. Outside of the library they only
         go to the new files. More of them can join while it works. place: the playlist where the button was, or None
         -> the same as get_ready()"""
         from gig.run import Run
@@ -345,7 +345,8 @@ class Api:
             tracks = [r for r in self._list.results if r['path'] in wanted and r['search'] and plan.what(r, goal) == 'find']
             if not tracks:
                 return ''
-            if any(not self._memory().get(r['path'], 'found') for r in tracks) and not self._logged_in():
+            there = lambda r: (new := self._memory().get(r['path'], 'found')) and (q.state(r) != 'good' or q.bars(self._checked.result(new)) == '3')
+            if not all(map(there, tracks)) and not self._logged_in():
                 return 'login'
             was = self._gig.join(tracks, place) if self._gig and self._gig.upgrades() else ''
             if was in ('working', 'rekordbox'):

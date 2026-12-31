@@ -61,7 +61,7 @@ class Answers(Page):
     D, H = r'D:\Music\D maybe.mp3', r'D:\Music\H maybe.mp3'
 
     def test_only_a_track_that_nobody_is_sure_about_has_the_buttons(self):
-        self.says('row', all=['GoodFake', '', '0'])
+        self.says('row', all=['GoodFake', 'Upgrade', '0'])
 
     def test_they_are_always_there_under_not_sure(self):
         self.says('row', before=['DHU', '1', ['4 3', chips('All 9', 'Fake 4', 'Not sure 3', 'Below 320 1', '320 1')]])
@@ -100,10 +100,10 @@ class Answers(Page):
 
     def test_a_fake_that_is_good(self):
         self.says('right', bad=['Says 320, sounds like 160', ['', 'Play', 'Upgrade', "No, it's good", 'Show the file']],
-                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Undo', 'Show the file']], '', ['3 3', chips('All 9', 'Fake 3', 'Not sure 3', 'Below 320 1', '320 2')]])
+                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Upgrade', 'Undo', 'Show the file']], '', ['3 3', chips('All 9', 'Fake 3', 'Not sure 3', 'Below 320 1', '320 2')]])
 
     def test_where_there_is_nothing_to_say(self):
-        self.says('right', stops=['', 'Play', 'Upgrade', 'Show the file'], fine=['', 'Play', 'Show the file'], busy=['', 'Play', 'Show the file'],
+        self.says('right', stops=['', 'Play', 'Upgrade', 'Show the file'], fine=['', 'Play', 'Upgrade', 'Show the file'], busy=['', 'Play', 'Show the file'],
                   undo=['', 'Play', 'Good', 'Fake', 'Undo, put the old one back', 'Show the file'])
 
     def test_a_converted_track_that_is_still_a_fake(self):

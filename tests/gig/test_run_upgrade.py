@@ -1,5 +1,6 @@
 """python -m unittest - an upgrade of single tracks."""
 import os
+import shutil
 import subprocess
 import threading
 import unittest
@@ -54,10 +55,74 @@ class Upgrade(Gig):
         self.up()
         self.assertEqual((self.order('2'), self.finder.asked), (['Song.wav', 'Better.flac'], []), 'the same file again')
 
-    def test_only_what_is_bad(self):
+    def test_only_what_can_get_better(self):
+        """Good.wav and Song.wav are lossless."""
         self.up(self.good, self.song, self.gone, self.fake, 'C:/Windows/notepad.exe')
         self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac'])
-        self.assertEqual(self.api.upgrade([self.good], None), '')
+
+    def test_a_lossless_track_is_not_searched(self):
+        for path in (self.good, self.song):
+            self.assertEqual(self.api.upgrade([path], None), '')
+        self.assertEqual((self.finder.asked, self.api.getting_ready()), ([], dict(state='idle')))
+
+    def good_mp3(self):
+        """A good MP3 320 in Friday and Saturday."""
+        self.flac()
+        path = self.add('Small.mp3', 'libmp3lame', '1', '2', kbps=320)
+        self.api.library()
+        self.assertEqual(q.state(self.api._list.rows[path]), 'good')
+        return path
+
+    def test_a_good_mp3_becomes_lossless(self):
+        small = self.good_mp3()
+        self.somebody('Small.mp3', 'Another.mp3', 'libmp3lame', kbps=320)
+        self.somebody('Small.mp3', 'Large.flac', 'flac')
+        before, music = self.orders(), content(small)
+        self.assertEqual(self.up(small)['state'], 'done')
+        self.assertEqual((self.finder.asked, self.finder.picky), (['Small.mp3'], {small}))
+        self.assertEqual(self.orders(), [[*before[0][:-1], 'Large.flac'], [*before[1][:-1], 'Large.flac'], before[2]])
+        self.assertEqual(content(small), music)
+        there = os.path.join(self.music, 'Large.flac')
+        new = self.api._list.rows[there]
+        self.assertEqual((new['became'], new['undo'], new['was']), ('Replaced', [['1', '2']], dict(name='Small.mp3', state='good', path=small)))
+        self.right()
+        self.assertIsInstance(self.api.undo(there, None), list)
+        self.assertEqual(self.orders(), before)
+        self.right()
+
+    def test_nobody_has_a_good_mp3_lossless(self):
+        small = self.good_mp3()
+        self.somebody('Small.mp3', 'Another.mp3', 'libmp3lame', kbps=320)
+        before = self.orders()
+        self.assertEqual(self.up(small)['state'], 'done')
+        self.assertEqual((self.orders(), self.row(small)['text']), (before, 'Nobody has it lossless. 1 not good enough'))
+
+    def test_a_good_mp3_with_cues(self):
+        small = self.good_mp3()
+        self.somebody('Small.mp3', 'Large.flac', 'flac')
+        self.cues('Small.mp3', 2)
+        before = self.orders()
+        self.assertEqual((self.up(small)['state'], self.waits(), self.orders()), ('almost', {'Small.mp3': 'new'}, before))
+        self.api.answer(small, 'keep')
+        self.assertEqual((self.api.getting_ready()['state'], self.orders()), ('done', before))
+
+    def test_what_was_found_before_needs_no_login(self):
+        """An MP3 is no use for a good MP3, so that one has to be searched."""
+        small = self.good_mp3()
+        self.login = None
+        os.makedirs(self.home, exist_ok=True)
+
+        def before(track, name, codec, **more):
+            new = shutil.copy(self.somebody('x', name, codec, **more), self.home)
+            self.api._memory().keep(track, 'found', new)
+        before(small, 'Another.mp3', 'libmp3lame', kbps=320)
+        self.assertEqual((self.api.upgrade([small], None), self.finder.asked), ('login', []))
+        before(self.fake, 'Honest.mp3', 'libmp3lame', kbps=320)
+        self.assertEqual(self.api.upgrade([self.fake], None), '', 'it is good enough for a fake')
+        self.assertEqual(self.api.upgrade([self.fake, small], None), 'login', 'one of them has to be searched')
+        before(small, 'Large.flac', 'flac')
+        self.assertEqual(self.api.upgrade([small], None), '')
+        self.assertEqual((self.order('2'), self.finder.asked), (['Song.wav', 'Honest.mp3', 'Large.flac'], []))
 
     def test_a_flac_from_before_that_the_player_refuses(self):
         """An older version of the app kept it. In a playlist it has to play as it is."""

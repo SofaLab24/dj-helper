@@ -49,6 +49,22 @@ class Rules(Results):
                 ('could not be converted', self.result('FLAC', broken=True), 'find', '', 'find')):
             self.assertEqual([plan.what(r, g) for g in (small, good, old)], wanted, name)
 
+    def test_an_upgrade(self):
+        """Bad tracks get a better one, and a good MP3 a lossless one. What was found or has no better one is finished."""
+        up, mp3, fake = goal(plan.UPGRADE), self.result('MP3'), self.result(verdict=q.FAKE, level=128)
+        for name, r, wanted, more in (
+                ('good MP3', mp3, 'find', {}),
+                ('good MP3 that was found', mp3, '', dict(found=True)),
+                ('good MP3 that nobody has lossless', mp3, '', dict(none=True)),
+                ('good WAV', self.result(), '', {}),
+                ('good FLAC that the player refuses', self.result('FLAC'), '', {}),
+                ('not sure', self.result('MP3', q.CHECK), '', {}),
+                ('fake', fake, 'find', {}),
+                ('fake that was found', fake, 'find', dict(found=True)),
+                ('fake that nobody has better', fake, '', dict(none=True)),
+                ('honest 192k', self.result('MP3', level=192), 'find', {})):
+            self.assertEqual(plan.what(r, up, **more), wanted, name)
+
     def test_the_mark_and_the_gig(self):
         """Two questions: a WAV that sounds like a 320 is a fake, and good enough."""
         for kind in ('WAV', 'FLAC', 'MP3'):

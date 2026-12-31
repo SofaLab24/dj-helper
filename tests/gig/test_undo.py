@@ -50,25 +50,27 @@ class Undo(Gig):
 
     def test_a_converted_track(self):
         self.without_the_fake()
-        self.convert('1')
+        self.shrink('2')
         self.reopened()
-        r = self.api._list.rows[self.aiff]
-        self.assertEqual((r['became'], r['undo'], r['was']), ('Converted', [['1']], dict(name='Song.wav', state='good', path=self.song)))
-        self.assertEqual(self.api.undo(self.aiff, ['2']), [], 'nothing was changed there')
-        self.back(self.aiff, ['1'])
+        r = self.api._list.rows[self.song_mp3]
+        self.assertEqual((r['became'], r['undo'], r['was']), ('Converted', [['2']], dict(name='Song.wav', state='good', path=self.song)))
+        self.assertEqual(self.api.undo(self.song_mp3, ['1']), [], 'nothing was changed there')
+        self.back(self.song_mp3, ['2'])
         self.assertEqual(self.orders(), self.before)
 
     def test_a_chain(self):
-        self.ready('2', into='here', player='CDJ-2000')
-        self.assertEqual(self.orders()[1], ['Song.aiff', 'Better.aiff'])
+        """Friday keeps the one in the middle."""
+        small = os.path.join(self.music, 'Better.mp3')
+        self.ready('2', into='here', sound='MP3 320')
+        self.assertEqual((self.order('2'), self.order('1')[3]), (['Song.mp3', 'Better.mp3'], 'Better.flac'))
         self.reopened()
         self.assertFalse(self.api._list.can_leave(self.there), 'the other one needs it')
-        self.assertEqual([r['path'] for r in self.back(self.converted_one)], [self.converted_one, self.there])
+        self.assertEqual([r['path'] for r in self.back(small)], [small, self.there])
         self.assertEqual((self.order('2')[1], self.api._list.rows[self.there]['undo'], self.api._list.rows[self.there]['became']), ('Better.flac', [['1', '2']], 'Replaced'))
         self.reopened()
         self.back(self.there)
         self.assertEqual((self.order('2')[1], self.order('1')), ('Fake.flac', self.before[0]))
-        self.assertEqual(sorted(os.listdir(self.home)), ['Better.aiff', 'Better.flac'])
+        self.assertEqual(sorted(os.listdir(self.home)), ['Better.flac', 'Better.mp3'])
 
     def test_a_chain_where_the_middle_one_is_in_no_playlist(self):
         self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID = '1' AND ContentID = 'Fake.flac'")
@@ -84,12 +86,13 @@ class Undo(Gig):
     def test_the_first_of_two_changes(self):
         """The second one didn't put it into the collection, but it still knows that we did."""
         self.without_the_fake()
-        self.convert('1')
-        self.convert('2')
-        self.assertEqual(self.api.undo(self.aiff, ['1'])[0]['undo'], [['2']])
+        self.shrink('1')
+        self.shrink('2')
+        self.assertEqual(self.api.undo(self.song_mp3, ['1'])[0]['undo'], [['2']])
         self.reopened()
-        self.back(self.aiff)
-        self.assertEqual((self.orders(), os.path.exists(self.aiff)), (self.before, False))
+        self.back(self.song_mp3)
+        self.back(os.path.join(self.music, 'Good.mp3'))
+        self.assertEqual((self.orders(), os.path.exists(self.song_mp3)), (self.before, False))
 
     def test_the_new_one_was_moved_in_the_playlist(self):
         self.upgraded()

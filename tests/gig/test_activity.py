@@ -140,14 +140,36 @@ class Upgrades(Written):
         self.api.scan(self.music)
         self.assertEqual((self.api._list.library, self.seen('name')), (None, ['Fake']))
 
+    def good_mp3(self, *playlists):
+        path = self.add('Small.mp3', 'libmp3lame', *playlists, kbps=320)
+        self.api.library()
+        return path
+
+    def test_a_good_mp3_that_became_lossless(self):
+        small = self.good_mp3('3')
+        self.somebody('Small.mp3', 'Large.flac', 'flac')
+        self.api.upgrade([small], '3')
+        self.assertEqual(self.seen('name', 'state', 'was', 'now', 'path'), [('Small', 'done', '2', '3', os.path.join(self.music, 'Large.flac'))])
+
+    def test_a_good_mp3_in_a_folder(self):
+        small = self.good_mp3('3')
+        self.somebody('Small.mp3', 'Large.flac', 'flac')
+        self.api.scan(self.music)
+        self.api.upgrade([small], None)
+        self.assertEqual(self.seen('name', 'state', 'was', 'now'), [('Small', 'done', '2', '3')])
+
+    def test_a_good_mp3_that_nobody_has_lossless(self):
+        small = self.good_mp3('3')
+        self.api.upgrade([small], None)
+        self.assertEqual(self.seen('name', 'state', 'was', 'now', 'path', 'text'), [('Small', 'failed', '2', '', small, 'Nobody has it lossless')])
+
     def test_undo_in_one_of_two_playlists(self):
         """The same file was put into them one after the other."""
         self.api.upgrade([self.fake], '1')
-        self.ready('1', into='here', player=CDJ)
-        self.ready('2', into='here', player=CDJ)
-        aiff = os.path.join(self.music, 'Better.aiff')
-        self.assertIsInstance(self.api.undo(aiff, ['1']), list)
-        self.assertEqual([(e['name'], self.files_of(e)) for e in self.api.activity()][:2], [('Saturday', ['Better.aiff', 'Song.aiff']), ('Friday', ['Song.aiff'])])
+        self.ready('1', into='here', sound='MP3 320')
+        self.ready('2', into='here', sound='MP3 320')
+        self.assertIsInstance(self.api.undo(os.path.join(self.music, 'Better.mp3'), ['1']), list)
+        self.assertEqual([(e['name'], self.files_of(e)) for e in self.api.activity()][:2], [('Saturday', ['Better.mp3', 'Song.mp3']), ('Friday', ['Song.mp3', 'Good.mp3'])])
         self.assertEqual(self.seen('name')[2:], ['Fake'])
 
     def test_another_library(self):

@@ -138,7 +138,7 @@ class Upgrade(Page):
         self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['Play old', 'Play new'], True], played=[['play', r'D:\Music\U.mp3']])
 
     def test_delete_one_with_its_cues(self):
-        self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', []])
+        self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', 'Upgrade', []])
 
     def test_delete_all_of_them(self):
         self.says('olds', waits=True, all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'In the Recycle Bin.', 'ST', False, 1, did('All 2', 'Done 2')])

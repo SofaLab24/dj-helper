@@ -20,7 +20,7 @@ function info() {
   if (doubt) act.append(button('big caps go', '', 'Use new', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
   else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
-  else if (kind === 'can' || kind === 'word') act.append(button('big caps go', ...UP(), () => upgrade([r])));
+  else if (kind === 'can' || kind === 'word' || kind === 'undo' && small(r)) act.append(upgrader(r, small(r) ? 'big caps' : 'big caps go'));
   const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
   if (r.bars) parts.push(picture(r, same));
   const facts = [format(r.name), r.kbps && `${r.kbps} kbps`, r.bits && `${r.bits}-bit`, r.rate && `${r.rate / 1000} kHz`, r.size && space(r.size), r.date && `Added ${day.format(r.date * 1000)}`].filter(Boolean);
@@ -37,7 +37,7 @@ function info() {
   else if (before) {
     const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues));
     if (before.cues) parts.push(p(`The old version has ${plural(before.cues, 'cue')}.`));
-    b.title = 'It goes to the Recycle Bin'; b.disabled = undoing; parts.push(b);
+    b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
   if (!same) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
