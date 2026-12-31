@@ -172,7 +172,7 @@ class Run:
 
     def status(self):
         """tracks: only those with something to do. do: like in plan.what(). state: waiting, looking, downloading or checking like in
-        soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use it or Keep the old one. new: the better
+        soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         login: only a new login helps"""
         tracks = [t for t in self._all() if t.do]

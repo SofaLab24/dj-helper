@@ -85,7 +85,8 @@ KEYS = HELP + r'''
   focusOn(deed_('Broke')); key('Enter'); said.nothing = [$('draw').hidden, $('gig').open]; $('find').focus(); key('ArrowDown'); said.find = document.activeElement === list('All tracks');
 '''
 MORE = HELP + r'''
-  answers.copies = [{ ...made_(COPY, '1'), state: 'unfinished' }]; await copies(); await enter(); said.unfinished = end('Friday 2'); $('acts').scrollTop = 0; box_('Lost').focus({ preventScroll: true }); const top = Math.round(box_('Lost').getBoundingClientRect().top);
+  answers.copies = [{ ...made_(COPY, '1'), state: 'unfinished' }]; await copies(); await enter(); said.unfinished = end('Friday 2'); const log_ = answers.activity; answers.activity = [{ ...log_[4], id: 'half', name: 'Half', state: 'failed', text: 'You stopped it', paths: [path('O'), path('Q')] }, ...log_]; await askActs();
+  said.half = [cells('Half').slice(1), box_('Half').querySelector('.word').textContent, doings.filter(a => a.part === 'Earlier').map(a => a.name)]; take(); press('Undo all', box_('Half')); await wait(60); said.halfway = take(); answers.activity = log_; await askActs(); $('acts').scrollTop = 0; box_('Lost').focus({ preventScroll: true }); const top = Math.round(box_('Lost').getBoundingClientRect().top);
   up([job(path('C'), 'ask', 'x', 'new', 'D:\\DJ\\c.mp3'), job(path('G'), 'looking')]); await follow(); said.focus = Math.round(box_('Lost').getBoundingClientRect().top) - top; said.mp3 = bars_('C fake').join(' ');
   said.busy = [...$('doings').querySelectorAll('.r')].filter(e => e.firstChild.textContent === 'G fake').map(e => e.lastChild.textContent);
   $('stopAll').click(); await wait(); said.stopping = [text('stopAll'), $('stopAll').disabled]; let was = asked; await follow(); said.same = asked - was;
@@ -180,6 +181,9 @@ class Activity(Page):
 
     def test_an_unfinished_copy_is_not_ready(self):
         self.says('more', unfinished='')
+
+    def test_a_gig_that_was_stopped_halfway(self):
+        self.says('more', half=[['Gig, changed', '', 'You stopped itUndo all'], 'You stopped it', ['P before']], halfway=[['undo', FULL['O'], ['1']], ['undo', FULL['Q'], ['1']]])
 
     def test_what_has_the_focus_does_not_move(self):
         self.says('more', focus=0)

@@ -21,7 +21,7 @@ You can upgrade more tracks while it works. **Stop** ends it, and **Upgrade** go
 
 - **Needs you** is at the top. Play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse.
 - **Now** is what is running. You can stop a new track or a gig in its row. **Stop all** ends everything, also the upgrades, and keeps what is finished.
-- After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try.
+- After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, it's **Undo all**.
 
 Click a track to see everything about it. The list is still there after you close the app. What you can't undo leaves it after a week. Tracks from before this list existed are under **Earlier**, as long as you can undo them.
 

@@ -31,10 +31,10 @@ function finished() {                             // what is finished, the newes
   const days = when => { const d = new Date(when * 1000), n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return n < 1 ? 'Today' : n === 1 ? 'Yesterday' : day.format(d); };
   const list = log.map(e => {
     const r = known(e.path), lists = e.place && e.what !== 'upgrade' ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
-    const back = failed ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && short(c.copy, p) === e.text);
+    const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && short(c.copy, p) === e.text);
     for (const r of back) seen.add(r.path + lists);        // only the last one can be taken back
     const again = !failed ? null : gig ? p && (() => choose(p)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && can(r) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
-    return deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) });
+    return deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) });
   });
   for (const r of all) if (!told.has(r.path) && canUndo(r, null)) {
     const lists = r.undo.at(-1), what = { Added: 'New', Converted: 'Converted' }[r.became] || 'Upgrade';
@@ -92,7 +92,7 @@ function ends(a) {                               // the last column: what it is,
   if (a.back.some(r => r.doing)) return ['busy', 'Undoing', ''];
   if (a.part === 'Needs you') return [a.what === 'gig' ? 'almost' : 'ask', '', a.text];
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
-  if (a.state === 'failed') return [a.again ? 'again' : 'word', a.text, a.text];
+  if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
   return [a.back.length ? a.what === 'gig' ? 'all' : 'undo' : a.open ? 'ready' : '', '', ''];
 }
 function paintDeed(a) {
@@ -114,10 +114,11 @@ function paintDeed(a) {
   if (before === what && wheel) { wheel.nextSibling.data = text; last.title = more; return; }       // the wheel goes on turning, and the button stays
   const b = (id, word, act) => button('pill', id, word, act), why = () => group('word', el('span', 'sm cut', text));
   const play = () => { const p = player(a.new, a.name); p.className = 'pill play'; p.title = 'Play new'; p.setAttribute('aria-label', `Play new: ${a.name}`); return p; };
+  const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists));
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
-    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', b('back', 'Undo all', () => takeBack(undoable(a), a.lists)))], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
+    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
 }
 
 function drawBin() {                             // the button for all old versions
