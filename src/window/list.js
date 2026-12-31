@@ -101,7 +101,7 @@ function item(r) {
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const [what, text, more] = lastOf(r), kind = r.kept && r.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
+  const [what, text, more] = lastOf(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
   const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, chip === 'up' || chip === 'conv']);
   if (shows === r.shows) return;
   r.shows = shows;

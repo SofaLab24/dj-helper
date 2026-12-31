@@ -27,6 +27,7 @@ ROW = SAYS + r'''
   said.quiet = [working(), text('halt'), text('banner'), text('head').includes('Stop')];
   works('done', []); await follow(); reply('U', 'good', 'good', '2'); go(whole); press('Good', row('U').box); await wait(); said.after = text('said');
   reply('H', 'fake', 'fake', '1'); press('Fake', row('H').box); await wait(); said.just = last('H'); list('Friday').click(); said.upgrade = last('H');
+  renew(row('H'), [{ ...row('H'), away: true }, { ...row('H'), name: 'X.aiff', path: 'X', state: 'good', became: 'Converted', undo: [['1']], was: { name: 'H.wav' } }]); said.converted_now = last('X');
 '''
 RIGHT = SAYS + r'''
   row('D').box.click(); said.unsure = right(); reply('D', 'fake', 'fake', '1'); press('Fake', $('draw')); await wait(); said.fake = [take(), right(), shown($('draw').querySelector('.go'))];
@@ -84,7 +85,7 @@ class Answers(Page):
         self.says('row', cannot=[[['answer', self.H, 'good', False]], '', 'GoodFake'])
 
     def test_no_other_button_comes_where_one_was_just_pressed(self):
-        self.says('row', no_upgrade=['', 'can'], just='', upgrade='Upgrade')
+        self.says('row', no_upgrade=['', 'can'], just='', upgrade='Upgrade', converted_now='Undo')
 
     def test_it_can_not_be_taken_back_now(self):
         self.says('row', busy=[['answer', self.H, '', False], 'st fake', 'It is busy'])
