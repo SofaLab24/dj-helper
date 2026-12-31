@@ -11,7 +11,7 @@
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week. One where you pressed **Keep old** or **Undo** counts again when you press **Good** or **Fake**, or when the file changes. **Upgrade** in its row always searches right away. Put the mouse on the button to see how long it takes at least.
+The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week. One where you pressed **Keep old** or **Undo** stays out. If you change your mind, press **Upgrade** in its row, which always searches right away. Put the mouse on the button to see how long it takes at least.
 
 You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
 
@@ -56,6 +56,7 @@ The row shows **Use new** and **Keep old** when you have to decide. These tracks
 
 - **No better one found**: nobody had one, or they were all fakes. Click the track to see which. For a track by two artists, it also searched with only the first one.
 - **Nobody has it lossless**: the same, for an MP3 320. Yours stays.
+- **You kept the old one**: you pressed **Keep old** or **Undo**.
 - **Not upgraded**: something was in the way. Click the track to see what.
 
 It only takes files that pass the check at 320 or better. It takes lossless ones first, also FLAC and WAV, and turns them into an AIFF that plays on every CDJ and XDJ. So your MP3 can end up as an AIFF, which is about four times as large as an MP3 320. For a fake that already sounds like a 320 it only takes a really lossless one. Listen to the new ones before you play them out, because [some fakes pass the check](quality.md#when-not-to-trust-it).

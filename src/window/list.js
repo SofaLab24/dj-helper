@@ -57,11 +57,12 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
 }
 
 const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad, so it only counts when you look at those
+const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '' }; };       // like after an upgrade, also when it was on another day or in a gig
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
-const todo = () => rows.filter(r => wanted()(r) && !r.back && !busy(r) && !asks(r) && !rests(r));
+const todo = () => rows.filter(r => wanted()(r) && !busy(r) && !asks(r) && !rests(r));
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
-  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && (r.back || rests(r))), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
+  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();

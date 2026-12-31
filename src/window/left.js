@@ -15,7 +15,7 @@ async function poll() {
   folder = s.folder; scan.total = s.total; scan.stopped = s.stopped; got += s.results.length;
   whole.name = whole.full = folder === LIBRARY ? 'All tracks' : folder.split('\\').filter(Boolean).at(-1) || folder;
   if (s.playlists.length && !playlists.length) { playlists = s.playlists; for (const r of s.results) settle(r); sidebar(); }
-  for (const r of s.results) { settle(r); all.push(r); if (r.tried) r.job = { state: 'ready', text: r.tried, new: '' }; }       // from another day
+  for (const r of s.results) { settle(r); all.push(r); leave(r, r.tried); }
   if (s.state === 'done') return finish(s);
   if (s.results.length) attach();
   numbers(); render();

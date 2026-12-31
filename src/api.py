@@ -138,7 +138,14 @@ class Api:
         now = self._list
         state, results = now.state, now.found[seen:]            # in this order, so 'done' never misses any
         return dict(state=state, total=now.total, error=now.error, folder=now.folder, stopped=now.stop.is_set(),
-                    results=[{**r, 'tried': self._memory().tried(r['path'])} for r in results], playlists=[] if seen else now.playlists)
+                    results=self._with_tried(results), playlists=[] if seen else now.playlists)
+
+    def _with_tried(self, rows):
+        return [{**r, 'tried': self._memory().tried(r['path'])} for r in rows]
+
+    def tried(self):
+        """After a gig, which searches and asks too: path -> why an upgrade leaves this track out"""
+        return {r['path']: r['tried'] for r in self._with_tried(list(self._list.results)) if r['tried']}
 
     def changed(self, seen):
         """What a run changed in the list since the page looked the last time: the path of the old track, and the tracks that are
@@ -494,8 +501,9 @@ class Api:
         except Exception:                       # one of them can't be read
             return False
 
-    def undo(self, path, playlists):
-        """Takes back the last change that put this new track into one of these playlists, or into any for None.
+    def undo(self, path, playlists, gig=False):
+        """Takes back the last change that put this new track into one of these playlists, or into any for None. gig: everything that a gig
+        changed goes back. That says nothing about this track, so the next upgrade may bring a better one again.
         -> the tracks that are different now, and those that are gone have away. Or why it can't, as text"""
         from library import replace
         with self._replacing:
@@ -507,7 +515,7 @@ class Api:
             if not r or not c:
                 return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not now.offered(path) else []
             try:
-                rows = self._take_back(now, r, c)
+                rows = self._take_back(now, r, c, gig)
             except (replace.Stop, replace.NotThere) as e:
                 return str(e) or "It isn't in your rekordbox library"
             except OSError as e:
@@ -661,7 +669,7 @@ class Api:
                 if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False):
                     return r
 
-    def _take_back(self, now, r, c):
+    def _take_back(self, now, r, c, gig):
         from library import replace
         new, old = r['path'], c['old']
         if c['how'] == 'Added':
@@ -675,9 +683,9 @@ class Api:
         rows = now.put_back(r, c, left)
         if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
-        if c['how'] == 'Replaced':              # otherwise the next upgrade puts the new one in again
+        if c['how'] == 'Replaced' and not gig:  # otherwise the next upgrade puts the new one in again
             self._rest(old, 'You kept the old one')
-        return rows
+        return self._with_tried(rows)
 
     def _remember(self, path, new):
         """So that the old track isn't there again after the next check."""

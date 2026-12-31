@@ -481,6 +481,22 @@ class Remembers(Press):
         self.api.undo(os.path.join(self.music, 'Better.flac'), None)
         self.assertEqual(self.tried(days=365), 'You kept the old one')
 
+    def test_undo_all_of_a_gig(self):
+        self.ready(into='here', player=NEW)
+        old = self.api.undo(os.path.join(self.music, 'Better.flac'), None, True)[1]
+        self.assertEqual((old['path'], old['tried'], self.tried()), (self.fake, '', ''))
+
+    def test_undo_says_it_right_away(self):
+        self.up()
+        gone, old = self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual((gone['tried'], old['path'], old['tried']), ('', self.fake, 'You kept the old one'))
+
+    def test_the_list_can_ask_after_a_gig(self):
+        self.finder.files.clear()
+        self.assertEqual(self.api.tried(), {})
+        self.ready()
+        self.assertEqual(self.api.tried(), {self.fake: 'Nobody has a better one', self.gone: 'Nobody has a better one'})
+
     def test_undo_and_another_check(self):
         """The upgrade is still there, and doesn't say anything else."""
         self.up()
