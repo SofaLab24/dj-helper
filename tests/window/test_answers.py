@@ -34,6 +34,7 @@ RIGHT = SAYS + r'''
   reply('D', '', 'unsure', 'q1'); press('Undo', $('draw')); await wait(); said.back = [take(), right()[0], text('said')];
   row('B').box.click(); said.bad = right(); reply('B', 'good', 'good', '2'); press("No, it's good", $('draw')); await wait(); said.good = [take(), right(), last('B'), numbers_()];
   row('S').box.click(); said.stops = right()[1]; row('E').box.click(); said.fine = right()[1]; row('U').box.click(); said.undo = right()[1];
+  renew(row('B'), [{ ...row('B'), said: '', state: 'fake', bars: '1', became: 'Converted', undo: [['1']], was: { name: 'B.wav', state: 'fake', path: 'B.wav' } }]); row('B').box.click(); said.still_bad = [last('B'), right()[1]]; go(at, 'conv'); said.under_converted = last('B'); go(at);
   begun({}); works('working', [job(path('C'), 'looking')], { goal: { sound: 'upgrade' } }); await follow(); row('C').box.click(); said.busy = right()[1];
 '''
 IN_GIG = SAYS + r'''
@@ -108,6 +109,9 @@ class Answers(Page):
     def test_where_there_is_nothing_to_say(self):
         self.says('right', stops=['', 'Play', 'Upgrade', 'Show the file'], fine=['', 'Play', 'Show the file'], busy=['', 'Play', 'Show the file'],
                   undo=['', 'Play', 'Good', 'Fake', 'Undo, put the old one back', 'Show the file'])
+
+    def test_a_converted_track_that_is_still_a_fake(self):
+        self.says('right', still_bad=['Upgrade', ['', 'Play', 'Upgrade', 'Undo, put the old one back', "No, it's good", 'Show the file']], under_converted='was WAVUndo')
 
     def test_the_list_behind_the_gig(self):
         self.says('gig', behind=[[['answer', self.D, 'fake', False]], 'st fake', '', ['All 9', 'Fake 5', 'Not sure 2', 'Below 320 1', 'Converted 1'],

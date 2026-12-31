@@ -108,7 +108,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .big-field input { font-size: 20px; }
 
 .list { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; }
-.r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 178px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
+.r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 212px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
      content-visibility: auto; contain-intrinsic-size: auto 41px; scroll-margin-top: 34px; font-size: 14px; }
 .add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 150px; }
 .r > * { min-width: 0; }
@@ -147,7 +147,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 @container (max-width: 780px) {
   .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 140px; gap: 9px; padding: 0 8px; }
   .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 44px 104px; gap: 8px; }
-  .last .was .st { display: none; }
+  .last .was .st, .weight { display: none; }
   .pill { padding-inline: 8px; }
 }
 
@@ -162,7 +162,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 #draw .three .big { gap: 7px; padding-inline: 8px; }
 #draw .go { background: var(--go); }
 #draw .pill:hover { background: var(--text); }
-#draw .set { margin: 8px 0 0 -8px; }
+#draw .set { max-width: calc(100% + 8px); margin: 8px 0 0 -8px; text-align: left; }
 #draw .set + .set { margin-top: 0; }
 .below { margin-top: 14px; }
 .two { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

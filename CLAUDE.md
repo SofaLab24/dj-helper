@@ -79,14 +79,21 @@ place that says how far it is.
 ## Never touch the music
 
 The app and every script here only read music files. Nothing renames, moves, repairs or
-deletes them. The one exception is a file that DJ Helper downloaded or converted itself:
+deletes them. There are two exceptions. A file that DJ Helper downloaded or converted itself:
 an upgrade moves it into the folder of the old track, **Add** moves a downloaded new track into the folder where most tracks
-of its playlist are, and Undo moves them back. The original of a converted track is only read.
+of its playlist are, and Undo moves them back. And an old fake can go to the Recycle Bin, see below. The original of a
+converted track is only read.
 
 Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
+
+Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old fake that an upgrade
+replaced: only when the owner presses **Delete 2 old fakes** or **Delete the old fake**. `Api.delete_old` checks everything
+again after each press: the old one is still a fake, in no playlist, unchanged since the upgrade, not needed by a copy
+and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When one of
+these isn't sure, the file stays. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
 **Upgrade**, **Use it**, **Add**, **Undo**, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
@@ -122,7 +129,7 @@ files needs the owner's yes first.
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `check/players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `checked.json`, `said.json`,
+- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `undo.json`, `checked.json`, `said.json`,
   `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Music\DJ Helper`, with a folder in it for each copy of a playlist. Copies from before that are in
   `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `library/replace.py`.

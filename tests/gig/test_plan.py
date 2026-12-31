@@ -13,13 +13,15 @@ from tests.gig.test_one_playlist import CDJ, RATE
 from tests.gig.world import NEW, Gig, goal, track
 
 
-class Rules(unittest.TestCase):
-    """What happens to a track."""
-
+class Results(unittest.TestCase):
     def result(self, kind='WAV', verdict=q.OK, level=320, bits=16, rate=RATE, **more):
         lossless = kind in ('WAV', 'AIFF', 'FLAC')
         problems = players.problems(kind, dict(OGG='ogg', AIFF='aiff').get(kind, kind.lower()), rate, bits if lossless else 0)
         return {**q.result('x', verdict), 'claims': f'{kind} lossless' if lossless else f'{kind} 320', 'level': level, 'problems': problems, **more}
+
+
+class Rules(Results):
+    """What happens to a track."""
 
     def test_the_table(self):
         small, good, old = goal('MP3 320'), goal(player=NEW), goal()
@@ -90,6 +92,53 @@ class Rules(unittest.TestCase):
             self.assertEqual([plan.what(r, g, none=True) for g in (goal(player=NEW), goal('MP3 320'), goal())], wanted, name)
 
 
+class Lossless(Results):
+    """What happens to a track when all of them should be lossless."""
+    OLD, NEW_ONE = goal('Lossless'), goal('Lossless', NEW)
+
+    def test_the_table(self):
+        for name, r, *wanted in (
+                #                                                                  CDJ-2000  CDJ-3000, and the same when nobody has it
+                ('MP3 320', self.result('MP3'), 'find', 'find', '', ''),
+                ('MP3 192', self.result('MP3', level=192), 'find', 'find', '', ''),
+                ('OGG', self.result('OGG'), 'find', 'find', 'mp3', 'mp3'),
+                ('fake WAV worth 320', self.result(verdict=q.FAKE), 'find', 'find', '', ''),
+                ('WAV', self.result(), '', '', '', ''),
+                ('AIFF', self.result('AIFF'), '', '', '', ''),
+                ('FLAC', self.result('FLAC'), 'aiff', '', 'aiff', ''),
+                ('32-bit WAV', self.result(bits=32), 'aiff', 'aiff', 'aiff', 'aiff'),
+                ('not sure, FLAC', self.result('FLAC', q.CHECK), 'ask', 'ask', 'aiff', ''),
+                ('not sure, MP3', self.result('MP3', q.CHECK, 160), 'find', 'find', '', ''),
+                ('said good, FLAC', self.result('FLAC', q.CHECK, 160, said='good'), 'aiff', '', 'aiff', ''),
+                ('said good, MP3', self.result('MP3', q.CHECK, 160, said='good'), 'find', 'find', '', ''),
+                ('said fake, FLAC', self.result('FLAC', said='fake'), 'find', 'find', 'aiff', ''),
+                ('cut off', self.result(stops=100), 'find', 'find', '', ''),
+                ('not sure, and cut off', self.result(verdict=q.CHECK, stops=100), 'find', 'find', '', ''),
+                ('gone', self.result(verdict=q.MISSING), 'find', 'find', '', ''),
+                ('unreadable', self.result(verdict=q.ERROR), 'find', 'find', '', ''),
+                ('could not be converted', self.result('FLAC', broken=True), 'find', '', '', '')):
+            self.assertEqual([plan.what(r, g, none) for none in (False, True) for g in (self.OLD, self.NEW_ONE)], wanted, name)
+
+    def test_what_was_found_always_becomes_an_aiff(self):
+        for name, r, wanted in (('FLAC', self.result('FLAC'), 'aiff'), ('24-bit FLAC', self.result('FLAC', bits=24), 'aiff'), ('WAV', self.result(), 'aiff'),
+                                ('AIFF', self.result('AIFF'), ''), ('MP3 320', self.result('MP3'), ''), ('MP3 192', self.result('MP3', level=192), 'find'), ('fake MP3', self.result('MP3', q.FAKE, 320, said='fake'), 'find'),
+                                ('not sure, MP3', self.result('MP3', q.CHECK), 'find'), ('OGG', self.result('OGG'), 'find'), ('cut off', self.result('MP3', stops=9), 'find'), ('fake FLAC', self.result('FLAC', q.FAKE), 'find'),
+                                ('not sure', self.result('FLAC', q.CHECK), 'find'), ('could not be converted', self.result('FLAC', broken=True), 'find')):
+            self.assertEqual([plan.what(r, g, found=True) for g in (self.OLD, self.NEW_ONE)], [wanted] * 2, name)
+        self.assertEqual(plan.what(self.result('FLAC'), goal(player=NEW), found=True), '', 'only for lossless')
+
+    def test_what_ends_the_search(self):
+        for name, r, *wanted in (('FLAC', self.result('FLAC'), True, True), ('MP3 320', self.result('MP3'), False, True), ('fake FLAC', self.result('FLAC', q.FAKE, 128), False, False)):
+            self.assertEqual([plan.settles(r, g) for g in (self.OLD, goal())], wanted, name)
+
+    def test_what_the_copy_is_called(self):
+        self.assertEqual([plan.kind(goal(sound, player)) for sound in ('Lossless', '320+') for player in (CDJ, '')],
+                         ['CDJ-2000 lossless', 'lossless', 'CDJ-2000', 'every CDJ and XDJ'])
+
+    def test_it_is_remembered(self):
+        self.assertEqual(plan.goal(dict(goals={'1': self.OLD}), '1'), self.OLD)
+
+
 class Goals(unittest.TestCase):
     def test_each_playlist_has_its_own(self):
         settings = dict(player=CDJ, goal=goal('MP3 320'), goals={'1': goal(player=NEW)})
@@ -97,6 +146,12 @@ class Goals(unittest.TestCase):
         self.assertEqual(plan.goal(settings, '2'), goal('MP3 320'), 'the last one that was used')
         self.assertEqual(plan.goal(settings, '1', dict(into='here')), goal(player=NEW, into='here'))
         self.assertEqual(plan.goal(dict(player=CDJ), '1'), goal())
+
+    def test_lossless_is_chosen_for_each_playlist(self):
+        settings = dict(goal=goal('Lossless', NEW, 'here'), goals={'1': goal('Lossless')})
+        self.assertEqual(plan.goal(settings, '1'), goal('Lossless'))
+        self.assertEqual(plan.goal(settings, '2'), goal('320+', NEW, 'here'), 'the rest of the last choice stays')
+        self.assertEqual(plan.goal(settings, '2', dict(sound='Lossless')), goal('Lossless', NEW, 'here'))
 
     def test_damaged_settings(self):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
@@ -143,6 +198,13 @@ class SizeAndTime(unittest.TestCase):
 
     def test_what_was_found_is_no_use_for_this_goal(self):
         self.assertEqual(self.plan(self.old, better=track('MP3 320', 500, q.FAKE, 128, size=777)), (['find'], 4_000_000, 80))
+
+    def test_as_lossless(self):
+        flac = track('FLAC lossless', 10000, bits=16, size=1)
+        self.assertEqual(self.plan(self.mp3, self.old, sound='Lossless', better=flac),
+                         (['find', 'find'], 300 * 176_400 + 10_000 * 176_400, 20 + 60 + 5), 'the one that was found is only converted')
+        for no in (track('MP3 320', 100, size=777), track('FLAC lossless', 100, q.CHECK, size=777)):
+            self.assertEqual(self.plan(self.old, sound='Lossless', better=no), (['find'], 17_640_000, 80), 'it has to be searched again')
 
     def test_a_track_of_unknown_length_counts_as_six_minutes(self):
         self.assertEqual(self.plan({**self.fake, 'seconds': 0})[1], 14_400_000)

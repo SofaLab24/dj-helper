@@ -44,7 +44,7 @@ DJ Helper makes a copy of your rekordbox library before it changes it. [Get the 
 
 ## Undo
 
-Put the mouse on **In Friday** and press **Undo**. It's also in the row of the track in your playlist, until you close the app. The track leaves the playlist, and rekordbox has to be closed for that.
+Put the mouse on **In Friday** and press **Undo**. It's also in the row of the track in your playlist, and stays there after you close the app. The track leaves the playlist, and rekordbox has to be closed for that.
 
 If you haven't analyzed it yet and no other playlist has it, it also leaves the collection, and the file goes back to `Music\DJ Helper`.
 

@@ -3,9 +3,9 @@
 function info() {
   const r = cur, box = $('draw');
   if ($('rows').querySelector('.open') !== r?.box || !opened) $('rows').querySelector('.open')?.classList.remove('open');
-  if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = ''; clearTimeout(info.t); return; }
+  if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   r.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.lists, r.job?.new]);
+  const [kind, text, more] = lastOf(r), fake = oldOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.lists, r.job?.new, fake, undoing]);
   if (shows === info.shows) return;
   const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
   info.shows = shows; info.path = r.path;
@@ -13,7 +13,9 @@ function info() {
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
   sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
   const listen = path => () => pywebview.api.play(path), there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
-  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : 'Play', listen(r.path)));
+  const old = !doubt && canUndo(r) && (r.became === 'Replaced' ? r.was?.path : fake?.old);       // the fake, not what a gig converted
+  if (old) act.append(button('big caps', 'play', 'Play old', listen(old)));
+  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : old ? 'Play new' : 'Play', listen(r.path)));
   if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
   if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
@@ -31,8 +33,14 @@ function info() {
   parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
+  if (fake?.why) parts.push(p(`The old fake stays: ${fake.why[0].toLowerCase()}${fake.why.slice(1)}.`));
+  else if (fake) {
+    const b = button('set', 'bin', `Delete the old fake, ${space(fake.size)}`, () => discard([fake], !!fake.cues));
+    if (fake.cues) parts.push(p(`The old fake has ${plural(fake.cues, 'cue')}.`));
+    b.title = 'It goes to the Recycle Bin'; b.disabled = undoing; parts.push(b);
+  }
   box.replaceChildren(...parts);
-  if (!same) box.scrollTop = 0;
+  if (!same) { box.scrollTop = 0; if (CHIPS.up[1](r)) askOlds(150); }     // not for every track while going through the list with the keys
   if (focus !== false) ([...box.querySelectorAll('button')].find(b => b.textContent === focus) || close).focus({ preventScroll: true });
 }
 function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }

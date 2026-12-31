@@ -62,7 +62,7 @@ async function follow() {                        // what happened since the last
   const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
   if (fresh.length) joined.clear();
   if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
-  if (was && !working()) over(left, fresh);
+  if (was && !working()) { askOlds(); over(left, fresh); }
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
 function attach() {                              // gives each track what the run says about it
@@ -126,8 +126,41 @@ async function takeBack(tracks) {                   // one by one, until somethi
     }
   } finally { undoing = false; }
   if (n) past = true;
-  stock(); bar(); gigButton();
+  stock(); bar(); gigButton(); askOlds();
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
+}
+
+// ---------------------------------------------- the old fakes, which go to the Recycle Bin
+
+let olds = [];                                   // what the app says about the old files of the upgraded tracks
+const oldOf = r => CHIPS.up[1](r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
+function askOlds(ms = 0) {                       // only when they are shown, because the app copies the library for it
+  const list = all, turn = askOlds.turn = (askOlds.turn || 0) + 1;
+  clearTimeout(askOlds.t);
+  if (scan || adding || working() || chip !== 'up' && !(opened && cur && CHIPS.up[1](cur))) return;
+  askOlds.t = setTimeout(async () => {
+    const found = await pywebview.api.old_fakes();
+    if (list !== all || turn !== askOlds.turn) return;      // that was about another list, or before the last change
+    olds = typeof found === 'string' ? [] : found;
+    bar(); info();
+    if (typeof found === 'string') say(found);
+  }, ms);
+}
+async function discard(them, cues) {             // cues: also when it has some
+  if (undoing) return;
+  const list = all;
+  let done;
+  askOlds.turn++; undoing = true; bar(); info();
+  try { done = await pywebview.api.delete_old(them.map(o => o.old), cues); } finally { undoing = false; }
+  for (const f of list === all ? done.rows : []) {
+    const x = all.find(x => x.path === f.path);
+    if (!x) continue;
+    if (rows.includes(x)) x.kept ??= { ...x };   // it stays until another list
+    Object.assign(x, f); paint(x);
+  }
+  say(done.text, 20000);
+  if (adding) return;
+  chips(); bar(); info(); askOlds();
 }
 
 function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list, and without r it goes to the end

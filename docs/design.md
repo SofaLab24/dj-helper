@@ -8,7 +8,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
+| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
 | Above the list | **Which tracks you see:** one chip for each mark that there is, and the search |
 | List | **The tracks,** or the versions that people have while you look for new ones. At the end of a row is what you can do with that track, or what is happening to it |
@@ -78,7 +78,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
-| **MP3 320**, **320+**, **New copy**, **Change it** | the choices for a gig: small or as good as possible, a second playlist or this one |
+| **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
@@ -86,7 +86,8 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Add** | put a new track at the end of the playlist. It gets downloaded first if you don't have it. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
-| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo** also takes back what you said about a track |
+| **Delete 2 old fakes**, **Delete the old fake** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when the window is small. One with cues only has the button on the right |
+| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
 | **Use it**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
@@ -112,7 +113,8 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 ## How it behaves
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
-- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again.
+- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old fake goes to the Recycle Bin, and can be restored there.
+- A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip it always shows.
 - The list never jumps. A new track takes the row of the old one until you go to another list.
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.

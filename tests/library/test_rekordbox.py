@@ -69,6 +69,18 @@ class Library(unittest.TestCase):
                          [('Gigs', 0, True), ('Gigs / Friday', 1, False), ('Gigs / Saturday', 1, False), ('Last', 0, False)])
         self.assertEqual(playlists[0]['holds'], ['1', '4', '3'])
 
+    def test_cues(self):
+        self.track('10', 'C:/Music/Žąsis.mp3')
+        self.track('11', 'C:/Music/none.mp3')
+        self.track('12', 'C:/Music/deleted.mp3', deleted=1)
+        self.track('13', r'C:\Music\Žąsis.mp3')
+        for i, (track, deleted) in enumerate((('10', 0), ('10', 0), ('10', 1), ('12', 0), ('13', 0), ('99', 0))):
+            library.add(self.db, 'djmdCue', ID=str(i), ContentID=track, rb_local_deleted=deleted)
+        self.db.commit()
+        self.assertEqual(rekordbox.cues(self.path), {r'C:\Music\Žąsis.mp3': 3}, 'also while it is open here')
+        with self.assertRaises(RuntimeError):
+            rekordbox.cues(self.path + 'x')
+
     def test_tracks_know_their_playlists(self):
         self.playlist('1', 'A', seq=1)
         self.playlist('2', 'B', seq=2)

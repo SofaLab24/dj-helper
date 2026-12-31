@@ -100,7 +100,7 @@ const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.s
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
   low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'],
-  up: ['Upgraded', r => r.became === 'Replaced' && canUndo(r)], conv: ['Converted', r => r.became === 'Converted' && canUndo(r)] };
+  up: ['Upgraded', r => r.upgraded && canUndo(r)], conv: ['Converted', r => r.became === 'Converted' && canUndo(r)] };
 
 function word(t) {                               // how far it is
   if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';

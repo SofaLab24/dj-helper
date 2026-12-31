@@ -1,9 +1,11 @@
 """python -m unittest - new tracks on their way into a playlist, from the button to rekordbox and back, with a pretend finder."""
+import json
 import os
 import threading
 import time
 from unittest import mock
 
+import files
 import settings
 import soulseek
 from api import Api
@@ -439,3 +441,47 @@ class TakingBack(Adding):
         self.api._checked.say(path, 'fake')
         self.assertEqual((self.put_in()['said'], self.row()['state']), ('fake', 'fake'))
         self.assertEqual(Api()._checked.said(self.row()['path']), 'fake', 'also after the app was opened again')
+
+
+class TakingBackLater(TakingBack):
+    """All of that again, but the app is closed and opened after each track that goes in."""
+
+    def put_in(self, *args, **more):
+        super().put_in(*args, **more)
+        self.opened()
+        return self.row(*args[:1])
+
+    def opened(self):
+        self.api._adding.stop()
+        self.api = Api()
+        self.api._soulseek()
+        self.addCleanup(self.api._adding.stop)
+        self.api.library()
+
+    def test_nothing_is_left_after_undo(self):
+        path = self.put_in()['path']
+        self.assertEqual([c['how'] for c in files.load(settings.beside('undo.json'))[path]], ['Added'])
+        self.api.undo(path, ['1'])
+        self.assertEqual(files.load(settings.beside('undo.json')), {})
+        self.opened()
+        self.assertIsNone(self.row())
+
+    def test_a_track_that_was_there_already(self):
+        self.add(playlist='2', have=self.good)
+        self.over()
+        self.opened()
+        row, = self.api.undo(self.good, ['2'])
+        self.assertEqual((row['lists'], row['became'], self.order('2'), os.path.isfile(self.good)), (['1', '3'], '', ['Song.wav'], True))
+        self.right()
+
+    def test_a_damaged_memory(self):
+        path, memory = self.put_in()['path'], settings.beside('undo.json')
+        good, = files.load(memory)[path]
+        wrong = [{k: v for k, v in good.items() if k != left} for left in good] + [{**good, k: v} for k, v in (
+            ('library', 5), ('old', path), ('stamp', [1, 2]), ('how', 'Else'), ('how', 'Replaced'), ('lists', [1]), ('lost', [[path, []]]), ('added', 1),
+            ('places', 5), ('places', [['1']]), ('places', [['1', '4']]), ('places', [[1, 4]]), ('places', [['1', 4, 'x', True]]), ('places', [['1', 4], ['2', 1]]))]
+        for w in wrong:
+            with self.subTest(w):
+                files.write(memory, json.dumps({path: [w]}))
+                self.opened()
+                self.assertEqual((self.api._list.error, self.row()['became'], self.row()['undo'], self.api.undo(path, None)), ('', '', [], []))

@@ -17,6 +17,8 @@ _kernel = ctypes.WinDLL('kernel32', use_last_error=True)
 _kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
 _kernel.CreateMutexW.restype = wintypes.HANDLE
 _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+_kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+_kernel.CreateFileW.restype = wintypes.HANDLE
 
 
 def stamp(path):
@@ -58,6 +60,15 @@ def patiently(do, *paths):
             return do(*paths)
         time.sleep(.05)
     return do(*paths)
+
+
+def used(path):
+    """Whether another program has this file open. True too when nobody can tell."""
+    handle = _kernel.CreateFileW(path, 0x80000000, 0, None, 3, 0, None)     # to read, without sharing it, and only when it's there
+    if handle == wintypes.HANDLE(-1).value:
+        return True
+    _kernel.CloseHandle(handle)
+    return False
 
 
 def _first(name):

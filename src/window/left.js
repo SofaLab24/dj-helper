@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 
@@ -34,7 +34,7 @@ function finish(s) {
   sidebar(); numbers();
   if (stay && at === whole && !cur) go(stay); else render();
   if (s.error) say(`The check ended early: ${s.error}`);
-  follow(); copies();
+  follow(); copies(); askOlds();
 }
 
 // ---------------------------------------------- left: the playlists
@@ -58,6 +58,10 @@ function sidebar() {
 }
 const indent = (depth, copy) => 8 + 18 * Math.min(depth || 0, 4) + (copy ? 9 : 0) + 'px';     // a copy only a little, or its name gets cut
 const from = c => playlists.find(p => p.id === c.playlist);     // the playlist that a copy was made of
+const short = (copy, p) => {                    // under its playlist a copy is only called what is behind that name
+  const rest = p && copy.startsWith(`${p.name} (`) ? copy.slice(p.name.length + 1) : copy;
+  return rest === copy ? copy : rest.replace(/^\(([^()]*)\)$/, '$1');
+};
 const places = () => [whole, ...playlists.flatMap(p => [p, ...lines.filter(c => c.playlist === p.id)]), ...lines.filter(c => !from(c))];
 function place() {
   const nodes = places().map(p => p.button);
@@ -77,8 +81,8 @@ function lay() {                                 // a line for each copy, also f
   lay.shows = shows;
   lines = want.map(({ folder, playlist, state }) => {
     const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state }), p = from(c);
-    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut', folder), el('b')); c.button.onclick = () => go(c); }
-    c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
+    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b')); c.button.onclick = () => go(c); }
+    c.button.children[1].textContent = short(folder, p); c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
     return c;
   });
   place();
@@ -120,15 +124,15 @@ function go(p, to = 'all') {                     // to another list. That is whe
   if (p.copy && p !== at) load(p);
   at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
-  current(); render(); $('list').scrollTop = 0;
+  current(); render(); $('list').scrollTop = 0; askOlds();
 }
 
 function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies
   const named = finder($('find').value);
   return places().slice(1).filter(p => named(p.text ??= plain(p.full)));
 }
-function narrow() {                              // the folders around a match stay, to show where it is
-  const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.id));
+function narrow() {                              // what is around a match stays, to show where it is
+  const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.copy ? p.playlist : p.id));
   whole.button.hidden = !!typed;
   for (const p of playlists) p.button.hidden = !p.holds.some(i => ids.has(i));
   for (const c of lines) c.button.hidden = !hits.includes(c);
@@ -148,5 +152,5 @@ $('toss').onclick = async () => {
   if (at === c || at.copy === c.copy) go(p || whole);
   if (!stay) return say('This copy is not there anymore');
   const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
-  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.`, 20000);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.`, 20000);
 };

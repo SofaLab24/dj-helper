@@ -12,6 +12,7 @@ SETTINGS = GIG + r'''
   said.players = [...$('gig').querySelectorAll('option')].map(o => o.textContent); said.dashed = left();
   key('Escape'); said.escape = [shown($('draw')), $('gig').open];
   plan(['find', 'mp3', 'ask', '', 'find', 'find'], { sound: 'MP3 320', size: 40 * 2 ** 20, seconds: 20 }); press('MP3 320', $('gig')); await wait(); said.sound = [take(), on(), [...$('gig').querySelectorAll('.what > *, .tile > .sm')].map(e => e.textContent), document.activeElement.textContent, text('gigBody').includes('less than a minute')];
+  plan(['find'], { sound: 'Lossless' }); press('Lossless', $('gig')); await wait(); said.lossless = [take(), on(), [...$('gig').querySelectorAll('.opt')].map(b => b.textContent), $('gig').querySelector('.start').textContent];
   plan(['find'], { player: '', into: 'here' }); press('Change it', $('gig')); await wait(); said.here = [take()[0][2].into, on(), box()[1].includes('Friday changes'), left()];
   const select = $('gig').querySelector('select'); select.value = 'CDJ-3000'; select.dispatchEvent(new Event('change')); await wait(); said.player = take()[0][2].player;
   answers.plan = 'Only checked in part'; press('New copy', $('gig')); await wait(); said.cannot = [$('gig').querySelector('.what').textContent, $('gig').querySelector('.start').disabled, left()]; $('gigClose').click(); await wait();
@@ -36,8 +37,8 @@ WORKING = GIG + r'''
   line(0).querySelector('.play').click(); press('Old', line(1)); press('New', line(1)); said.played = take();
   works('working', [asks_[0], job(path('D'), 'downloading', 'Downloading 45%'), asks_[2]]); answers.answer = 'login'; answers.account.name = ''; press('Fake', line(0)); await wait(); said.skip = [$('login').open, text('skip')]; answers.answer = []; answers.account.name = 'me'; $('skip').click(); await wait(); said.fake = [take(), [...$('gigBody').querySelectorAll('.none')].map(e => e.textContent)];
   works('working', [asks_[0], job(path('D'), 'ready'), job(path('F'), 'converting')]); press('Keep old', line(1)); await wait(); said.keep = [take(), box()[1]];
-  answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready')]); await wait(1200);
-  said.done = [box(), line(0).firstChild.className, $('gigBody').querySelectorAll('.none').length, left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
+  answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready'), job(path('C'), 'ready', 'It is an MP3 320 now', '', 'D:\\DJ\\c.mp3')]); await wait(1200);
+  said.done = [box(), [...$('gigBody').querySelectorAll('.none')].map(e => e.firstChild.className), left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
   works('almost', [asks_[2]], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await open(); works('working', [job(path('F'), 'converting')], { goal: goal({ into: 'here' }), folder: '' }); press('Use it', line(0)); await wait(); said.use = [take(), left()];
   works('done', [], { goal: goal({ into: 'here' }), folder: '' }); choice.rekordbox = false; await wait(1200); said.changed = [box(), $('gigBody').querySelectorAll('button').length]; $('gigClose').click(); await wait();
   const begin_ = async () => { past = true; works('working', some); await open(); $('gig').querySelector('.start').click(); await wait(); take(); };
@@ -66,13 +67,14 @@ class Gig(Page):
         self.says('settings', where=['', '', 'Get gig-ready', ''])
 
     def test_the_settings_of_the_last_time(self):
-        self.says('settings', players=['CDJ-3000', 'CDJ-2000', 'Every player'], dashed=self.left('Friday (CDJ-2000) dashed'),
+        self.says('settings', players=['CDJ-3000', 'CDJ-2000', 'Every player'], dashed=self.left('CDJ-2000 dashed'),
                   open=[[['plan', '1', None]], ['CDJ-2000', '320+', 'New copy'], 'Get Friday gig-ready', ['1stays', '1to AIFF', '3upgrade', '1for your ears'],
                         ['Player', 'Sound', '6 MB → 512 MB', 'Playlist', 'Friday (CDJ-2000)'], 'Startabout 4 min'])
 
     def test_each_click_asks_for_a_new_plan(self):
         self.says('settings', sound=[[['plan', '1', dict(self.GOAL, sound='MP3 320')]], ['CDJ-2000', 'MP3 320', 'New copy'],
                                      ['Player', 'Sound', '6 MB → 40 MB', 'Playlist', 'Friday (CDJ-2000)', '1stays', '1to MP3', '3upgrade', '?1for your ears'], 'Startless than a minute', True],
+                  lossless=[[['plan', '1', dict(self.GOAL, sound='Lossless')]], ['CDJ-2000', 'Lossless', 'New copy'], ['MP3 320', '320+', 'Lossless', 'New copy', 'Change it'], 'Startat least 4 min'],
                   here=['here', ['', '320+', 'Change it'], True, LEFT], player='CDJ-3000')
 
     def test_why_it_can_not_start(self):
@@ -90,7 +92,7 @@ class Gig(Page):
         self.says('settings', escape=[True, True], top=[False, True], closed=['closed', LEFT])
 
     def test_how_far_it_is(self):
-        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('Friday (CDJ-2000) 25%')], rows=True)
+        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('CDJ-2000 25%')], rows=True)
 
     def test_it_goes_on_without_the_window(self):
         self.says('working', away=['closed', '25%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready')
@@ -99,18 +101,18 @@ class Gig(Page):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
 
     def test_almost(self):
-        self.says('working', ears=['Friday needs your ears: press Almost', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('Friday (CDJ-2000)')],
+        self.says('working', ears=['Friday needs your ears: press Almost', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('CDJ-2000')],
                   almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse itKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use it', 'Keep old']]],
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
     def test_the_answers(self):
         self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake', False], ['answer', r'D:\Music\D maybe.mp3', 'fake', True]], ['?D maybe45%', '?F smallMay be another versionOldNewUse itKeep old']],
                   keep=[[['answer', r'D:\Music\F small.mp3', 'keep', False]], '2of 3ConvertingF smallStop'],
-                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'Friday (CDJ-2000)', '<i>Odd</i>']])
+                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'CDJ-2000', '<i>Odd</i>']])
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'
-        self.says('working', done=[['Friday (CDJ-2000)', steps + 'B fakeNobody has a better one'], 'st fake', 1, self.left('Friday (CDJ-2000)')],
+        self.says('working', done=[['Friday (CDJ-2000)', steps + 'B fakeNobody has a better oneC fakeIt is an MP3 320 now'], ['st fake', 'st good'], self.left('CDJ-2000')],
                   steps=[['open_rekordbox'], ['show_copy', 'Friday (CDJ-2000)']], after='Get gig-ready')
 
     def test_a_changed_playlist_is_ready(self):
@@ -133,7 +135,7 @@ copied = [{k: v for k, v in track(n, **more).items() if k not in ('lists', 'undo
     ('G fake.mp3', dict(verdict=FAKE, level=128, size=2 ** 20)), ('E <i>odd</i>.mp3', dict(size=2 ** 20)), ('B fake.aiff', dict(verdict=FAKE, claims='AIFF lossless', level=160)))]
 COPIES = GIG + r'''
   await wait(); said.left = left(); said.steps = lines.map(c => parseFloat(c.button.style.paddingLeft) - (from(c) ? parseFloat(from(c).button.style.paddingLeft) : 8) > 0);
-  type('find', 'cdj-2000'); said.name = left(); type('find', 'friday'); said.playlist = left(); type('find', '');
+  type('find', 'cdj-2000'); said.name = left(); said.mouse = copy(COPY).button.title; type('find', 'friday'); said.playlist = left(); type('find', '');
   copy(COPY).button.click(); await wait(); said.header = [text('title'), text('about'), names(), kinds(), text('toGig'), text('toss'), text('toNew')];
   const G = rows.find(r => r.name[0] === 'G').box; press('Fake 2'); G.click(); await wait(); said.quiet = [names(), text('head').includes('Upgrade'), G.lastChild.textContent, [...$('draw').querySelectorAll('button')].filter(shown).map(b => b.textContent)]; shut(); press('All 3');
   type('search', 'odd'); said.search = [names(), text('more'), $('rows').querySelectorAll('i i, b').length]; type('search', '');
@@ -144,14 +146,25 @@ COPIES = GIG + r'''
   answers.delete_copy = { used: ['a.mp3'], original: ['b.mp3', 'c.mp3'] }; copy('Old party (CDJ-3000)').button.click(); await wait(); answers.copies.pop(); $('toss').click(); await wait(60); said.stay = [text('title'), text('said')];
   copy('<b>Friday</b>').button.click(); await wait(); said.unfinished = [text('title'), text('toGig')]; answers.delete_copy = 'It could not be written down'; $('toss').click(); await wait(60); said.cannot = [text('title'), text('said')];
 '''
+# the names of copies under Friday, and then under the same playlist with another name
+CALLED = GIG + r'''
+  await wait(); said.friday = lines.map(c => c.button.children[1].textContent);
+  answers.status.playlists[1].name = 'Friday Night'; await lookAgain(); await wait(400); said.renamed = lines.map(c => c.button.children[1].textContent);
+'''
+FOLDERS = ['Friday (CDJ-2000)', 'Friday (CDJ-2000 lossless)', 'Friday (CDJ-2000) (2)', 'Friday Night (CDJ-3000)', 'Party (MP3 320)', 'Friday']
 
 
 class Copies(Page):
-    pages = dict(copies=(COPIES, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)))
+    pages = dict(copies=(COPIES, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)),
+                 called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f) for f in FOLDERS])))
+
+    def test_a_copy_does_not_repeat_the_name_of_its_playlist(self):
+        self.says('called', friday=['CDJ-2000', 'CDJ-2000 lossless', '(CDJ-2000) (2)', *FOLDERS[3:]], renamed=[*FOLDERS[:3], 'CDJ-3000', *FOLDERS[4:]])
+        self.says('copies', mouse='Friday (CDJ-2000)')
 
     def test_copies_on_the_left(self):
-        self.says('copies', left=[*LEFT[:3], 'Friday (CDJ-2000)', '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)'], steps=[True, True, False],
-                  name=['Friday (CDJ-2000)'], playlist=['Gigs 3', 'Friday 3', 'Friday (CDJ-2000)', '<b>Friday</b>'])
+        self.says('copies', left=[*LEFT[:3], 'CDJ-2000', '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)'], steps=[True, True, False],
+                  name=['Gigs 3', 'Friday 3', 'CDJ-2000'], playlist=['Gigs 3', 'Friday 3', 'CDJ-2000', '<b>Friday</b>'])
 
     def test_the_page_of_a_copy(self):
         self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', ['All 3', 'Fake 2'], 'Gig-ready', 'Delete this copy', ''], quiet=['GB', False, '', ['', 'Play', 'Show the file']],
@@ -161,7 +174,7 @@ class Copies(Page):
         self.says('copies', almost='Almost', old=[['Friday (CDJ-2000)', 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stickG fakesounds like 128B fakesounds like 160'], 2, 0])
 
     def test_delete_a_copy(self):
-        rest = 'If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.'
+        rest = 'If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
         self.says('copies', deleted=[[['stop_getting_ready'], ['delete_copy', 'Friday (CDJ-2000)']], 'Friday', f'The copy is deleted. {rest}', [*LEFT[:3], '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)']],
                   long=True, stay=['All tracks', f'The copy is deleted, apart from 1 track that another program uses and 2 tracks whose original is gone or was changed. {rest}'],
                   cannot=['<b>Friday</b>', 'It could not be written down'])

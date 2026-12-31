@@ -12,9 +12,10 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
 2. **Sound** is how the tracks should be:
    - **MP3 320** turns everything lossless into an MP3. This is the smallest.
    - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them.
+   - **Lossless** looks for a lossless version of every MP3 and every fake, AIFF first. If nobody has one, a bad track becomes an MP3 320, and a good one stays as it is. If it finds a FLAC or WAV, it turns that into an AIFF, which sounds exactly the same. Your own FLACs and WAVs stay as they are if the player can play them. The playlist gets about four times larger, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 3. **Playlist** is where the result goes:
-   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`. Friday stays as it is.
-   - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one.
+   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`, or `Friday (CDJ-2000 lossless)` for **Lossless**. Friday stays as it is.
+   - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one. With **Lossless**, a good MP3 also changes only in this one, so your other playlists keep the small file. So does one that the app isn't sure about.
 4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 
 You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
@@ -44,13 +45,13 @@ A copy with open questions is never **Gig-ready**. If you closed the app before 
 
 After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more.
 
-Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. A track whose file is gone and that nobody has isn't in a copy.
+Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. With **Lossless**, a good MP3 that nobody has lossless stays an MP3, and a bad one becomes an MP3 320 if somebody has that. It says so next to the track. A track whose file is gone and that nobody has isn't in a copy.
 
 Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't, because a converted track is new for rekordbox. It also gets a new beat grid.
 
 ## The copy
 
-The copy is on the left, under its playlist. Click it to see its tracks. **Gig-ready** shows the last steps again.
+The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again.
 
 On your PC it's a folder in `Music\DJ Helper`. A copy that is still in your Downloads from an older version works there until you delete it. Only the converted tracks and the playlist file are in there. For all other tracks the copy uses the files you have, or the better versions, which are next to that folder.
 
@@ -69,6 +70,6 @@ If a drive isn't plugged in, its tracks are missing for rekordbox too. Don't del
 
 ### What DJ Helper deletes
 
-DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays.
+DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays. The only files of your own that it ever takes away are [old fakes](replacing-tracks.md#delete-the-old-fakes) that you upgraded, when you press the button for it.
 
 A file whose original is gone stays, because it may be the only one you have. It also stays when the original is on a drive that isn't plugged in. A file that another program is using stays too. Close it there and press **Delete this copy** again.

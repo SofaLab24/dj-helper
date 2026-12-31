@@ -47,11 +47,33 @@ If a download is a fake, it's deleted and the next one gets its turn, up to five
 
 ## Your old tracks, and Undo
 
-DJ Helper doesn't change or delete the old file. The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
+DJ Helper doesn't change the old file, and only deletes it when you [press the button for it](#delete-the-old-fakes). The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
 
-**Undo** puts the old track back into its playlists. It's in the row, and under **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**, with **Undo all**. A [new track](new-tracks.md#undo) has it too. It's there until you close the app or choose another library. rekordbox has to be closed for this too.
+**Undo** puts the old track back into its playlists. Put the mouse on the row, or press **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**. In a playlist, there is also **Undo all**. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
+
+To compare an upgraded track with the old one, click it, then press **Play old** and **Play new**.
 
 If you haven't analyzed the new track yet and no other playlist has it, **Undo** also takes it out of the collection, and its file goes back to `Music\DJ Helper`. Otherwise both stay.
+
+### Delete the old fakes
+
+When you're happy with the new tracks, you don't need the old fakes anymore. Press **Upgraded** above the list, in a playlist or in **All tracks**, then **Delete 2 old fakes**. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
+
+An old fake with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old fake**. It says above the button how many cues there are.
+
+To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track is under **Upgraded** again, with **Undo**. If you already deleted the old track from the collection, **Undo** can't put it back.
+
+DJ Helper only deletes fakes and tracks that stop in the middle. A track that is good, below 320 or not sure stays when you upgrade it, and so does the original of a converted track. An old fake also stays when
+
+- the new file is gone, or isn't good enough
+- the old one is in a playlist again, or a [copy of a playlist](copies.md) was made from it
+- it changed since you upgraded it
+- another program uses it
+- its drive has no Recycle Bin, like a USB stick or a network drive.
+
+Click the new track to see why it stays. If another program uses it, DJ Helper only notices when you press the button.
+
+### The copy of your library
 
 Before it changes anything, DJ Helper makes a copy of your rekordbox library. [Get the old library back](problems.md#get-the-old-library-back) says how to use it.
 
