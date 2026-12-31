@@ -15,6 +15,8 @@ from tests.sounds import SR, read, write
 
 
 class CommandLine(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -178,6 +178,8 @@ def one(seed):
 
 
 class AtRandom(unittest.TestCase):
+    kind = 'slow'
+
     def test_some_sessions(self):
         for seed in range(25):
             with self.subTest(seed=seed):

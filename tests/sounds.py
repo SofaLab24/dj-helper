@@ -1,5 +1,8 @@
 """What the tests share that need sound: files with noise in them, a folder for the copies, and threads in place of processes."""
 import contextlib
+import copy
+import functools
+import hashlib
 import itertools
 import json
 import os
@@ -20,6 +23,30 @@ SR = 44100
 NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')
 
 
+def content(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
+def once(make):
+    """For a function that makes a sound at a path and always makes the same one. The second time it's only copied."""
+    made = {}
+
+    @functools.wraps(make)
+    def put(path, *args, **more):
+        key = os.path.splitext(path)[1], *((a.shape, hashlib.sha1(a.tobytes()).digest()) if isinstance(a, np.ndarray) else repr(a) for a in (*args, *sorted(more.items())))
+        if key not in made:
+            make(path, *args, **more)
+            made[key] = content(path)
+            return path
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(made[key])
+        return path
+    return put
+
+
+@once
 def write(path, codec, audio, kbps=0, sr=SR, flac='s16', how=None, layout='stereo', **tags):
     with av.open(path, 'w', options=how or {}) as out:
         out.metadata.update(tags)
@@ -54,17 +81,22 @@ def read(path):
         return np.ascontiguousarray(q._read(c, c.streams.audio[0], 999))
 
 
+def analyze(path, _real=q.analyze, _known={}):
+    """In place of the real one: the same file under the same name is only listened to once."""
+    if not os.path.isfile(path):
+        return _real(path)
+    key = os.path.basename(path), hashlib.sha1(content(path)).digest()
+    if key not in _known:
+        _known[key] = _real(path)
+    return {**copy.deepcopy(_known[key]), 'path': path}
+
+
 class Threads(ThreadPoolExecutor):
     """In place of processes, which take a second to start."""
 
     def __init__(self, workers, initializer, initargs):
         convert._stop = initargs[0]
         super().__init__(workers)
-
-
-def content(path):
-    with open(path, 'rb') as f:
-        return f.read()
 
 
 def facts(path):
@@ -96,6 +128,8 @@ def busy(path, times=10 ** 6, after=0):
 
 
 class Case(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -104,6 +138,7 @@ class Case(unittest.TestCase):
         os.makedirs(self.music)
         self.copies = copies.Copies(self.memory, self.home)
         self.patch(convert, 'ProcessPoolExecutor', Threads)
+        self.patch(q, 'analyze', analyze)
 
     def patch(self, *what, **how):
         patch = mock.patch.object(*what, **how)

@@ -99,6 +99,8 @@ class Pace(Finding):
 
 
 class LosingTheConnection(Finding):
+    kind = 'slow'
+
     @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that there is something between two searches
     def test_waits_35_minutes_and_goes_on(self):
         self.has('a')

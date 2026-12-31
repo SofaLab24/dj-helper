@@ -20,13 +20,14 @@ from check import realquality as q
 from gig import convert, plan
 from library import rekordbox, replace
 from tests.library import world as library
-from tests.sounds import Threads
+from tests.sounds import Threads, analyze, content, once
 from tracks import Tracks
 
 RATE, CDJ = 44100, 'CDJ-2000'
 CONVERT = convert.one                               # the tests count what goes through it
 
 
+@once
 def write(path, bits=32, rate=RATE, seconds=5, seed=1, kind='wav'):
     """Noise over the whole range, so the quality is as good as it gets."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -44,13 +45,9 @@ def write(path, bits=32, rate=RATE, seconds=5, seed=1, kind='wav'):
     return path
 
 
-def content(path):
-    with open(path, 'rb') as f:
-        return f.read()
-
-
 class Case(unittest.TestCase):
     """Song.wav has 32 bits and is in three playlists, two of them in a folder. Good.wav is fine."""
+    kind = 'slow'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -59,7 +56,7 @@ class Case(unittest.TestCase):
         self.music, self.home, self.library = (os.path.join(self.tmp, n) for n in ('Music', 'DJ Helper', 'master.db'))
         self.running, self.converted, self.finder = {'explorer.exe'}, [], mock.Mock()
         self.finder.status.return_value = dict(state='done', text='', better=False, done=0, total=0, new=[], tracks=[])
-        for target, name, value in ((settings, 'new_files', lambda: self.home), (settings, 'old_files', lambda: self.home), (api, 'apart', self.apart), (convert, 'one', self.counted), (convert, 'ProcessPoolExecutor', Threads), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
+        for target, name, value in ((settings, 'new_files', lambda: self.home), (settings, 'old_files', lambda: self.home), (api, 'apart', self.apart), (convert, 'one', self.counted), (convert, 'ProcessPoolExecutor', Threads), (q, 'analyze', analyze), (q, 'scan', lambda paths, stop=None: map(q.analyze, paths)),
                                     (settings, 'SETTINGS', os.path.join(self.tmp, 'app', 'settings.json')), (rekordbox, 'find', lambda: self.library),
                                     (rekordbox, 'KEY', library.QUICK), (replace, 'KEY', library.QUICK),
                                     (replace, '_programs', lambda: self.running), (replace, '_covered', {}),

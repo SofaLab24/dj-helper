@@ -37,6 +37,8 @@ def write(path, sound, kbps=320):
 
 
 class SameRecording(unittest.TestCase):
+    kind = 'slow'
+
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
@@ -114,6 +116,8 @@ class SameRecording(unittest.TestCase):
 
 class HowSure(unittest.TestCase):
     """The limits of the comparison, with sound that doesn't go through a file. In 110 seconds it compares five places, 10 seconds each."""
+    kind = 'slow'
+
     PLACES = 11, 33, 55, 77, 99
 
     def setUp(self):
@@ -166,6 +170,7 @@ class HowSure(unittest.TestCase):
 
 class Changing(unittest.TestCase):
     """A library with two playlists. "New" is better than "Old", and rekordbox is closed."""
+    kind = 'slow'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
