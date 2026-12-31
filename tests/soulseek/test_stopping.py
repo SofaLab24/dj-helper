@@ -34,7 +34,7 @@ class Stopping(Finding):
         self.world.freeze = ''
         self.world.frozen.clear()
         self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
-        self.assertEqual(self.world.what('search'), ['artist song'])
+        self.assertEqual(self.world.what('search').count('artist song'), 1)
 
     def test_while_checking(self):
         self.has('a')
@@ -122,6 +122,7 @@ class OnlyOneKind(ByHand):
         """Who sends something right now."""
         return sorted(set(self.world.what('download')) - set(self.world.what('drop')))
 
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that the next one is still waiting
     def test_the_better_versions_while_a_download_goes_on(self):
         for phase, count in (('search', 2), ('download', 2), ('check', 1)):
             with self.subTest(phase):

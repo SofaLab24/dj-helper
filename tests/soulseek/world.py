@@ -28,6 +28,9 @@ class World:
         self.waiting, self.checking = {}, 0
         self.slow, self.breaks_off, self.left_behind = {}, set(), []         # slow: seconds that a download takes
         self.late, self.refuses = {}, set()         # late: seconds until somebody starts to send
+        self.arrives = {}           # seconds after a search until the answer of somebody is here
+        self.listening = []         # the searches that still get answers
+        self.moment = 0             # when the clock reaches this it's in the log, so that during() can stop there
         self.claims = {}            # what is really in the file of somebody, when its name says something else
         self.convert_fails = {}     # who has a file that can't be converted, and what goes wrong
         self.check_takes, self.checks, self.most_checks = 0, 0, 0
@@ -47,6 +50,9 @@ class World:
                     await asyncio.sleep(.001)
                 elif until == min(self.waiting.values()):
                     self.time = max(self.time, until)
+                    if self.moment and self.time >= self.moment:
+                        self.moment = 0
+                        self.at('moment')
         finally:
             del self.waiting[me]
 
@@ -123,10 +129,19 @@ class PretendNetwork:
 
     async def search(self, text):
         self.world.at('search', text)
-        return text
+        request = dict(text=text, sent=self.world.time, read=set())
+        self.world.listening.append(request)
+        return request
 
-    def answers(self, text):
-        return self.world.answers.get(text, [])
+    def answers(self, request):
+        """What came since the last time."""
+        new = [f for f in self.world.answers.get(request['text'], [])
+               if f not in request['read'] and self.world.time >= request['sent'] + self.world.arrives.get(f.user, 0)]
+        request['read'].update(new)
+        return new
+
+    def forget(self, request):
+        self.world.listening.remove(request)
 
     async def download(self, file, path):
         self.world.at('download', file.user)
@@ -229,6 +244,11 @@ class ByHand(Finding):
         rows = [v for s in finder.status()['new'] for v in s['versions']]
         finder.download([v['path'] for v in rows if v['name'] in names], self.folder, small=small, **more)
         return self.end(finder) if wait else None
+
+    def after(self, seconds, begin, act):
+        """begin(), then act() while the clock stands still that many seconds later."""
+        self.world.moment = self.world.time + seconds
+        self.during('moment', begin, act, count=len(self.world.what('moment')) + 1)
 
     def during(self, phase, begin, act, count=1):
         """begin(), then act() while the clock stands still at this moment. It goes on after that."""

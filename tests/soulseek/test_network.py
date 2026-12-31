@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from aioslsk.protocol.primitives import AttributeKey
+
 from soulseek import login, network
 
 
@@ -75,6 +77,22 @@ class LibrarySettings(unittest.TestCase):
             s.bind(('0.0.0.0', 0))
             taken = s.getsockname()[1]
             self.assertNotIn(network._free_port(taken), (0, taken))
+
+
+class Answers(unittest.TestCase):
+    def test_only_what_is_new_and_nothing_after_it_is_forgotten(self):
+        def answer(who):
+            data = mock.Mock(filename=who + '.mp3', filesize=5)
+            data.get_attribute_map.return_value = {AttributeKey.BITRATE: 320, AttributeKey.DURATION: 60}
+            return mock.Mock(username=who, shared_items=[data], has_free_slots=True, queue_size=2, avg_speed=3)
+        net, request = network.Network(), mock.Mock(results=[answer('anna')])
+        net._client = mock.Mock()
+        self.assertEqual(net.answers(request), [('anna', 'anna.mp3', 5, 320, 60, True, 2, 3)])
+        request.results.append(answer('ben'))
+        self.assertEqual(([f.user for f in net.answers(request)], net.answers(request)), (['ben'], []))
+        net._client.searches.remove_request.assert_not_called()
+        net.forget(request)
+        net._client.searches.remove_request.assert_called_once_with(request)
 
 
 class TakingBack(unittest.TestCase):

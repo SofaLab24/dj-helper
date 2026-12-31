@@ -29,7 +29,7 @@ class Session(ByHand):
             people = [f'{text} {n}' for n in range(dice.randint(1, 3))]
             self.has(*people, line=text.replace(' - ', ' ').lower(), name=text + dice.choice(('.mp3', '.flac')))
             for who in people:
-                how = dice.randrange(9)
+                how = dice.randrange(10)
                 (world.nobody_sends, world.stalls, world.refuses, world.breaks_off)[how].add(who) if how < 4 else None
                 if how in (4, 5):
                     world.slow[who] = dice.randint(10, 400)
@@ -37,6 +37,8 @@ class Session(ByHand):
                     world.late[who] = dice.randint(1, 100)
                 if how == 7:
                     world.bad[who] = 'FAKE', 128
+                if how == 8:
+                    world.arrives[who] = dice.randint(1, 50)
         world.lose = [dice.randint(5, 900)] if dice.random() < .4 else []
         world.check_takes = dice.choice((0, .003))
         self.finder._line._network = lambda: Slowly(world, dice)

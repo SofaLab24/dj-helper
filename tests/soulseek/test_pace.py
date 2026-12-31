@@ -102,6 +102,7 @@ class Pace(Finding):
 
 
 class LosingTheConnection(Finding):
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that there is something between two searches
     def test_waits_35_minutes_and_goes_on(self):
         self.has('a')
         self.world.lose = [20]                      # between two searches
@@ -111,7 +112,7 @@ class LosingTheConnection(Finding):
 
     def test_download_is_done_again_from_the_same_answers(self):
         self.has('a')
-        self.world.lose = [13]                      # the search takes 12
+        self.world.lose = [21]                      # the search takes 20
         s = self.run_all('Artist - Song')
         self.assertEqual((s['state'], s['tracks'][0]['state']), ('done', 'found'))
         self.assertEqual(self.world.what('search'), ['artist song'])
@@ -287,6 +288,7 @@ class PaceByHand(ByHand):
         self.assertEqual((self.gaps(), len(self.world.what('login'))), ([20] * 4, 1))
         self.assertEqual({t['state'] for t in self.finder.status()['tracks']}, {'not found'})
 
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that an upgrade waits, too
     def test_one_that_waits_for_its_turn_lets_it_pass(self):
         for after in (1, 13, 19.5):                     # while it listens, and while both wait for the same gap
             self.world.time += 2 * memory.DAY
@@ -304,6 +306,7 @@ class PaceByHand(ByHand):
             self.assertEqual((typed, self.world.what('search')), (['' if after == 1 else 'Waiting for the next search'], ['artist track a', 'typed now', 'artist track b']))
             self.assertEqual(self.gaps(), [20, 20])
 
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that an upgrade waits, too
     def test_also_before_one_that_is_waiting_already(self):
         real = self.finder._line.turn
 
@@ -328,9 +331,9 @@ class PaceByHand(ByHand):
     def test_opening_the_app_again_keeps_the_gaps(self):
         self.look('first one')                          # and it stays connected for five minutes, so these gaps are over
         self.look('second one', self.opened())
-        self.assertEqual((self.gaps(), self.gaps('login')), ([12 + 5 * 60], [12 + 5 * 60]))
+        self.assertEqual((self.gaps(), self.gaps('login')), ([45 + 5 * 60], [45 + 5 * 60]))
         for gap, without in ((60, contextlib.nullcontext()), (20, mock.patch.object(pace, 'LOGIN_GAP', 0))):
-            with without, mock.patch.object(finder, 'LINGER', 0):
+            with without, mock.patch.multiple(finder, LINGER=0, BY_HAND=12):        # shorter than the gaps
                 self.world.log.clear()
                 self.look(f'first one {gap}')
                 self.look(f'second one {gap}', self.opened())
