@@ -29,9 +29,10 @@ class Here(Gig):
         self.assertEqual(sorted(os.listdir(self.home)), ['Better.aiff', 'Better.flac', 'Song.aiff'])
         self.right()
         self.finder.asked.clear()
-        with mock.patch.object(convert, 'one', side_effect=AssertionError):
-            self.ready(into='here')
-        self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff'], ['gone.mp3']), 'the same files again')
+        self.converted.clear()
+        self.ready(into='here')
+        self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.aiff'], ['gone.mp3']), 'the old one stays')
+        self.assertEqual([os.path.basename(job[0]) for job in self.converted], ['Fake.flac'], 'Song.aiff is the same file again')
 
     def test_mp3(self):
         self.ready(into='here', sound='MP3 320')

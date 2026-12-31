@@ -74,7 +74,7 @@ searched Soulseek for a better version of a WAV that was only too good for the p
   don't build it.
 - **Sketch the whole window at its fullest moment,** with a search running, a track open and
   the new feature in it. If the window changes a lot, give pictures of the sketch to the
-  `fresh-eyes` agent before you show it to the owner. It says what somebody thinks who has never
+  `reviewer` agent before you show it to the owner. It says what somebody thinks who has never
   seen it, and that costs less now than after building.
 
 Do this again whenever the plan changes, also in the middle of building.
@@ -110,18 +110,22 @@ The user should be able to choose by looking. Always make a sketch, also when no
   The one you would take comes first.
 - **Looks are only worth a question** when a choice adds something to the window, takes something away, or changes
   where the user notices it. Otherwise take the sensible default and say so in your report.
-- **A small change is a text sketch.** When a larger part of the window changes, make one HTML file that
-  looks like the real window, with the styles from `src/window` copied into it. Put it into the folder in
-  `ORCA_CHAT_SCRATCH_DIR`, or into a temporary one when that isn't set, never into the repo.
+- **A small change needs no picture,** a text sketch is enough. When a larger part of the window changes, make one HTML
+  file under 512 KB, with its pictures next to it as files of their own, named by file name and not embedded. Put it into
+  the folder in `ORCA_CHAT_SCRATCH_DIR`, or into a temporary one when that isn't set, never into the repo.
+- **Quickest way to the real look:** copy `docs` and `src` to a temporary folder, change the page or a scene there, and run
+  its `docs/pictures.py` with the Python of the main folder. It takes seconds, and the pictures are in `docs/pictures`.
 - **Draw everything only once.** With an HTML page, the report only gives its path, and the ticket gets a short
   text sketch of the part that changes.
 
 ## 8. Write it down
 
 Put it into the ticket with the `ticket` skill, or into a new one, with what was decided against and why. Keep
-the user's own words, and add the text sketch, because the builder needs it. Split what is too large by what
-can be finished and tested on its own, in the order it has to be built, rarely into more than four. The first
-one is the smallest version that is useful by itself.
+the user's own words, and add the text sketch, because the builder needs it.
+
+Split what is too large by what can be finished and tested on its own, rarely into more than four. The first
+one is the smallest version that is useful by itself. Only propose the split in your report: for each ticket the title,
+"What you do" and the size, in the order they have to be built. Create them after the user has seen it.
 
 Change no other ticket that is there: what it needs goes into your report. Set the size. If the ticket
 has a priority, the user may have chosen it: suggest another one in your report, but don't change it.
@@ -132,15 +136,16 @@ It's **Ready** when an agent that has only this ticket and the repo could build 
 - no question is open, and the user's answers are in it
 - the tickets that it needs are done or Ready
 
-Read it once more as that agent, then move the card to Ready. With a question left, write it at the end of the
+Read it once more as that agent, then move the card to Ready. If a question has a sensible default, take it, and
+name it in your report as something the user can overrule. With another question left, write it at the end of the
 ticket and leave the card in Backlog. The answers come as a message. Put them in with the sketch that the user
 chose, take out the others, and move the card then.
 
 ## 9. Report, briefly
 
 The main chat passes it on to the user. Start with what they will do, as numbered steps, and the sketch.
-Then the questions, only about choices that are really theirs. Then the limits, what couldn't be
-tested, and the numbers of the tickets with their columns. If they only asked to investigate, recommend one
-option and write no ticket.
+Then the questions, only about choices that are really theirs, the defaults you took, and the split if
+there is one. Then the limits, what couldn't be tested, and the numbers of the tickets with their columns. If they only asked
+to investigate, recommend one option and write no ticket.
 
 Don't build anything. That's for the `builder`.

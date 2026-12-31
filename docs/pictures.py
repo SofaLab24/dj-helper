@@ -99,7 +99,7 @@ def scenes(drawing, found):
     run = lambda state, tracks, **more: dict(dict(state=state, text='', playlist='1', name='Friday', goal={}, folder='', login=False,
                                                   done=sum(t['state'] == 'ready' for t in tracks), total=len(tracks), tracks=tracks), **more)
     goal = dict(sound='320+', player='CDJ-2000', into='copy')
-    friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find')
+    friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find', Paper='find')
     base = dict(which_library=dict(path='x', chosen=False), account=dict(name='second_me', share=''), spectrogram=drawing, getting_ready=dict(state='idle'),
                 finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], old_versions=[], activity=[], status=status(rows),
                 plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
@@ -112,9 +112,9 @@ def scenes(drawing, found):
     # one is in Friday already, and one is somewhere else in the library
     more = [{**better(dict(rows[0], seconds=seconds), name), 'search': '', 'lists': lists, 'became': became, 'undo': [lists] if became else []}
             for name, seconds, lists, became in (('Oru - Copper Wire.aiff', 214, ['1'], 'Added'), ('Oru - Copper Wire (Kolm Remix).wav', 344, ['3'], ''))]
-    copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Nightbus', 'Selma', 'Marta') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
+    copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Selma', 'Marta', 'Paper') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
               for r in friday]
-    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready'), job('Marta', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
+    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready', 'You kept the old one'), job('Marta', 'ready'), job('Paper', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
                  copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
     did = lambda id, what, days=0, state='done', **more: {**dict(id=id, when=time.time() - days * 86400, what=what, state=state, name=id, place='1', was='', now='', path='', paths=[], text='', into=''), **more}
     others = [better(rows[0], name, search='', lists=['1'], became=became, undo=[['1']]) for name, became in (('Oru - Night Ferry.aiff', 'Added'), ('Lune - Coastline.aiff', 'Converted'))]

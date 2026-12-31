@@ -11,7 +11,7 @@
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week. One where you pressed **Keep old** or **Undo** stays out. If you change your mind, press **Upgrade** in its row, which always searches right away. Put the mouse on the button to see how long it takes at least.
+The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week. One where you pressed **Keep old** or **Undo** stays out, and [a gig](copies.md#gig-ready) doesn't ask about it again either. If you change your mind, press **Upgrade** in its row, which always searches right away. Put the mouse on the button to see how long it takes at least.
 
 You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
 

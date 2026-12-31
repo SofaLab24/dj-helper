@@ -274,7 +274,7 @@ class Api:
         except copies.Problem as e:
             return str(e)
         goal = plan.goal(settings.load(), playlist, goal)
-        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], plan.kind(goal)), **plan.playlist(tracks, goal, self._found_before))
+        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], plan.kind(goal)), **plan.playlist(tracks, goal, self._found_before, self._memory().kept))
 
     def _found_before(self, path):
         """-> the result for the better version that is there already, or None. Without reading it"""
