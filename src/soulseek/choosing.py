@@ -15,6 +15,7 @@ TOGETHER = 3                # how many seconds may be between two files of the s
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
 MIXES = set('original extended mix version feat ft featuring'.split())     # these say little: the length tells them apart
+WHICH = VERSIONS | MIXES | set('radio club clean dirty explicit intro outro short long part pt demo remaster remastered acoustic'.split())    # worth keeping in a name
 SCENE = re.compile(r'-(?:WEB|VINYL|CD[RSM]?|PROMO)(?:-\w*)*$')
 SIDE = re.compile(r'^\s*[A-H]\d{1,2}(?:[.)]\s*|\s+-\s+(?=.*\s-\s))')           # of a record: "A1. Title"
 
@@ -97,9 +98,10 @@ def _readable(path):
     return names.search_name((SIDE.sub('', stem) or stem) + '.x')
 
 
-def _plain(name):
-    """Only "Artist - Title (Joe Remix)": without labels, websites, the album and the number on it."""
-    text = re.sub(r'\[([^\[\]]*)\]|\{([^{}]*)\}', lambda m: f'({m[1] or m[2]})' if words(m[0]) & (VERSIONS | {'mix'}) else ' ', name)
+@lru_cache(2 ** 15)
+def _plain(name, searched):
+    """Only "Artist - Title (Joe Remix)": without labels, websites, the album and the number on it. But never without a word of the search."""
+    text = re.sub(r'\[([^\[\]]*)\]|\{([^{}]*)\}', lambda m: f' ({m[1] or m[2]})' if words(m[0]) & (WHICH | searched) else ' ', name)
     text = re.sub(r'[\s(-]*\bwww\.[\w.-]+\)?|\(\s*[\w-]+\.(?:com|org|net)\s*\)', ' ', text, flags=re.I)
     text = re.sub(r'\(\s*original(?:\s+(?:mix|version))?\s*\)|\boriginal\s+mix\s*$', ' ', text, flags=re.I)
     text = re.sub(r'^\s*\d{1,2}-\d\d\s+(?=\S)', '', text)
@@ -109,16 +111,21 @@ def _plain(name):
         less = text[number + 1:] if len(text) - number > 2 else [text[0], text[-1]]
     else:
         less = [text[0], re.sub(r'^(?:\d-\d\d|0\d)[.\s]+(?=\S)', '', text[-1])] if len(text) > 1 and re.match(r'(?:\d-\d\d|0\d)[.\s]+\S', text[-1]) else text
-    less = ' - '.join(less if words(' '.join(text)) & VERSIONS <= words(' '.join(less)) else text)
+    less = ' - '.join(less if words(' '.join(text)) & (VERSIONS | searched) <= words(' '.join(less)) else text)
     return less if words(less) else name
+
+
+@lru_cache(2 ** 15)
+def _unnumbered(name):
+    """Without a number before or after it, which can be from a record or the tempo. Only true when others leave it out."""
+    return re.sub(r'^(?:[A-H]?\d{1,4}[\s.-]+)+', '', name), re.sub(r'\s+\d{2,3}$', '', name)
 
 
 def _called(names, files, searched, extra):
     """What a version is called: like most people write it, and with the artist if somebody does."""
-    plain = [_plain(n) for n in names]
+    plain = [_plain(n, searched) for n in names]
     there = {n.casefold() for n in plain}
-    for i, n in enumerate(plain):                   # a number that isn't there for others is from a record, or it's the tempo
-        plain[i] = next((less for less in (re.sub(r'^(?:[A-H]?\d{1,4}[\s.-]+)+', '', n), re.sub(r'\s+\d{2,3}$', '', n)) if less != n and less.casefold() in there), n)
+    plain = [next((less for less in _unnumbered(n) if less != n and less.casefold() in there), n) for n in plain]
     same, exact = Counter(n.casefold() for n in plain), Counter(plain)
     name = max(exact, key=lambda n: (searched <= words(n), ' - ' in n, same[n.casefold()], not (n.islower() or n.isupper()), len(extra(n)), exact[n], n))
     if ' - ' not in name and (missing := searched - words(name)):       # then a folder has the artist, like "Artist - Album"
