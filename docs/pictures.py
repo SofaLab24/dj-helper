@@ -150,7 +150,7 @@ def main():
                   dispatchEvent(new Event('pywebviewready')); setTimeout(() => {{ {steps} }}, 900);
                 </script></html>"""))
             subprocess.run([EDGE, '--headless', '--disable-gpu', '--hide-scrollbars', '--blink-settings=preferredColorScheme=1',
-                            f'--user-data-dir={tmp}\\{name}', f'--window-size=1040,{height}', '--virtual-time-budget=5000', f'--screenshot={target}', source],
+                            f'--user-data-dir={tmp}\\{name}', f'--window-size=1184,{height}', '--virtual-time-budget=5000', f'--screenshot={target}', source],
                            check=True, capture_output=True, timeout=60)
             print(target)
         with ThreadPoolExecutor(2) as pool:
