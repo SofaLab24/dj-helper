@@ -122,6 +122,50 @@ class Versions(unittest.TestCase):
             r'Kolm - Ninth Floor [Harbour 012].flac', r'x\Kolm – Ninth Floor.mp3', r'Kolm - Ninth Floor (320 kbps).mp3'),
             [('Kolm - Ninth Floor', 380, 12)])
 
+    def test_the_name_is_only_artist_and_title(self):
+        """You look for a track, not for the file of somebody."""
+        for name, wanted in {
+                'Kolm - Ninth Floor (Original) [www.tracks.example]': 'Kolm - Ninth Floor',
+                'Kolm - Ninth Floor [Harbour] [tracks.com]': 'Kolm - Ninth Floor',
+                'Kolm - Ninth Floor (tracks.com)': 'Kolm - Ninth Floor',
+                'Kolm - Ninth Floor Original Mix-www.tracks.example': 'Kolm - Ninth Floor',
+                'Kolm -{RMP}- Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm — Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm - Low Tide - 04 - Ninth Floor (Radio Mix)': 'Kolm - Ninth Floor (Radio Mix)',
+                'Kolm - Low Tide - 1-04 - Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm - Low Tide - 04 Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm - Low Tide - 1-04 Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm - 04 Ninth Floor': 'Kolm - Ninth Floor',
+                'Summer Hits (2024) [CD2] - 04 - Kolm - Ninth Floor': 'Kolm - Ninth Floor',
+                '1-04 Kolm - Ninth Floor': 'Kolm - Ninth Floor',
+                'Kolm - Ninth Floor [Oru Remix]': 'Kolm - Ninth Floor (Oru Remix)',
+                'Kolm - Live in Riga - 04 - Ninth Floor': 'Kolm - Live in Riga - 04 - Ninth Floor',        # or it would look like the studio version
+                'Kolm - Low Tide - 9 Ninth Floor': 'Kolm - Low Tide - 9 Ninth Floor',                      # the 9 may be in the title
+                'Kolm - Ninth Floor 128': 'Kolm - Ninth Floor 128',
+                '[Kolm Ninth Floor]': '[Kolm Ninth Floor]'}.items():
+            with self.subTest(name):
+                self.assertEqual([n for n, *_ in sorted_out(self.TYPED, name + '.mp3')], [wanted])
+
+    def test_the_name_is_what_most_people_write(self):
+        for files, wanted in (
+                (['Kolm - Ninth Floor 128', 'Kolm - Ninth Floor'], 'Kolm - Ninth Floor'),
+                (['B2 Kolm - Ninth Floor', 'Kolm - Ninth Floor'], 'Kolm - Ninth Floor'),
+                (['Kolm - Ninth Floor (Dirty)', 'Kolm - Ninth Floor [Harbour]', 'Kolm - Ninth Floor [tracks.com]'], 'Kolm - Ninth Floor'),
+                (['Kolm - Ninth Floor', "Kolm - Ninth Floor (Kolm's Version)"], "Kolm - Ninth Floor (Kolm's Version)"),       # it says more
+                (['kolm - ninth floor', 'KOLM - NINTH FLOOR', 'Kolm - Ninth Floor'], 'Kolm - Ninth Floor'),
+                (['Kolm Ninth Floor', 'kolm ninth floor', 'Kolm - Ninth Floor'], 'Kolm - Ninth Floor')):
+            with self.subTest(files):
+                self.assertEqual([n for n, *_ in sorted_out(self.TYPED, *[f + '.mp3' for f in files])], [wanted])
+
+    def test_the_artist_comes_from_a_folder(self):
+        for path, wanted in {r'Music\Kolm\Low Tide\04 Ninth Floor.mp3': 'Kolm - Ninth Floor',
+                             r'Kolm - Low Tide (2024)\04 Ninth Floor.mp3': 'Kolm - Ninth Floor',
+                             r'Kolm_-_Low_Tide\04 Ninth Floor.mp3': 'Kolm - Ninth Floor',
+                             r'Kolm & Oru - Low Tide\04 Ninth Floor.mp3': 'Kolm & Oru - Ninth Floor',
+                             r'best of kolm\04 Ninth Floor.mp3': 'Ninth Floor'}.items():        # that's not a name
+            with self.subTest(path):
+                self.assertEqual([n for n, *_ in sorted_out(self.TYPED, path)], [wanted])
+
     def test_length_tells_the_mixes_apart(self):
         self.assertEqual(sorted_out(self.TYPED, *[('Kolm - Ninth Floor (Extended Mix).mp3', s) for s in (400, 401, 402)],
                                     ('Kolm - Ninth Floor.wav', 402), *[('Kolm - Ninth Floor (Radio Mix).mp3', s) for s in (200, 199)]),
@@ -148,7 +192,7 @@ class Versions(unittest.TestCase):
         files = 'Kolm - Ninth Floor.mp3', r'Kolm - Ninth Floor\Kolm - Copper.mp3', r'Kolm - Ninth Floor\02 Copper.mp3', r'Kolm\01 Ninth Floor.mp3'
         for typed in (self.TYPED, 'ninth floor kolm', 'Kolm - Ninth Floor'):
             self.assertEqual(sorted_out(typed, *files), [('Kolm - Ninth Floor', 380, 2)], typed)
-        self.assertEqual(sorted_out(self.TYPED, *files[1:]), [('Ninth Floor', 380, 1)], 'when no name is complete')
+        self.assertEqual(sorted_out(self.TYPED, *files[1:]), [('Kolm - Ninth Floor', 380, 1)], 'when only the folder says who it is')
 
     def test_files_without_a_length(self):
         plain, long = ('Kolm - Ninth Floor.mp3', 210), ('Kolm - Ninth Floor (Extended Mix).mp3', 400)
