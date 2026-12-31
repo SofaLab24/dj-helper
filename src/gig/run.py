@@ -20,7 +20,6 @@ from library import replace
 
 from . import convert, copies, plan
 
-OPEN = 'Close rekordbox, then it goes on by itself'
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
 TYPES = (*soulseek.TYPES, '.flac')          # always, because FLAC can be converted
@@ -296,15 +295,15 @@ class Run:
                     t.none = t.text = self._nobody(t) + (f'. {row["text"]}' if row['text'][:1].isdigit() else '')      # like "2 not good enough"
                     t.state = 'waiting'
             if self._stop.is_set():
-                return finder.stop()
+                return finder.stop_better()
             if over:
                 break
             if self.alone:                          # the owner doesn't want to wait for Soulseek
-                finder.stop()
+                finder.stop_better()
                 s['text'] = 'Soulseek could not be reached'
                 break
             waits = self._soon() if self.upgrades() else ''
-            self.state, self.text = 'rekordbox' if waits == OPEN else 'working', waits or (s['text'] if s['state'] == 'pausing' else '')
+            self.state, self.text = 'rekordbox' if waits == replace.OPEN else 'working', waits or (s['text'] if s['state'] == 'pausing' else '')
             self._stop.wait(ASK)
         self.state, self.text = 'working', ''
         if s['state'] == 'stopped' and s['done'] < s['total']:      # by somebody else, like logging out
@@ -431,7 +430,7 @@ class Run:
         self._settle()
         for t in self._left():
             if not replace.is_closed():
-                return OPEN
+                return replace.OPEN
             try:
                 self._in(t)
             except _Failed as e:                    # it tries again until everything is found
@@ -490,7 +489,7 @@ class Run:
         """Until rekordbox is closed, and no check is running, because that has just read the playlists."""
         while not self._stop.is_set() and not self._again:
             if not replace.is_closed():
-                self.state, self.text = 'rekordbox', OPEN
+                self.state, self.text = 'rekordbox', replace.OPEN
                 self._stop.wait(LOOK)
             elif self._api._list.state == 'scanning':
                 self._stop.wait(.3)

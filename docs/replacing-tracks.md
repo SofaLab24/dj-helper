@@ -49,7 +49,7 @@ If a download is a fake, it's deleted and the next one gets its turn, up to five
 
 DJ Helper doesn't change the old file, and only deletes it when you [press the button for it](#delete-the-old-fakes). The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
 
-**Undo** puts the old track back into its playlists. Put the mouse on the row, or press **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**. In a playlist, there is also **Undo all**. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
+**Undo** puts the old track back into its playlists. Put the mouse on the row, or press **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**. In a playlist, there is also **Undo all**. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
 
 To compare an upgraded track with the old one, click it, then press **Play old** and **Play new**.
 

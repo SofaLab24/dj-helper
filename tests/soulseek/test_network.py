@@ -39,6 +39,25 @@ class Messages(unittest.TestCase):
         self.assertEqual(self.said('You are banned', server=False), '')
 
 
+class Connecting(unittest.TestCase):
+    def test_only_an_open_connection_can_be_lost(self):
+        """Others look at it already while it logs in. They took it for a lost one, and that means a long pause."""
+        net, client, seen = network.Network(), mock.Mock(session=None), []
+
+        async def start():
+            seen.append(net.trouble())
+
+        async def log_in():
+            seen.append(net.trouble())
+            client.session = 'me'
+        client.start, client.login = start, log_in
+        with mock.patch('aioslsk.client.SoulSeekClient', return_value=client):
+            asyncio.run(net.open('me', 'x', '', 'C:/new'))
+        seen.append(net.trouble())
+        client.session = None
+        self.assertEqual([*seen, net.trouble()], ['', '', '', 'lost'])
+
+
 class LibrarySettings(unittest.TestCase):
     def test_leaves_the_router_alone_and_never_reconnects_by_itself(self):
         with mock.patch.dict(os.environ, DEBUG='yes', NETWORK='x'):

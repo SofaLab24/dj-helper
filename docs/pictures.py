@@ -39,10 +39,10 @@ TRACKS = [
     ('Vesna K - Lanterns.mp3', '15', 'OK', 'MP3 320', 320, 320, 20, 20, 301),
     ('Low Tide Union - Copper.mp3', '3', 'FAKE', 'MP3 320', 192, 320, 18.9, 20, 311),
     ('Oru - Static Garden.wav', '4', 'OK', 'WAV lossless', 320, 1411, 22, 22, 384)]
-# what people have of a new track: name, seconds, best file, its bit rate, how many people, state, text
-VERSIONS = [('Oru - Copper Wire (Extended Mix)', 402, 'WAV', 1411, 23, 'downloading', 'Downloading 45%'), ('Oru - Copper Wire', 214, 'WAV', 1411, 14, '', ''),
-            ('Oru - Copper Wire (Selma Drift Remix)', 371, 'MP3 320', 320, 9, 'found', 'MP3 320'), ('Oru - Copper Wire (Live)', 455, 'MP3 320', 320, 2, '', ''),
-            ('Oru - Copper Wire (Dub)', 388, 'AIFF', 1411, 1, '', '')]
+# what people have of a new track: name, seconds, best file, its bit rate, how many people, state, text, how far it is on its way into the playlist
+VERSIONS = [('Oru - Copper Wire (Extended Mix)', 402, 'WAV', 1411, 23, 'downloading', 'Downloading 45%', 'coming'), ('Oru - Copper Wire', 214, 'WAV', 1411, 14, 'found', 'WAV', ''),
+            ('Oru - Copper Wire (Selma Drift Remix)', 371, 'MP3 320', 320, 9, 'found', 'MP3 320', 'waiting'), ('Oru - Copper Wire (Live)', 455, 'MP3 320', 320, 2, '', '', ''),
+            ('Oru - Copper Wire (Dub)', 388, 'AIFF', 1411, 1, 'only fakes', '', ''), ('Oru - Copper Wire (Kolm Remix)', 344, 'MP3 320', 320, 1, '', '', '')]
 COPY = 'Friday (CDJ-2000)'
 
 
@@ -105,8 +105,12 @@ def scenes(drawing, found):
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
     typed = dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[
-        dict(path=name, name=name, seconds=seconds, kind=kind, kbps=kbps, people=people, state=state, text=text, new='x' if state == 'found' else '')
-        for name, seconds, kind, kbps, people, state, text in VERSIONS])
+        dict(path=name, name=name, seconds=seconds, kind=kind, kbps=kbps, people=people, state=state, text=text, new=rf'D:\Music\{name}.{kind.split()[0].lower()}' if state == 'found' else '',
+             adds=dict(playlist='1', state=adds, text='') if adds else None)
+        for name, seconds, kind, kbps, people, state, text, adds in VERSIONS])
+    # one is in Friday already, and one is somewhere else in the library
+    more = [{**better(dict(rows[0], seconds=seconds), name), 'lists': lists, 'became': became, 'undo': [lists] if became else []}
+            for name, seconds, lists, became in (('Oru - Copper Wire.wav', 214, ['1'], 'Added'), ('Oru - Copper Wire (Kolm Remix).wav', 344, ['3'], ''))]
     copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Nightbus', 'Selma', 'Marta') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
               for r in friday]
     ready = dict(getting_ready=run('done', [job('Nightbus', 'ready'), job('Marta', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
@@ -115,7 +119,7 @@ def scenes(drawing, found):
         ('window', 640, {}, 'go(playlists[1])'),
         ('track', 560, {}, "go(playlists[1]); rows[1].box.click()"),
         ('upgrade', 560, dict(status=status(upgraded), getting_ready=upgrading), 'go(playlists[1])'),
-        ('new-tracks', 480, dict(finding=dict(state='working', text='', new=[typed])), "go(playlists[1]); $('toNew').click()"),
+        ('new-tracks', 520, dict(status=status(rows + more), finding=dict(state='working', text='', new=[typed])), "go(playlists[1]); $('toNew').click()"),
         ('gig-ready', 600, {}, "go(playlists[1]); $('toGig').click()"),
         ('copy', 560, ready, "go(lines[0]); setTimeout(() => $('toGig').click(), 200)"))}
 

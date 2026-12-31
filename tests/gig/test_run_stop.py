@@ -1,16 +1,22 @@
 """python -m unittest - getting a playlist ready is stopped or something goes wrong, and other things happen at the same time."""
+import asyncio
 import os
+import shutil
 import unittest
 from unittest import mock
 
 import settings
+import soulseek
 from api import Api
 from check import realquality as q
 from gig import convert, copies, run
 from library import replace
 from tests.gig.test_one_playlist import CDJ, content, write
 from tests.gig.world import NEW, Direct, Gig, goal
+from tests.soulseek.world import PretendNetwork, World, file
 from tests.sounds import busy
+
+FINDER = soulseek.Finder                            # the tests put a pretend one in its place
 
 
 class Stopping(Gig):
@@ -304,6 +310,77 @@ class ByItself(Direct):
         self.assertIs(r.stopping(), True)
         r.work()
         self.assertEqual((r.state, r.stopping()), ('stopped', False))
+
+
+class NextToNewTracks(Gig):
+    """With the real finder: a new track from bob is downloading while somebody sends a better version of Fake.flac."""
+
+    def setUp(self):
+        super().setUp()
+        self.world = world = World()
+        real = dict(anna=self.better, bob=self.somebody('x', 'x.mp3', 'libmp3lame', kbps=320))
+
+        class Network(PretendNetwork):
+            def progress(self, t):
+                state, got = super().progress(t)
+                if state == 'done':
+                    shutil.copyfile(real[t['file'].user], t['path'])
+                return state, got
+        world.answers = dict(fake=[file('Fake.flac', 'anna', seconds=5)], other=[file('Other.mp3', 'bob', seconds=5)])
+        world.slow = dict(anna=100, bob=100)
+        patch = mock.patch.object(asyncio, 'to_thread', world.to_thread)
+        patch.start()
+        self.addCleanup(patch.stop)
+        settings.save(player=NEW)
+        self.api._finder = self.real = FINDER(os.path.join(self.tmp, 'app', 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world)
+        self.addCleanup(self.real.stop)
+        self.api.look('Other')
+        self.assertTrue(self.real._ended.wait(20))
+
+    def new(self):
+        return self.real.status()['new'][0]['versions'][0]
+
+    def both(self, start, act):
+        """act() while both are downloading. -> how the run ended"""
+        self.world.freeze, self.world.freeze_after, look, acted = 'download', 2, self.real.status, []
+
+        def status():
+            if self.world.frozen.is_set() and not acted:
+                acted.append(1)
+                act()
+                self.world.freeze = ''
+                self.world.frozen.clear()
+            return look()
+        with mock.patch.object(self.real, 'status', status):
+            self.assertEqual(self.api.download([self.new()['path']]), '')
+            self.assertEqual(start(), '')
+        self.assertTrue(acted)
+        self.assertTrue(self.real._ended.wait(20))
+        return self.api.getting_ready()['state']
+
+    def runs(self):
+        return ('gig', lambda: self.api.get_ready('1', goal(player=NEW))), ('upgrade', lambda: self.api.upgrade([self.fake], '1'))
+
+    def test_stopping_the_run_only_ends_the_run(self):
+        for name, start in self.runs():
+            with self.subTest(name):
+                self.assertEqual((self.both(start, self.api.stop_getting_ready), self.new()['state']), ('stopped', 'found'))
+                os.remove(self.new()['new'])
+                self.world.log.clear()
+
+    def test_stopping_the_new_tracks_does_not_end_the_run(self):
+        for name, stop in (('gig', lambda: self.api.stop_finding()), ('upgrade', lambda: self.api.stop_finding(self.new()['path']))):
+            with self.subTest(name):
+                self.setUp()
+                self.assertEqual((self.both(dict(self.runs())[name], stop), self.new()['state']), ('done', ''))
+                self.assertEqual({t['path']: t['state'] for t in self.real.status()['tracks']}[self.fake], 'found')
+
+    def test_logging_out_ends_both(self):
+        with mock.patch.object(soulseek, 'forget_login'):
+            for name, start in self.runs():
+                with self.subTest(name):
+                    self.assertEqual((self.both(start, self.api.log_out), self.new()['state']), ('stopped', ''))
+                    self.world.log.clear()
 
 
 if __name__ == '__main__':

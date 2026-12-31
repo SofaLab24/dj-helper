@@ -77,7 +77,11 @@ class Line:
         self._online_since = self.clock.now()
         self.memory.save(login=self._online_since)
         self.net = self._network()
-        await self.net.open(*login, self._share, self._unfinished)
+        try:
+            await self.net.open(*login, self._share, self._unfinished)
+        except BaseException:                       # also when it's cancelled: nobody may take half a connection for a real one
+            await self.close()
+            raise
         self._show('working')
 
     async def close(self):

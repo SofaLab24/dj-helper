@@ -37,7 +37,8 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `library/` - the rekordbox library
     - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
     - `bin.py` - puts an old fake into the Recycle Bin. `Api.delete_old` checks before if it can go
-    - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
+    - `adding.py` - follows new tracks until they are in their playlist. They wait there for the download, and until rekordbox is closed
+    - `replace.py` - compares a new file with the old one, puts the new track into the playlists, and takes it out again. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
   - `soulseek/` - everything about Soulseek, for upgrades and new tracks
     - `finder.py` - decides what is searched, downloaded and checked, and when
     - `pace.py` - makes the pauses that keep Soulseek from banning you
@@ -56,7 +57,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `track.js` - the right side, with everything about one track
     - `upgrade.js` - **Upgrade**, **Undo**, and every answer: **Good**, **Fake**, **Use it** and **Keep old**
     - `gig.js` - the export window, from its settings to the finished copy
-    - `new.js` - the search for new tracks and their downloads
+    - `new.js` - the search for new tracks, and adding them to a playlist
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
 - `tests/` - a folder for each one in `src/`, and the tests of the files at the top. What the tests of a folder share is in its `world.py`. They make their own audio with `sounds.py`
   - `check/` - fakes, broken files, and what each player takes

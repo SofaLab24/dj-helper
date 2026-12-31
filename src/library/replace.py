@@ -1,5 +1,5 @@
-"""Puts a new track into the playlists of an old one. This is the only code that changes the rekordbox library,
-and only when the owner presses the button for it, or Undo, while rekordbox is closed.
+"""Puts a new track into the playlists of an old one, or at the end of a playlist. This is the only code that changes the rekordbox
+library, and only when the owner presses the button for it, or Undo, while rekordbox is closed.
 
 Before that it makes a copy of the library. A change happens in one transaction, so completely or not at all.
 Music files are only read, apart from moving the new one, which DJ Helper downloaded or converted itself.
@@ -22,6 +22,7 @@ import numpy as np
 from sqlcipher3 import dbapi2 as sqlite
 
 from check import realquality as q
+from check.facts import tag
 from files import patiently
 
 from .rekordbox import KEY
@@ -31,13 +32,17 @@ WINDOW, AROUND = 10 * RATE, RATE // 5       # what is compared, and how far arou
 LONGEST = 20 * 60 * RATE    # of a mix only the first 20 minutes, or it would take gigabytes of memory
 COPIES = 5                  # of the library that are kept
 WAIT = 2                    # seconds for another program that is just writing into the library
+OPEN = 'Close rekordbox, then it goes on by itself'      # what the page says while something waits for that
 COPY = re.compile(r'master \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \(\d+\))?\.db')
 
 # The row of a new track, the way rekordbox writes it for a file that it hasn't analyzed yet.
 # Found by rekordbox-edit (MIT, J. Viall). Every column is in one of these, in _facts() or in _add().
 TYPES = {'.mp3': 1, '.flac': 5, '.wav': 11, '.aif': 12, '.aiff': 12}
 TAKEN = """Title ArtistID AlbumID GenreID TrackNo Commnt Rating ReleaseYear RemixerID LabelID OrgArtistID ComposerID ColorID
-    DiscNo Subtitle ReleaseDate Lyricist ISRC MasterDBID DeviceID ContentLink HotCueAutoLoad DeliveryControl""".split()     # from the old one
+    DiscNo Subtitle ReleaseDate Lyricist ISRC MasterDBID DeviceID ContentLink HotCueAutoLoad DeliveryControl""".split()     # from the old one, or from _about()
+PLAIN = dict(Commnt='', Subtitle='', ReleaseDate='', Lyricist='', ISRC='', Rating=0, DiscNo=0, RemixerID=None, LabelID=None, OrgArtistID=None,
+             ComposerID=None, ColorID='0', HotCueAutoLoad='on', DeliveryControl='on')      # when there is no old one
+NAMES = dict(djmdArtist=dict(SearchStr=None), djmdAlbum=dict(ImagePath=None, Compilation=0, SearchStr=None), djmdGenre={})      # what they have besides a name
 USUAL = dict(FileNameS='', OrgFolderPath='', ImagePath='', ModifiedByRBM='', DeliveryComment='', Reserved1='', AnalysisDataPath='',
              VideoAssociate='0', ExtInfo='null', KeyID='0', BPM=0, Analysed=0, DJPlayCount=0, LyricStatus=0, SamplerTrackInfo=0,
              SamplerPlayOffset=0, ServiceID=0, SamplerGain=0.0)
@@ -267,15 +272,52 @@ def _facts(path):
                     BitRate=0 if ext == '.flac' else (cc.bit_rate or c.bit_rate) // 1000, rb_file_id=str(os.stat(path).st_ino))
 
 
-def _add(db, old, path):
-    """A new track in the collection, with the title, artist and so on of the old one. -> its ID"""
-    was = db.execute('SELECT * FROM djmdContent WHERE ID = ?', (old,)).fetchall()[0]
+def _new_id(db, table, below):
     while True:
-        new = str(100 + secrets.randbelow(2 ** 28 - 100))
-        if not db.execute('SELECT 1 FROM djmdContent WHERE ID = ?', (new,)).fetchall():
-            break
-    today = datetime.date.today().isoformat()
-    _insert(db, 'djmdContent', {**{k: was[k] for k in TAKEN}, **USUAL, **dict.fromkeys(EMPTY), **_facts(path),
+        new = str(100 + secrets.randbelow(below - 100))
+        if not db.execute(f'SELECT 1 FROM {table} WHERE ID = ?', (new,)).fetchall():
+            return new
+
+
+def _named(db, table, name, **more):
+    """-> the ID of this artist, album or genre, which is a new one when the library doesn't have it yet. None without a name"""
+    if not name:
+        return None
+    there = db.execute(f"SELECT ID FROM {table} WHERE rb_local_deleted = 0 AND Name = ? {''.join(f'AND {k} IS ? ' for k in more)}",
+                       (name, *more.values())).fetchall()
+    if there:
+        return there[0][0]
+    new = _new_id(db, table, 2 ** 32)
+    _insert(db, table, dict(ID=new, Name=name, **more, **NAMES[table]))
+    return new
+
+
+def _from_old(db, old):
+    """-> the columns of TAKEN: the title, artist and so on of this track"""
+    was = db.execute('SELECT * FROM djmdContent WHERE ID = ?', (old,)).fetchall()[0]
+    return {k: was[k] for k in TAKEN}
+
+
+def _about(db, path):
+    """-> the columns of TAKEN for a track without an old one, from its tags"""
+    newest = db.execute('SELECT MasterDBID, DeviceID, ContentLink FROM djmdContent WHERE rb_local_deleted = 0 ORDER BY created_at DESC LIMIT 1').fetchall()[0]
+    with av.open(path) as c:
+        tags = dict(c.metadata), dict(c.streams.audio[0].metadata)
+
+    def number(name, form):
+        found = re.search(form, tag(name, *tags))
+        return int(found[0]) if found else 0
+    artist = _named(db, 'djmdArtist', tag('artist', *tags))
+    by = _named(db, 'djmdArtist', tag('album_artist', *tags)) if tag('album', *tags) else None      # nothing else would use it
+    return dict(PLAIN, Title=tag('title', *tags) or os.path.splitext(os.path.basename(path))[0], ArtistID=artist,
+                AlbumID=_named(db, 'djmdAlbum', tag('album', *tags), AlbumArtistID=by), GenreID=_named(db, 'djmdGenre', tag('genre', *tags)),
+                TrackNo=number('track', r'^\s*\d{1,4}(?!\d)'), ReleaseYear=number('date', r'\d{4}'), **dict(newest))
+
+
+def _add(db, about, path):
+    """A new track in the collection. about: the columns of TAKEN. -> its ID"""
+    new, today = _new_id(db, 'djmdContent', 2 ** 28), datetime.date.today().isoformat()
+    _insert(db, 'djmdContent', {**about, **USUAL, **dict.fromkeys(EMPTY), **_facts(path),
                                 'ID': new, 'MasterSongID': new, 'StockDate': today, 'DateCreated': today})
     return new
 
@@ -326,12 +368,18 @@ def _exchange(db, old, new, playlists):
     return places
 
 
+def _nearest(db, playlist, tracks, number):
+    """-> the ID and the number of the place that these have in this playlist, in a list that is empty when there is none.
+    Of several places it's the one nearest to number"""
+    return db.execute(f"SELECT ID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID IN ({', '.join('?' * len(tracks))})"
+                      ' AND rb_local_deleted = 0 ORDER BY abs(TrackNo - ?) LIMIT 1', (playlist, *tracks, number)).fetchall()
+
+
 def _give_back(db, new, places):
     """Takes _exchange() back. new: the IDs of the new track. Where the owner took it out in the meantime, nothing comes back."""
     stay, added = _places(db), []
     for playlist, number, was, taken in reversed(places):
-        here = db.execute(f"SELECT ID, TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID IN ({', '.join('?' * len(new))})"
-                          ' AND rb_local_deleted = 0 ORDER BY abs(TrackNo - ?) LIMIT 1', (playlist, *new, number)).fetchall()
+        here = _nearest(db, playlist, new, number)
         if not here:
             continue
         if not db.execute('SELECT 1 FROM djmdContent WHERE ID = ? AND rb_local_deleted = 0', (was,)).fetchall():
@@ -359,6 +407,30 @@ def _untouched(db, track):
     return True
 
 
+def _forget(db, track):
+    """Takes it out of the collection, and its artists, album and genre too when nothing else uses them. rekordbox leaves none behind either."""
+    artist, album, genre = db.execute('SELECT ArtistID, AlbumID, GenreID FROM djmdContent WHERE ID = ?', (track,)).fetchall()[0]
+    by = [a for a, in db.execute('SELECT AlbumArtistID FROM djmdAlbum WHERE ID = ?', (album,)).fetchall()]
+    db.execute('DELETE FROM djmdContent WHERE ID = ?', (track,))
+    db.execute('DELETE FROM djmdAlbum WHERE ID = ?1 AND NOT EXISTS (SELECT 1 FROM djmdContent WHERE AlbumID = ?1)', (album,))
+    db.execute('DELETE FROM djmdGenre WHERE ID = ?1 AND NOT EXISTS (SELECT 1 FROM djmdContent WHERE GenreID = ?1)', (genre,))
+    for a in (artist, *by):
+        db.execute('DELETE FROM djmdArtist WHERE ID = ?1 AND NOT EXISTS (SELECT 1 FROM djmdAlbum WHERE AlbumArtistID = ?1)'
+                   ' AND NOT EXISTS (SELECT 1 FROM djmdContent WHERE ?1 IN (ArtistID, RemixerID, OrgArtistID, ComposerID))', (a,))
+
+
+def _leave(db, track, path, added, home, move):
+    """The end of an Undo. If we added this track, it isn't used anywhere else and rekordbox did nothing with it, it leaves the collection,
+    and its file goes to home. -> where the file is now, and whether it left"""
+    left = added and _untouched(db, track)
+    if left:
+        _forget(db, track)
+        if os.path.isfile(path):
+            os.makedirs(home, exist_ok=True)
+            path = move(path, home)
+    return path, left
+
+
 # ---------------------------------------------------------------- what the buttons do
 
 def cues(library, path):
@@ -371,8 +443,9 @@ def cues(library, path):
 
 
 @contextlib.contextmanager
-def _changed(library, copies, path):
-    """-> the library, the tracks that are at this path, and a move() that is taken back when something goes wrong"""
+def _changed(library, copies, path, new=False):
+    """-> the library, the tracks that are at this path, and a move() that is taken back when something goes wrong.
+    new: there may be none yet"""
     moved = []
 
     def move(source, folder):
@@ -383,7 +456,7 @@ def _changed(library, copies, path):
     try:
         with _open(library) as db:
             tracks = _find(db, path)
-            if not tracks:
+            if not tracks and not new:
                 raise NotThere
             _keep_copy(library, copies)
             yield db, tracks, move
@@ -403,21 +476,49 @@ def put(library, old, new, copies, playlists=None):
         there, folder = _find(db, new), os.path.dirname(old)
         if not there:                               # otherwise the file stays, because rekordbox knows where it is
             new = move(new, folder) if os.path.isdir(folder) else new
-        places = _exchange(db, tracks, there[0] if there else _add(db, tracks[0], new), playlists)
+        places = _exchange(db, tracks, there[0] if there else _add(db, _from_old(db, tracks[0]), new), playlists)
         if playlists is not None and not places:
             raise NotThere("It isn't in this playlist anymore. Press Look again in the settings")
     return new, not there, places
 
 
 def take_back(library, new, places, added, home, copies):
-    """The old track gets these places back. If we added the new one, it isn't used anywhere else and rekordbox did nothing with it,
-    it leaves the collection, and its file goes to home. -> where the new file is now, and whether it left"""
+    """The old track gets these places back, and the new one leaves if it can. -> like _leave()"""
     with _changed(library, copies, new) as (db, tracks, move):
         _give_back(db, tracks, places)
-        left = added and _untouched(db, tracks[0])
-        if left:
-            db.execute('DELETE FROM djmdContent WHERE ID = ?', (tracks[0],))
-            if os.path.isfile(new):
-                os.makedirs(home, exist_ok=True)
-                new = move(new, home)
-    return new, left
+        return _leave(db, tracks[0], new, added, home, move)
+
+
+def add(library, path, playlist, folder, copies):
+    """This track goes to the end of the playlist, and into the collection when it isn't there yet. playlist: None for only the collection.
+    folder: where a new file goes, '' when it stays, and None for a track of the owner, which has to be in the collection already.
+    copies: like in put(). -> where the file is now, whether it was added to the collection, and its place as playlist and number, or None"""
+    with _changed(library, copies, path, new=folder is not None) as (db, tracks, move):
+        if playlist is not None:
+            if not db.execute('SELECT 1 FROM djmdPlaylist WHERE ID = ? AND rb_local_deleted = 0 AND Attribute = 0', (playlist,)).fetchall():
+                raise NotThere('This playlist is not in your rekordbox library anymore')
+            if tracks and _nearest(db, playlist, tracks, 0):
+                raise NotThere('It is in this playlist already')
+        if not tracks and folder and os.path.isdir(folder):
+            path = move(path, folder)
+        stay, place, added = _places(db), None, []
+        track = tracks[0] if tracks else _add(db, _about(db, path), path)
+        if playlist is not None:
+            last, = db.execute('SELECT coalesce(max(TrackNo), 0) FROM djmdSongPlaylist WHERE PlaylistID = ? AND rb_local_deleted = 0', (playlist,)).fetchall()[0]
+            place = playlist, last + 1
+            added.append(_place(db, playlist, track, last + 1))
+        _only(db, stay, added)
+    return path, not tracks, place
+
+
+def take_out(library, path, place, added, home, copies):
+    """Takes add() back. place: None when it only went into the collection. Where the owner took it out in the meantime, nothing happens.
+    -> like take_back()"""
+    with _changed(library, copies, path) as (db, tracks, move):
+        stay = _places(db)
+        for here, number in _nearest(db, place[0], tracks, place[1]) if place else ():
+            db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (here,))
+            del stay[here]
+            _renumber(db, place[0], number + 1, -1)
+        _only(db, stay, [])
+        return _leave(db, tracks[0], path, added, home, move)

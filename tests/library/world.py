@@ -24,6 +24,9 @@ TABLES = f'''
     CREATE TABLE djmdContent (SamplerGain FLOAT, {columns(TEXTS, NUMBERS)});
     CREATE TABLE djmdSongPlaylist ({columns('PlaylistID ContentID UUID', 'TrackNo')});
     CREATE TABLE djmdPlaylist ({columns('Name ImagePath ParentID SmartList UUID', 'Seq Attribute')});
+    CREATE TABLE djmdArtist ({columns('Name SearchStr UUID')});
+    CREATE TABLE djmdAlbum ({columns('Name AlbumArtistID ImagePath SearchStr UUID', 'Compilation')});
+    CREATE TABLE djmdGenre ({columns('Name UUID')});
     CREATE TABLE djmdCue ({columns('ContentID Comment InPointSeekInfo OutPointSeekInfo ContentUUID UUID', """InMsec InFrame InMpegFrame InMpegAbs
         OutMsec OutFrame OutMpegFrame OutMpegAbs Kind Color ColorTableIndex ActiveLoop BeatLoopSize CueMicrosec""")});
     CREATE TABLE djmdSongHistory ({columns('HistoryID ContentID UUID', 'TrackNo')});

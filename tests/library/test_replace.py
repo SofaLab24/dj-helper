@@ -643,3 +643,318 @@ class LibraryCopies(Changing):
         with mock.patch.object(replace.os, 'fsync', side_effect=OSError(28, 'No space left on device')):
             self.refused(replace.Stop, "couldn't copy")
         self.assertEqual(self.copied(), [], 'half a copy is left')
+
+
+TAGS = dict(title='Šokis ', artist='Kolm', album='Naktis', album_artist='Many', genre='Techno', track='3/12', date='2019-05-01')
+
+
+class NewTracks(Changing):
+    """A has a gap in its numbers, F is a folder, G was deleted and E is empty. The newest track came from another PC."""
+
+    def setUp(self):
+        super().setUp()
+        db = library.connect(self.library)
+        for i, kind, deleted in (('A', 0, 0), ('B', 0, 0), ('C', 0, 0), ('E', 0, 0), ('F', 1, 0), ('S', 4, 0), ('G', 0, 1)):
+            library.add(db, 'djmdPlaylist', ID=i, Name=i, Attribute=kind, rb_local_deleted=deleted)
+        db.execute("UPDATE djmdSongPlaylist SET TrackNo = 7 WHERE ID = 'A-3'")
+        db.execute("UPDATE djmdContent SET created_at = '2026-01-01', MasterDBID = '55', DeviceID = 'pc', ContentLink = 13 WHERE ID = '1'")
+        db.execute("UPDATE djmdContent SET created_at = '2026-01-02', MasterDBID = '66', DeviceID = 'laptop', ContentLink = 17 WHERE ID = '3'")
+        db.execute("UPDATE djmdContent SET created_at = '2025-01-02', MasterDBID = '77' WHERE ID = '2'")
+        library.track(db, '4', 'C:/deleted.mp3', deleted=1, MasterDBID='88')
+        db.commit()
+        db.close()
+        self.before = self.whole()
+
+    def whole(self):
+        """The library and the files, byte for byte."""
+        return sounds.content(self.library), os.listdir(self.music), os.listdir(self.home)
+
+    def tagged(self, name='new.mp3', codec='libmp3lame', **tags):
+        path = os.path.join(self.home, name)
+        sounds.write(path, codec, sounds.NOISE, 320 if codec == 'libmp3lame' else 0, how={'write_id3v2': '1'} if name.endswith('.aiff') else None, **tags)
+        return path
+
+    def add(self, path=None, playlist='A', folder=None):
+        return replace.add(self.library, path or self.new, playlist, self.music if folder is None else folder, self.copies)
+
+    def out(self, path, place, added=True):
+        return replace.take_out(self.library, path, place, added, self.home, self.copies)
+
+    def refused(self, error, text='', do=None):
+        before = self.whole()
+        with self.assertRaisesRegex(error, text) as e:
+            (do or self.add)()
+        self.assertEqual(self.whole(), before)
+        return e.exception
+
+    def row(self, path):
+        db = library.connect(self.library)
+        try:
+            db.row_factory = replace.sqlite.Row
+            row, = db.execute('SELECT * FROM djmdContent WHERE FolderPath = ?', (path.replace('\\', '/'),)).fetchall()
+            return dict(row)
+        finally:
+            db.close()
+
+    def names(self):
+        """-> artists, albums with the names of their artists, and genres"""
+        return ([n for n, in self.ask('SELECT Name FROM djmdArtist ORDER BY Name')],
+                self.ask('SELECT a.Name, b.Name FROM djmdAlbum a LEFT JOIN djmdArtist b ON b.ID = AlbumArtistID ORDER BY a.Name, b.Name'),
+                [n for n, in self.ask('SELECT Name FROM djmdGenre ORDER BY Name')])
+
+
+class AddingOne(NewTracks):
+    def test_every_column_of_the_row(self):
+        where, added, place = self.add(self.tagged(**TAGS))
+        self.assertEqual((where, added, place), (os.path.join(self.music, 'new.mp3'), True, ('A', 8)))
+        row = self.row(where)
+        ids = {t: dict(self.ask(f'SELECT Name, ID FROM {t}')) for t in ('djmdArtist', 'djmdAlbum', 'djmdGenre')}
+        today = replace.datetime.date.today().isoformat()
+        for name in ('created_at', 'updated_at'):
+            self.assertRegex(row.pop(name), r'^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \+00:00$')
+        self.assertRegex(row.pop('UUID'), r'^[0-9a-f-]{36}$')
+        self.assertEqual(row.pop('ID'), row['MasterSongID'])
+        self.assertTrue(100 <= int(row.pop('MasterSongID')) < 2 ** 28)
+        self.assertEqual({k: v for k, v in row.items() if v is not None}, dict(
+            Title='Šokis ', ArtistID=ids['djmdArtist']['Kolm'], AlbumID=ids['djmdAlbum']['Naktis'], GenreID=ids['djmdGenre']['Techno'], TrackNo=3, ReleaseYear=2019,
+            Commnt='', Subtitle='', ReleaseDate='', Lyricist='', ISRC='', Rating=0, DiscNo=0, ColorID='0', HotCueAutoLoad='on', DeliveryControl='on',
+            MasterDBID='66', DeviceID='laptop', ContentLink=17, FolderPath=where.replace('\\', '/'), FileNameL='new.mp3', FileType=1, FileSize=os.path.getsize(where),
+            Length=2, SampleRate=44100, BitDepth=16, BitRate=320, rb_file_id=str(os.stat(where).st_ino), StockDate=today, DateCreated=today, FileNameS='',
+            OrgFolderPath='', ImagePath='', ModifiedByRBM='', DeliveryComment='', Reserved1='', AnalysisDataPath='', VideoAssociate='0', ExtInfo='null', KeyID='0',
+            BPM=0, Analysed=0, DJPlayCount=0, LyricStatus=0, SamplerTrackInfo=0, SamplerPlayOffset=0, ServiceID=0, SamplerGain=0.0, rb_data_status=0,
+            rb_local_data_status=0, rb_local_deleted=0, rb_local_synced=0, rb_local_usn=105))
+
+    def test_the_rows_of_the_names(self):
+        self.add(self.tagged(**TAGS))
+        self.assertEqual(self.names(), (['Kolm', 'Many'], [('Naktis', 'Many')], ['Techno']))
+        self.assertEqual(self.ask('SELECT SearchStr, ImagePath, Compilation FROM djmdAlbum'), [(None, None, 0)])
+        for table in ('djmdArtist', 'djmdAlbum', 'djmdGenre'):
+            for i, uuid, usn, synced, deleted, created in self.ask(f'SELECT ID, UUID, rb_local_usn, rb_local_synced, rb_local_deleted, created_at FROM {table}'):
+                self.assertTrue(100 <= int(i) < 2 ** 32)
+                self.assertEqual((len(uuid), usn > 100, synced, deleted, created[:2]), (36, True, 0, 0, '20'))
+        with mock.patch.object(replace.secrets, 'randbelow', lambda n: n - 1):
+            self.add(self.tagged('other.mp3', artist='Other'))
+        self.assertEqual(self.ask("SELECT ID FROM djmdArtist WHERE Name = 'Other'"), [(str(2 ** 32 - 1),)])
+
+    def test_every_kind_of_file(self):
+        more = dict(title='T', artist='Kolm', album='Naktis', genre='Techno', date='2019', track='3')
+        for name, codec, kind, bits, rate in (('a.wav', 'pcm_s24le', 11, 24, 2116), ('a.aiff', 'pcm_s16be', 12, 16, 1411), ('a.mp3', 'libmp3lame', 1, 16, 320),
+                                              ('a.flac', 'flac', 5, 16, 0)):
+            with self.subTest(name):
+                r = self.row(self.add(self.tagged(name, codec, **more), None)[0])
+                self.assertEqual((r['Title'], r['TrackNo'], r['ReleaseYear'], r['FileType'], r['BitDepth'], r['BitRate']), ('T', 3, 2019, kind, bits, rate))
+                self.assertEqual(self.names(), (['Kolm'], [('Naktis', None)], ['Techno']))
+                self.assertNotIn(None, (r['ArtistID'], r['AlbumID'], r['GenreID']))
+
+    def test_without_tags(self):
+        r = self.row(self.add()[0])
+        self.assertEqual((r['Title'], r['ArtistID'], r['AlbumID'], r['GenreID'], r['TrackNo'], r['ReleaseYear']), ('New Žąsis', None, None, None, 0, 0))
+        self.assertEqual(self.names(), ([], [], []))
+
+    def test_odd_numbers(self):
+        for track, date, result in (('A1', 'May', (0, 0)), ('99999999999999999999', '01.05.2019', (0, 2019)), ('07', '19', (7, 0))):
+            r = self.row(self.add(self.tagged(f'{result[0]}{result[1]}.mp3', track=track, date=date), None)[0])
+            self.assertEqual((r['TrackNo'], r['ReleaseYear']), result, (track, date))
+
+    def test_an_album_artist_without_an_album(self):
+        self.add(self.tagged(album_artist='Many'))
+        self.assertEqual(self.names(), ([], [], []), 'nothing would use it')
+
+    def test_names_are_there_once_and_compared_exactly(self):
+        for n, more in enumerate((dict(artist='Kolm', genre='Techno'), dict(artist='Kolm', genre='Techno'), dict(artist='KOLM', genre='techno'), dict(artist='Kolm '))):
+            self.add(self.tagged(f'{n}.mp3', **more), None)
+        self.assertEqual(self.names(), (['KOLM', 'Kolm', 'Kolm '], [], ['Techno', 'techno']))
+
+    def test_an_album_with_another_album_artist_is_another_one(self):
+        for n, by in enumerate(('Many', 'Many', 'Kolm', '', '')):
+            self.add(self.tagged(f'{n}.mp3', artist='Kolm', album='Hits', album_artist=by), None)
+        self.assertEqual(self.names(), (['Kolm', 'Many'], [('Hits', None), ('Hits', 'Kolm'), ('Hits', 'Many')], []))
+
+    def test_a_deleted_artist_is_not_used_again(self):
+        self.change("INSERT INTO djmdArtist (ID, Name, rb_local_deleted, created_at, updated_at) VALUES ('5', 'Kolm', 1, 'x', 'x')")
+        self.assertNotEqual(self.row(self.add(self.tagged(artist='Kolm'))[0])['ArtistID'], '5')
+
+    def test_at_the_end(self):
+        self.add()
+        self.assertEqual(self.order('A'), [(1, 'first.mp3'), (2, 'Šokiai.wav'), (7, 'last.mp3'), (8, 'New Žąsis.wav')])
+        self.assertEqual(self.add(self.tagged(), 'E')[2], ('E', 1))
+        self.assertEqual((self.order('E'), len(self.order('B')), len(self.order('C'))), ([(1, 'new.mp3')], 3, 1))
+
+    def test_only_the_collection(self):
+        self.assertEqual(self.add(playlist=None, folder=''), (self.new, True, None))
+        self.assertEqual((self.row(self.new)['Title'], self.ask('SELECT count(*) FROM djmdSongPlaylist')), ('New Žąsis', [(7,)]))
+
+    def test_the_folder_is_gone(self):
+        self.assertEqual(self.add(folder=os.path.join(self.music, 'gone')), (self.new, True, ('A', 8)))
+
+    def test_a_track_that_is_there_already_never_moves(self):
+        elsewhere = os.path.join(os.path.dirname(self.music), 'elsewhere')
+        os.mkdir(elsewhere)
+        content = self.everything()['djmdContent']
+        for folder in (elsewhere, None):
+            place = replace.add(self.library, self.old, 'C' if folder else 'E', folder, self.copies)
+            self.assertEqual(place, (self.old, False, ('C', 2) if folder else ('E', 1)))
+        self.assertEqual((self.everything()['djmdContent'], os.listdir(elsewhere), os.path.isfile(self.old)), (content, [], True))
+        self.assertEqual(self.add(self.old, None), (self.old, False, None))
+
+
+class NotAdding(NewTracks):
+    def test_a_track_of_the_owner_that_left_the_collection(self):
+        self.refused(replace.NotThere, do=lambda: replace.add(self.library, self.new, 'A', None, self.copies))
+
+    def test_no_such_playlist(self):
+        for playlist in ('G', 'F', 'S', 'nobody'):
+            self.refused(replace.NotThere, 'playlist is not in your rekordbox library anymore', lambda: self.add(playlist=playlist))
+
+    def test_in_this_playlist_already(self):
+        self.refused(replace.NotThere, 'in this playlist already', lambda: self.add(self.old))
+        self.change("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ID = 'A-2'")
+        self.assertEqual(self.add(self.old)[2], ('A', 8))
+
+    def test_an_empty_library(self):
+        self.change('UPDATE djmdContent SET rb_local_deleted = 1')
+        self.refused(replace.Stop, 'looks different')
+
+    def test_rekordbox_is_open(self):
+        self.running.add('rekordbox.exe')
+        self.refused(replace.Stop, 'Close rekordbox first')
+
+    def test_rekordbox_is_opened_in_the_middle(self):
+        path = self.tagged(**TAGS)
+        with mock.patch.object(replace, '_programs', side_effect=[{'x'}, {'rekordbox.exe'}]):
+            self.refused(replace.Stop, 'Close rekordbox first', lambda: self.add(path))
+
+    def test_an_error_at_every_row(self):
+        """Artist, album artist, album, genre, track and place: what was written before it is gone again, and the file is back."""
+        path, insert = self.tagged(**TAGS), replace._insert
+        for n in range(6):
+            for error, shown in ((replace.sqlite.OperationalError('database or disk is full'), replace.Stop), (OSError(28, 'No space left on device'), OSError)):
+                todo = [None] * n + [error]
+
+                def wrong(db, table, row):
+                    if e := todo.pop(0):
+                        raise e
+                    insert(db, table, row)
+                with self.subTest(n), mock.patch.object(replace, '_insert', wrong):
+                    self.refused(shown, do=lambda: self.add(path))
+                    self.assertEqual(todo, [])
+
+    def test_no_space_for_the_copy_of_the_library(self):
+        with mock.patch.object(replace.shutil, 'copyfile', side_effect=OSError(28, 'No space left on device')):
+            self.refused(replace.Stop, "couldn't copy")
+
+    def test_the_library_is_copied_first(self):
+        self.add()
+        name, = os.listdir(self.copies)
+        self.assertEqual(sounds.content(os.path.join(self.copies, name)), self.before[0])
+
+    def test_a_file_that_is_playing(self):
+        with open(self.new, 'rb'):
+            self.assertEqual(self.refused(PermissionError).winerror, 32)
+
+    def test_not_audio(self):
+        with open(self.new, 'wb') as f:
+            f.write(b'nothing to hear' * 1000)
+        self.refused(Exception)
+
+    def test_a_table_with_another_column(self):
+        path = self.tagged(**TAGS)
+        for table in ('djmdArtist', 'djmdAlbum', 'djmdGenre'):
+            self.change(f'ALTER TABLE {table} ADD COLUMN Mood')
+            self.refused(replace.Stop, 'looks different', lambda: self.add(path))
+            self.change(f'ALTER TABLE {table} DROP COLUMN Mood')
+
+    def test_another_place_changes_by_mistake(self):
+        insert = replace._insert
+
+        def wrong(db, table, row):
+            insert(db, table, row)
+            db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'B-2'")
+        with mock.patch.object(replace, '_insert', wrong):
+            self.refused(replace.Stop, 'looks different')
+
+
+class TakingOut(NewTracks):
+    def rows(self):
+        return self.everything()['djmdContent'], self.names(), [self.order(p) for p in 'ABCE']
+
+    def test_everything_is_back(self):
+        path, before = self.tagged(**TAGS), self.rows()
+        for playlist in ('A', None):
+            where, added, place = self.add(path, playlist)
+            self.assertEqual(self.out(where, place, added), (path, True))
+            self.assertEqual((self.rows(), os.listdir(self.music), sorted(os.listdir(self.home))), (before, ['ŠOKIAI.wav'], ['New Žąsis.wav', 'new.mp3']))
+
+    def test_in_the_middle_of_the_playlist(self):
+        where, _, place = self.add(playlist='B')
+        self.add(self.tagged(), 'B')
+        self.out(where, place)
+        self.assertEqual(self.order('B'), [(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'last.mp3'), (4, 'new.mp3')])
+
+    def test_of_two_places_the_nearest_one_goes(self):
+        where, _, _ = self.add(playlist='B')
+        self.change("UPDATE djmdSongPlaylist SET ContentID = (SELECT ID FROM djmdContent WHERE FileNameL LIKE 'New%') WHERE ID = 'B-1'")
+        self.assertEqual(self.out(where, ('B', 5)), (where, False), 'it is still in there')
+        self.assertEqual(self.order('B'), [(1, 'New Žąsis.wav'), (2, 'Šokiai.wav'), (3, 'last.mp3')])
+
+    def test_the_owner_took_it_out_already(self):
+        where, _, place = self.add()
+        self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID = 'A' AND TrackNo = 8")
+        self.assertEqual(self.out(where, place), (self.new, True))
+        self.assertEqual(len(self.order('A')), 3)
+
+    def test_after_rekordbox_analyzed_it(self):
+        where, _, place = self.add()
+        self.change("UPDATE djmdContent SET Analysed = 105 WHERE FileNameL LIKE 'New%'")
+        self.assertEqual(self.out(where, place), (where, False))
+        self.assertEqual((self.row(where)['Title'], len(self.order('A')), os.path.isfile(where)), ('New Žąsis', 3, True))
+
+    def test_in_another_playlist_too(self):
+        where, _, place = self.add()
+        self.assertEqual(self.add(where, 'C'), (where, False, ('C', 2)))
+        self.assertEqual(self.out(where, place), (where, False))
+        self.assertEqual(self.out(where, ('C', 2)), (self.new, True))
+
+    def test_a_track_of_the_owner_stays(self):
+        replace.add(self.library, self.old, 'C', None, self.copies)
+        self.assertEqual(self.out(self.old, ('C', 2), False), (self.old, False))
+        self.assertEqual((len(self.order('C')), os.path.isfile(self.old)), (1, True))
+
+    def test_names_that_something_else_uses_stay(self):
+        path = self.tagged(**TAGS)
+        for column, table, name in (('ArtistID', 'djmdArtist', 'Kolm'), ('RemixerID', 'djmdArtist', 'Kolm'), ('OrgArtistID', 'djmdArtist', 'Many'),
+                                    ('ComposerID', 'djmdArtist', 'Many'), ('GenreID', 'djmdGenre', 'Techno'), ('AlbumID', 'djmdAlbum', 'Naktis')):
+            with self.subTest(column):
+                where, _, place = self.add(path)
+                self.change(f"UPDATE djmdContent SET {column} = (SELECT ID FROM {table} WHERE Name = '{name}') WHERE ID = '4'")      # a deleted one counts
+                self.out(where, place)
+                left = {'djmdArtist': ([name], [], []), 'djmdGenre': ([], [], [name]), 'djmdAlbum': (['Many'], [(name, 'Many')], [])}[table]
+                self.assertEqual(self.names(), left)
+                self.change(f"UPDATE djmdContent SET {column} = NULL WHERE ID = '4'", 'DELETE FROM djmdArtist', 'DELETE FROM djmdAlbum', 'DELETE FROM djmdGenre')
+
+    def test_an_artist_of_another_album_stays(self):
+        self.add(self.tagged('1.mp3', artist='Other', album='First', album_artist='Many'), None)
+        where, _, place = self.add(self.tagged(artist='Many', album='Second', album_artist='Many'))
+        self.out(where, place)
+        self.assertEqual(self.names(), (['Many', 'Other'], [('First', 'Many')], []))
+
+    def test_the_undo_of_an_upgrade_leaves_the_names_alone(self):
+        self.change("INSERT INTO djmdArtist (ID, Name, created_at, updated_at) VALUES ('7', 'Kolm', 'x', 'x')")
+        where, _ = self.put()
+        self.undo(where)
+        self.assertEqual(self.names()[0], ['Kolm'])
+
+    def test_an_error_changes_nothing(self):
+        where, _, place = self.add(self.tagged(**TAGS), 'B')
+        self.add(playlist='B')
+        self.refused(PermissionError, do=lambda: self.while_playing(where, place))
+        with mock.patch.object(replace, '_programs', side_effect=[{'x'}, {'rekordbox.exe'}]):
+            self.refused(replace.Stop, 'Close rekordbox first', lambda: self.out(where, place))
+        real = replace._renumber
+        with mock.patch.object(replace, '_renumber', lambda db, *more: (real(db, *more), db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'C-1'"))):
+            self.refused(replace.Stop, 'looks different', lambda: self.out(where, place))
+        self.assertEqual(self.out(where, place)[1], True)
+
+    def while_playing(self, where, place):
+        with open(where, 'rb'):
+            self.out(where, place)

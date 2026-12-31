@@ -5,6 +5,7 @@ import ctypes
 import os
 import threading
 import time
+from concurrent.futures import wait
 from ctypes import wintypes
 from functools import partial
 
@@ -14,7 +15,7 @@ from check import realquality as q
 from . import choosing, pace
 from .downloads import NOBODY, Downloads
 from .login import load_login
-from .memory import DAY, Answers
+from .memory import DAY, Answers, Memory
 from .network import BadLogin, Lost, Network, Problem
 from .pace import Clock, Line
 
@@ -48,6 +49,8 @@ class Finder:
         self._answers, self._checked, self._kept = {}, {}, None      # kept while the app is open, so that you can stop and go on
         self._asking = ''                           # the text that is sent, until its answers are here
         self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
+        self._for_better, self._for_new = {}, {}    # the tasks: 'better' or 'typed' for the searches, and the path of each download
+        self._moves, self._begun = [], False        # files that were moved and aren't in the memory yet, and whether that was read for this work
         self._files = {}                            # for a version that was picked: the files to try
         self._lock = threading.Lock()               # held while work is added, and while it looks if there is any left
         self._running, self._thread, self._loop = False, None, None
@@ -103,6 +106,33 @@ class Finder:
                     self._files[row['path']] = good = self._best_first(row, files)
                     row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='')
 
+    def follow(self, before, now):
+        """A file that was downloaded is somewhere else now."""
+        for row, _ in self._versions():
+            if row['new'] and files.same(row['new'], before):
+                row['new'] = now
+        with self._lock:
+            self._moves.append((before, now))
+            if self._running:                       # only one may write the memory at a time
+                self._loop.call_soon_threadsafe(lambda: self._begun and self._save_moves(self._line.memory))
+                return
+            if self._thread:
+                self._thread.join()
+            with contextlib.suppress(OSError), files.alone(self._file, 2) as alone:
+                if alone:                           # otherwise another window looks for tracks, and it's saved the next time
+                    self._save_moves(Memory(self._file, self._clock.now()))
+
+    def _save_moves(self, memory):
+        moves, changed = list(self._moves), False
+        for before, now in moves:
+            for t in memory['tracks'].values():
+                if t['new'] and files.same(t['new'], before):
+                    t['new'], changed = now, True
+        with contextlib.suppress(OSError):          # then it tries again the next time
+            if changed:
+                memory.save()
+            del self._moves[:len(moves)]
+
     def _begin(self, path, limit, refuse):
         self._rules[path] = limit, refuse
         self._tries[path] = dict(count=0, lossless=0, waited=0, failed=set(), taken_back=set())
@@ -117,28 +147,77 @@ class Finder:
                 yield
                 if self._shown[0] == 'done':
                     self._show('working')
-                if self._loop:
-                    self._loop.call_soon_threadsafe(self._added.set)
+                self._loop.call_soon_threadsafe(self._added.set)
                 return
             if self._thread:                        # it is still closing the last connection
                 self._thread.join()
             yield
             self._share = share
             self._downloads.begin(folder)
-            self._task, self._loop, self._stopping, self._running = None, None, False, True
+            self._task, self._stopping, self._running, self._begun = None, False, True, False
+            self._added, self._loop = asyncio.Event(), asyncio.new_event_loop()
             self._ended.clear()
             self._show('working')
-            self._thread = threading.Thread(target=lambda: asyncio.run(self._main()), daemon=True)
+            self._thread = threading.Thread(target=lambda: asyncio.run(self._main(), loop_factory=lambda: self._loop), daemon=True)
             self._thread.start()
 
     def stop(self):
-        """Comes back when it has stopped and cleaned up."""
+        """Ends everything. Comes back when it has stopped and cleaned up."""
         if not self._stopping:
             self._stopping = True
             if self._task:
                 with contextlib.suppress(RuntimeError):     # it just ended by itself
                     self._task.get_loop().call_soon_threadsafe(self._task.cancel)
         self._ended.wait(15)
+
+    def stop_better(self):
+        """Ends only the better versions. Comes back when none of their files is in use anymore."""
+        self._stop_only(self._end_better)
+
+    def stop_new(self, path=''):
+        """Ends only the searches by hand and their downloads, or only the download of the version with this path."""
+        self._stop_only(partial(self._end_new, path))
+
+    def _stop_only(self, end):
+        with self._lock:
+            if not self._running:
+                return
+            thread, over = self._thread, asyncio.run_coroutine_threadsafe(self._end(end), self._loop)
+        until = time.monotonic() + 15
+        while thread.is_alive() and time.monotonic() < until and not wait([over], .1).done:
+            pass
+
+    async def _end(self, end):
+        if self._running:                           # or it just ended by itself. Then somebody may hold the lock and wait for this thread
+            with self._lock:                        # what is added after this starts as usual
+                tasks = end()
+            await self._cancel(tasks)
+
+    def _end_better(self):
+        for path, track in self._tracks.items():
+            if path not in self._finished:
+                track.update(state='waiting', text='')
+        self._hunting = False
+        return list(self._for_better.values())
+
+    def _end_new(self, path):
+        for s in self._typed.values():
+            if not path and s['state'] in WORKING:
+                s['state'] = 'stopped'
+        for row, _ in self._versions():
+            if path in ('', row['path']) and row['state'] in WORKING:
+                row.update(state='', text='')
+        return [task for what, task in self._for_new.items() if path in ('', what)]
+
+    @staticmethod
+    async def _cancel(tasks):
+        """Comes back when they have cleaned up. Each one is cancelled only once, because a second time would interrupt that."""
+        for task in tasks:
+            if not task.cancelling():
+                task.cancel()
+        while left := [task for task in tasks if not task.done()]:
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait(left)
 
     def status(self):
         """state: idle, connecting, working, pausing, done, stopped, problem, or login for a problem with the login.
@@ -188,7 +267,6 @@ class Finder:
         self._shown = state, text, until
 
     async def _main(self):
-        self._added, self._loop = asyncio.Event(), asyncio.get_running_loop()
         self._task = asyncio.current_task()
         _kernel.SetThreadExecutionState(0x80000001)     # the PC stays awake until this thread ends
         end = 'done', ''
@@ -222,6 +300,8 @@ class Finder:
 
     async def _all(self):
         self._line.begin(self._share, self._downloads.unfinished)
+        self._begun = True
+        self._save_moves(self._line.memory)
         if self._kept is None:
             self._kept = Answers(os.path.join(os.path.dirname(self._file), 'answers.json'), self._clock.now())
             self._answers = {text: a['files'] for text, a in self._kept.items()}
@@ -239,56 +319,67 @@ class Finder:
     async def _round(self):
         """Everything until it is done or the connection is lost. Only the searches wait for each other: the downloads
         run next to them. When one of them loses the connection all of them stop, so that counts as one loss."""
-        jobs, better, by_hand = {}, None, False     # jobs: what it is about -> task. better: the tracks that are looked for
+        self._for_better, self._for_new, errors = {}, {}, []
         try:
-            async with asyncio.TaskGroup() as group:
-                while True:
-                    self._added.clear()
-                    for what in [what for what, task in jobs.items() if task.done()]:
-                        del jobs[what]
-                    if self._hunting and self._tracks is not better:
-                        better = self._tracks
-                        jobs['better'] = group.create_task(self._better(jobs, group))
-                    for s in self._waiting():
-                        if self._line.sent_today(s['key']):
-                            await self._search_typed(s)     # it's only shown, so it doesn't wait for the others
-                    if self._next_typed() and 'typed' not in jobs:
-                        jobs['typed'], by_hand = group.create_task(self._all_typed()), True
-                    for row, _ in self._versions():
-                        if row['state'] == 'waiting' and row['path'] not in jobs:
-                            jobs[row['path']], by_hand = group.create_task(self._first_good(row, self._files[row['path']])), True
-                    if jobs:
-                        added = asyncio.ensure_future(self._added.wait())
-                        try:
-                            await asyncio.wait({added, *jobs.values()}, return_when=asyncio.FIRST_COMPLETED)
-                        finally:
-                            added.cancel()
-                        continue
-                    if by_hand and self._line.net:
-                        await self._linger()
-                    with self._lock:                # from here on somebody who adds something has to start it again
-                        if not self._added.is_set() and not self._waiting() and not (self._hunting and self._tracks is not better) \
-                                and not any(row['state'] == 'waiting' for row, _ in self._versions()):
-                            self._running = False
-                            break
-        except ExceptionGroup as e:
-            if self._stopping:
-                raise asyncio.CancelledError from None
-            raise min(e.exceptions, key=lambda e: (isinstance(e, Lost), not isinstance(e, Problem))) from None
+            await self._work()
+        except Exception as e:
+            errors.append(e)
         finally:
+            tasks = [*self._for_better.values(), *self._for_new.values()]
+            await self._cancel(tasks)
+            errors += [e for task in tasks if not task.cancelled() and (e := task.exception())]
             left = [t for path, t in self._tracks.items() if self._hunting and path not in self._finished]
             for t in left + [t for t in [*self._typed.values(), *(row for row, _ in self._versions())] if t['state'] in WORKING]:
                 t.update(state='waiting', text='')
             await self._line.close()
             self._downloads.sweep()
+        if errors:
+            raise asyncio.CancelledError if self._stopping else min(errors, key=lambda e: (isinstance(e, Lost), not isinstance(e, Problem)))
 
-    async def _better(self, jobs, group):
+    async def _work(self):
+        """Until nothing is left to do, or something went wrong in one of the tasks."""
+        started, by_hand = None, False              # started: the tracks that are looked for
+        while True:
+            self._added.clear()
+            for jobs in (self._for_better, self._for_new):
+                for what, task in list(jobs.items()):
+                    if task.done():
+                        if not task.cancelled() and task.exception():
+                            return
+                        del jobs[what]
+            if self._hunting and self._tracks is not started and not self._for_better:      # the ones before may still clean up
+                started = self._tracks
+                self._for_better['better'] = asyncio.create_task(self._better())
+            for s in self._waiting():
+                if s['state'] == 'waiting' and self._line.sent_today(s['key']):
+                    await self._search_typed(s)     # it's only shown, so it doesn't wait for the others
+            if self._next_typed() and 'typed' not in self._for_new:
+                self._for_new['typed'], by_hand = asyncio.create_task(self._all_typed()), True
+            for row, _ in self._versions():
+                if row['state'] == 'waiting' and row['path'] not in self._for_new:
+                    self._for_new[row['path']], by_hand = asyncio.create_task(self._first_good(row, self._files[row['path']])), True
+            if self._for_better or self._for_new:
+                added = asyncio.create_task(self._added.wait())
+                try:
+                    await asyncio.wait({added, *self._for_better.values(), *self._for_new.values()}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    added.cancel()
+                continue
+            if by_hand and self._line.net:
+                await self._linger()
+            with self._lock:                        # from here on somebody who adds something has to start it again
+                if not self._added.is_set() and not self._waiting() and not (self._hunting and self._tracks is not started) \
+                        and not any(row['state'] == 'waiting' for row, _ in self._versions()):
+                    self._running = False
+                    return
+
+    async def _better(self):
         for path, track in self._tracks.items():
             if path not in self._finished:
                 files = await self._search(track)
                 self._searched.add(path)
                 if files:
-                    jobs[path] = group.create_task(self._first_good(track, files))
+                    self._for_better[path] = asyncio.create_task(self._first_good(track, files))
                     self._added.set()
 
     def _next_typed(self):
@@ -322,6 +413,8 @@ class Finder:
             if sent and self._answers.get(key) and self._kept.get(key, {}).get('when') != sent['when']:
                 self._answers[key] = [f for f in self._answers[key] if choosing.parts(f.path)[1] in q.AUDIO][:MOST]      # no pictures
                 self._kept.keep(key, sent['when'], self._answers[key])
+        if s['state'] == 'stopped':                 # while it waited for the answers of another search
+            return
         if again:
             s.update(state='again', text=time.strftime('%H:%M', time.localtime(again)))
             return

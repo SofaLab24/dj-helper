@@ -171,13 +171,17 @@ class Copies:
         c = next((c for c in self._seen() if c['folder'] == folder and self._ours(c)), None)
         return c and next((p for p in (self._list(c), self._folder(c)) if os.path.exists(p)), None)
 
+    def places(self):
+        """-> {folder: its copy}, also for those that rekordbox may still know after they were deleted"""
+        return {os.path.normcase(os.path.normpath(os.path.join(home, c['folder']))): c for c in self._seen() for home in (self._before, self._home)}
+
     def without(self, tracks, playlists):
         """The library without the copies that were imported. A playlist of the owner with a converted track in it stays, without
         that track. tracks, playlists: from rekordbox.read()"""
         copies = self._seen()
         if not copies:
             return tracks, playlists
-        places = {os.path.normcase(os.path.normpath(os.path.join(home, c['folder']))): c for c in copies for home in (self._before, self._home)}
+        places = self.places()
         known = {p: places.get(os.path.normcase(os.path.dirname(p))) for p in tracks}
         hidden = {p['id'] for p in playlists if any(known[t] and p['name'].startswith(known[t]['folder']) for t in p['tracks'])}
         names = {p['name'] for p in playlists}      # nothing in a copy has to be converted, so its name tells too

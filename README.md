@@ -3,9 +3,9 @@
 A small Windows app for DJs who use rekordbox. It helps with two things:
 
 - **Get a playlist ready for a gig.** It finds tracks that sound worse than their file claims, like a YouTube rip saved as MP3 320, and looks for better ones on Soulseek. It also converts what your CDJ or XDJ doesn't play. One button does this for a whole playlist, in the playlist itself or in [a copy for that gig](docs/copies.md).
-- **Find new tracks.** You search Soulseek in the app and choose a version. It downloads the file and checks that it's as good as it says.
+- **Find new tracks.** You search Soulseek in the app and choose a version. It downloads the file, checks that it's as good as it says, and puts it into your playlist.
 
-It never changes your own music files, and only deletes [old fakes](docs/replacing-tracks.md#delete-the-old-fakes) when you press the button for it. It only changes your rekordbox library when you press **Upgrade**, **Use it** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
+It never changes your own music files, and only deletes [old fakes](docs/replacing-tracks.md#delete-the-old-fakes) when you press the button for it. It only changes your rekordbox library when you press **Upgrade**, **Use it**, **Add** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
 
 ![The window: the playlists on the left, and the tracks of one playlist with their marks, quality, format and bit rate](docs/pictures/window.png)
 

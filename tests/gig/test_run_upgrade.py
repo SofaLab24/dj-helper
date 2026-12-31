@@ -486,7 +486,7 @@ class OneByOne(Direct):
 
     def test_with_rekordbox_open(self):
         self.closed = False
-        self.assertEqual(self.go(lambda: setattr(self, 'closed', True)), [('rekordbox', run.OPEN, []), ('working', '', ['Old.mp3'])])
+        self.assertEqual(self.go(lambda: setattr(self, 'closed', True)), [('rekordbox', replace.OPEN, []), ('working', '', ['Old.mp3'])])
 
     def test_the_library_can_not_be_changed(self):
         self.api.before_swap = mock.Mock(side_effect=[replace.Stop('Your library is newer'), None])
