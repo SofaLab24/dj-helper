@@ -483,7 +483,7 @@ class TakingBack(Adding):
         with mock.patch.object(settings, 'new_files', lambda: self.home):
             better = write(os.path.join(self.home, 'Better.wav'), 16, seconds=2)
             with self.api._replacing:
-                new = self.api._swap(path, self.api._checked.result(better), None, 'Replaced')
+                new = self.api._swap(path, self.api._checked.result(better), 'Replaced')
         self.right()
         self.assertEqual(self.order('1')[3:], ['Better.wav'])
         self.api.undo(new, ['1'])

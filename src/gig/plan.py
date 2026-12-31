@@ -48,7 +48,8 @@ def settles(r, goal):
 
 def goal(settings, playlist, changed=None):
     """What this playlist should become: what it had the last time, or the last one of all, with what was changed now. Lossless is only for the
-    playlist it was chosen for, because it's large and takes long."""
+    playlist it was chosen for, because it's large and takes long. MP3 320 is always a copy, because it would put a worse file in the place
+    of a lossless one."""
     g = dict(sound=BETTER, player=settings.get('player'), into=COPY)
     goals = settings.get('goals')
     own, last = isinstance(goals, dict) and goals.get(playlist), settings.get('goal')
@@ -57,7 +58,7 @@ def goal(settings, playlist, changed=None):
     for more in (own or last, changed):
         g.update(more if isinstance(more, dict) else {})
     return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER, WHOLE) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
-                into=HERE if g['into'] == HERE else COPY)
+                into=HERE if g['into'] == HERE and g['sound'] != SMALL else COPY)
 
 
 def upgrade(settings, library):

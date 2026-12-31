@@ -190,7 +190,8 @@ class Deleting(World):
         """It's one file, so it's there once."""
         first = self.api._checked.result(self.better)
         for playlist in '12':
-            self.api._swap(self.fake, {**first, 'path': self.there if playlist == '2' else self.better}, [playlist], 'Replaced')
+            with self.only(playlist):
+                self.api._swap(self.fake, {**first, 'path': self.there if playlist == '2' else self.better}, 'Replaced')
         self.assertEqual([f['old'] for f in self.api.old_versions()], [self.fake])
 
     def test_lossless_after_the_upgrade(self):
@@ -211,7 +212,7 @@ class Deleting(World):
         """Fake.flac became Better.flac, and a gig made Better.aiff from that. The fake can go, and Better.flac can't."""
         self.upgrade()
         aiff = os.path.join(self.home, 'Better.aiff')
-        self.api._swap(self.there, self.api._checked.result(write(aiff, 16)), None, 'Converted')
+        self.api._swap(self.there, self.api._checked.result(write(aiff, 16)), 'Converted')
         for _ in range(2):                          # also after the app was closed
             r, = (r for r in self.api._list.results if r['name'] == 'Better.aiff')
             self.assertEqual((r['became'], r['upgraded'], r['was']['name']), ('Converted', True, 'Better.flac'))
@@ -225,7 +226,8 @@ class Deleting(World):
     def test_converted_in_one_of_two_playlists(self):
         """Both tracks took the place of the fake, and it's still one file."""
         self.upgrade()
-        self.api._swap(self.there, self.api._checked.result(write(os.path.join(self.home, 'Better.aiff'), 16)), ['1'], 'Converted')
+        with self.only('1'):
+            self.api._swap(self.there, self.api._checked.result(write(os.path.join(self.home, 'Better.aiff'), 16)), 'Converted')
         f, = self.api.old_versions()
         self.assertEqual((f['old'], sorted(map(os.path.basename, f['new']))), (self.fake, ['Better.aiff', 'Better.flac']))
         self.assertEqual(sorted((r['name'], r['upgraded']) for r in self.api.delete_old([self.fake])['rows']), [('Better.aiff', False), ('Better.flac', False)])
@@ -432,7 +434,7 @@ class WhatTheOwnerHas(World):
 
     def swap(self, old, how='Replaced'):
         new = os.path.join(self.home, f'New {os.path.splitext(os.path.basename(old))[0]}.wav')
-        self.api._swap(old, self.api._checked.result(write(new, 16)), None, how)
+        self.api._swap(old, self.api._checked.result(write(new, 16)), how)
 
     def test_everything_else_stays(self):
         table = {'Fine.flac': ('flac', {}), 'Fine.mp3': ('mp3', dict(kbps=320)), 'Converted small.mp3': ('mp3', dict(kbps=128)), 'Maybe.wav': ('pcm_s16le', dict(sr=22050)), 'Called good.flac': ('flac', dict(sound=DULL)),

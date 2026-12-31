@@ -67,7 +67,7 @@ class ChangingIt(Direct):
         r = self.begin(wav, into='here')
         with mock.patch.object(convert, 'check_space', side_effect=AssertionError('nothing to convert')):
             r.work()
-        self.assertEqual((r.state, self.api.done), ('done', [('Converted', 'High.wav', 'Before.aiff', None)]))
+        self.assertEqual((r.state, self.api.done), ('done', [('Converted', 'High.wav', 'Before.aiff')]))
         self.assertEqual(self.rows(r, 'state', 'new'), {'High.wav': ('ready', os.path.join(self.tmp, 'Before.aiff'))}, 'what took its place')
 
     def test_stopped_just_before_it_converts(self):
@@ -91,7 +91,7 @@ class ChangingIt(Direct):
         self.api.entering = begins
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self.api._list, 'state', 'done')])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff', None)))
+        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff')))
 
     def test_rekordbox_is_opened_right_then(self):
         def opened():
@@ -101,7 +101,7 @@ class ChangingIt(Direct):
         self.api.before_swap = opened
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self, 'closed', True)])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff', None)))
+        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff')))
 
     def test_a_better_one_that_has_to_be_converted(self):
         """The better one goes into every playlist, and its AIFF too."""
@@ -111,7 +111,7 @@ class ChangingIt(Direct):
         r = self.begin(old, into='here')
         r.work()
         self.assertEqual(self.api.done, [('search', 'Old.mp3'), ('compare', 'Better.flac'), ('convert', {'Better.flac': False}),
-                                         ('Replaced', 'Old.mp3', 'Better.flac', None), ('Converted', 'Better.flac', 'Better.aiff', None)])
+                                         ('Replaced', 'Old.mp3', 'Better.flac'), ('Converted', 'Better.flac', 'Better.aiff')])
         self.assertEqual(self.rows(r, 'state', 'text', 'new'), {'Old.mp3': ('ready', '', os.path.join(self.tmp, 'Better.aiff'))})
 
     def test_nothing_to_change_needs_no_closed_rekordbox(self):

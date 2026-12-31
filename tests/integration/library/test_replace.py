@@ -212,8 +212,8 @@ class Changing(unittest.TestCase):
         return [(n, os.path.basename(p)) for n, p in self.ask(
             f"SELECT s.TrackNo, FolderPath FROM djmdSongPlaylist s JOIN djmdContent c ON c.ID = ContentID WHERE PlaylistID = '{playlist}' ORDER BY s.TrackNo")]
 
-    def put(self, playlists=None):
-        where, added, self.places = replace.put(self.library, self.old, self.new, self.copies, playlists)
+    def put(self):
+        where, added, self.places = replace.put(self.library, self.old, self.new, self.copies)
         return where, added
 
     def undo(self, where, added=True):
@@ -265,27 +265,16 @@ class Playlists(Changing):
         self.assertEqual(self.ask('SELECT rb_local_usn FROM djmdSongPlaylist WHERE rb_local_usn NOT NULL UNION SELECT rb_local_usn FROM djmdContent'
                                   ' WHERE rb_local_usn NOT NULL'), [(101,), (102,), (103,)])
 
-    def test_only_in_one_playlist(self):
-        before = self.everything()
-        self.assertEqual(self.put(['A', 'C'])[1], True)
-        after = self.everything()
-        self.assertEqual({t: (len(set(before[t]) - set(after[t])), len(set(after[t]) - set(before[t]))) for t in before},
-                         dict(djmdContent=(0, 1), djmdSongPlaylist=(1, 1), djmdCue=(0, 0), djmdPlaylist=(0, 0), agentRegistry=(1, 1)))
-        self.assertEqual([self.order(p)[1] for p in 'AB'], [(2, 'New Žąsis.wav'), (2, 'Šokiai.wav')])
-
-    def test_in_none_of_these_playlists(self):
-        self.refused(replace.NotThere, "isn't in this playlist anymore", lambda: self.put(['C']))
-
     def test_another_playlist_changes_by_mistake(self):
-        """Every place is compared before it counts, also those that nobody chose."""
+        """Every place is compared before it counts, also those of other tracks."""
         insert = replace._insert
 
         def wrong(db, table, row):
             insert(db, table, row)
             if table == 'djmdSongPlaylist':
-                db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'B-2'")
+                db.execute("DELETE FROM djmdSongPlaylist WHERE ID = 'B-1'")
         with mock.patch.object(replace, '_insert', wrong):
-            self.refused(replace.Stop, 'looks different', lambda: self.put(['A']))
+            self.refused(replace.Stop, 'looks different', self.put)
 
     def test_mp3_and_an_old_file_that_is_gone(self):
         os.remove(self.old)

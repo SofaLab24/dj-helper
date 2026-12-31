@@ -81,7 +81,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
 | **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **Your MP3** | next to **AIFF**: put the MP3 that you have into the playlist, without a download |
-| **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
+| **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one. With **MP3 320**, **Change it** is grey, because that's always a copy |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong, also in **Activity** |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **320**, **Lossless** | the chips above a playlist: only show these |

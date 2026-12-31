@@ -618,11 +618,11 @@ class Api:
             return "Windows couldn't put it into the Recycle Bin"
         return ''
 
-    def _swap(self, old, fresh, playlists, how):
+    def _swap(self, old, fresh, how):
         """Changes the library. fresh: the result for the new file. -> where the new file is now"""
         from library import replace
         now = self._list
-        new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
+        new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'))
         self._follow(fresh['path'], new)
         self._remember(old, new)
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same

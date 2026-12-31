@@ -93,10 +93,10 @@ const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === '
 
 function drawSettings() {
   const { p, plan, none, why, starts } = gig, goal = plan?.goal, tile = (name, inside, under) => node('div', 'tile', el('span', 'sm caps', name), inside, under);
-  const opt = (sign, text, key, value) => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
+  const opt = (sign, text, key, value, no = '') => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal || !!no; b.title = no; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
   const tree = cls => { const t = node('span', 'tree', el('i'), el('i', cls), el('i')); t.setAttribute('aria-hidden', true); return t; };
   const sign = worth => { const s = bars(worth); s.title = ''; s.setAttribute('aria-hidden', true); return s; };
-  const everywhere = new Set(goal?.into === 'here' ? plan.tracks.filter(t => ['find', 'aiff'].includes(t.do)).map(t => t.path) : []);       // what gets better or sounds the same goes into every playlist that has it
+  const everywhere = new Set(goal?.into === 'here' ? plan.tracks.filter(t => ['find', 'aiff', 'mp3'].includes(t.do)).map(t => t.path) : []);       // a new file goes into every playlist that has the old one
   const change = playlists.filter(x => x === p || !x.folder && inside(x).some(r => everywhere.has(r.path)));
   const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : change.length > 1 ? `Changes ${change.length} playlists` : `${p.name} changes`);
   select.append(...choice.players.map(name => new Option(name, name)), new Option('Every player', '')); select.value = goal ? goal.player : ''; select.disabled = !goal;
@@ -110,7 +110,7 @@ function drawSettings() {
   go.disabled = !plan?.tracks.length || !!starts;
   const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
   return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
-    tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here')), result)), what, wrong, go];
+    tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here', goal?.sound === 'MP3 320' ? 'MP3 320 is always a copy' : '')), result)), what, wrong, go];
 }
 
 const redo = () => { const p = from(run); gig = null; choose(p); };

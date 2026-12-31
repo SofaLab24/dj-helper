@@ -34,11 +34,6 @@ class Here(Gig):
         self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.aiff'], ['gone.mp3']), 'the old one stays')
         self.assertEqual([os.path.basename(job[0]) for job in self.converted], ['Fake.flac'], 'Song.aiff is the same file again')
 
-    def test_mp3(self):
-        self.ready(into='here', sound='MP3 320')
-        self.assertEqual(self.orders(), [['Good.mp3', 'Song.mp3', 'gone.mp3', 'Better.mp3'], ['Song.wav', 'Better.flac'], ['Good.wav', 'Song.wav']])
-        self.right()
-
     def in_all_three(self):
         """A good FLAC, a good WAV with 32 bits and a fake that nobody has better. -> the orders"""
         self.finder.files.clear()
@@ -61,15 +56,21 @@ class Here(Gig):
         self.assertEqual(self.orders(), before, 'one Undo for each')
         self.right()
 
-    def test_an_mp3_only_changes_this_playlist(self):
-        before = self.in_all_three()
-        self.ready(into='here', sound='MP3 320')
-        self.assertEqual(self.order('1')[:2] + self.order('1')[4:5], ['Good.mp3', 'Song.mp3', 'Own.mp3'])
-        self.assertEqual(self.orders()[1:], before[1:], 'the others keep the large ones')
-        self.right()
+    def test_an_mp3_is_the_same_file_in_every_playlist(self):
+        """The player refuses the OGG and nobody has a better one, so it becomes an MP3 320."""
+        self.add('Old.ogg', 'vorbis', '2', '3')
+        self.api.library()
+        before = self.orders()
+        for sound in ('320+', 'Lossless'):
+            self.ready('3', into='here', sound=sound)
+            self.assertEqual([self.order(p)[-1] for p in '23'], ['Old.mp3'] * 2, sound)
+            self.right()
+            for name in ('Old.mp3', 'Song.aiff'):
+                self.assertIsInstance(self.api.undo(os.path.join(self.music, name), None), list, name)
+            self.assertEqual(self.orders(), before, 'one Undo for each')
 
     def test_a_converted_mp3_is_no_aiff(self):
-        self.ready(into='here', sound='MP3 320')
+        self.shrink('1')
         self.convert('2')
         self.assertEqual(self.order('2'), ['Song.aiff', 'Better.aiff'])
 
