@@ -110,6 +110,7 @@ class Refused(unittest.TestCase):
 
 class RealFiles(unittest.TestCase):
     """The facts are read from the file itself."""
+    kind = 'slow'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

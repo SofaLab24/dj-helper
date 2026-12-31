@@ -24,6 +24,8 @@ from tracks import LIBRARY
 
 
 class PictureOfTheSound(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -57,6 +59,8 @@ class PictureOfTheSound(unittest.TestCase):
 
 
 class OnThisPC(unittest.TestCase):
+    kind = 'slow'
+
     def test_a_damaged_file_only_crashes_another_process(self):
         self.assertNotIn(api.apart(os.getpid), (None, os.getpid()))
         self.assertEqual(api.apart(max, 3, 7), 7)
@@ -256,6 +260,7 @@ class ChosenLibrary(unittest.TestCase):
 
 class Account(unittest.TestCase):
     """What has to do with Soulseek, without a network and without the real login."""
+    kind = 'slow'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

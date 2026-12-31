@@ -104,6 +104,7 @@ class Stopping(Finding):
 
 class OnlyOneKind(ByHand):
     """The better version is Artist - Song from anna, and what was typed is Artist - Other from bob."""
+    kind = 'slow'
 
     def setUp(self):
         super().setUp()

@@ -31,6 +31,7 @@ def _new_files(path, window, both):
 
 class TwoWindows(unittest.TestCase):
     """Real processes, because a lock inside one of them is not enough."""
+    kind = 'slow'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

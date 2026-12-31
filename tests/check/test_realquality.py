@@ -11,6 +11,8 @@ from tests.sounds import SR, read, with_mono_bits, write
 
 
 class Verdicts(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -166,6 +168,8 @@ class Verdicts(unittest.TestCase):
 
 
 class Reading(unittest.TestCase):
+    kind = 'slow'
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -203,6 +207,7 @@ class Reading(unittest.TestCase):
 
 class Picture(unittest.TestCase):
     """The spectrogram: a row for each 100 Hz, 22 kHz at the top. 0 is black, 255 is white."""
+    kind = 'slow'
 
     def picture(self, sound, width=60):
         with tempfile.TemporaryDirectory() as tmp:

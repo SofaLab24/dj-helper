@@ -14,6 +14,7 @@ import licenses
 
 class Licenses(unittest.TestCase):
     """The file with the licenses that comes with every release."""
+    kind = 'slow'
 
     @classmethod
     def setUpClass(cls):

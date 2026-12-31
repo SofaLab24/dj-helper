@@ -29,6 +29,8 @@ class Live(ByHand):
 
 
 class Listening(Live):
+    kind = 'slow'
+
     def test_a_late_answer_comes_after_the_others(self):
         self.answers(('a', 60, 1), ('b', 200, 30), ('c', 200, 30), ('d', 60, 40), ('e', 300, 46))
         before, after = self.seen(29)
@@ -252,7 +254,7 @@ class Ending(Live):
 
     def test_a_download_goes_on_when_it_is_searched_again_a_day_later(self):
         self.answers(('a', 60, 0))
-        self.world.slow = dict(a=30)
+        self.world.slow = dict(a=finder.DAY + 30)      # still busy after that day
         self.look('Artist - Song')
 
         def act():
