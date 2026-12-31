@@ -3,6 +3,7 @@ import os
 import unittest
 from unittest import mock
 
+from check import realquality as q
 from gig import convert
 from tests.pretend.gig import CDJ, DULL, Gig
 
@@ -117,6 +118,23 @@ class TakeBack(Gig):
         self.api.answer(self.path, 'fake')
         self.assertEqual((self.state(), sorted(self.finder.asked), self.row(other)['text']), ('done', ['Other.wav', 'Unsure.wav'], ''))
         self.assertEqual(self.names(of=SUNDAY), ['Good.wav', 'Song.aiff', 'Unsure.aiff', 'Sure.wav'])
+
+    def test_after_skip_is_taken_back_one_that_was_converted_is_replaced(self):
+        """With Change it, the fake is in the playlist as an AIFF by then."""
+        small = self.add('Small.mp3', 'mp3', '3')
+        self.somebody('Unsure.wav', 'Sure.wav', 'pcm_s16le')
+        self.api.library()
+        self.api._list.rows[small].update(verdict=q.CHECK, level=192, state='unsure')     # it plays, so it stays an MP3
+        self.ready('3', into='here')
+        self.assertEqual(self.waits(), {**ASKS, 'Small.mp3': 'sound'})
+        self.login = None
+        self.api.answer(small, 'fake', True)
+        self.api.answer(self.path, 'fake')
+        self.assertEqual((self.state(), self.order('3')[2]), ('done', 'Unsure.aiff'))
+        self.assertEqual(self.api.answer(small, '')['gig'], True)
+        self.login = ('me', 'x')
+        self.api.answer(small, 'fake')
+        self.assertEqual((self.state(), self.order('3')[2], self.row(self.path)['text']), ('done', 'Sure.wav', ''))
 
     def upgraded(self):
         """-> the file of a track in Sunday that was upgraded before the gig"""

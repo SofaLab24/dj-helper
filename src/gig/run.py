@@ -400,7 +400,7 @@ class Run:
                 t.none = t.text = SKIPPED if self.alone else LOGIN
             return
         finder = self._api._soulseek()
-        self._api._find_better([{**t.r, 'lossless': self._picky(t) or t.path in spare} for t in left.values()],
+        self._api._find_better([{**t.r, 'path': t.path, 'lossless': self._picky(t) or t.path in spare} for t in left.values()],      # t.r may be converted by now
                                self._useless, self._goal['sound'] == plan.SMALL)
         while True:
             s = finder.status()                     # it may be busy with new tracks after this
