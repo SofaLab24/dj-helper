@@ -37,6 +37,8 @@ LIST = r'''
   said.tags = [document.querySelectorAll('#rows b, #rows img').length, row('C').box.children[2].textContent, list('<i>Odd</i>').textContent];
   row('B').box.click(); await wait(); said.right = [...$('draw').querySelectorAll('h2, .say, .facts span, p, button')].map(e => e.textContent);
   row('B').box.click(); said.again = $('draw').hidden;
+  const mouse = name => { const { box } = row(name); box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); box.focus(); box.click(); return $('draw').hidden ? 'closed' : $('draw').querySelector('h2').textContent; };
+  said.mouse = ['B', 'E', 'B', 'B', 'B', 'E'].map(mouse); shut();
   row('S').box.click(); said.cut = $('draw').querySelector('.say').textContent; row('W').box.click(); said.lossless = $('draw').querySelector('.say').textContent;
   row('D').box.click(); said.why = $('draw').textContent.includes('Nobody knows'); row('A').box.click(); said.gone = [...$('draw').querySelectorAll('.say, button')].map(e => e.textContent); shut();
   $('settings').click(); said.settings = [...$('panel').querySelectorAll('p, button')].map(e => e.textContent.replace(/\d+:\d+/, 'now'));
@@ -98,7 +100,7 @@ class List(Page):
         right = self.said['list']['right']
         for part in ('B fake', 'Says 320, sounds like 160', 'MP3', '320 kbps', '3 MB', 'Play', 'Upgrade', 'In Gigs / Friday and Gigs / New', 'Show the file'):
             self.assertIn(part, right)
-        self.says('list', again=True, cut='Stops at 3:21, should be 4:48', lossless='Says lossless, sounds like 320', why=True, gone=['', '!The file is gone', 'Upgrade'])
+        self.says('list', again=True, mouse=['B fake', 'E good', 'B fake', 'closed', 'B fake', 'E good'], cut='Stops at 3:21, should be 4:48', lossless='Says lossless, sounds like 320', why=True, gone=['', '!The file is gone', 'Upgrade'])
 
     def test_settings(self):
         self.says('list', settings=['rekordbox library. Checked at now', 'Look again', 'Another library', 'Check a folder', 'Soulseek: me'], closed=[True, 'settings'])
