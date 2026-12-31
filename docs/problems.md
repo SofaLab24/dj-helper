@@ -34,8 +34,12 @@ Click the track, and the right side says why. [When there is no better one](repl
 
 - **Close rekordbox, then it goes on by itself:** it's still open. After a few seconds DJ Helper sees that it's closed.
 - **Another program uses your rekordbox library:** open rekordbox, close it and try again. It may not have closed properly.
-- **Your rekordbox library looks different than expected:** a rekordbox update may have changed how it gets saved. Nothing was changed, and DJ Helper needs an update before it can upgrade tracks.
+- **Your rekordbox library looks different than expected:** a rekordbox update may have changed how it gets saved. Nothing was changed, and DJ Helper needs an update before it can upgrade or add tracks.
 - **Another program uses it:** the new file may be playing in a music player. Close it there and try again.
+
+## A new track wasn't added
+
+The row says **Not added**. Put the mouse on it to see why, and press **Add** to try again. The reasons are mostly the same as for [upgrades](#a-track-wasnt-upgraded). The file isn't downloaded again.
 
 ## A playlist doesn't get gig-ready
 

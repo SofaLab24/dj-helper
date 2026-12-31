@@ -104,8 +104,9 @@ function numbers() {                             // after every change of a trac
   }
 }
 function shares() {                              // playlist -> how far the work is that was started there
-  const found = new Map(), all = [...versions.values()].filter(v => v.active || v.state === 'found'), part = list => Math.floor(list.reduce((sum, t) => sum + portion(t), 0) / list.length * 100);
-  if (all.some(v => v.active)) found.set(addPlace, part(all));
+  const found = new Map(), part = list => Math.floor(list.reduce((sum, t) => sum + portion(t), 0) / list.length * 100);
+  for (const [id, list] of Map.groupBy([...versions.values()].filter(v => v.to !== undefined && (v.active || v.state === 'found')), v => v.to))
+    found.set(playlists.find(p => p.id === id) || whole, part(list.map(v => !v.active ? v : v.adds?.state === 'coming' ? { ...v, state: v.state === 'found' ? 'checking' : v.state } : { state: 'checking' })));
   const place = playlists.find(p => p.id === run.playlist) || whole;
   if (working() && gigging()) found.set(lines.find(c => c.copy === run.folder) || place, Math.floor((run.done || 0) / (run.total || 1) * 100));      // like the ring
   else if (working() && run.tracks?.length) found.set(place, part(run.tracks));

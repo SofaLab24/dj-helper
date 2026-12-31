@@ -4,9 +4,9 @@ DJ Helper does two things with your rekordbox playlists.
 
 **Get gig-ready** gets a playlist ready for a gig. It looks for better versions of the bad tracks and converts what your player doesn't take. It can also make the playlist small enough for your USB stick.
 
-**Find new tracks** searches Soulseek for music you don't have yet, and checks each file it downloads.
+**Find new tracks** searches Soulseek for music you don't have yet, checks the file and puts it into your playlist.
 
-It never changes or deletes your own music files. It only changes your rekordbox library when you press **Upgrade**, **Use it** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
+It never changes or deletes your own music files. It only changes your rekordbox library when you press **Upgrade**, **Use it**, **Add** or **Undo**, or start a gig with **Change it**, and makes a copy of the library first.
 
 ![The window: the playlists on the left, and the tracks of one playlist with their marks, quality, format and bit rate](pictures/window.png)
 
@@ -15,7 +15,7 @@ It never changes or deletes your own music files. It only changes your rekordbox
 - [First check](first-check.md): from opening the app to your first gig-ready playlist
 - [Get a playlist ready for a gig](copies.md): the choices, the steps in rekordbox, and how to delete a copy afterwards
 - [Upgrade bad tracks](replacing-tracks.md): get better versions into your playlists without preparing a gig
-- [Find new tracks](new-tracks.md): search Soulseek and download a version
+- [Find new tracks](new-tracks.md): search Soulseek and add a version to your playlist
 - [Fakes and quality](quality.md): what the marks and bars mean, and when not to trust them
 - [What the players play](wont-play.md): the files each CDJ and XDJ takes
 - [When something doesn't work](problems.md)

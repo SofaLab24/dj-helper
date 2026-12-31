@@ -92,8 +92,8 @@ addEventListener('keydown', e => {
     : by && $('lists').contains(t) ? () => shown[shown.indexOf(t) + by]?.focus()
     : by && !$('draw').contains(t) && (!typing || by > 0) ? () => step(by)
     : !row ? null
-    : e.key === ' ' ? () => { const path = adding ? ready(row) && row.new : row.verdict !== 'MISSING' && row.path; if (path) pywebview.api.play(path); }
-    : e.key === 'Enter' ? () => { if (!adding) { opened = true; info(); } else if (!row.active && !ready(row)) download(row); } : null;
+    : e.key === ' ' ? () => { const path = adding ? heard(row) : row.verdict !== 'MISSING' && row.path; if (path) pywebview.api.play(path); }
+    : e.key === 'Enter' ? () => { if (!adding) { opened = true; info(); } else if (addable(row)) add(row); } : null;
   if (act) { e.preventDefault(); act(); }
 });
 

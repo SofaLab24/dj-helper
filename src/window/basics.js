@@ -13,6 +13,7 @@ let scan = null, timer = 0;                      // the check that is running
 let whole = {}, playlists = [], holders = {};    // holders: playlist -> itself and the folders it is in
 let at = whole, chip = 'all', sort = '', dir = 1;       // what the list shows
 let rows = [], cur = null, opened = false;       // cur: the track with the keyboard on it. opened: whether it's on the right side
+let joined = new Set();                          // paths of the new tracks that went in since the last time it said so
 let run = { state: 'idle' }, tally = 0, closed = '';    // the upgrade or the gig, how many tracks it changed, and the text that was closed
 let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    // new tracks, and the playlist they were searched for
 let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one
@@ -92,7 +93,7 @@ const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist ==
 const settled = r => r.job?.state === 'ready';
 const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
 const busy = r => !!r.job && !settled(r) && !asks(r);
-const here = () => at === whole ? null : at.holds;      // the playlists that Undo is about. null: all
+const here = () => at === whole || adding && at.folder ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;

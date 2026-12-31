@@ -56,7 +56,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `track.js` - the right side, with everything about one track
     - `upgrade.js` - **Upgrade**, **Undo**, and every answer: **Good**, **Fake**, **Use it** and **Keep old**
     - `gig.js` - the export window, from its settings to the finished copy
-    - `new.js` - the search for new tracks and their downloads
+    - `new.js` - the search for new tracks, and adding them to a playlist
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
 - `tests/` - a folder for each one in `src/`, and the tests of the files at the top. What the tests of a folder share is in its `world.py`. They make their own audio with `sounds.py`
   - `check/` - fakes, broken files, and what each player takes

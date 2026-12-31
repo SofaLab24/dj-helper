@@ -7,9 +7,12 @@ from tests.window.world import GIG, MISSING, SIZES, Page, checked, playlists, so
 
 DESIGN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'docs', 'design.md')
 full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track('G good.flac', claims='FLAC lossless', lists='1', kbps=900), *(dict(r, size=2 ** 28) for r in some), track('L low.mp3', claims='MP3 128', level=128, kbps=128, lists='1'),
-        *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted')))]
-typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new) for n, k, b, st, t, new in (
-    ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', ''), ('Oru - Copper Wire', 'WAV', 1411, '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x'), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', ''))])]
+        *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted'))),
+        track('Oru - Copper Wire (Edit).mp3', became='Added', undo=[['1']], lists='1', seconds=100), track('Oru - Wire.mp3', lists='', seconds=100)]
+typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new, adds=adds and dict(playlist='1', state=adds, text='')) for n, k, b, st, t, new, adds in (
+    ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', '', 'coming'), ('Oru - Copper Wire', 'WAV', 1411, '', '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x', ''), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', '', ''),
+    ('Oru (Dub)', 'MP3 320', 320, 'found', 'MP3 320', 'y', 'rekordbox'), ('Oru (VIP)', 'MP3 320', 320, 'found', 'MP3 320', 'z', 'failed'))]),
+    dict(text='oru', state='done', wait=0, note='', worse=0, kinds=[], versions=[dict(path=n + '2', name=n, seconds=100, kind='MP3 320', kbps=320, people=2, state='', text='', new='', adds=None) for n in ('Oru - Copper Wire (Edit)', 'Oru - Wire')])]
 limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'))
 # Every state with as much in it as there can be. look() writes down what docs/design.md has limits for
 FULL = GIG + r'''
@@ -45,7 +48,9 @@ FULL = GIG + r'''
   await show('rekordbox is open', () => upgrades('rekordbox'));
   await show('question on the right', () => row('F').box.click()); shut();
   await show('stopping', () => { stopping = true; bar(); banner(); }); works('idle', []); await follow(); go(at);
+  await show('added on the right', () => row('Oru - Copper').box.click()); shut();
   await show('new tracks', () => { $('toNew').click(); return follow(); }); $('done').click();
+  answers.finding.state = 'rekordbox'; answers.finding.text = OPEN; await show('new tracks wait for rekordbox', () => { $('toNew').click(); return follow(); }); $('done').click(); answers.finding.state = 'working'; answers.finding.text = ''; await follow();
   await show('account', () => login('')); $('cancel').click();
   await show('login', () => login('Wrong name or password', () => 0)); $('cancel').click();
   plan(['find', 'mp3', 'aiff', 'ask', '', 'find']); await show('choices', open);
