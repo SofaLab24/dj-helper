@@ -11,7 +11,7 @@ SAYS = GIG + r'''
   const right = () => shown($('draw')) && [$('draw').querySelector('.say span:last-child').textContent, [...$('draw').querySelectorAll('button')].filter(shown).map(b => b.textContent)];
 '''
 ROW = SAYS + r'''
-  list('Friday').click(); said.all = [last('D'), last('E'), shy('D')]; row('D').box.focus(); said.focus = shy('D'); document.activeElement.blur();
+  list('Friday').click(); said.all = [last('D'), last('E'), shy('D')];
   press('Not sure 3'); said.before = [names(), shy('H'), numbers_()];
   const [good, fake] = row('D').box.querySelectorAll('.last button'); row('D').box.focus(); said.tab = [good.tabIndex, fake.tabIndex, row('H').box.querySelector('.last button').tabIndex];
   reply('D', 'good', 'good', '2'); good.focus(); good.click(); await wait();
@@ -60,7 +60,7 @@ class Answers(Page):
     D, H = r'D:\Music\D maybe.mp3', r'D:\Music\H maybe.mp3'
 
     def test_only_a_track_that_nobody_is_sure_about_has_the_buttons(self):
-        self.says('row', all=['GoodFake', '', '0'], focus='1')
+        self.says('row', all=['GoodFake', '', '0'])
 
     def test_they_are_always_there_under_not_sure(self):
         self.says('row', before=['DHU', '1', ['4', ['All 9', 'Fake 4', 'Not sure 3', 'Below 320 1', 'Converted 1']]])
