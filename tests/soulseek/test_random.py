@@ -98,7 +98,7 @@ class Session(ByHand):
     def not_this(self):
         if there := self.versions():
             path = self.dice.choice(list(there))
-            self.finder.stop_new(path)
+            self.finder.stop_new([path])
             self.stopped(path)
 
     def stopped(self, path):

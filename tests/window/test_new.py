@@ -16,8 +16,8 @@ HELP = r'''
 NEW = HELP + r'''
   list('Friday').click(); type('search', 'oru copper'); press('Find “oru copper” as a new track'); await wait(); said.sent = [take(), text('title'), $('new').value, shown($('list')), text('done')];
   answers.finding = { state: 'working', text: '', new: [search('oru copper', [v('Oru (Dub)', 'WAV', 1411), v('Oru', 'MP3 320', 320)], { worse: 1, kinds: ['MP3 192'] })] }; await follow();
-  const lines = () => [...$('versions').children].map(b => b.className === 'lead' ? b.textContent : [...b.children].map(c => c.textContent).join('|'));
-  said.versions = lines(); said.grey = [box('Oru (Dub)').children[1].firstChild.className, box('Oru (Dub)').children[4].firstChild.className, $('versions').querySelectorAll('i i, em').length];
+  const lines = () => [...$('versions').children].map(b => b.className === 'lead' ? [...b.querySelectorAll('h2, p')].map(e => e.textContent).join('') : [...b.children].map(c => c.textContent).join('|'));
+  said.versions = lines(); said.grey = [box('Oru (Dub)').children[1].children.length, box('Oru (Dub)').children[4].firstChild.className, $('versions').querySelectorAll('i i, em').length];
   press('MP3 320', box('Oru')); await wait(); said.add = take();
   const now = (...more) => { answers.finding.new[0].versions[1] = v('Oru', 'MP3 320', 320, ...more); return follow(); };
   await now('downloading', 'Downloading 45%', '', to('1')); said.progress = [box('Oru').querySelector('.word').textContent, percent('Friday'), text('shelfHead').includes('Stop')];
@@ -26,7 +26,8 @@ NEW = HELP + r'''
   await now('downloading', 'Downloading 60%', '', to('1')); said.later = [document.activeElement === stop, box('Oru').querySelector('.word').textContent, under('Oru')];
   stop.click(); await wait(); said.stop = take();
   await now(); said.stopped = [end('Oru'), document.activeElement === box('Oru'), text('shelfHead').includes('Stop')];
-  answers.finding.new.unshift(search('waits', [], { state: 'waiting' })); await follow(); press('Stop', $('shelfHead')); await wait(); said.all = take(); answers.finding.new.shift();
+  answers.finding.new.unshift(search('waits', [], { state: 'waiting' })); await follow(); press('Stop', $('versions').firstChild); await wait(); said.one = [take(), [...$('versions').querySelectorAll('.lead .pill')].map(shown)]; answers.finding.new.shift();
+  const both = answers.finding.new[0].versions, [dub] = both; both[0] = v('Oru (Dub)', 'WAV', 1411, 'waiting', '', '', to('1')); await now('downloading', '', '', to('1')); press('Stop all', $('shelfHead')); await wait(); said.all = take(); both[0] = dub;
   await now('downloading', 'Downloading 60%', '', to('1'));
   $('done').click(); said.back = [shown($('list')), names(), $('search').value]; list('All tracks').click(); $('toNew').click(); said.stay = lines().length;
   await now('found', 'MP3 320', 'D:\\DJ\\oru.mp3');
@@ -38,6 +39,7 @@ NEW = HELP + r'''
   const got = more => message(search('x', [v('One', 'FLAC', 900)], more)); said.counts = [got({ state: 'looking' }), got({ state: 'looking', files: 1, people: 1 }), got(), got({ worse: 2, kinds: ['OGG'], more: 3 }), got({ state: 'stopped' })];
   finding.state = 'connecting'; said.counts.push(message(search('x', [], { state: 'waiting', wait: 9 })));
   said.owned = [owned('good e'), owned('nothing'), owned('b fake')];
+  answers.finding = { state: 'working', text: '', new: [search('good e', [], { state: 'looking' })] }; await follow(); said.early = [...$('versions').firstChild.querySelectorAll('p')].map(p => p.textContent);
   answers.finding = { state: 'pausing', text: 'Soulseek sent us away. It goes on in 10 minutes', new: [] }; await follow(); said.pause = text('banner');
 '''
 # in the library: Kolm in Friday, Vesna only in Saturday, a fake one, and one that was added from a file
@@ -51,7 +53,7 @@ ROWS = HELP + r'''
   const ends = () => all_.map(x => [...box(x.name).lastChild.children].map(c => c.textContent).join('/'));
   list('Friday').click(); $('toNew').click(); await finds(all_); said.friday = ends();
   said.titles = ['Kolm - Ninth Floor (Original Mix)', 'Lanterns - Vesna K', 'Loaded', 'Failed', 'Waits'].map(under);
-  const cells = name => { const c = box(name).children; return [c[1].firstChild.className, c[4].firstChild.className.trim(), c[5].textContent, c[6].textContent, !!c[0].firstChild]; };
+  const cells = name => { const c = box(name).children; return [c[1].firstChild?.className || '', c[4].firstChild.className.trim(), c[5].textContent, c[6].textContent, !!c[0].firstChild]; };
   said.own = [cells('Kolm - Ninth Floor (Original Mix)'), cells('Ferro - Engines')];
   const on = async (name, k) => { focusOn(versions.get('new: ' + name)); key(k); await wait(); return take(); };
   said.enter = [await on('Kolm - Ninth Floor (Original Mix)', 'Enter'), await on('Lanterns - Vesna K', 'Enter'), await on('Loaded', 'Enter'), await on('Waits', 'Enter'), await on('Ferro - Engines', 'Enter'), await on('Fakes', 'Enter')];
@@ -112,17 +114,18 @@ SEARCH = HELP + r'''
   answers.finding = { state: 'connecting', text: '', new: [search('oru', [], { state: 'waiting', wait: 9 })] }; let_go(''); await wait(); said.login = line();
   await says('looking'); said.looking = line();
   const shelf = $('shelf'), at_ = () => box('Track 5').getBoundingClientRect().top, two = box('Track 5').querySelectorAll('.picks button');
-  focusOn(versions.get('new: Track 5')); two[1].focus(); shelf.scrollTop = 80; const was = at_(), scrolled = shelf.scrollTop, stop = $('shelfHead').querySelector('button');
+  focusOn(versions.get('new: Track 5')); two[1].focus(); shelf.scrollTop = 80; const was = at_(), scrolled = shelf.scrollTop, stop = lead().querySelector('button');
   list_.push(flac('Late', { seconds: 100 })); Object.assign(list_[5], { name: 'Track 5b (Dub)', seconds: 245, people: 12, whole: 1, small: 0 }); await says('looking', { files: 30, people: 12 });
-  const five = versions.get('new: Track 5').box; said.late = [shelved.at(-1).name, shelf.scrollTop === scrolled && scrolled > 0, five.getBoundingClientRect().top === was, document.activeElement === two[1], $('shelfHead').querySelector('button') === stop];
+  const five = versions.get('new: Track 5').box; said.late = [shelved.at(-1).name, shelf.scrollTop === scrolled && scrolled > 0, five.getBoundingClientRect().top === was, document.activeElement === two[1], lead().querySelector('button') === stop && shown(stop)];
   said.renamed = [five.children[2].textContent, five.children[2].title, five.children[3].textContent, versions.get('new: Track 5').key, five.children[7].title, box('Late').children[7].title];
   said.heading = [text('shelfHead').split('Bit rate')[1]]; two[0].click(); await wait(); two[1].click(); await wait(); said.sends = take(); said.titles = [...two].map(b => b.title);
-  said.same = wheel() === first && lead() === box_; await says('done', {}, 'done'); said.over = [...line(), wheel() === first]; said.heading.push(text('shelfHead').split('Bit rate')[1]);
+  said.same = wheel() === first && lead() === box_; const high = lead().offsetHeight; await says('done', {}, 'done'); said.jumps = lead().offsetHeight - high; said.over = [...line(), wheel() === first]; said.heading.push(text('shelfHead').split('Bit rate')[1]);
   const inside = e => { const cell = e.closest('.last').getBoundingClientRect(), b = [...e.children].map(x => x.getBoundingClientRect()); return b.length === 2 && b[0].left >= cell.left && b[1].right <= cell.right && b[0].right <= b[1].left && b[0].top === b[1].top; };
   said.fits = [inside(box('Late').querySelector('.picks')), box('Late').children[2].clientWidth >= 180, shelf.scrollWidth <= shelf.clientWidth, sees(box('Late').querySelector('.picks'))];
   const like = (more) => { list_.length = 1; Object.assign(list_[0], more); return says('done'); }, cells = () => { const c = box('Track 0').children; return [c[4].firstChild.className.trim(), c[5].textContent, c[6].textContent, c[8].textContent]; };
   await like({ state: 'downloading', text: 'Downloading 5%', into: 'mp3', adds: to('1') }); said.kinds = [cells()]; await like({ state: 'converting', into: '' }); said.kinds.push(cells());
-  await like({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\0.aiff', adds: null }); said.kinds.push(cells()); await like({ text: 'MP3 320', into: 'mp3' }); said.kinds.push(cells()); said.heading.push(text('shelfHead').split('Bit rate')[1]);
+  await like({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: 'D:\\DJ\\0.aiff', adds: null }); said.kinds.push(cells()); await like({ text: 'MP3 320', into: 'mp3', new: 'D:\\DJ\\0.mp3' }); said.kinds.push(cells()); said.heading.push(text('shelfHead').split('Bit rate')[1]);
+  press('AIFF', box('Track 0')); await wait(); press('Add', box('Track 0')); await wait(); said.other = take(); await like({ state: 'downloading', text: '', into: 'aiff', new: '' }); said.kinds.push(cells());
   await like({ state: 'only fakes', text: '', into: '', new: '' }); const picks_ = box('Track 0').querySelector('.picks'); said.failed = [cells()[3], sees(picks_)]; box('Track 0').focus(); said.failed.push(sees(picks_));
   answers.finding.new = [search('oru', [v('Small', 'MP3 320', 320)])]; await follow(); said.heading.push(text('shelfHead').split('Bit rate')[1]);
   $('done').click(); list('All tracks').click(); $('toNew').click(); said.everywhere = box('Small').querySelector('.picks button').title;
@@ -148,6 +151,9 @@ class NewTracks(Page):
     def test_the_wheel_does_not_start_again(self):
         self.search(same=True)
 
+    def test_the_end_of_a_search_moves_nothing(self):
+        self.search(jumps=0)
+
     def test_late_versions_move_nothing(self):
         """The new one is at the end, and the scrolling, the row, the focus and the buttons stay."""
         self.search(late=['Late', True, True, True, True])
@@ -163,11 +169,17 @@ class NewTracks(Page):
         self.search(fits=[True, True, True, 1])
 
     def test_the_heading_above_the_buttons(self):
-        """Stop while it searches, then Add as, and nothing when no row has both."""
-        self.search(heading=['Stop', 'Add as', '', ''])
+        """Add as, also while it searches, and nothing when no row has both."""
+        self.search(heading=['Add as', 'Add as', '', ''])
 
     def test_what_a_row_shows_on_the_way_to_a_file(self):
-        self.search(kinds=[['bars b2 raw', 'MP3', '320', '5%Stop'], ['bars b3 raw', 'FLAC', '', 'ConvertingStop'], ['bars b3', 'AIFF', '', 'DownloadedAdd'], ['bars b2', 'MP3', '320', 'DownloadedAdd']])
+        self.search(kinds=[['bars b2 raw', 'MP3', '320', '5%Stop'], ['bars b3 raw', 'FLAC', '', 'ConvertingStop'], ['bars b3', 'AIFF', '', 'DownloadedAddMP3 320'], ['bars b2', 'MP3', '320', 'DownloadedAddAIFF'], ['bars b3 raw', 'AIFF', '', 'WaitingStop']])
+
+    def test_the_other_format_after_a_download(self):
+        self.search(other=[['add', 'new: Track 0', '1', '', False], ['add', 'new: Track 0', '1', '', None]])
+
+    def test_what_you_have_is_there_from_the_start(self):
+        self.says('new', early=['You already have E good (Friday)', 'Searching'])
 
     def test_both_buttons_again_after_a_failure(self):
         self.search(failed=['Only fakesAIFFMP3 320', 0, 1])
@@ -177,16 +189,20 @@ class NewTracks(Page):
 
     def test_versions(self):
         self.says('new', versions=['oru copper9 files from 7 people. 1 more version is only there as MP3 192.', '||Oru (Dub)|3:20||WAV||9|AIFFMP3 320', '||Oru|3:20||MP3|320|9|MP3 320'],
-                  grey=['st raw', 'bars b3 raw', 0])
+                  grey=[0, 'bars b3 raw', 0])
 
     def test_add(self):
-        self.says('new', add=[['add', 'new: Oru', '1', '', True]], progress=['45%', '46%', True], found=['Downloaded', 'st good', 'bars b2', r'D:\DJ\oru.mp3'], file=[['play', r'D:\DJ\oru.mp3']])
+        self.says('new', add=[['add', 'new: Oru', '1', '', True]], progress=['45%', '46%', False], found=['Downloaded', 'st good', 'bars b2', r'D:\DJ\oru.mp3'], file=[['play', r'D:\DJ\oru.mp3']])
 
     def test_stop_in_a_row(self):
-        self.says('new', hidden=['Stop', 0], keyboard=[0, True], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', 'new: Oru']], stopped=['MP3 320', True, False])
+        self.says('new', hidden=['Stop', 0], keyboard=[0, True], later=[True, '60%', 'Downloading 60%'], stop=[['stop_finding', ['new: Oru']]], stopped=['MP3 320', True, False])
 
-    def test_stop_above_the_versions(self):
-        self.says('new', all=[['stop_finding']])
+    def test_stop_next_to_the_wheel_ends_only_that_search(self):
+        self.says('new', one=[[['stop_finding', None, 'waits']], [True, False]])
+
+    def test_stop_all_above_the_versions(self):
+        """Only the downloads, and only when there are several."""
+        self.says('new', all=[['stop_finding', ['new: Oru (Dub)', 'new: Oru']]])
 
     def test_going_away_and_back(self):
         self.says('new', back=[True, 'BCDEFG', ''], stay=3)
@@ -210,17 +226,17 @@ class NewTracks(Page):
 
     def test_the_words_are_about_the_playlist_of_now(self):
         self.rows(saturday=['You have it/Add', 'MP3 320', 'In Saturday', 'AIFFMP3 320', 'Downloaded/Add', 'Downloaded/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
-                  second=[['add', 'new: Kolm - Ninth Floor (Original Mix)', '2', r'D:\Music\01 Kolm.wav', True]])
+                  second=[['add', 'new: Kolm - Ninth Floor (Original Mix)', '2', r'D:\Music\01 Kolm.wav', None]])
 
     def test_only_the_collection(self):
         words = ['In rekordbox', 'MP3 320', 'In rekordbox', 'AIFFMP3 320', 'Downloaded/Add']
-        self.rows(everywhere=words, folder=words, back=['In rekordbox/Undo', [['undo', r'D:\DJ\loaded.mp3', None]]], alone=[['add', 'new: Loaded', None, '', True]])
+        self.rows(everywhere=words, folder=words, back=['In rekordbox/Undo', [['undo', r'D:\DJ\loaded.mp3', None]]], alone=[['add', 'new: Loaded', None, '', None]])
 
     def test_a_row_shows_the_track_that_is_there(self):
-        self.rows(own=[['st good', 'bars b3', 'WAV', '1411', True], ['st raw', 'bars b3 raw', 'WAV', '', False]])
+        self.rows(own=[['st good', 'bars b3', 'WAV', '1411', True], ['', 'bars b3 raw', 'WAV', '', False]])
 
     def test_keys(self):
-        self.rows(enter=[[], [['add', 'new: Lanterns - Vesna K', '1', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3', False]], [['add', 'new: Loaded', '1', '', True]], [], [['add', 'new: Ferro - Engines', '1', '', False]], [['add', 'new: Fakes', '1', '', True]]],
+        self.rows(enter=[[], [['add', 'new: Lanterns - Vesna K', '1', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3', None]], [['add', 'new: Loaded', '1', '', None]], [], [['add', 'new: Ferro - Engines', '1', '', False]], [['add', 'new: Fakes', '1', '', True]]],
                   space=[[['play', r'D:\Music\01 Kolm.wav']], [['play', r'D:\DJ\loaded.mp3']], []])
 
     def test_a_long_name_is_cut_off(self):
@@ -230,7 +246,7 @@ class NewTracks(Page):
         self.says('way', tabs=-1, both=['50%', '95%', '1', 'WaitingStop'], away=['50%', OPEN + 'Stop'])
 
     def test_rekordbox_is_open(self):
-        self.says('way', bar=[OPEN, True, True], outside=OPEN + 'Stop', inside=False, quit=[['stop_finding']])
+        self.says('way', bar=[OPEN, True, True], outside=OPEN + 'Stop', inside=False, quit=[['stop_finding', None]])
 
     def test_it_goes_to_the_end_of_the_playlist(self):
         self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, ['All 3', 'Fake 1'], 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
@@ -252,12 +268,12 @@ class NewTracks(Page):
         self.says('way', right=[True, True], out=[[['undo', r'D:\DJ\one.mp3', ['1']]], "It's out of the playlist again", True, True], alone=[[['undo', r'D:\DJ\one.mp3', None]], "It's out of rekordbox again"])
 
     def test_an_upgrade_next_to_it(self):
-        self.says('beside', waits=[OPEN + 'Stop', '95%', '95%'], quit=[['stop_finding']], upgrade='Close rekordbox for the upgradeStop', stop=[['stop_getting_ready']], problem='The disk is fullClose', closed=['', []],
+        self.says('beside', waits=[OPEN + 'Stop', '95%', '95%'], quit=[['stop_finding', None]], upgrade='Close rekordbox for the upgradeStop', stop=[['stop_getting_ready']], problem='The disk is fullClose', closed=['', []],
                   over='1 track upgraded, 1 track added. In rekordbox, select them and choose Analyze Track.')
 
     def test_only_a_download_needs_the_login(self):
         asked = ['add', 'new: Oru', '1', '', True]
-        self.says('login', asked=[True, [asked]], goes_on=[False, [['log_in', 'me', 'secret'], asked]], refused=[True, []], there=[False, [['add', 'new: Loaded', '1', '', True]]])
+        self.says('login', asked=[True, [asked]], goes_on=[False, [['log_in', 'me', 'secret'], asked]], refused=[True, []], there=[False, [['add', 'new: Loaded', '1', '', None]]])
 
 
 if __name__ == '__main__':

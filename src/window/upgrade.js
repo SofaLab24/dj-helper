@@ -103,7 +103,7 @@ function banner() {                              // what the owner has to do, or
   $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', (ofRun ? run : finding).state === 'rekordbox');
   if (line.textContent !== text) line.textContent = text;
   b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends; b.hidden = adding && works && !its;      // there is one above the versions
-  b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : quit;
+  b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : () => quit();
 }
 
 // ---------------------------------------------- back to the old ones

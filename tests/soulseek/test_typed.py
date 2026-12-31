@@ -99,6 +99,14 @@ class Searching(ByHand):
         self.assertEqual([(v['name'], v['people'], v['whole'], v['small']) for v in s['versions']], [('Artist - Song', 3, 3, 1), ('Artist - Song (Live)', 1, 0, 1)])
         self.assertEqual((s['files'], s['people'], s['more']), (6, 4, 0))
 
+    def test_the_other_format_afterwards(self):
+        self.world.answers['artist song'] = [file('Artist - Song.flac', 'a')]
+        self.look('Artist - Song')
+        for small, new in ((True, ['Artist - Song.mp3']), (True, ['Artist - Song.mp3']), (False, ['Artist - Song.aiff', 'Artist - Song.mp3']), (False, ['Artist - Song.aiff', 'Artist - Song.mp3'])):
+            v, = self.take('Artist - Song', small=small)[0]['versions']
+            self.assertEqual((v['state'], os.path.basename(v['new']), self.files()), ('found', 'Artist - Song.mp3' if small else 'Artist - Song.aiff', new))
+        self.assertEqual(self.world.what('download'), ['a', 'a'], 'what is there already stays')
+
     def test_no_login(self):
         none = self.opened(login=None)
         self.assertEqual(self.look('Artist - Song', none)[0]['state'], 'stopped')

@@ -42,17 +42,17 @@ function stock() {                               // takes over what the app says
 function shelve(anew) {                          // one part for each search, the newest one first. anew: also when nothing is different
   const parts = (finding.new || []).map((s, i) => {
     const kept = i && folded.has(s.text) ? s.versions.filter(used) : [];
-    return [s, kept.length ? kept : s.versions, s.state === 'done' ? owned(s.text) : '', message(s)];
+    return [s, kept.length ? kept : s.versions, owned(s.text), message(s)];
   });
-  const stops = looking() && ([...versions.values()].some(v => v.active) || parts.some(([s]) => searching(s)));
-  const heads = stops ? quitting ? 'Stopping' : 'Stop' : parts.some(([, list]) => list.some(v => picks(v).length > 1)) ? 'Add as' : '';
+  const stops = looking() && [...versions.values()].filter(v => v.active).length > 1;
+  const heads = stops ? quitting ? 'Stopping' : 'Stop all' : parts.some(([, list]) => list.some(v => picks(v).length > 1)) ? 'Add as' : '';
   const shows = JSON.stringify([parts.map(([s, list, ...lines]) => [s.text, searching(s), list.map(v => v.path), lines]), heads]);
   if (shows === shelves && !anew) return;
   shelves = shows; shelved = parts.flatMap(([, list]) => list);
   if (shelve.heads !== heads) $('shelfHead').replaceChildren(...['', '', 'Track', 'Time', 'Quality', 'Format', 'Bit rate', '', stops ? '' : heads].map((text, i) => {
     const c = el('span', [3, 6].includes(i) ? 'right' : i === 8 ? 'last' : '');
     c.setAttribute('role', 'columnheader'); c.append(i === 8 ? group('', text) : text);
-    if (i === 8 && stops) { const b = button('pill', 'stop', heads, quit); b.disabled = quitting; c.firstChild.append(b); }
+    if (i === 8 && stops) { const b = button('pill', 'stop', heads, () => quit([...versions.values()].filter(v => v.active).map(v => v.path))); b.disabled = quitting; c.firstChild.append(b); }
     return c;
   }));
   shelve.heads = heads;
@@ -65,10 +65,10 @@ const searching = s => ['waiting', 'looking'].includes(s.state);
 function lead(s, lines) {
   if (!leads.has(s.text)) {
     const box = el('div', 'lead'), top = el('div', 'asked'), h = el('h2', 'cut', s.text);
-    h.title = s.text; top.append(h, el('span', 'spin')); box.append(top, el('p', 'cut'), el('p')); leads.set(s.text, box);
+    h.title = s.text; top.append(h, el('span', 'spin'), button('pill', 'stop', 'Stop', () => endSearch(s.text))); box.append(top, el('p', 'cut'), el('p')); leads.set(s.text, box);
   }
   const box = leads.get(s.text), [top, ...texts] = box.children;
-  top.lastChild.hidden = !searching(s);
+  for (const e of [...top.children].slice(1)) e.hidden = !searching(s);
   texts.forEach((p, i) => { p.hidden = !lines[i]; if (p.textContent !== lines[i]) p.textContent = p.title = lines[i]; });
   return box;
 }
@@ -103,7 +103,9 @@ const ready = v => v.state === 'found' && !!v.new;
 
 const heard = v => v.own ? v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
 const addable = v => !v.active && !(v.own && (v.own.doing || inPlace(v.own)));        // whether it can be added
-const picks = v => v.active || v.own || ready(v) ? [] : v.whole ? ['AIFF', 'MP3 320'] : ['MP3 320'];      // what it can be downloaded as
+const has = v => !ready(v) ? '' : /\.mp3$/i.test(v.new) ? 'MP3 320' : 'AIFF';
+const picks = v => v.active || v.own ? [] : [v.whole && 'AIFF', 'MP3 320'].filter(as => as && as !== has(v));      // what it can be downloaded as
+const ways = v => [(v.own || ready(v)) && 'add', ...picks(v)].filter(Boolean).join();
 const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
 function ending(v) {                             // the last column: a word or how far it is, the button, and what is under the mouse
@@ -111,15 +113,15 @@ function ending(v) {                             // the last column: a word or h
   if (r?.doing) return ['busy', r.doing, '', ''];
   if (v.active) return ['busy', ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v), 'stop', v.adds?.text || v.text];
   if (r && inPlace(r)) return ['word', target() === null ? 'In rekordbox' : `In ${addPlace.name}`, canUndo(r) ? 'undo' : '', target() === null ? '' : `In ${addPlace.full}`];
-  if (lost(v)) return ['word', 'Not added', picks(v).join() || 'add', v.adds.text];
+  if (lost(v)) return ['word', 'Not added', ways(v), v.adds.text];
   if (r) return ['word', 'You have it', 'add', r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist'];
-  if (ready(v)) return ['word', 'Downloaded', 'add', v.new];
+  if (ready(v)) return ['word', 'Downloaded', ways(v), v.new];
   const failed = !v.state ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
-  return ['word', failed, picks(v).join(), v.text];
+  return ['word', failed, ways(v), v.text];
 }
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const r = v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
+  const r = v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : v.active && v.into ? 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
   const type = r ? format(r.name) : kind.split(' ')[0], whole = ['WAV', 'AIFF', 'FLAC'].includes(type), rate = r ? r.kbps : whole ? '' : +kind.split(' ')[1] || v.kbps;
   const worth = r ? r.bars : whole ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
   const shows = JSON.stringify([v.name, v.seconds, type, rate, worth, state, path, v.people, v.whole, v.small]), ends = JSON.stringify([what, text, act, more, target(), addPlace.name]), c = v.box.children;
@@ -129,7 +131,7 @@ function tell(v) {                               // only what is different
     c[2].replaceChildren(el('span', '', head), el('span', '', tail)); c[2].title = v.name;      // the end says which version it is, so it stays
     c[3].textContent = length(v.seconds);
     if (c[0].path !== path) { c[0].path = path; c[0].replaceChildren(...path ? [player(path, v.name)] : []); }
-    c[1].replaceChildren(mark(state));
+    c[1].replaceChildren(...state === 'raw' ? [] : [mark(state)]);
     c[4].replaceChildren(...worth ? [bars(worth, state === 'raw' ? 'raw' : '')] : []);
     c[5].textContent = type; c[6].textContent = rate || ''; c[6].classList.toggle('fake', state === 'fake');
     const have = n => n === 1 ? '1 person has it' : `${n} people have it`;
@@ -141,7 +143,8 @@ function tell(v) {                               // only what is different
   const stop = act === 'stop' && c[8].querySelector('.spin') && c[8].querySelector('.pill');
   if (stop) { c[8].querySelector('.spin').nextSibling.data = text; c[8].title = more; return; }       // the button and the focus stay
   const as = text => { const b = button('pill', 'plus', text, () => add(v, text !== 'AIFF')); b.title = `Get it as ${text} and put it into ${target() === null ? LIBRARY : addPlace.name}`; return b; };
-  const b = !act ? [] : { stop: () => [button('pill', 'stop', 'Stop', () => drop(v))], undo: () => [button('pill', 'back', 'Undo', () => takeBack([v.own]))], add: () => [button('pill', 'plus', 'Add', () => add(v))] }[act]?.() || act.split(',').map(as);
+  const does = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)) };
+  const b = act ? act.split(',').map(way => does[way]?.() || as(way)) : [];
   put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length ? 'picks' : ''}`.trim(), ...b)] : []], more);
 }
 
@@ -161,16 +164,17 @@ async function seek(text) {
   for (const s of finding.new || []) if (s.versions.some(used)) folded.add(s.text);
   closed = ''; await follow(); $('shelf').scrollTop = 0;
 }
-async function add(v, small = !v.whole) {        // to the end of the playlist, and what is there already isn't downloaded again
+async function add(v, small = v.own || ready(v) ? null : !v.whole) {       // null: what is there. To the end of the playlist, and what is there already isn't downloaded again
   again = () => add(v, small);
-  if (refused && !v.own && !ready(v)) return login(refused);
+  if (refused && small !== null) return login(refused);
   if (await pywebview.api.add(v.path, target(), v.own?.path || '', small) === 'login') return login('');
   v.touched = true; closed = ''; await follow();
 }
 let quitting = false;
-async function drop(v) { await pywebview.api.stop_finding(v.path); await follow(); }
-async function quit() {                          // all new tracks
+async function drop(v) { await pywebview.api.stop_finding([v.path]); await follow(); }
+async function endSearch(text) { await pywebview.api.stop_finding(null, text); await follow(); }      // the downloads go on
+async function quit(paths = null) {              // these versions, or all new tracks
   quitting = true; banner(); if (adding) shelve();
-  await pywebview.api.stop_finding();
+  await pywebview.api.stop_finding(paths);
   quitting = false; shelves = ''; await follow();
 }

@@ -18,11 +18,11 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file and pu
 
 A row is one version, no matter how many people have it. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
 
-The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. The line below counts the files so far. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
+The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. **Stop** next to the wheel ends it when you've seen enough. Your downloads go on. The line below counts the files so far. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
 
 A radio edit and an extended mix are often called the same. The length tells them apart. Remixes, edits and live versions have their own rows.
 
-If you already have a track like it, a line above the versions says so, with its playlists, and if yours is a fake. Only files at 320 or better are listed, and a line says if people have worse ones.
+If you already have a track like it, a line above the versions says so as soon as you press Enter, with its playlists, and if yours is a fake. Only files at 320 or better are listed, and a line says if people have worse ones.
 
 ## AIFF or MP3 320
 
@@ -40,7 +40,7 @@ Many people have FLAC or WAV. After the check, DJ Helper turns it into an AIFF t
 - **Waiting**: it waits for its turn, or until you close rekordbox.
 - **In Friday**: it's in this playlist.
 - **You have it**: the same version is in your library, but not in this playlist. **Add** puts that track in and downloads nothing.
-- **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again.
+- **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again. If you took the wrong format, the button for the other one is next to it.
 - **Not added**: something was in the way. Put the mouse on it to see what.
 - **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. Put the mouse on the row to try again with **AIFF** or **MP3 320**.
 
@@ -64,12 +64,12 @@ If you haven't analyzed it yet and no other playlist has it, it also leaves the 
 
 For **AIFF** it only takes lossless files. For **MP3 320** it takes the MP3s first, and a lossless one if there is no good MP3. If a file is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-You can search for the next track while the last one is downloading, and go to other playlists. The number next to a playlist on the left is how far its new tracks are. **Stop** in a row ends only that track, and the one above the versions ends all your new tracks. Gigs and upgrades go on. Your searches stay there until you close the app.
+You can search for the next track while the last one is downloading, and go to other playlists. The number next to a playlist on the left is how far its new tracks are. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
 
 ## Why it waits sometimes
 
 Soulseek blocks people who search too often, so there are [at least 20 seconds between two searches](replacing-tracks.md#why-it-takes-a-while). What you type goes before the upgrades.
 
-It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app.
+It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app. If you stopped a search, that's what came until then.
 
 After a search it stays connected to Soulseek for five minutes. During that time your account can't be logged in anywhere else.

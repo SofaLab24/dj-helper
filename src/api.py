@@ -410,14 +410,15 @@ class Api:
                                   lambda r: not convert.lossless(r) and refused(r, player), small)
         return ''
 
-    def add(self, path, playlist, have='', small=False):
+    def add(self, path, playlist, have='', small=None):
         """A version of a new track goes to the end of this playlist, or only into the collection for None. have: the path of the same track in
-        the list. Then that one is put in, and nothing is downloaded. small: like in download(). -> 'login' when a download needs that first, or ''"""
+        the list. Then that one is put in, and nothing is downloaded. small: like in download(), or None for what is downloaded already.
+        -> 'login' when a download needs that first, or ''"""
         now, version = self._list, next((v for v in self._versions() if v['path'] == path), None)
         if not version or now.folder != LIBRARY or not now.library or have and have not in now.rows \
                 or playlist is not None and not any(p['id'] == playlist and not p['folder'] for p in now.playlists):
             return ''
-        if not have and not version['new'] and self.download([path], small):
+        if not have and (small is not None or not version['new']) and self.download([path], bool(small)):
             return 'login'
         self._adding.add(path, playlist, have)
         return ''
@@ -646,8 +647,9 @@ class Api:
         with contextlib.suppress(OSError):
             files.save(settings.beside('replaced.json'), **{os.path.normcase(path): new})
 
-    def stop_finding(self, path=''):
-        """Only the new tracks, or only the version with this path. A gig or an upgrade goes on."""
-        self._adding.stop(path)
+    def stop_finding(self, paths=None, text=''):
+        """Only the new tracks, or only the versions with these paths, or only the search for this text. A gig or an upgrade goes on."""
+        if not text:
+            self._adding.stop(paths)
         if self._finder:
-            self._finder.stop_new(path)
+            self._finder.stop_new(paths, text)

@@ -39,7 +39,7 @@ If a feature fits nowhere here, think about the feature again before you add a p
 | Buttons at the end of a row with a question | 2 |
 | Sizes of letters | 40, 28, 20, 16, 14 |
 
-In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. The choice between **AIFF** and **MP3 320** for a new track counts as a question too. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
 
 ## Marks, bars and colours
 
@@ -51,7 +51,7 @@ Green is good or starts something, orange needs your ears, red is bad, and every
 | Real, but below 320 | check in a grey ring | 320 | two, white |
 | Not sure | **?** in an orange square | Below 320 | one, red |
 | Fake | x in a red disc | Not sure | hollow, orange |
-| Broken | **!** in a red frame | Not checked yet | grey, with an empty ring as the mark |
+| Broken | **!** in a red frame | Not checked yet | grey, with an empty ring as the mark. New tracks have no mark until they are checked |
 
 | Name in `look.css` | Light | Dark | For |
 |---|---|---|---|
@@ -83,9 +83,9 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
-| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While something can be stopped, **Stop** is there instead |
+| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While an upgrade runs, **Stop** is there instead, and **Stop all** while several new tracks are on their way |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
-| **Add** | the same for a track that you have or that is downloaded already, so there is nothing to choose |
+| **Add** | the same for a track that you have or that is downloaded already. After a download, the other format is next to it |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
 | **Delete 2 old versions**, **Delete the old version** | under **Upgraded**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too, and in the smallest window the icon. One with cues only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
@@ -94,7 +94,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
 | **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
 | **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
-| **Stop**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. Everything else goes on. **Close** only puts something away |
+| **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. **Close** only puts something away |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
 | **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |

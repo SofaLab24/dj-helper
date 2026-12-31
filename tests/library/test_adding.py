@@ -200,7 +200,7 @@ class Waiting(Adding):
         paths = [self.arrives('Kolm'), self.arrives('Naktis')]
         self.add('Kolm')
         self.add('Naktis')
-        self.api.stop_finding('Kolm')
+        self.api.stop_finding(['Kolm'])
         self.until(lambda: self.states() == dict(Naktis='rekordbox'))
         self.api.stop_finding()
         self.assertEqual(self.states(), {})

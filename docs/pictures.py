@@ -105,7 +105,7 @@ def scenes(drawing, found):
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
     typed = dict(text='oru copper wire', state='looking', wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=0, versions=[
-        dict(path=name, name=name, seconds=seconds, kind=kind, kbps=kbps, people=people, whole=whole, small=people - whole, into='aiff' if state == 'found' else '', state=state, text=text, new=rf'D:\Music\{name}.aiff' if state == 'found' else '',
+        dict(path=name, name=name, seconds=seconds, kind=kind, kbps=kbps, people=people, whole=whole, small=people - whole, into='aiff' if state else '', state=state, text=text, new=rf'D:\Music\{name}.aiff' if state == 'found' else '',
              adds=dict(playlist='1', state=adds, text='') if adds else None)
         for name, seconds, kind, kbps, people, whole, state, text, adds in VERSIONS])
     # one is in Friday already, and one is somewhere else in the library
