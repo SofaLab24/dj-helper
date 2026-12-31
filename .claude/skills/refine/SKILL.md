@@ -108,15 +108,18 @@ The user should be able to choose by looking. Always make a sketch, also when no
   changes on the screen, show with a short example what happens before and after.
 - **For each question, two or three answers that are really different,** each with its own sketch or example.
   The one you would take comes first.
+- **Looks are only worth a question** when a choice adds something to the window, takes something away, or changes
+  where the user notices it. Otherwise take the sensible default and say so in your report.
 - **A small change is a text sketch.** When a larger part of the window changes, make one HTML file that
   looks like the real window, with the styles from `src/window` copied into it. Put it into the folder in
-  `ORCA_CHAT_SCRATCH_DIR`, or into a temporary one when that isn't set, and give its path in your report. Never put
-  it into the repo.
+  `ORCA_CHAT_SCRATCH_DIR`, or into a temporary one when that isn't set, never into the repo.
+- **Draw everything only once.** With an HTML page, the report only gives its path, and the ticket gets a short
+  text sketch of the part that changes.
 
 ## 8. Write it down
 
 Put it into the ticket with the `ticket` skill, or into a new one, with what was decided against and why. Keep
-the user's own words, and add the sketch as text, because the builder needs it. Split what is too large by what
+the user's own words, and add the text sketch, because the builder needs it. Split what is too large by what
 can be finished and tested on its own, in the order it has to be built, rarely into more than four. The first
 one is the smallest version that is useful by itself.
 
@@ -136,7 +139,7 @@ chose, take out the others, and move the card then.
 ## 9. Report, briefly
 
 The main chat passes it on to the user. Start with what they will do, as numbered steps, and the sketch.
-Then the questions with their sketches, only about choices that are really theirs. Then the limits, what couldn't be
+Then the questions, only about choices that are really theirs. Then the limits, what couldn't be
 tested, and the numbers of the tickets with their columns. If they only asked to investigate, recommend one
 option and write no ticket.
 
