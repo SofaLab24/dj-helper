@@ -96,6 +96,18 @@ class NextToOthers(Live):
         self.assertEqual(len(self.finder.status()['new'][0]['versions']), 1, 'the second one listens to the end')
         self.assertEqual((self.gaps(), self.since('close')), ([20], 20 + 45 + 300))
 
+    def test_typed_ones_are_sent_in_the_order_they_were_typed(self):
+        turns, real = [], self.finder._line.turn
+
+        async def turn(by_hand):
+            turns.append(by_hand)
+            if len(turns) == 2:                     # the second one is slower than the third
+                await self.world.sleep(25)
+            await real(by_hand)
+        self.finder._line.turn = turn
+        self.seen(5, lambda: (self.look('second one', wait=False), self.look('third one', wait=False)))
+        self.assertEqual(self.world.what('search'), ['artist song', 'second one', 'third one'])
+
     def test_two_at_the_same_time(self):
         self.answers(('a', 60, 0), ('b', 200, 44))
         self.has('c', line='artist other', name='Artist - Other.mp3')
