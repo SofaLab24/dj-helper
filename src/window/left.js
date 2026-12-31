@@ -130,8 +130,8 @@ function lookup() {                              // a folder's name finds everyt
   const named = finder($('find').value);
   return places().slice(1).filter(p => named(p.text ??= plain(p.full)));
 }
-function narrow() {                              // the folders around a match stay, to show where it is
-  const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.id));
+function narrow() {                              // what is around a match stays, to show where it is
+  const typed = $('find').value.trim(), hits = lookup(), ids = new Set(hits.map(p => p.copy ? p.playlist : p.id));
   whole.button.hidden = !!typed;
   for (const p of playlists) p.button.hidden = !p.holds.some(i => ids.has(i));
   for (const c of lines) c.button.hidden = !hits.includes(c);

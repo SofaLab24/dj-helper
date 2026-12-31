@@ -321,8 +321,8 @@ class Run:
                 t.none, t.state = t.text or self._nobody(t), 'waiting'
 
     def _picky(self, t):
-        """Whether only a lossless file is better than this one, like for a fake that sounds like a 320."""
-        return q.good_enough(t.r) if self._whole else self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
+        """Whether only a lossless file is better than this one, like for a fake that sounds like a 320, or an MP3 that may be good."""
+        return q.good_enough(t.r) or q.state(t.r) == 'unsure' if self._whole else self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
 
     def _nobody(self, t):
         return 'Nobody has it lossless' if self._whole and self._picky(t) else 'Nobody has a better one'
@@ -524,7 +524,7 @@ class Run:
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-                lists = [self._id] if q.state(t.r) == 'good' else None      # the other playlists keep their small one
+                lists = [self._id] if q.state(t.r) in ('good', 'unsure') else None      # the other playlists keep their small one
             new = self._api._swap(t.r['path'], better, lists, 'Replaced')
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none

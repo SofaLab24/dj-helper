@@ -44,6 +44,7 @@ A good MP3 320 is fine for most gigs. Lossless can make a difference on a big sy
 - A lossless track is about four times as large as an MP3 320.
 - Searching for 100 MP3s takes about 35 minutes. The downloads come on top of that, with 40 to 80 MB for each track.
 - Many tracks were only ever sold as MP3, so nobody has them lossless.
+- Your cues don't come along, because every better version is new for rekordbox. In a new copy you set them again. With **Change it**, the app asks you about each track that has cues.
 
 The FLACs and WAVs it downloads stay in `Music\DJ Helper` after they are turned into AIFF.
 

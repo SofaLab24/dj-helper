@@ -136,7 +136,7 @@ class Lossless(Results):
                          ['CDJ-2000 lossless', 'lossless', 'CDJ-2000', 'every CDJ and XDJ'])
 
     def test_it_is_remembered(self):
-        self.assertEqual(plan.goal(dict(goal=self.OLD), '1'), self.OLD)
+        self.assertEqual(plan.goal(dict(goals={'1': self.OLD}), '1'), self.OLD)
 
 
 class Goals(unittest.TestCase):
@@ -146,6 +146,12 @@ class Goals(unittest.TestCase):
         self.assertEqual(plan.goal(settings, '2'), goal('MP3 320'), 'the last one that was used')
         self.assertEqual(plan.goal(settings, '1', dict(into='here')), goal(player=NEW, into='here'))
         self.assertEqual(plan.goal(dict(player=CDJ), '1'), goal())
+
+    def test_lossless_is_chosen_for_each_playlist(self):
+        settings = dict(goal=goal('Lossless', NEW, 'here'), goals={'1': goal('Lossless')})
+        self.assertEqual(plan.goal(settings, '1'), goal('Lossless'))
+        self.assertEqual(plan.goal(settings, '2'), goal('320+', NEW, 'here'), 'the rest of the last choice stays')
+        self.assertEqual(plan.goal(settings, '2', dict(sound='Lossless')), goal('Lossless', NEW, 'here'))
 
     def test_damaged_settings(self):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))

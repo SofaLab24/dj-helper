@@ -8,10 +8,11 @@ import mutagen
 import numpy as np
 from mutagen.flac import Picture
 
+from check import realquality as q
 from gig import convert
 from tests.gig.test_convert import PNG
 from tests.gig.test_one_playlist import CDJ
-from tests.gig.world import DULL, NEW, Gig
+from tests.gig.world import DULL, NEW, NOISE, Gig
 
 NOBODY = 'Nobody has it lossless'
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
@@ -41,7 +42,6 @@ class Lossless(Gig):
     def names(self, of=f'Friday ({CDJ} lossless)'):
         return super().names(of=of)
 
-
     def mp3(self, *tracks):
         """Somebody has an MP3 320 for them."""
         path = self.somebody('x', 'A good mp3.mp3', 'libmp3lame', kbps=320)
@@ -51,6 +51,13 @@ class Lossless(Gig):
     def only_mp3(self, *tracks):
         self.finder.files = {}
         self.mp3(*tracks)
+
+    def maybe(self):
+        """The app isn't sure about this MP3 in Friday and Saturday."""
+        path = self.add('Maybe.mp3', 'libmp3lame', '1', '2', sound=NOISE * .001, kbps=320)     # too quiet
+        self.api.library()
+        self.assertEqual(q.state(self.api._list.rows[path]), 'unsure')
+        return path
 
 
 class Copy(Lossless):
@@ -196,6 +203,15 @@ class Here(Lossless):
         rows = self.api._list.rows
         self.assertEqual([rows[os.path.join(self.music, n)]['became'] for n in ('Better.aiff', 'Large.aiff', 'Song.aiff')], ['Replaced', 'Replaced', 'Converted'])
         self.right()
+
+    def test_an_mp3_that_may_be_good_only_changes_here(self):
+        maybe = self.maybe()
+        self.only_mp3('Maybe.mp3')
+        self.ready(into='here')
+        self.assertEqual((self.order('1')[-1], self.row(maybe)['text']), ('Maybe.mp3', NOBODY + '. 1 not good enough'), 'another MP3 is no use')
+        self.somebody('Maybe.mp3', 'Sure.flac', 'flac')
+        self.assertEqual(self.ready(into='here')['state'], 'done')
+        self.assertEqual((self.order('1')[-1], self.order('2')[-1]), ('Sure.aiff', 'Maybe.mp3'))
 
     def test_one_undo_brings_the_old_one_back(self):
         before = self.orders()

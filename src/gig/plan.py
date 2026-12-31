@@ -46,10 +46,14 @@ def settles(r, goal):
 
 
 def goal(settings, playlist, changed=None):
-    """What this playlist should become: what it had the last time, or the last one of all, with what was changed now."""
+    """What this playlist should become: what it had the last time, or the last one of all, with what was changed now. Lossless is only for the
+    playlist it was chosen for, because it's large and takes long."""
     g = dict(sound=BETTER, player=settings.get('player'), into=COPY)
     goals = settings.get('goals')
-    for more in (isinstance(goals, dict) and goals.get(playlist) or settings.get('goal'), changed):
+    own, last = isinstance(goals, dict) and goals.get(playlist), settings.get('goal')
+    if not own and isinstance(last, dict) and last.get('sound') == WHOLE:
+        last = {**last, 'sound': BETTER}
+    for more in (own or last, changed):
         g.update(more if isinstance(more, dict) else {})
     return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER, WHOLE) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
                 into=HERE if g['into'] == HERE else COPY)

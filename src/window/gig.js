@@ -103,7 +103,7 @@ function drawSettings() {
   const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
     .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
   const go = button('big caps go start', '', 'Start', () => start(p, plan));
-  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `about ${Math.round(plan.seconds / 60)} min`));
+  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `${goal.sound === 'Lossless' && plan.tracks.some(t => t.do === 'find') ? 'at least' : 'about'} ${Math.round(plan.seconds / 60)} min`));
   go.disabled = !plan?.tracks.length || !!starts;
   const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
   return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
