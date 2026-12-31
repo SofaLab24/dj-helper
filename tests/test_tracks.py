@@ -14,7 +14,7 @@ class Remembered:
     """In place of check/checked.py."""
 
     def __init__(self, **known):
-        self.known, self.added, self.saved = known, [], 0
+        self.known, self.added, self.saved, self.answers = known, [], 0, {}
 
     def tracks(self):
         return self.known
@@ -24,6 +24,9 @@ class Remembered:
 
     def save(self):
         self.saved += 1
+
+    def said(self, path):
+        return self.answers.get(path, '')
 
 
 class Case(unittest.TestCase):
@@ -112,6 +115,28 @@ class Checking(Case):
         self.assertEqual([now.rows[p]['level'] for p in (self.one, self.two)], [192, 320])
         self.assertEqual([r['path'] for _, r in self.remembered.added], [self.two, self.old])
         self.assertNotIn('lists', self.remembered.known[self.one][1], 'what is remembered stays as it was')
+
+    def test_what_the_owner_said(self):
+        os.remove(self.two)
+        self.remembered.answers = {self.old: 'good', self.one: 'fake', self.two: 'good'}
+        self.remembered.known = {self.one: [files.stamp(self.one), self.result(self.one)]}
+        now = self.library([self.one, self.old, self.two], [], [])
+        self.assertEqual([(now.rows[p]['said'], now.rows[p]['state'], now.rows[p]['bars']) for p in (self.old, self.one, self.two)],
+                         [('good', 'good', '2'), ('fake', 'fake', '2'), ('', 'broken', '')])
+        self.assertEqual([r['said'] for _, r in self.remembered.added] + [self.remembered.known[self.one][1]['said']], ['', ''], 'the results are remembered without it')
+
+    def test_an_answer(self):
+        now = self.library([self.one, self.old, self.old.upper()], [], [])
+        self.assertEqual(now.say(self.old, 'good'), [dict(path=p, said='good', state='good', bars='2') for p in (self.old, self.old.upper())], 'rekordbox can have it twice')
+        self.assertEqual([(r['said'], r['state']) for r in (now.rows[self.old], now.rows[self.one])], [('good', 'good'), ('', 'good')])
+        self.assertEqual(now.say(self.old, '')[0], dict(path=self.old, said='', state='fake', bars='2'))
+        self.assertEqual(now.say(self.new, 'good'), [], 'not in the list')
+
+    def test_a_track_that_can_not_be_marked(self):
+        now = self.library([self.one, self.two, self.old], [], [])
+        for path, more in ((self.one, dict(stops=9)), (self.two, dict(verdict=q.MISSING)), (self.old, dict(verdict=q.ERROR))):
+            now.rows[path].update(more)
+            self.assertEqual((now.say(path, 'good'), now.rows[path]['said']), ([], ''), more)
 
     def test_a_folder_has_no_undo(self):
         now = self.check({self.one: dict(folder='Sets')}, folder=self.folder)
