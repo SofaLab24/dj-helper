@@ -13,7 +13,7 @@ concurrency:                    # a newer push to the same branch stops the olde
   cancel-in-progress: true
 
 jobs:
-  quick:
+  unit:
     runs-on: windows-latest
     timeout-minutes: 5
     steps: &setup
@@ -23,15 +23,21 @@ jobs:
           python-version: '3.13'
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python tests/fast.py ${{ matrix.part && format('slow {0}', matrix.part) || 'quick' }}
+      - run: python tests/run.py ${{ github.job }} ${{ matrix.part }}
         env: { TEMP: '${{ runner.temp }}', TMP: '${{ runner.temp }}' }     # on D:, which is ten times as quick as C: when a test saves a library
 
-  slow:                         # each part has a computer of its own
-    needs: quick
+  integration:                  # each part has a computer of its own
+    needs: unit
     runs-on: windows-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         part: [1/2, 2/2]
+    steps: *setup
+
+  ui:
+    needs: unit
+    runs-on: windows-latest
+    timeout-minutes: 5
     steps: *setup
