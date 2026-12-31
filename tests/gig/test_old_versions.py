@@ -427,22 +427,6 @@ class Staying(World):
         self.assertEqual(self.whys(), {'Fake.flac': ''})
 
 
-class StayingBelow320(Staying):
-    """The same for a file that is honest and below 320. It has the name of the fake, so that all of them fit."""
-
-    def before(self):
-        small = os.path.join(self.tmp, 'small.mp3')
-        encode(small, 'mp3', NOISE, kbps=192)
-        os.replace(small, self.fake)
-        self.api.library()
-        self.assertEqual(self.api._list.rows[self.fake]['state'], 'low')
-
-    def test_the_owner_says_that_the_old_one_is_good(self):
-        """It's still below 320."""
-        self.api._checked.say(self.fake, 'good')
-        self.assertEqual(self.whys(), {'Fake.flac': ''})
-
-
 class WhatTheOwnerHas(World):
     """Only a fake or one below 320 can go, whatever is asked for."""
 

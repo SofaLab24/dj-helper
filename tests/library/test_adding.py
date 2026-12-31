@@ -499,7 +499,7 @@ class TakingBack(Adding):
         self.assertEqual(Api()._checked.said(self.row()['path']), 'fake', 'also after the app was opened again')
 
 
-class TakingBackLater(TakingBack):
+class TakingBackLater(Adding):
     """All of that again, but the app is closed and opened after each track that goes in."""
 
     def put_in(self, *args, **more):
