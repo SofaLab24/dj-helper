@@ -373,9 +373,9 @@ class Api:
     def share_nothing(self):
         settings.save(share='')
 
-    def _find_better(self, wanted, types, refuse, mp3_first):
+    def _find_better(self, wanted, types, refuse, first):
         """For a run. wanted, refuse: like in soulseek.Finder.start()"""
-        self._soulseek().start(wanted, 320, settings.new_files(), types, settings.load().get('share', ''), refuse, mp3_first)
+        self._soulseek().start(wanted, 320, settings.new_files(), types, settings.load().get('share', ''), refuse, first)
 
     def _soulseek(self):
         import soulseek

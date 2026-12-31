@@ -10,7 +10,7 @@ from check import realquality as q
 
 from . import convert, copies
 
-SMALL, BETTER = copies.SMALL, '320+'        # the sounds to choose from
+SMALL, BETTER, WHOLE = copies.SMALL, '320+', 'Lossless'      # the sounds to choose from
 UPGRADE = 'upgrade'                         # in the place of a sound: only bad tracks get a better one, and nothing is converted
 COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes to the new files
 ENDINGS = {'mp3': '.mp3', 'aiff': '.aiff'}
@@ -20,8 +20,10 @@ LOGIN = 60                  # seconds before the first search, and for the last 
 WORK = dict(mp3=.015, aiff=.002)    # seconds that it takes to convert a second of sound, for one of the workers
 
 
-def what(r, goal, none=False):
+def what(r, goal, none=False, found=False):
     """r: the result of the check. none: nobody has a better one, or the owner doesn't want it.
+    found: it came from Soulseek for this, so a playlist that has to be lossless gets it as an AIFF. What the owner has stays a WAV or FLAC.
+    A found MP3 320 is all right too, for a track that is bad.
     -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
     if goal['sound'] == UPGRADE:
         return 'find' if q.state(r) in ('fake', 'low', 'broken') and not none else ''
@@ -30,20 +32,30 @@ def what(r, goal, none=False):
     gone = r['verdict'] in (q.MISSING, q.ERROR)
     if none:                                        # it doesn't get any better, but at least it plays, and is small when that's wanted
         return into if (no or lossless and goal['sound'] == SMALL) and not gone and not r.get('broken') else ''
-    if not q.good_enough(r):
-        return 'ask' if q.state(r) == 'unsure' else 'find'
-    if lossless and goal['sound'] == SMALL or no:
+    whole = goal['sound'] == WHOLE
+    if q.bars(r) != '3' if whole and not (found and q.state(r) == 'good') else not q.good_enough(r):
+        return 'ask' if q.state(r) == 'unsure' and (not whole or lossless and not found) else 'find'     # an MP3 is no use, sure or not
+    if lossless and goal['sound'] == SMALL or no or whole and found and lossless and not r['claims'].startswith('AIFF'):
         return into if lossless and not r.get('broken') else 'find'
     return ''
 
 
+def settles(r, goal):
+    """Whether nothing has to be searched because of this better version from before. An MP3 is no reason not to look for a lossless one."""
+    return what(r, goal, found=True) != 'find' and (goal['sound'] != WHOLE or q.bars(r) == '3')
+
+
 def goal(settings, playlist, changed=None):
-    """What this playlist should become: what it had the last time, or the last one of all, with what was changed now."""
+    """What this playlist should become: what it had the last time, or the last one of all, with what was changed now. Lossless is only for the
+    playlist it was chosen for, because it's large and takes long."""
     g = dict(sound=BETTER, player=settings.get('player'), into=COPY)
     goals = settings.get('goals')
-    for more in (isinstance(goals, dict) and goals.get(playlist) or settings.get('goal'), changed):
+    own, last = isinstance(goals, dict) and goals.get(playlist), settings.get('goal')
+    if not own and isinstance(last, dict) and last.get('sound') == WHOLE:
+        last = {**last, 'sound': BETTER}
+    for more in (own or last, changed):
         g.update(more if isinstance(more, dict) else {})
-    return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
+    return dict(sound=g['sound'] if g['sound'] in (SMALL, BETTER, WHOLE) else BETTER, player=g['player'] if g['player'] in list(players.PLAYERS) else '',
                 into=HERE if g['into'] == HERE else COPY)
 
 
@@ -54,6 +66,8 @@ def upgrade(settings, library):
 
 def kind(goal):
     """What a copy for it is called."""
+    if goal['sound'] == WHOLE:
+        return f"{goal['player']} lossless".strip()
     return SMALL if goal['sound'] == SMALL else goal['player'] or copies.ANY
 
 
@@ -78,11 +92,11 @@ def playlist(tracks, goal, found):
         rows.append(dict(path=r['path'], do=do))
         if do == 'find':
             new = found(r['path'])
-            if not new or what(new, goal) == 'find':
+            if not new or not settles(new, goal):
                 searches += 1
                 size += int((r['seconds'] or LENGTH) * (40000 if goal['sound'] == SMALL else LOSSLESS))
                 continue
-            r, do = new, what(new, goal)
+            r, do = new, what(new, goal, found=True)
         size += convert.will_take(r, do == 'mp3') if do in ENDINGS else r['size']
         work += r['seconds'] * WORK.get(do, 0)
     seconds = searches * soulseek.SEARCH_GAP + (LOGIN if searches else 0) + work / max(1, q.WORKERS / 2)

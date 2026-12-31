@@ -8,7 +8,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
+| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
 | Above the list | **Which tracks you see:** one chip for each mark that there is, and the search |
 | List | **The tracks.** At the end of a row is what you can do with that track, or what is happening to it |
@@ -78,7 +78,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again or you undo something |
-| **MP3 320**, **320+**, **New copy**, **Change it** | the choices for a gig: small or as good as possible, a second playlist or this one |
+| **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
