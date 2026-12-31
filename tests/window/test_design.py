@@ -7,7 +7,7 @@ from tests.window.world import GIG, MISSING, SIZES, Page, checked, playlists, so
 
 DESIGN = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'docs', 'design.md')
 full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track('G good.flac', claims='FLAC lossless', lists='1', kbps=900), *(dict(r, size=2 ** 28) for r in some), track('L low.mp3', claims='MP3 128', level=128, kbps=128, lists='1'),
-        *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted')))]
+        *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake', path=f'{n} old.mp3')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted')))]
 typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new) for n, k, b, st, t, new in (
     ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', ''), ('Oru - Copper Wire', 'WAV', 1411, '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x'), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', ''))])]
 limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'))

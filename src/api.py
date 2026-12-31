@@ -109,7 +109,8 @@ class Api:
                 if not was or not self._getting():
                     now.library = self.which_library()['path'] or was
                     if was and not files.same(was, now.library):
-                        now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
+                        now.changes, self._gig = {}, None       # they belong to the other one
+                now.recall()
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
             return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
@@ -461,9 +462,9 @@ class Api:
                 return why
             now = self._list
             r = next((r for r in now.results if r['path'] == path), None)
-            c = next((c for c in reversed(now.changes.get(path, [])) if playlists is None or c['lists'] & set(playlists)), None)
+            c = next((c for c in reversed(now.offered(path)) if playlists is None or set(c['lists']) & set(playlists)), None)
             if not r or not c:
-                return []
+                return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not now.offered(path) else []
             try:
                 return self._take_back(now, r, c)
             except (replace.Stop, replace.NotThere) as e:

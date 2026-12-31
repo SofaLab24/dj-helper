@@ -40,7 +40,7 @@ class Upgrade(Gig):
         change, = self.api.changed(0)
         old, new = change['rows']
         self.assertEqual((change['old'], old['away'], new['path'], new['became'], new['undo'], new['was']),
-                         (self.fake, True, os.path.join(self.music, 'Better.flac'), 'Replaced', [['1', '2']], dict(name='Fake.flac', state='fake')))
+                         (self.fake, True, os.path.join(self.music, 'Better.flac'), 'Replaced', [['1', '2']], dict(name='Fake.flac', state='fake', path=self.fake)))
         self.assertEqual((new['state'], new['bars'], self.api.changed(1)), ('good', '3', []))
         self.assertEqual(settings.load(), dict(player=NEW), 'the goal of the last gig stays')
 

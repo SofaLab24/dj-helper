@@ -167,7 +167,7 @@ class ChosenLibrary(unittest.TestCase):
         """A gig waits for an answer, and there is something to undo."""
         self.look()
         self.gig(False)
-        self.api._list.changes['new.wav'] = ['what it replaced']
+        self.api._list.changes['new.wav'] = [dict(old='old.wav', stamp=None, how='Replaced', lists=[], places=[], lost=[], added=False)]
 
     def left(self):
         self.look()

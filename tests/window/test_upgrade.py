@@ -3,11 +3,11 @@ import unittest
 
 from tests.window.world import OPEN, Page, checked, few, playlists, some, track
 
-converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good')) for n in ('H.mp3', 'I.mp3')]
+converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
 UPGRADE = r'''
   const job = (name, state, text = '', ask = '', new_ = '') => ({ path: `D:\\Music\\${name}`, do: 'find', state, text, ask, new: new_ });
   const works = (tracks, more) => { answers.getting_ready = { state: 'working', text: '', playlist: '1', login: false, tracks, ...more }; };
-  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', undo: [r.lists], was: { name: r.name, state: r.state }, ...more }] }; };
+  const swapped = (name, to, more) => { const r = row(name); return { old: r.path, rows: [{ ...plainOf(r), away: true, lists: [] }, { ...plainOf(r), path: `D:\\DJ\\${to}`, name: to, state: 'good', bars: '3', verdict: 'OK', claims: 'WAV lossless', kbps: 1411, became: 'Replaced', undo: [r.lists], was: { name: r.name, state: r.state, path: r.path }, ...more }] }; };
   const plainOf = r => { const { box, job, homes, kept, words, ...x } = r; return x; };
   list('Friday').click(); press('Fake 3');
   works([job('B fake.mp3', 'looking', 'Searching')]);
@@ -27,6 +27,8 @@ UPGRADE = r'''
   works([job('F small.mp3', 'checking')]); press('Use it', row('F').box); await wait(); said.use = take();
   answers.changed.push(swapped('F', 'F new.wav')); answers.getting_ready = { state: 'done', tracks: [] }; await wait(1200); said.used = [last('F').includes('Undo'), text('said')];
   answers.undo = 'Close rekordbox first'; list('Friday').click(); press('Upgraded 2'); said.upgraded = [names(), last('B')];
+  row('B').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play old', $('draw')); press('Play new', $('draw')); said.listened = take();
+  const was = row('B').was; was.path = ''; info.shows = ''; info(); said.no_old = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); was.path = 'D:\\Music\\B fake.mp3'; shut();
   press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
   const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
   answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], became: '' }, old];
@@ -36,6 +38,7 @@ UPGRADE = r'''
 '''
 CONVERTED = r'''
   press('Converted 2'); said.shown = [names(), last('H')];
+  row('H').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
   const back = name => { const r = answers.status.results.find(r => r.name[0] === name); return [{ ...r, undo: [], became: '', away: true }, { ...r, path: r.path + 'x', undo: [], became: '', back: true }]; };
   answers.undo = back('H'); press('Undo all 2'); answers.undo = back('H'); await wait(0); await wait(); said.first = take().map(c => c[1]); said.toast = text('said');
 '''
@@ -77,6 +80,10 @@ class Upgrade(Page):
     def test_undo(self):
         self.says('upgrade', upgraded=['BF', 'was MP3Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
                   undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1', 'Upgraded 1'], 'The old one is back'])
+
+    def test_play_the_old_and_the_new_one(self):
+        self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
+        self.says('converted', listen=['Play'])
 
     def test_upgrade_all_leaves_out_what_was_taken_back(self):
         self.says('upgrade', these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])

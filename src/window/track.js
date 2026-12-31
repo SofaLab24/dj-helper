@@ -13,7 +13,9 @@ function info() {
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
   sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
   const listen = path => () => pywebview.api.play(path), there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
-  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : 'Play', listen(r.path)));
+  const old = !doubt && r.became === 'Replaced' && canUndo(r) && r.was?.path;
+  if (old) act.append(button('big caps', 'play', 'Play old', listen(old)));
+  if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : old ? 'Play new' : 'Play', listen(r.path)));
   if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
   if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
