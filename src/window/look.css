@@ -178,6 +178,13 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 #draw .x { position: absolute; right: 10px; top: 12px; }
 #draw .say { display: flex; align-items: center; gap: 9px; margin: 14px 0; }
 #draw p { margin-top: 12px; overflow-wrap: anywhere; user-select: text; }
+#draw h3 { margin-top: 16px; font-size: 16px; }
+.files { margin: 4px -8px 0; }
+.file { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr); column-gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; }
+.file.on { background: var(--bg); }
+.file .play { opacity: 1; }
+.file .kind { display: flex; justify-content: space-between; gap: 8px; }
+#draw .file p { grid-column: 3; margin: 0; }
 #draw .big, #draw .pill, .facts span, .spec { background: var(--bg); }
 #draw .big { padding: 8px 12px; }
 #draw .three .big { gap: 7px; padding-inline: 8px; }

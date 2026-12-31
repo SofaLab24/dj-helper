@@ -262,6 +262,11 @@ class Copies:
         with open(self._list(c), encoding='utf-8', newline='') as f:
             return [line for line in f.read().split('\r\n') if line and line[0] != '#']
 
+    def converted(self):
+        """-> the files that were converted for the copies: path, original, and the folder of the copy. Without those whose original changed"""
+        return [(os.path.join(self._folder(c), name), was[0], c['folder']) for c in self._seen() if not c['deleted'] and self._ours(c)
+                for name, was in c['files'].items() if files.stamp(was[0]) == was[1:]]
+
     def originals(self):
         """The tracks of the owner that a copy needs, without capitals: _remove() only deletes a converted file while its original is there,
         and what didn't have to be converted is in the playlist file as it is. OSError when anything of that can't be read"""

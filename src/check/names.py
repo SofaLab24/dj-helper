@@ -2,6 +2,7 @@
 import os
 import re
 import unicodedata
+from functools import lru_cache
 
 NOBODY = {'', 'various', 'various artists', 'va', 'unknown', 'unknown artist', 'artista'}
 JUNK = re.compile(r'''[(\[{]\s*(?:(?:official|music|lyrics?|video|audio|visuali[sz]er|hd|hq|4k|\d{2,3}\s*kbps
@@ -12,6 +13,22 @@ ID = re.compile(r'\s*\[(?:\d{6,}|(?=[^\]]*(?:[a-z][A-Z]|\d[A-Za-z_-]))[\w-]{11})
 KEY = re.compile(r'\s+-\s+\d{1,2}[AB]\s+-\s+\d{2,3}\s*$', re.I)
 NUMBER = re.compile(r'^\s*(?:\d{1,2}-(?=\d))?(?:\d{1,4}(?:\s*\.(?!\d)|\s+-\s|-(?!\d))|0\d{1,3}\s)\s*')
 SIDE = re.compile(r'^\s*[A-H]\d?\s+-\s+(?=.*\S\s+-\s)')       # of a record: "A - Artist - Title"
+
+MIXES = frozenset('original extended mix version feat ft featuring'.split())     # these say little: the length tells the versions apart
+
+
+def spaced(text):
+    """Punctuation turned into spaces. That also means that no word starts with a -, which would exclude it."""
+    return ' '.join(''.join(c if unicodedata.category(c)[0] in 'LNM' else ' '
+                            for c in unicodedata.normalize('NFC', text)).split())
+
+
+@lru_cache(2 ** 15)          # the answers to a search are sorted again each time that there are new ones
+def words(text):
+    """To compare: without accents, capitals and the apostrophe in "don't"."""
+    text = unicodedata.normalize('NFKD', re.sub("['’‘`´]", '', text)).casefold()
+    text = ''.join(c for c in text if unicodedata.category(c) != 'Mn')
+    return frozenset(spaced(text.translate(str.maketrans('øłđı', 'oldi'))).split())
 
 
 def _drop(what, text, instead=''):

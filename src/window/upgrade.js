@@ -59,7 +59,8 @@ async function follow() {                        // what happened since the last
   seen += news.length;
   for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
-  lay(); attach(); stock(); drawGig(); pulse();
+  lay(); if (attach() || news.length || copies) askVersions();
+  stock(); drawGig(); pulse();
   const goes = live();
   if (at === acts && (news.length || going.some(a => !goes.includes(a)))) askActs(); else drawActs();
   const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
@@ -68,7 +69,7 @@ async function follow() {                        // what happened since the last
   if ((was || tally) && !working()) { askOlds(); over(left, fresh); tally = 0; }
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
-function attach() {                              // gives each track what the run says about it
+function attach() {                              // gives each track what the run says about it. -> whether something is asked now, or not anymore
   const jobs = new Map((!gigging() && run.tracks || []).map(t => [t.path, t])), done = !alive();
   let other = false;
   for (const r of all) {
@@ -79,8 +80,8 @@ function attach() {                              // gives each track what the ru
     paint(r);
   }
   numbers(); banner(); gigButton();
-  if (adding || at === acts) return;
-  if (other) render(); else { chips(); bar(); info(); }
+  if (!adding && at !== acts) if (other) render(); else { chips(); bar(); info(); }
+  return other;
 }
 function went(upgraded, added) {                 // added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
   const what = [upgraded && `${plural(upgraded, 'track')} upgraded`, added.length && `${plural(added.length, 'track')} added`].filter(Boolean).join(', ');
@@ -137,7 +138,7 @@ async function takeBack(tracks, lists = here(), ...gig) {   // one by one, until
   if (n) past = true;
   if (n && versions.size) finding = await pywebview.api.finding();       // the file of a new track is somewhere else now
   if (all !== list) return;
-  stock(); bar(); gigButton(); askOlds();
+  stock(); bar(); gigButton(); askOlds(); askVersions();
   if (at === acts) askActs();
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }
@@ -170,7 +171,7 @@ async function discard(them, cues = false, doubt = false) {      // cues: also w
     if (rows.includes(x)) x.kept ??= { ...x };   // it stays until another list
     Object.assign(x, f); paint(x);
   }
-  say(done.text, 20000);
+  say(done.text, 20000); askVersions();
   if (adding) return;
   chips(); bar(); info(); askOlds();
 }

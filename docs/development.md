@@ -38,6 +38,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
     - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
     - `bin.py` - puts an old version into the Recycle Bin. `Api.delete_old` checks before if it can go
     - `adding.py` - follows new tracks until they are in their playlist. They wait there for the download, and until rekordbox is closed. One that takes the place of an old track goes on as an upgrade
+    - `versions.py` - finds all files of the same track, by what the app made or found for it, or by the name, the length and the sound. `versions.json` remembers what was compared
     - `replace.py` - compares a new file with the old one, puts the new track into the playlists, and takes it out again. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
   - `soulseek/` - everything about Soulseek, for upgrades and new tracks
     - `finder.py` - decides what is searched, downloaded and checked, and when

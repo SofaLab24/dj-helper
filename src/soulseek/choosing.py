@@ -8,33 +8,19 @@ from functools import lru_cache
 
 from check import names
 from check import realquality as q
+from check.names import MIXES, spaced, words
 
 LOSSLESS = ('.flac', '.wav', '.aiff', '.aif')
 TYPES = ('.mp3', *LOSSLESS)
 TOGETHER = 3                # how many seconds may be between two files of the same version
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
-MIXES = set('original extended mix version feat ft featuring'.split())     # these say little: the length tells them apart
 WHICH = VERSIONS | MIXES | set('radio club clean dirty explicit intro outro short long part pt demo remaster remastered acoustic'.split())    # worth keeping in a name
 SCENE = re.compile(r'-(?:WEB|VINYL|CD[RSM]?|PROMO)(?:-\w*)*$')
 SIDE = re.compile(r'^\s*[A-H]\d{1,2}(?:[.)]\s*|\s+-\s+(?=.*\s-\s))')           # of a record: "A1. Title"
 
 File = namedtuple('File', 'user path size kbps seconds free queue speed')     # one answer to a search
 Version = namedtuple('Version', 'name seconds files')
-
-
-def spaced(text):
-    """Punctuation turned into spaces. That also means that no word starts with a -, which would exclude it."""
-    return ' '.join(''.join(c if unicodedata.category(c)[0] in 'LNM' else ' '
-                            for c in unicodedata.normalize('NFC', text)).split())
-
-
-@lru_cache(2 ** 15)          # the answers to a search are sorted again each time that there are new ones
-def words(text):
-    """To compare: without accents, capitals and the apostrophe in "don't"."""
-    text = unicodedata.normalize('NFKD', re.sub("['’‘`´]", '', text)).casefold()
-    text = ''.join(c for c in text if unicodedata.category(c) != 'Mn')
-    return frozenset(spaced(text.translate(str.maketrans('øłđı', 'oldi'))).split())
 
 
 def shorter(line):

@@ -179,7 +179,7 @@ class Copies(Page):
                   name=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000'], playlist=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000', '<b>Friday</b>'])
 
     def test_the_page_of_a_copy(self):
-        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', chips('All 3', 'Fake 2', '320 1'), 'Gig-ready', 'Delete this copy', ''], quiet=['GB', 'Upgrade 0', '', ['', 'Play', 'Show the file']],
+        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', chips('All 3', 'Fake 2', '320 1'), 'Gig-ready', 'Delete this copy', ''], quiet=['GB', 'Upgrade 0', '', ['', '', 'Show the file']],
                   search=['E', '', 0], sorted='BEG', unfinished=['<b>Friday</b>', 'Get gig-ready'])
 
     def test_get_ready_opens_the_choices_of_the_copy(self):
