@@ -7,9 +7,16 @@ set -euo pipefail
 owner=SofaLab24 board=2
 
 if [ $# = 0 ]; then
-  gh project item-list $board --owner $owner --limit 500 --format json --jq '
-    ["In progress", "In review", "Ready", "Backlog"] as $columns | .items | . as $all | $columns[] as $c | "\($c):",
-    ($all | map(select(.status == $c)) | sort_by(.priority // "P9")[] | "  #\(.content.number) \(.priority // "-") \(.size // "-")  \(.title)")'
+  # Not `gh project item-list`: that costs 101 of the 5000 points an hour that all agents share, and this one 1
+  gh api graphql --paginate -f owner=$owner -F board=$board -f query='query($owner: String!, $board: Int!, $endCursor: String) {
+    user(login: $owner) { projectV2(number: $board) { items(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes {
+      content { ... on Issue { number title } ... on PullRequest { number title } }
+      status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+      priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+      size: fieldValueByName(name: "Size") { ... on ProjectV2ItemFieldSingleSelectValue { name } } } } } } }' \
+    --jq '.data.user.projectV2.items.nodes[] | "\(.status.name)\t\(.priority.name // "-")\t\(.size.name // "-")\t\(.content.number)\t\(.content.title)"' |
+    sort -t $'\t' -k2,2 -k4,4n | awk -F'\t' '{ rows[$1] = rows[$1] "  #" $4 " " $2 " " $3 "  " $5 "\n" }
+      END { n = split("In progress,In review,Ready,Backlog", columns, ","); for (i = 1; i <= n; i++) printf "%s:\n%s", columns[i], rows[columns[i]] }'
   exit
 fi
 
