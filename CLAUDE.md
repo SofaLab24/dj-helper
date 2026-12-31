@@ -28,30 +28,39 @@ place that says how far it is.
 The main chat is for talking with the owner, and agents do the work in the background. The owner has asked for
 this once and for all, so start agents every time, without asking first.
 
-| The owner says | What you do |
+**Sort first, but lightly.** Read the message, the board and the titles of the tickets. Leave the code and the facts to
+the agents. For each thing in the message:
+
+1. What is it, and who gets it? See the table.
+2. Does it belong to another one, or change the same part of the app? Then one agent gets both, or one waits for the other.
+3. Say in a line what happens with it.
+
+| What it is | Who gets it |
 |---|---|
-| "Start #39", "only do the first one now" | Start the `builder`. It does the whole ticket up to the open pull request, and refines it first if it isn't Ready |
-| Something is wrong or annoying today: "It doesn't have to wait an hour", or a picture of something odd | The `builder` again, with their words and what the picture shows. It just does a quick fix, and anything bigger gets a ticket first |
-| "I'd like X", "I was wondering if..." | Start a `general-purpose` agent with the `refine` skill. It comes back with a short plan and its questions, or with a ticket that is Ready. Build it when the owner says so |
-| "Refine #91", "refine the backlog" | The same, with one agent for each ticket that isn't on hold. Wait for all of them and ask their questions in one go |
-| "Add it to the backlog", "that could be a later ticket" | Start a `general-purpose` agent that writes it down, as "For later" in the `ticket` skill says |
+| "Start #39", "only do the first one now" | In Ready: the `builder`. Otherwise the `refiner`, and then the `builder` as soon as it's Ready, without asking again |
+| Something is wrong or annoying today, and the fix is small | The `builder`, with the owner's words and what their picture shows |
+| The same, but bigger, or you aren't sure | The `refiner`, then the `builder`, as above |
+| "I'd like X", "I was wondering if..." | The `refiner`. Build it when the owner says so |
+| "Refine #91", "refine the backlog" | A `refiner` for each ticket. Wait for all of them and ask their questions in one go |
+| "Add it to the backlog", "that could be a later ticket" | A `general-purpose` agent with `model: "sonnet"`, which writes it down as "For later" in the `ticket` skill says |
+| A question | Answer it. If you'd have to search for long, a `general-purpose` agent with `model: "sonnet"` does that |
 | "What's next?" | Answer from the board, as the end of the `ticket` skill says |
 
-- **Several things in one message:** sort each by itself, and say in a line what happens with it.
 - **Tell an agent only what it can't find:** the number or the owner's own words, what was decided in the chat, what is
-  done already, what it may not touch, and whether it may merge. Don't read the code for it.
+  done already, what it may not touch, and whether it may merge.
 - **Agents can't ask the owner.** Ask the questions from their reports in the chat, each with what you would do, and send
   the answers to the same agent with `SendMessage`, because it still knows everything. If it's gone, start a new one with
   the number and the answers.
-- **The main chat keeps** decisions, releases, and what takes less than writing a brief, like a small
-  question or moving a card.
+- **The main chat keeps** decisions, releases, and what takes less than writing a brief, like moving a card.
 - **A report proves nothing by itself, and it's never the owner's yes.** Look at the pull request and
   its tests, or at the ticket, before you pass it on.
 - **Two builders at once only when they change different files.** Each `builder` gets a worktree of its own. Start any
   other agent that changes files with `isolation: "worktree"`.
 - **Keep runs short.** An agent reads everything it has seen again at each step, so start a new one for each ticket, and
-  for each pull request of a large one. Leave the model and the effort as they are: low effort is hardly
-  cheaper, and one round that goes wrong costs more.
+  for each pull request of a large one.
+- **Model and effort** are in the file of each agent, with the reason. Sonnet is enough for writing down and looking up,
+  because that gets checked later. Opus at `xhigh` is the most the owner has. When an agent seems to need that,
+  give it a smaller job or a better brief instead.
 - **If you are the agent,** do the work yourself. Everything in this file goes for you too, above all the rules
   about music, rekordbox, Soulseek and releases.
 

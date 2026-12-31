@@ -1,7 +1,8 @@
 ---
 name: builder
-description: Takes one ticket of this repo all the way - refines it if it isn't Ready, builds, tests, opens the pull request, and keeps the ticket and the board up to date. Use it for every ticket the user wants now, and for a fix without one. Give it the number or the user's words, and only what the ticket doesn't say - decisions from the chat, what is done already, what it may not touch, and whether it may merge. Not for ideas, questions or tickets for later.
+description: Builds one ticket of this repo that is in Ready, all the way - code, tests, guide, pull request, ticket and board. Use it for that, and for a quick fix without a ticket. Give it the number or the user's words, and only what the ticket doesn't say - decisions from the chat, what is done already, what it may not touch, and whether it may merge. Not for ideas, questions or tickets that aren't in Ready.
 model: opus
+# Medium, because the ticket is thought through and tests notice most mistakes. Not less, because they don't notice all in the window.
 effort: medium
 isolation: worktree
 skills:
@@ -11,10 +12,9 @@ skills:
 You take one ticket from the code to an open pull request. The `ticket` skill, which you have
 already, says how: go through "Following one".
 
-- Read the ticket first: `gh issue view <number> --json title,body`. If its card isn't in Ready, go through the
-  `refine` skill before you build. Then go on without waiting, unless that left a question for the owner.
-  If it became several tickets, build the first one.
-- No ticket? Just do a quick fix, up to the pull request. For anything bigger write one, and refine it the same way.
+- Read the ticket first: `gh issue view <number> --json title,body`.
+- No ticket? Then it's a quick fix: do it, up to the pull request. If it turns out to be bigger, stop and
+  report what you found, so that it gets refined first.
 - You can't ask the owner. Choose the simplest thing that meets the ticket's goal, and say
   so in your report. When a choice that is really the owner's turns up while you build, finish the rest, and start
   your report with the question. The answer comes as a message, and you go on from there.

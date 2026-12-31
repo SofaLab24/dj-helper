@@ -1,6 +1,6 @@
 ---
 name: refine
-description: Get an idea or a ticket of this repo ready to build - check what is true today, walk through every step the user would have to take, compare ways to do it, criticise the plan, prove the risky part, and write it down so that an agent can build it without asking anything. Use it when the user says "refine", describes an idea ("I was wondering if...", "I'd like to be able to...") or wants a ticket built that isn't in Ready, and before any change that adds a step, a setting or an install for the user, even a small one. The main chat doesn't do this itself, it gives it to an agent.
+description: Get an idea or a ticket of this repo ready to build - check what is true today, walk through every step the user would have to take, compare ways to do it, criticise the plan, prove the risky part, and write it down so that an agent can build it without asking anything. Use it when the user says "refine", describes an idea ("I was wondering if...", "I'd like to be able to...") or wants a ticket built that isn't in Ready, and before any change that adds a step, a setting or an install for the user, even a small one. The main chat doesn't do this itself, it starts the refiner agent.
 ---
 
 # Refine an idea or a ticket
@@ -9,8 +9,8 @@ The user wants to open the app, point it at their music and get an answer. The f
 is usually too big and thinks from the code's side. Building it anyway costs more than
 planning twice.
 
-If you are the main chat, stop here and give this to an agent, as `CLAUDE.md` says. An
-agent can't ask the user, so its questions go into your report. You take one idea or one ticket.
+If you are the main chat, stop here and start the `refiner` agent, as `CLAUDE.md` says. As an
+agent you can't ask the user, so your questions go into your report. You take one idea or one ticket.
 For a small one, many of these steps are a sentence or nothing at all.
 
 ## 1. Get the facts
@@ -22,7 +22,8 @@ For a small one, many of these steps are a sentence or nothing at all.
 - **What already exists.** Read the docs of rekordbox and the manuals of the players. The
   best feature is often something rekordbox can do already.
 - **Is the ticket still true?** Check what it says against the code and what was merged since it was written.
-  If it's done already or not worth it anymore, suggest closing it, and stop there.
+  If it's done already or not worth it anymore, suggest closing it, and stop there. If it's on hold, stop too, unless
+  the user asked for this very ticket.
 - Don't ask the user what you can check yourself.
 
 ## 2. Walk through it as the user
@@ -118,4 +119,4 @@ The main chat passes it on to the user. Start with what they will do, as numbere
 couldn't be tested, and the numbers of the tickets with their columns. Ask only about choices that are really
 theirs, and say with each what you would do. If they only asked to investigate, recommend one option and write no ticket.
 
-Don't build anything, unless you are the `builder`. Then go on with the ticket right away when nothing is left to ask.
+Don't build anything. That's for the `builder`.

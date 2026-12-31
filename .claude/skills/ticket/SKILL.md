@@ -24,7 +24,7 @@ The column is the only place that says how far a ticket is. There are no labels 
 
 | Column | Means |
 |---|---|
-| **Backlog** | Written down, but not refined yet. The `refine` skill gets it to Ready. If the user put it on hold, the ticket says so and why, and it stays here until they bring it up |
+| **Backlog** | Written down, but not refined yet. The `refiner` agent gets it to Ready. If the user put it on hold, the ticket says so and why, and it stays here until they bring it up |
 | **Ready** | Refined: an agent that has only this ticket and the repo could build it without asking anything. Nobody is working on it |
 | **In progress** | Being worked on now. One or two at most, and none when nobody works on it |
 | **In review** | Built, and the pull request is open. Only a test on the user's PC is left |
@@ -103,10 +103,9 @@ Backlog. Don't plan it and don't ask anything. That comes when it gets refined.
 
 ## Following one
 
-The `builder` agent does steps 1 to 6 and the main chat 7 and 8. The rest is for whoever notices it.
+The `builder` agent does steps 1 to 6 and the main chat 7 and 8.
 
-1. **Starting:** if the card isn't in Ready, go through `refine` first. Then move the card to
-   In progress and make a branch named after the issue. This command starts it from the newest `main`
+1. **Starting:** only a ticket in Ready gets built. Move the card to In progress and make a branch named after the issue. This command starts it from the newest `main`
    and links it to the ticket, which GitHub can't do for a branch it already has:
    ```bash
    bash $board 9 Status "In progress"
