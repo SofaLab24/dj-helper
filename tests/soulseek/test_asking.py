@@ -288,12 +288,14 @@ class SideBySide(Finding):
         self.assertEqual(self.files(), [])
         self.assertFalse(os.path.exists(os.path.join(self.folder, downloads.UNFINISHED)))
 
+    def test_a_better_one_is_called_like_the_old_track(self):
+        self.has('anna', name=r'Artist - Album\04 Song [www.tracks.example].mp3')
+        self.assertEqual((self.run_all('Artist - Song')['tracks'][0]['state'], self.files()), ('found', ['Artist - Song.mp3']))
+
     def test_same_name_at_the_same_moment(self):
-        self.world.slow = {'user 0': 23, 'user 1': 3}
-        for i in range(2):
-            self.has(f'user {i}', line=f'artist song {"ab"[i]}', name='Artist - Song a b.mp3')
-        s = self.run_all(*self.SONGS[:2])
-        self.assertEqual(self.files(), ['Artist - Song a b (2).mp3', 'Artist - Song a b.mp3'])
+        self.has('user 0', 'user 1', line='artist song a', name='Artist - Song a.mp3')
+        s = self.run_all('Artist - Song: a', 'Artist - Song? a')
+        self.assertEqual(self.files(), ['Artist - Song- a (2).mp3', 'Artist - Song- a.mp3'])
         self.assertEqual(len({t['new'] for t in s['tracks']}), 2)
         self.assertEqual([t['state'] for t in self.saved()['tracks'].values()], ['found', 'found'])
 
