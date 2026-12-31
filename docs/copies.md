@@ -31,13 +31,13 @@ Each playlist remembers what you chose. Press **Start** again later, and it only
 **Almost** means that only the tracks with a question are left. Press it to answer them:
 
 - **Good** or **Fake**: the app isn't sure about your track. Play it and decide. For a fake it looks for a better one. Your answer [counts everywhere](quality.md#when-you-know-better), so it doesn't ask about this track again.
-- **Use new** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both.
+- **Use new** or **Keep old**: it found a better one, but it may be another version, or the old one has cues that would get lost. You can play both. After **Keep old**, no gig asks about a better version of this track again.
 
 A copy with open questions is never **Gig-ready**. If you closed the app before you answered, press **Get gig-ready** and **Start**, and it asks again.
 
 ## Gig-ready
 
-![Gig-ready: the three steps in rekordbox, and one track that nobody has better](pictures/copy.png)
+![Gig-ready: the three steps in rekordbox, a track that you kept, and one that nobody has better](pictures/copy.png)
 
 1. Press **Open rekordbox**.
 2. For a copy, choose **File > Import > Import Playlist** and open the file that DJ Helper shows. If you changed the playlist itself, select the new tracks and choose **Analyze Track**.
@@ -46,6 +46,8 @@ A copy with open questions is never **Gig-ready**. If you closed the app before 
 After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more. To get the old tracks back, press **Undo all** in [Activity](replacing-tracks.md#activity).
 
 Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. With **Lossless**, a good MP3 that nobody has lossless stays an MP3, and a bad one becomes an MP3 320 if somebody has that. It says so next to the track. A track whose file is gone and that nobody has isn't in a copy.
+
+Tracks where you pressed **Keep old**, or **Undo** after an upgrade, go along as they are too, even if they're fakes. They are in the same list with "You kept the old one". If you want a better one after all, press **Upgrade** in the row of the track.
 
 Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't, because a converted track is new for rekordbox. It also gets a new beat grid.
 

@@ -81,8 +81,9 @@ def turned(r, path):
             **(dict(verdict=q.OK, level=320) if small and q.good_enough(r) else {})}       # a WAV that sounds like a 320 is honest as one
 
 
-def playlist(tracks, goal, found):
+def playlist(tracks, goal, found, kept):
     """tracks: the results of all tracks. found(path): the result for a better version that is there already, or None.
+    kept(path): whether the owner kept the old one, so nothing better is wanted.
     -> tracks: path and what happens to each of them, size: bytes of the whole playlist afterwards, seconds: about how long it takes.
     A better version that isn't there yet counts as an MP3 320, or as a 16-bit AIFF when lossless ones are looked for first. That's
     rather too large, but nobody wants to find out while exporting to the stick."""
@@ -90,6 +91,8 @@ def playlist(tracks, goal, found):
     rows, size, searches, work = [], 0, 0, 0
     for r in {os.path.normcase(r['path']): r for r in tracks}.values():     # one that is in it twice counts once
         do = what(r, goal)
+        if do == 'find' and kept(r['path']):
+            do = what(r, goal, none=True)
         rows.append(dict(path=r['path'], do=do))
         if do == 'find':
             new = found(r['path'])

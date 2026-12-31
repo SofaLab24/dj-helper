@@ -80,6 +80,10 @@ class Memory:
             e = self._all.get('tried', {}).get(os.path.normcase(path))
         return e[1] if e and self._counts(e) and files.stamp(path) == e[0] else ''
 
+    def kept(self, path):
+        """Whether the owner kept this one, so that a gig doesn't ask again. Not when it's gone, because then there is nothing to keep"""
+        return self.tried(path).startswith('You kept') and files.stamp(path) is not None
+
     @staticmethod
     def _counts(e):
         _, why, when = e
@@ -139,6 +143,8 @@ class Run:
         for t in self._all():
             if t.do == 'ask':
                 t.ask, t.text = 'sound', t.r['reason']
+            elif t.do == 'find' and not self.upgrades() and api._memory().kept(t.path):
+                t.none = t.text = KEPT              # do stays, so that the last page lists it
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
         self.puts = []                              # what a gig put into the library, like in activity.without()
@@ -192,7 +198,7 @@ class Run:
 
     def searches(self):
         """Whether something has to be found that isn't there yet."""
-        return any(t.do == 'find' and not ((r := self._api._found_before(t.path)) and plan.settles(r, self._goal) and self._helps(t, r)) for t in self._all())
+        return any(t.do == 'find' and not t.none and not ((r := self._api._found_before(t.path)) and plan.settles(r, self._goal) and self._helps(t, r)) for t in self._all())
 
     def status(self):
         """tracks: only those with something to do. do: like in plan.what(). state: waiting, looking, downloading or checking like in
@@ -245,6 +251,7 @@ class Run:
             t.sure, t.agreed = True, t.cues
             if t.new:
                 self._remember(t.path, 'same', t.new['path'])
+                self._rest(t, '')
         elif answer == 'keep' and (t.cues or not t.new):    # it can't be converted either without losing the cues
             t.none = '' if t.new else t.none
             t.new, t.state = None, 'ready'

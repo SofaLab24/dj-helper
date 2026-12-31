@@ -220,9 +220,10 @@ class Here(Lossless):
         self.assertEqual(self.orders(), before)
         self.right()
         self.finder.asked.clear()
-        with mock.patch.object(convert, 'one', side_effect=AssertionError):
-            self.ready(into='here')
-        self.assertEqual((self.order('1')[3:], self.finder.asked), (['Better.aiff', 'Large.aiff'], ['gone.mp3']), 'the same files again')
+        self.converted.clear()
+        self.ready(into='here')
+        self.assertEqual((self.order('1'), self.finder.asked), (['Good.wav', 'Song.aiff', 'gone.mp3', 'Fake.aiff', 'Small.mp3'], ['gone.mp3']), 'the old ones stay')
+        self.assertEqual([os.path.basename(job[0]) for job in self.converted], ['Fake.flac'], 'Song.aiff is the same file again')
 
     def test_a_flac_that_can_not_be_converted(self):
         with mock.patch.object(convert, 'one', return_value='broken'):

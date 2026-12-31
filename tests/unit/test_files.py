@@ -122,6 +122,15 @@ class Tried(unittest.TestCase):
             self.now = 1e9 + days * 86400
             self.assertEqual(self.tried(), wanted, days)
 
+    def test_only_a_file_that_is_there_is_kept(self):
+        self.assertFalse(self.memory.kept(self.old))
+        for why, wanted in (('Nobody has a better one', False), ('You kept the old one', True)):
+            self.memory.rest(self.old, why)
+            self.assertIs(self.memory.kept(self.old), wanted, why)
+        os.remove(self.old)
+        self.memory.rest(self.old, 'You kept the old one')
+        self.assertIs(self.memory.kept(self.old), False, 'gone')
+
     def test_a_kept_one_never_gets_old(self):
         self.memory.rest(self.old, 'You kept the old one')
         self.now += 365 * 86400

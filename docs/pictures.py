@@ -112,9 +112,9 @@ def scenes(drawing, found):
     # one is in Friday already, and one is somewhere else in the library
     more = [{**better(dict(rows[0], seconds=seconds), name), 'search': '', 'lists': lists, 'became': became, 'undo': [lists] if became else []}
             for name, seconds, lists, became in (('Oru - Copper Wire.aiff', 214, ['1'], 'Added'), ('Oru - Copper Wire (Kolm Remix).wav', 344, ['3'], ''))]
-    copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Nightbus', 'Selma', 'Marta') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
+    copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Selma', 'Marta') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
               for r in friday]
-    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready'), job('Marta', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
+    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready', 'You kept the old one'), job('Marta', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
                  copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
     did = lambda id, what, days=0, state='done', **more: {**dict(id=id, when=time.time() - days * 86400, what=what, state=state, name=id, place='1', was='', now='', path='', paths=[], text='', into=''), **more}
     others = [better(rows[0], name, search='', lists=['1'], became=became, undo=[['1']]) for name, became in (('Oru - Night Ferry.aiff', 'Added'), ('Lune - Coastline.aiff', 'Converted'))]

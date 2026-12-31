@@ -82,6 +82,13 @@ class Answers(Direct):
             row, = r.status()['tracks']
             self.assertEqual((row['state'], row['text'], os.path.basename(row['new']), row['ask']), (*wanted, ''), (answer, more))
 
+    def test_use_new_forgets_that_the_old_one_was_kept(self):
+        for new, wanted in ((True, False), (False, True)):          # without a new one, it was only about converting
+            r, path = self.asked(new=new)
+            self.api.memory.rest(path, 'You kept the old one')
+            r.answer(path, 'use')
+            self.assertIs(self.api.memory.kept(path), wanted, new)
+
     def test_what_it_says_after_good_or_fake(self):
         for answer in ('good', 'fake'):
             unsure = self.track('Unsure.mp3', verdict=q.CHECK, level=160)
