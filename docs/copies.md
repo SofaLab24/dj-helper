@@ -10,9 +10,9 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
 
 1. **Player** is what you play on. Take **Every player** if you don't know.
 2. **Sound** is how the tracks should be:
-   - **MP3 320** turns everything lossless into an MP3. This is the smallest.
-   - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them.
-   - **Lossless** looks for a lossless version of every MP3 and every fake, AIFF first. If nobody has one, a bad track becomes an MP3 320, and a good one stays as it is. If it finds a FLAC or WAV, it turns that into an AIFF, which sounds exactly the same. Your own FLACs and WAVs stay as they are if the player can play them. The playlist gets about four times larger, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
+   - **MP3 320** turns everything lossless into an MP3, also what it downloads. This is the smallest.
+   - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them. A lossless download always becomes an AIFF.
+   - **Lossless** looks for a lossless version of every MP3 and every fake. If nobody has one, a bad track becomes an MP3 320, and a good one stays as it is. If it finds a FLAC or WAV, it turns that into an AIFF, which sounds exactly the same. Your own FLACs and WAVs stay as they are if the player can play them. The playlist gets about four times larger, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 3. **Playlist** is where the result goes:
    - **New copy** makes a second playlist, like `Friday (CDJ-2000)`, or `Friday (CDJ-2000 lossless)` for **Lossless**. Friday stays as it is.
    - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one. With **Lossless**, a good MP3 also changes only in this one, so your other playlists keep the small file. So does one that the app isn't sure about.

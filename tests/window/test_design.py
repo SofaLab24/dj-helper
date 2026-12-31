@@ -10,10 +10,10 @@ full = [track('A gone.mp3', MISSING, '', 0, lists='1', seconds=0, kbps=0), track
         *(track(f'{n} new.wav', became=how, undo=[['1']], lists='1', claims='WAV lossless', kbps=1411, was=dict(name=f'{n} old.mp3', state='fake', path=f'{n} old.mp3')) for n, how in (('U', 'Replaced'), ('K', 'Converted'), ('M', 'Converted'), ('V', 'Replaced'), ('W', 'Replaced'))),
         track('Oru - Copper Wire (Edit).mp3', became='Added', undo=[['1']], lists='1', seconds=100), track('Oru - Wire.mp3', lists='', seconds=100)]
 old_fakes = [dict(new=[rf'D:\Music\{n} new.wav'], old=f'{n} old.mp3', size=999 * 2 ** 20, cues=cues, why='') for n, cues in (('U', 0), ('V', 3), ('W', 0))]
-typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, state=st, text=t, new=new, adds=adds and dict(playlist='1', state=adds, text='')) for n, k, b, st, t, new, adds in (
+typed = [dict(text='oru copper wire', state='done', wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=12, versions=[dict(path=n, name=n, seconds=400, kind=k, kbps=b, people=23, whole=0 if k == 'MP3 320' else 14, small=9, into='', state=st, text=t, new=new, adds=adds and dict(playlist='1', state=adds, text='')) for n, k, b, st, t, new, adds in (
     ('Oru - Copper Wire (Extended Mix)', 'WAV', 1411, 'downloading', 'Downloading 45%', '', 'coming'), ('Oru - Copper Wire', 'WAV', 1411, '', '', '', ''), ('Oru (Remix)', 'MP3 320', 320, 'found', 'MP3 320', 'x', ''), ('Oru (Live)', 'MP3 320', 320, 'only fakes', '', '', ''),
     ('Oru (Dub)', 'MP3 320', 320, 'found', 'MP3 320', 'y', 'rekordbox'), ('Oru (VIP)', 'MP3 320', 320, 'found', 'MP3 320', 'z', 'failed'))]),
-    dict(text='oru', state='done', wait=0, note='', worse=0, kinds=[], versions=[dict(path=n + '2', name=n, seconds=100, kind='MP3 320', kbps=320, people=2, state='', text='', new='', adds=None) for n in ('Oru - Copper Wire (Edit)', 'Oru - Wire')])]
+    dict(text='oru', state='done', wait=0, note='', worse=0, kinds=[], files=4, people=3, more=0, versions=[dict(path=n + '2', name=n, seconds=100, kind='MP3 320', kbps=320, people=2, whole=2, small=0, into='', state='', text='', new='', adds=None) for n in ('Oru - Copper Wire (Edit)', 'Oru - Wire')])]
 limits = dict(status=checked(full, playlists(full, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''))), finding=dict(state='working', text='', new=typed), account=dict(name='me', share=r'D:\Music\Shared'), old_fakes=old_fakes)
 # Every state with as much in it as there can be. look() writes down what docs/design.md has limits for
 FULL = GIG + r'''
@@ -26,7 +26,7 @@ FULL = GIG + r'''
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > words(next).left; };      // a heading of a column only has to end before the next one
   const look = name => {
     const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
-    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|^GoodFake$/.test(e.textContent);
+    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|^GoodFake$|MP3 320$/.test(e.textContent);
     said.seen[name] = { header: count(document.querySelector('.top')), chips: count($('chips').querySelector('#kinds')), row: most(ends.filter(e => !question(e)).map(count)), asks: most(ends.filter(question).map(count)),
       sizes: [...new Set([...document.querySelectorAll('body *')].filter(e => shown(e) && (e.matches('input, select') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))).map(e => parseFloat(getComputedStyle(e).fontSize)))],
       words: [...new Set(buttons.map(worded))],
