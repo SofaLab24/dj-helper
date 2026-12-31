@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md)
 
-Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything in it, and puts `DJ Helper.exe` in the main folder.
+Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything in it, and puts `DJ Helper.exe` in the main folder. It needs internet every time, for [our PyAV](#a-new-version-of-pyav).
 
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
