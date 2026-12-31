@@ -359,11 +359,13 @@ class Run:
                 t.none, t.state = t.text or self._nobody(t), 'waiting'
 
     def _picky(self, t):
-        """Whether only a lossless file is better than this one, like for a fake that sounds like a 320, or an MP3 that may be good."""
-        return q.good_enough(t.r) or q.state(t.r) == 'unsure' if self._whole else self.upgrades() and q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320
+        """Whether only a lossless file is better than this one, like for an MP3 320, for one that may be good, or for a fake that sounds like a 320."""
+        if self._whole:
+            return q.good_enough(t.r) or q.state(t.r) == 'unsure'
+        return self.upgrades() and (q.state(t.r) == 'good' or q.state(t.r) == 'fake' and not t.r['stops'] and t.r['level'] >= 320)
 
     def _nobody(self, t):
-        return 'Nobody has it lossless' if self._whole and self._picky(t) else 'Nobody has a better one'
+        return 'Nobody has it lossless' if self._picky(t) and (self._whole or q.state(t.r) == 'good') else 'Nobody has a better one'
 
     def _useless(self, r):
         """A file that somebody has. A lossless one gets converted, so the player doesn't matter for it."""
@@ -561,17 +563,16 @@ class Run:
         if self._cues(t):
             return
         if t.new:                                   # into every playlist that has the old one
-            better, lists = t.new, None
+            better = t.new
             if self._whole:                         # as AIFF right away, so that one Undo is enough
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-                lists = [self._id] if q.state(t.r) in ('good', 'unsure') else None      # the other playlists keep their small one
-            new = self._api._swap(t.r['path'], better, lists, 'Replaced')
+            new = self._api._swap(t.r['path'], better, None, 'Replaced')
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
-        if fresh := self._made(t):                  # only into this one
-            new = self._api._swap(t.r['path'], fresh, [self._id], 'Converted')
+        if fresh := self._made(t):                  # an AIFF sounds the same, so it goes everywhere, or the track would be there twice. An MP3 only goes into this one
+            new = self._api._swap(t.r['path'], fresh, [self._id] if self._do(t)[1] == 'mp3' else None, 'Converted')
             t.r = {**fresh, 'path': new}
         elif self._do(t)[1] in plan.ENDINGS:
             t.none = GONE

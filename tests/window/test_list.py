@@ -85,7 +85,7 @@ class List(Page):
         self.says('list', thrice=[['ABE', 1], ['EBA', 1], ['EBA', 0]])
 
     def test_the_chips(self):
-        self.says('list', fake=['BSW', '1'], unsure=['D', 'GoodFake'], broken='A', quiet=['0', ''])
+        self.says('list', fake=['BSW', '1'], unsure=['D', 'GoodFake'], broken='A', quiet=['0', 'Upgrade'])
 
     def test_both_searches(self):
         self.says('list', search=['E', 'Find “GOOD e” as a new track'], none=['No track called “zzz”', 'Find “zzz” as a new track'],
@@ -116,6 +116,9 @@ CHIPS = r'''
   type('search', 'low'); said.typed = [text('up'), $('up').title]; type('search', 'good'); $('up').focus(); said.nothing = [text('up'), document.activeElement === $('up')]; type('search', '');
   const real_ = rows; said.takes = [90, 300, 420].map(n => { rows = Array.from({ length: n }, () => ({ ...row('L') })); offer(); return $('up').title.split('. ')[2]; }); rows = real_; offer();
   $('up').click(); await wait(); said.every = take();
+  go(whole, 'mp3'); const E_ = row('E'), gets = e => [...e.querySelectorAll('.bars')].at(-1)?.className.trim(); said.small = [$('up').title, gets($('up')), getComputedStyle(E_.box.querySelector('.shy')).opacity, E_.box.lastChild.querySelector('button').title, gets(E_.box.lastChild)];
+  $('up').click(); await wait(); E_.box.click();
+  const now_ = [...$('draw').querySelectorAll('.big')].find(b => b.textContent === 'Upgrade'); said.right = [gets(now_), now_.classList.contains('go')]; now_.click(); await wait(); E_.job = null; paint(E_); shut(); press('Upgrade', E_.box); await wait(); said.asks = take(); E_.job = null; paint(E_);
   go(playlists[2], 'low'); $('up').click(); await wait(); said.one = take();
   const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: '' }), tips = () => [whole, playlists[2]].map(p => [numbers_(p.button), p.button.title.split('\n').slice(1).join()]);
   go(whole, 'fake'); said.before = tips();
@@ -171,9 +174,15 @@ class Chips(Page):
         self.assertEqual((every, sum(rest)), (9, 9))
 
     def test_the_button_is_about_the_tracks_that_you_see(self):
-        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': 'Upgrade 0', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': 'Upgrade 0', 'Lossless': 'Upgrade 0'},
+        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': 'Upgrade 0', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': 'Upgrade 1', 'Lossless': 'Upgrade 0'},
                   tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 1 minute. You can stop it in Activity', 'bars bup', 'true'],
                   typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['Upgrade 0', False])
+
+    def test_an_mp3_320_gets_a_lossless_one(self):
+        """Above the list, on the right and in its row. It isn't bad, so the large button isn't green and it doesn't count under All."""
+        ask = ['upgrade', [r'D:\Music\E good.mp3'], None]
+        self.says('chips', small=['Find 1 track lossless. It takes the place of the old one. About 33 MB more on the disk', 'bars b3', '1', 'Find it lossless. Your MP3 stays on the disk', 'bars b3'],
+                  right=['bars b3', False], asks=[ask] * 3)
 
     def test_how_long_it_takes_is_under_the_mouse(self):
         self.says('chips', takes=['At least 30 minutes', 'At least 100 minutes', 'At least 2 hours'])

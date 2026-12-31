@@ -195,23 +195,23 @@ class Copy(Lossless):
 
 
 class Here(Lossless):
-    def test_a_good_mp3_only_changes_here_and_a_fake_everywhere(self):
+    def test_a_better_one_goes_into_every_playlist(self):
         self.assertEqual(self.ready(into='here')['state'], 'done')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff', 'Large.aiff'], ['Song.wav', 'Better.aiff', 'Small.mp3']])
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'Better.aiff', 'Large.aiff'], ['Song.aiff', 'Better.aiff', 'Large.aiff']])
         self.assertEqual(self.ask("SELECT FolderPath FROM djmdContent WHERE FolderPath LIKE '%Better.flac' OR FolderPath LIKE '%Large.flac'"), [])
         self.assertEqual(sorted(os.listdir(self.home)), ['Better.flac', 'Large.flac'], 'the downloads stay there')
         rows = self.api._list.rows
         self.assertEqual([rows[os.path.join(self.music, n)]['became'] for n in ('Better.aiff', 'Large.aiff', 'Song.aiff')], ['Replaced', 'Replaced', 'Converted'])
         self.right()
 
-    def test_an_mp3_that_may_be_good_only_changes_here(self):
+    def test_an_mp3_that_may_be_good_changes_everywhere_too(self):
         maybe = self.maybe()
         self.only_mp3('Maybe.mp3')
         self.ready(into='here')
         self.assertEqual((self.order('1')[-1], self.row(maybe)['text']), ('Maybe.mp3', NOBODY + '. 1 not good enough'), 'another MP3 is no use')
         self.somebody('Maybe.mp3', 'Sure.flac', 'flac')
         self.assertEqual(self.ready(into='here')['state'], 'done')
-        self.assertEqual((self.order('1')[-1], self.order('2')[-1]), ('Sure.aiff', 'Maybe.mp3'))
+        self.assertEqual((self.order('1')[-1], self.order('2')[-1]), ('Sure.aiff', 'Sure.aiff'))
 
     def test_one_undo_brings_the_old_one_back(self):
         before = self.orders()
@@ -228,7 +228,7 @@ class Here(Lossless):
     def test_a_flac_that_can_not_be_converted(self):
         with mock.patch.object(convert, 'one', return_value='broken'):
             self.assertEqual(self.ready(into='here')['state'], 'done')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.wav', 'gone.mp3', 'Better.flac', 'Large.flac'], ['Song.wav', 'Better.flac', 'Small.mp3']])
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.wav', 'gone.mp3', 'Better.flac', 'Large.flac'], ['Song.wav', 'Better.flac', 'Large.flac']])
         self.assertIn("can't be converted", self.row(self.small)['text'])
 
     def test_a_converted_file_that_disappears(self):
@@ -249,7 +249,7 @@ class Here(Lossless):
         self.only_mp3('Fake.flac')
         before = self.orders()
         self.ready(into='here')
-        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'A good mp3.mp3', 'Small.mp3'], ['Song.wav', 'A good mp3.mp3', 'Small.mp3']])
+        self.assertEqual(self.orders()[:2], [['Good.wav', 'Song.aiff', 'gone.mp3', 'A good mp3.mp3', 'Small.mp3'], ['Song.aiff', 'A good mp3.mp3', 'Small.mp3']])
         self.assertEqual(self.row(self.fake)['text'], SPARE)
         self.api.undo(os.path.join(self.music, 'A good mp3.mp3'), None)
         self.api.undo(os.path.join(self.music, 'Song.aiff'), None)
@@ -266,7 +266,7 @@ class Here(Lossless):
         self.cues('Small.mp3', 2)
         self.assertEqual((self.ready(into='here')['state'], self.waits()), ('almost', {'Small.mp3': 'new'}))
         self.api.answer(self.small, 'use')
-        self.assertEqual((self.order('1')[-1], self.order('2')[-1]), ('Large.aiff', 'Small.mp3'))
+        self.assertEqual((self.order('1')[-1], self.order('2')[-1]), ('Large.aiff', 'Large.aiff'))
 
 
 if __name__ == '__main__':

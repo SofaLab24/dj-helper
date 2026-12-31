@@ -11,9 +11,15 @@
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-The bars in the button show what you get: 320 or better. It doesn't count tracks that are being upgraded already, that you want to keep, or that nobody had better when you just tried. After you close the app, the last two count again. Put the mouse on the button to see how long it takes at least.
+The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you want to keep, or that nobody had better when you just tried. After you close the app, the last two count again. Put the mouse on the button to see how long it takes at least.
 
 You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
+
+## Get a lossless version of an MP3 320
+
+An MP3 320 is fine, so **Upgrade** leaves it alone when you look at **All**. If you want it lossless, press **320** above the list, then **Upgrade 48** for all of them or **Upgrade** in one row. The button is also on the right side when you click a track. It only takes lossless files and turns them into an AIFF, which goes into every playlist that has the MP3.
+
+Your MP3 stays on the disk, and **Undo** brings it back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 
 ## Activity
 
@@ -49,6 +55,7 @@ The row shows **Use new** and **Keep old** when you have to decide. These tracks
 ## When there is no better one
 
 - **No better one found**: nobody had one, or they were all fakes. Click the track to see which. For a track by two artists, it also searched with only the first one.
+- **Nobody has it lossless**: the same, for an MP3 320. Yours stays.
 - **Not upgraded**: something was in the way. Click the track to see what.
 
 It only takes files that pass the check at 320 or better. It takes lossless ones first, also FLAC and WAV, and turns them into an AIFF that plays on every CDJ and XDJ. So your MP3 can end up as an AIFF, which is about four times as large as an MP3 320. For a fake that already sounds like a 320 it only takes a really lossless one. Listen to the new ones before you play them out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
