@@ -102,6 +102,60 @@ class TakeBack(Gig):
         self.api.answer(self.path, '')
         self.assertEqual((self.state(), self.api.answer(self.path, 'fake')['login'], self.waits()), ('almost', True, ASKS), 'the login is needed again')
 
+    def test_after_skip_is_taken_back_the_others_are_searched_too(self):
+        other = self.add('Other.wav', 'pcm_s16le', '3', sr=22050)
+        self.somebody('Other.wav', 'Sure.wav', 'pcm_s16le')
+        self.api.library()
+        self.ready('3')
+        self.login = None
+        self.api.answer(self.path, 'fake', True)
+        self.api.answer(other, 'fake')
+        self.assertEqual((self.state(), self.row(other)['text']), ('done', 'Not searched, because you pressed Skip'))
+        self.api.answer(self.path, '')
+        self.assertEqual(self.row(other)['text'], 'Log in to Soulseek to look for a better one')
+        self.login = ('me', 'x')
+        self.api.answer(self.path, 'fake')
+        self.assertEqual((self.state(), sorted(self.finder.asked), self.row(other)['text']), ('done', ['Other.wav', 'Unsure.wav'], ''))
+        self.assertEqual(self.names(of=SUNDAY), ['Good.wav', 'Song.aiff', 'Unsure.aiff', 'Sure.wav'])
+
+    def upgraded(self):
+        """-> the file of a track in Sunday that was upgraded before the gig"""
+        self.add('Dull.wav', 'pcm_s16le', '3', sound=DULL)
+        self.somebody('Dull.wav', 'Shiny.wav', 'pcm_s16le')
+        self.api.library()
+        self.api.upgrade([os.path.join(self.music, 'Dull.wav')], '3')
+        self.assertEqual(self.order('3')[3], 'Shiny.wav')
+        return os.path.join(self.music, 'Shiny.wav')
+
+    def test_after_another_track_went_back(self):
+        """Its new file was moved, and the copy still needs it."""
+        shiny, all_ = self.upgraded(), ['Good.wav', 'Song.aiff', 'Unsure.aiff', 'Shiny.wav']
+        self.ready('3')
+        self.api.answer(self.path, 'good')
+        self.assertEqual(self.names(of=SUNDAY), all_)
+        self.assertIsInstance(self.api.undo(shiny, None), list)
+        self.assertFalse(os.path.exists(shiny))
+        self.api.answer(self.path, '')
+        self.api.answer(self.path, 'good')
+        self.assertEqual((self.state(), self.names(of=SUNDAY)), ('done', all_))
+
+    def test_an_answer_after_another_track_went_back(self):
+        shiny = self.upgraded()
+        self.ready('3')
+        self.api.undo(shiny, None)
+        self.api.answer(self.path, 'good')
+        self.assertEqual((self.state(), self.names(of=SUNDAY)), ('done', ['Good.wav', 'Song.aiff', 'Unsure.aiff', 'Shiny.wav']))
+
+    def test_a_file_that_is_gone_by_then(self):
+        good = self.good
+        self.ready('3')
+        os.rename(good, good + '.x')
+        self.api.answer(self.path, 'good')
+        self.assertEqual((self.state(), self.names(of=SUNDAY), self.row(good)['text']), ('done', ['Song.aiff', 'Unsure.aiff'], "Your file is gone, so it isn't in the copy"))
+        os.rename(good + '.x', good)
+        self.api.answer(self.path, '')
+        self.assertEqual((self.names(of=SUNDAY), [t['path'] for t in self.api.getting_ready()['tracks'] if t['path'] == good]), (['Good.wav', 'Song.aiff', 'Unsure.wav'], []), 'it is back')
+
     def test_skip_at_the_start_stays(self):
         self.login = None
         self.api.get_ready('3', dict(sound='320+', player=CDJ, into='copy'), True)

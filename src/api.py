@@ -668,6 +668,8 @@ class Api:
                 self._memory().follow(before, now)
             if self._finder:
                 self._finder.follow(before, now)
+            if self._gig and not self._gig.upgrades():      # it may make its copy again
+                self._gig.follow(before, now)
 
     def _converted_before(self, old, player, ending):
         """-> the result for a file that was made from this one and can take its place again, or None"""

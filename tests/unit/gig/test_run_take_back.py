@@ -45,6 +45,19 @@ class TakeBack(Direct):
         r.work()
         self.asks_again(r)
 
+    def test_a_moved_file(self):
+        """As the track itself, as the better one, and as the one that is in the playlist now."""
+        r = self.answered('good')
+        t = r._all()[0]
+        t.new = dict(t.r, path='C:/new.wav')
+        r.follow('c:/NEW.wav', 'D:/new.wav')
+        self.assertEqual((t.new['path'], t.r['path'], r.heard(self.old['path'])), ('D:/new.wav', self.old['path'], self.old['path']))
+        r.follow(self.old['path'], 'D:/old.wav')
+        self.assertEqual((r.heard(self.old['path']), r.heard('D:/old.wav'), t.path), (None, 'D:/old.wav', 'D:/old.wav'))
+        t.r['path'] = 'D:/put in.wav'
+        r.follow('D:/put in.wav', 'E:/back.wav')
+        self.assertEqual((r.heard('D:/old.wav'), t.path), ('E:/back.wav', 'D:/old.wav'))
+
     def test_whether_work_has_to_start_again(self):
         for state, wanted in (('working', False), ('rekordbox', False), ('almost', True), ('done', True)):
             r = self.answered('good')
