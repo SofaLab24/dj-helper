@@ -79,7 +79,7 @@ $('search').oninput = () => { render(); $('list').scrollTop = 0; };
 $('find').oninput = narrow;
 $('save').onclick = async () => { const text = await pywebview.api.export(`${at.full} fake`, rows.map(r => r.path)); if (text) say(text); };
 addEventListener('pointerdown', e => { if (!$('panel').hidden && !$('panel').contains(e.target) && !$('settings').contains(e.target)) settings(false); });
-for (const id of ['rows', 'versions']) $(id).addEventListener('focusin', e => { const r = e.target.closest('.item')?.r; if (r && r !== cur) { cur = r; tab(r); info(); } });
+for (const id of ['rows', 'versions', 'doings']) $(id).addEventListener('focusin', e => { const r = e.target.closest('.item')?.r; if (r && r !== cur) { cur = r; tab(r); info(); } });
 
 addEventListener('keydown', e => {
   if ($('window').hidden || document.querySelector('dialog[open]')) return;      // that one closes by itself
@@ -87,13 +87,13 @@ addEventListener('keydown', e => {
   const shown = [...$('lists').querySelectorAll('.pl:not([hidden])')], menu = [...$('panel').querySelectorAll('button')];
   const act = e.key === 'Escape' ? (!$('panel').hidden ? () => { settings(false); $('settings').focus(); } : opened ? shut : typing && t.value ? null : adding ? back : null)
     : e.ctrlKey ? (e.code === 'KeyF' ? () => $(adding ? 'new' : 'search').select() : null)
-    : t === $('find') ? (e.key === 'Enter' && first ? () => { go(first); first.button.focus(); } : by > 0 ? () => (at.button.hidden ? shown[0] : at.button)?.focus() : null)
+    : t === $('find') ? (e.key === 'Enter' && first ? () => { go(first); first.button.focus(); } : by > 0 ? () => (shown.includes(at.button) ? at.button : shown[0])?.focus() : null)
     : by && $('panel').contains(t) ? () => menu[menu.indexOf(t) + by]?.focus()
     : by && $('lists').contains(t) ? () => shown[shown.indexOf(t) + by]?.focus()
     : by && !$('draw').contains(t) && (!typing || by > 0) ? () => step(by)
     : !row ? null
-    : e.key === ' ' ? () => { const path = adding ? heard(row) : row.verdict !== 'MISSING' && row.path; if (path) pywebview.api.play(path); }
-    : e.key === 'Enter' ? () => { if (!adding) { opened = true; info(); } else if (addable(row)) add(row); } : null;
+    : e.key === ' ' ? () => { const r = onRight(), path = adding ? heard(row) : at === acts && row.new || r && r.verdict !== 'MISSING' && r.path; if (path) pywebview.api.play(path); }
+    : e.key === 'Enter' ? () => { if (!adding && row.open) row.open(); else if (!adding) { opened = true; info(); } else if (addable(row)) add(row); } : null;
   if (act) { e.preventDefault(); act(); }
 });
 

@@ -87,6 +87,9 @@ aside { display: flex; flex-direction: column; min-height: 0; padding: 16px 8px 
 .pl b { font-size: 14px; color: var(--bad); }
 .pl b:empty { display: none; }
 .pl b.busy { color: var(--good); }
+.pl b.ears { color: var(--ear); }
+.pl .spin { flex: none; width: 17px; height: 17px; }
+#toActs { flex: none; margin-top: 8px; }
 .pl:focus-visible { outline-offset: -2px; }
 .ghost { outline: 1.5px dashed var(--good); outline-offset: -1.5px; }
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; container-type: inline-size; }
@@ -139,6 +142,13 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .last .shy { opacity: 0; }
 .item:hover .shy, .item:focus-visible .shy, .shy:focus-within, .always .shy:not(.again) { opacity: 1; }
 .item:is(:hover, :focus-visible, :has(:focus-visible)) .word:not(:only-child) { visibility: hidden; }
+/* activity: scrolled by activity.js, so that nothing moves away from under the mouse */
+.acts { overflow-anchor: none; }
+.acts .r { grid-template-columns: minmax(0, 1fr) 180px 78px 230px; }
+.part { height: 42px; padding: 15px 12px 0; font-size: 16px; line-height: 20px; }
+.then { display: flex; }
+.before { display: flex; align-items: center; gap: 7px; margin-right: 7px; color: var(--grey); }
+.pill.play { opacity: 1; }
 .more { display: flex; align-items: center; gap: 9px; max-width: calc(100% - 24px); margin: 10px 12px; padding: 9px 14px; border-radius: 8px; background: var(--panel); }
 .empty { padding: 40px 12px; text-align: center; color: var(--grey); overflow-wrap: anywhere; }
 .lead { padding: 14px 12px 6px; }
@@ -148,9 +158,10 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 @container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 236px; } }
 @container (max-width: 999px) { .weight { display: none; } }
 @container (max-width: 780px) {
-  .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 140px; gap: 9px; padding: 0 8px; }
+  .r { grid-template-columns: 18px 18px minmax(0, 1fr) 40px 46px 42px 58px 146px; gap: 9px; padding: 0 8px; }
   .add .r { grid-template-columns: 18px 18px minmax(0, 1fr) 38px 44px 42px 52px 42px 114px; gap: 7px; }
-  .last .was .st, #every:has(.weight) svg { display: none; }
+  .acts .r { grid-template-columns: minmax(0, 1fr) 160px 23px 186px; padding: 0 12px; }
+  .before { display: none; }
   .pill { padding-inline: 8px; }
   .last > .picks { gap: 4px; }
   .picks .pill { padding-inline: 7px; }

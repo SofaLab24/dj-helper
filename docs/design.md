@@ -8,11 +8,12 @@ Read this before you change the window or plan a feature that shows up in it. It
 
 | Part | Job |
 |---|---|
-| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes, a green one is how far the work is. **Settings** has what you need once |
+| Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. A red number counts the fakes. **Activity** shows a wheel and how many tracks are left, or how many need you. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
 | Above the list | **Which tracks you see:** one chip for each mark that there is, and the search |
 | List | **The tracks,** or the versions that people have while you look for new ones. At the end of a row is what you can do with that track, or what is happening to it |
 | Right | **One track:** everything about the one you clicked. It lies over the list |
+| Activity | **What the app does and did:** in the middle, like a playlist. First what needs you, then what is running, then what is finished, by day. **Stop all** is in the header, and the button for the old versions is next to the chips |
 | Bar at the top | **What you have to do,** like closing rekordbox, or why it waits. Most of the time it isn't there |
 
 The window of **Get gig-ready** is the only one over the page, apart from the login. The playlists stay visible next to it, because that's where the copy shows up.
@@ -24,7 +25,7 @@ The window of **Get gig-ready** is the only one over the page, apart from the lo
 - **Something for a gig** is a choice in the window of **Get gig-ready**, as a picture with a word. It has to fit into the three tiles.
 - **Something to know about a track** goes to the right side. A new column needs a very good reason.
 - **Another place with tracks**, like a USB stick, is a line on the left.
-- **Something that takes long** shows its progress in the row and on the left, and can be stopped.
+- **Something that takes long** shows its progress in its row and in **Activity**, and can be stopped.
 - **Something you set once** goes into **Settings**.
 
 If a feature fits nowhere here, think about the feature again before you add a place. There are no tabs, no settings page and no window that asks "Are you sure?".
@@ -34,12 +35,12 @@ If a feature fits nowhere here, think about the feature again before you add a p
 | What | At most |
 |---|---|
 | Large buttons in the header | 2 |
-| Chips above the list | 7 |
+| Chips above the list | 6 |
 | Buttons at the end of a row | 1 |
 | Buttons at the end of a row with a question | 2 |
 | Sizes of letters | 40, 28, 20, 16, 14 |
 
-In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to, and in **Activity** it has a button that plays the new one. The choice between **AIFF** and **MP3 320** for a new track counts as a question too, and so does **Add** next to one of them. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. Every list of tracks has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. **Activity** has the name, what it was, the bars before and after, and the button. In the smallest window the bars before are left out. Only names of playlists, tracks and files may be cut off, and in **Activity** why something didn't work. They show all of it under the mouse.
 
 ## Marks, bars and colours
 
@@ -80,21 +81,23 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
 | **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
-| **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
+| **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong, also in **Activity** |
 | **Delete this copy** | delete what was converted for it |
-| **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
+| **All**, **Fake**, **Not sure**, **Below 320**, **Broken** | the chips above a playlist: only show these |
+| **Activity** | everything that is running, that needs you and that is finished |
+| **Needs you**, **Now**, **Done**, **Gigs**, **Didn't work** | the chips in **Activity**. **All** is there too |
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While an upgrade runs, **Stop** is there instead, and **Stop all** while several new tracks are on their way |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Add** | the same for a track that you have or that is downloaded already. After a download, the other format is next to it |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
-| **Delete 2 old versions**, **Delete the old version** | under **Upgraded**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too, and in the smallest window the icon. One with cues only has the button on the right |
-| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
-| **Use it**, **Keep old** | take the new one, or stay with yours |
+| **Delete 2 old versions**, **Delete the old version** | in **Activity**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too. One with cues only has the button on the right |
+| **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is in **Activity**, for a gig with **Change it**. **Undo** also takes back what you said about a track |
+| **Use new**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
 | **Play**, **Play old**, **Play new**, **Old**, **New** | listen to it. The short ones are for the window of the gig |
 | **Show the file**, **Save list** | open its folder, and write the fakes into a text file |
-| **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. **Close** only puts something away |
+| **Stop**, **Stop all**, **Stopping**, **Close** | end the work that it's next to and keep what is finished. For new tracks, one next to the wheel only ends the search. Everything else goes on. In **Activity**, **Stop all** ends the upgrade or the gig, and all new tracks. One track of an upgrade can't be stopped alone. **Close** only puts something away |
 | **Settings**, **Look again**, **My rekordbox library**, **Another library**, **Find my rekordbox library**, **Check a folder**, **Check another folder** | what the app looks at |
 | **Skip** | get gig-ready without Soulseek. It's next to **Log in**, and next to **Stop** while Soulseek is down |
 | **Soulseek**, **Log in**, **Log out**, **Choose folder**, **Share nothing** | the account, and what others can download |
@@ -116,9 +119,9 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
 - There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old version goes to the Recycle Bin, and can be restored there.
-- A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip it always shows.
+- A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip and in **Activity** it always shows, apart from **Try again**.
 - What waits for Soulseek shows a wheel. Next to a search it turns from Enter until the search is over.
-- The list never jumps. A new track takes the row of the old one until you go to another list. While a search runs, new versions come at the end.
+- The list never jumps. A new track takes the row of the old one until you go to another list. While a search runs, new versions come at the end. In **Activity**, what is under the mouse stays where it is when something else comes or goes.
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.
 - Names come from strangers. They go in as text, never as HTML.

@@ -39,7 +39,7 @@ WORKING = GIG + r'''
   works('working', [asks_[0], job(path('D'), 'ready'), job(path('F'), 'converting')]); press('Keep old', line(1)); await wait(); said.keep = [take(), box()[1]];
   answers.copies = [made_(COPY, '1')]; works('done', [job(path('B'), 'ready', 'Nobody has a better one'), job(path('F'), 'ready'), job(path('C'), 'ready', 'It is an MP3 320 now', '', 'D:\\DJ\\c.mp3')]); await wait(1200);
   said.done = [box(), [...$('gigBody').querySelectorAll('.none')].map(e => e.firstChild.className), left()]; press('1Open rekordbox'); press('Show the file'); said.steps = take(); $('gigClose').click(); await wait(); said.after = text('toGig');
-  works('almost', [asks_[2]], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await open(); works('working', [job(path('F'), 'converting')], { goal: goal({ into: 'here' }), folder: '' }); press('Use it', line(0)); await wait(); said.use = [take(), left()];
+  works('almost', [asks_[2]], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await open(); works('working', [job(path('F'), 'converting')], { goal: goal({ into: 'here' }), folder: '' }); press('Use new', line(0)); await wait(); said.use = [take(), left()];
   works('done', [], { goal: goal({ into: 'here' }), folder: '' }); choice.rekordbox = false; await wait(1200); said.changed = [box(), $('gigBody').querySelectorAll('button').length]; $('gigClose').click(); await wait();
   const begin_ = async () => { past = true; works('working', some); await open(); $('gig').querySelector('.start').click(); await wait(); take(); };
   await begin_(); press('Stop', $('gig')); said.stopping = $('gigBody').textContent.includes('Stopping'); works('stopped', some); await wait(1200); said.stopped = [take(), box(), text('said')];
@@ -92,7 +92,7 @@ class Gig(Page):
         self.says('settings', escape=[True, True], top=[False, True], closed=['closed', LEFT])
 
     def test_how_far_it_is(self):
-        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('CDJ-2000 25%')], rows=True)
+        self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('CDJ-2000')], rows=True)
 
     def test_it_goes_on_without_the_window(self):
         self.says('working', away=['closed', '25%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready')
@@ -102,13 +102,13 @@ class Gig(Page):
 
     def test_almost(self):
         self.says('working', ears=['Friday needs your ears: press Almost', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('CDJ-2000')],
-                  almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse itKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use it', 'Keep old']]],
+                  almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse newKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use new', 'Keep old']]],
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
     def test_the_answers(self):
-        self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake', False], ['answer', r'D:\Music\D maybe.mp3', 'fake', True]], ['?D maybe45%', '?F smallMay be another versionOldNewUse itKeep old']],
+        self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake', False], ['answer', r'D:\Music\D maybe.mp3', 'fake', True]], ['?D maybe45%', '?F smallMay be another versionOldNewUse newKeep old']],
                   keep=[[['answer', r'D:\Music\F small.mp3', 'keep', False]], '2of 3ConvertingF smallStop'],
-                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 0%', 'CDJ-2000', '<i>Odd</i>']])
+                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 3', 'CDJ-2000', '<i>Odd</i>']])
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'
