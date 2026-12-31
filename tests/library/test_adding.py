@@ -102,7 +102,7 @@ class Coming(Adding):
         self.add('Kolm')
         self.add('Naktis')
         self.arrives('Naktis')
-        self.until(lambda: self.row('Naktis'))
+        self.until(lambda: self.row('Naktis') and 'Naktis' not in self.states())
         self.assertEqual(self.states(), dict(Kolm='coming'))
         self.arrives('Kolm')
         self.over()

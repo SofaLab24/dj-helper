@@ -121,7 +121,7 @@ class Case(unittest.TestCase):
 
     def shown(self, api=None):
         api = api or self.api
-        return {r['path']: r['lists'] for r in api._list.results}, {p['id']: p['tracks'] for p in api._list.playlists}
+        return {r['path']: r['lists'] for r in api._list.results}, {p['id']: list(p['tracks']) for p in api._list.playlists}
 
     def right(self):
         """The list is what another check shows."""
