@@ -21,6 +21,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `api.py` - does what the buttons ask for
   - `report.py` - the check on the command line
   - `tracks.py` - what is in the list, and what changes in it after an upgrade or an Undo
+  - `activity.py` - remembers what the app did: upgrades, new tracks and gigs, and what went wrong
   - `settings.py` - where the settings are, and the folders for new files
   - `files.py` - saves the app's own files in one step, and other small things that several parts need
   - `check/` - listens to tracks and says how good they really are

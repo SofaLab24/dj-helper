@@ -87,13 +87,15 @@ class _Failed(Exception):
 
 
 class _Track:
-    def __init__(self, r, do):
+    def __init__(self, r, do, place):
+        self.place = place          # the playlist where the button was
         self.path, self.r, self.do = r['path'], dict(r), do     # r: the file that is in the playlist now. do: what the plan said.
                                     # A copy, so that an answer in the list doesn't change what is just being done
         self.new, self.sure = None, False       # the result for a better version, and whether it may be used
         self.none = ''              # why there is no better version
         self.broken = False         # the file that goes along can't be converted
         self.ask = ''               # what the owner has to decide: 'sound' or 'new'
+        self.kept = self.told = False           # whether the owner kept the old one, and whether outcomes() had it
         self.cues = self.agreed = ''        # what the owner should know about them, and what was agreed to
         self.state, self.text = 'ask' if do == 'ask' else 'waiting', ''
 
@@ -109,12 +111,13 @@ class Run:
         self._api, self._id, self._goal, self.name = api, playlist['id'], goal, playlist['name']
         self._order, self._tracks = [os.path.normcase(r['path']) for r in tracks], {}
         for r in tracks:
-            self._tracks.setdefault(os.path.normcase(r['path']), _Track(r, plan.what(r, goal)))
+            self._tracks.setdefault(os.path.normcase(r['path']), _Track(r, plan.what(r, goal), self._id))
         for t in self._all():
             if t.do == 'ask':
                 t.ask, t.text = 'sound', t.r['reason']
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
+        self.puts = []                              # what a gig put into the library, like in activity.without()
         self._whole = goal['sound'] == plan.WHOLE
         self.login = False                          # whether it failed because of the login
         self.state, self.text = 'working', ''
@@ -131,17 +134,37 @@ class Run:
     def upgrades(self):
         return self._goal['sound'] == plan.UPGRADE
 
-    def join(self, tracks):
+    def join(self, tracks, place=None):
         """More of them for an upgrade. -> the state it was in: after 'almost' somebody has to start work() again, and when it was
         over, nothing joined"""
         with self._lock:
             was = self.state
             if self.working() or was == 'almost':
                 had = self._tracks if self.working() else {key: t for key, t in self._tracks.items() if t.ask}
-                more = {os.path.normcase(r['path']): _Track(r, 'find') for r in tracks}
+                more = {os.path.normcase(r['path']): _Track(r, 'find', place) for r in tracks}
                 self._tracks = {**had, **{key: t for key, t in more.items() if key not in had or had[key].state == 'ready'}}
                 self.state, self._again = 'working' if was == 'almost' else was, True
             return was
+
+    def place(self, path):
+        """The playlist where the button was, for this track."""
+        t = self._tracks.get(os.path.normcase(path))
+        return t.place if t else self._id
+
+    def outcomes(self, state, text):
+        """For Activity: the tracks of an upgrade that are finished since the last time, each of them once. Those that went into the library
+        were written down right then. state, text: how the run ends"""
+        found = []
+        for t in self._all():
+            if state == 'stopped' or t.told or t.ask and state != 'failed':
+                continue
+            t.told, ready = True, t.state == 'ready'
+            loose = ready and self._goal['into'] == plan.LOOSE and t.new
+            why = '' if loose else t.none or (t.text if ready else text)
+            if not t.kept and t.r['path'] == t.path and (loose or why):
+                found.append(dict(what='upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
+                                  was=q.bars(t.r), now=q.bars(t.new) if loose else '', path='' if loose else t.path, text=why))
+        return found
 
     def searches(self):
         """Whether something has to be found that isn't there yet."""
@@ -192,6 +215,7 @@ class Run:
             t.new, t.none = None, 'You kept the old one'
         else:
             t.r = {**t.r, 'said': answer}
+        t.kept = answer == 'keep'
         with self._lock:
             t.ask, t.text = '', t.none or ('You kept the old one' if answer == 'keep' else '')
             t.state = 'ready' if t.state == 'ready' else 'waiting'
@@ -231,8 +255,9 @@ class Run:
                 with self._lock:
                     if not self._stop.is_set() and (self._again or self._missing()):    # one that couldn't be converted has to be found
                         continue
-                    self.text = ''
-                    self.state = 'stopped' if self._stop.is_set() else 'almost' if any(t.ask for t in self._all()) else 'done'
+                    state = 'stopped' if self._stop.is_set() else 'almost' if any(t.ask for t in self._all()) else 'done'
+                    self._api._ended(self, state, '')
+                    self.state, self.text = state, ''
                     return
         except _Failed as e:
             self.text = str(e)
@@ -242,6 +267,7 @@ class Run:
             self.text = f'It could not be finished: {getattr(e, "strerror", None) or e}'
         finally:
             self._api._checked.save()               # the results of the new files, so that the plan knows them the next time
+        self._api._ended(self, 'stopped' if self._stop.is_set() else 'failed', self.text)
         self.state = 'failed'
 
     # ------------------------------------------------ better versions

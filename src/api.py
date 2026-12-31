@@ -13,6 +13,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import webview
 
+import activity
 import files
 import settings
 from check import players
@@ -41,6 +42,11 @@ def file_name(name):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name)[-100:].strip(' .') + '.txt'
 
 
+def stem(path):
+    """What a track is called in Activity."""
+    return os.path.splitext(os.path.basename(path))[0]
+
+
 def apart(work, *args):
     """In another process, because a damaged file can crash the one that reads it."""
     with ProcessPoolExecutor(1) as pool:
@@ -57,6 +63,7 @@ class Api:
         self._kept = None                       # the memory of what was found and converted
         self._gig = None                        # the playlist that is getting ready for a gig or the upgrade, now or the last time
         self._list = Tracks()
+        self._activity = activity.Activity()
         self._adding = Adding(self)             # new tracks on their way into a playlist
 
     def _open(self, dropped=''):
@@ -141,6 +148,31 @@ class Api:
         """What a run changed in the list since the page looked the last time: the path of the old track, and the tracks that are
         different now. Those that are gone have away"""
         return self._list.news[seen:]
+
+    # what the app did
+
+    def activity(self):
+        """What is over, the newest first. what: 'upgrade', 'new' or 'gig'. state: 'done' or 'failed', and text says why. For a gig that is
+        done, text is what it was for. place: the playlist where the button was. was, now: the bars. path: the new file, or the track that
+        stays. paths: what a gig put into the playlists, the last one first, because the ones before may only come back after it"""
+        return self._activity.shown(self._whose())
+
+    def _whose(self):
+        """The library that it belongs to. In a folder that was opened first, nothing was read from it yet."""
+        return self._list.library or self.which_library()['path'] or ''
+
+    def _write_down(self, *entries):
+        now = self._list
+        self._activity.add(self._whose(), now.changes if now.library else None, *entries)
+
+    def _ended(self, run, state, text):
+        """A run comes to its end. The page doesn't know yet, so that everything is there when it asks. text: why it failed"""
+        if run.upgrades():
+            self._write_down(*run.outcomes(state, text))
+        elif state in ('done', 'failed'):
+            s = run.status()
+            self._write_down(dict(what='gig', state=state, name=s['name'], place=s['playlist'], text=text if state == 'failed' else plan.kind(s['goal']),
+                                  into=s['goal']['into'], puts=run.puts))
 
     def spectrogram(self, path):
         if path not in self._list.paths:
@@ -335,7 +367,7 @@ class Api:
                 return ''
             if any(not self._memory().get(r['path'], 'found') for r in tracks) and not self._logged_in():
                 return 'login'
-            was = self._gig.join(tracks) if self._gig and self._gig.upgrades() else ''
+            was = self._gig.join(tracks, place) if self._gig and self._gig.upgrades() else ''
             if was in ('working', 'rekordbox'):
                 return ''
             if was != 'almost':
@@ -485,11 +517,15 @@ class Api:
             if not r or not c:
                 return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not now.offered(path) else []
             try:
-                return self._take_back(now, r, c)
+                rows = self._take_back(now, r, c)
             except (replace.Stop, replace.NotThere) as e:
                 return str(e) or "It isn't in your rekordbox library"
             except OSError as e:
                 return files.went_wrong(e)
+            if self._gig:                       # a gig that isn't over yet writes them down later
+                self._gig.puts = activity.without(self._gig.puts, path, c['lists'])
+            self._activity.gone(self._whose(), path, c['lists'])
+            return rows
 
     # the old versions. Nothing else takes away music of the owner, so a file stays when anything about it isn't sure
 
@@ -583,6 +619,12 @@ class Api:
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
             self._checked.say(new, said)
             fresh = {**fresh, 'said': said}
+        put = [new, sorted({p for p, *_ in places})]
+        if self._gig and not self._gig.upgrades():
+            self._gig.puts.append(put)
+        elif self._gig and how == 'Replaced':
+            self._write_down(dict(what='upgrade', name=stem(old), place=self._gig.place(old), was=q.bars(now.rows.get(old) or self._checked.result(old)),
+                                  now=q.bars(fresh), path=new, puts=[put]))
         if self._list is now:                   # otherwise another check was started, and that sees it by itself
             now.now_is(old, {**fresh, 'path': new}, added, places, how)
         return new
@@ -601,6 +643,7 @@ class Api:
         fresh = folder is None and now.rows.get(path) or self._checked.result(path)
         new, added, place = replace.add(self._library(), path, playlist, folder, settings.beside('Library copies'))
         self._follow(path, new)
+        self._write_down(dict(what='new', name=stem(new), place=playlist, now=q.bars(fresh), path=new, puts=[[new, [place[0]] if place else []]]))
         if self._list is now:                   # like in _swap()
             now.comes({**fresh, 'path': new}, place, added)
 
