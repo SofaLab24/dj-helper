@@ -178,6 +178,15 @@ class Goals(unittest.TestCase):
         self.assertEqual(plan.goal(dict(goal=5, goals=[], player='x'), '1', dict(sound='x', player=[], into=None)), goal(player=''))
 
 
+class Choices(unittest.TestCase):
+    def test_a_copy_says_what_was_chosen_for_it(self):
+        for g in (goal(sound, player) for sound in ('Lossless', '320+') for player in (*players.PLAYERS, '')):
+            self.assertEqual(plan.choices(plan.kind(g)), g)
+
+    def test_an_mp3_320_does_not_say_for_which_player(self):
+        self.assertEqual(plan.choices(plan.kind(goal('MP3 320'))), dict(sound='MP3 320', into='copy'))
+
+
 class SizeAndTime(unittest.TestCase):
     """With 8 workers, and half of them count: a track is not converted at full speed."""
 

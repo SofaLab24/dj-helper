@@ -182,7 +182,7 @@ class Api:
             s = run.status()
             ids = self._write_down(dict(what='gig', state='done' if state == 'done' else 'failed', name=s['name'], place=s['playlist'],
                                         text={'done': plan.kind(s['goal']), 'stopped': 'You stopped it'}.get(state, text),
-                                        into=s['goal']['into'], puts=run.puts))
+                                        into=s['goal']['into'], path=s['folder'], puts=run.puts))
             run.written = ids if state == 'done' else []
 
     def spectrogram(self, path):
@@ -219,7 +219,7 @@ class Api:
         return p, rows
 
     def copies(self):
-        return self._copies().rows()
+        return [{**c, 'goal': plan.choices(c['kind'])} for c in self._copies().rows()]
 
     def copy_tracks(self, folder):
         """The tracks of a copy in their order, like the results in status(). Only reads a file that nobody knows yet."""
@@ -277,14 +277,15 @@ class Api:
 
     def plan(self, playlist, goal=None):
         """What would happen. goal: what was changed in it, the rest is what this playlist had the last time. Reads no music files, so
-        it can be asked at every click. -> goal, tracks, size and seconds, like in plan.playlist(), and what a copy
-        will be called. Or why there is none, as text"""
+        it can be asked at every click. -> goal, tracks, size and seconds, like in plan.playlist(), what a copy
+        will be called, and its kind. Or why there is none, as text"""
         try:
             p, tracks = self._whole(playlist)
         except copies.Problem as e:
             return str(e)
         goal = plan.goal(settings.load(), playlist, goal)
-        return dict(goal=goal, copy=self._copies().called(playlist, p['name'], plan.kind(goal)), **plan.playlist(tracks, goal, self._found_before, self._memory().kept))
+        kind = plan.kind(goal)
+        return dict(goal=goal, kind=kind, copy=self._copies().called(playlist, p['name'], kind), **plan.playlist(tracks, goal, self._found_before, self._memory().kept))
 
     def _found_before(self, path):
         """-> the result for the better version that is there already, or None. Without reading it"""

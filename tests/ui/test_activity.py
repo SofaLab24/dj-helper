@@ -60,6 +60,15 @@ BUTTONS = HELP + r'''
   const path_h = path('H'); drawActs(); const before = asked; press('Undo all', box_('Friday')); await wait(60); said.gig = [take(), text('said'), !!doings.find(a => a.name === 'Friday'), asked - before]; window.pywebview.api = api_;
   answers.plan = 'x'; press('Try again', box_('Broke')); await wait(); said.choose = [take(), $('gigTitle').textContent]; shutGig(); press('Try again', box_('Lost')); await wait(); said.search = [take(), text('title'), $('new').value]; $('done').click();
 '''
+# two copies for the same player, the newest first, and their playlist has another name by now
+RENAMED = HELP + r'''
+  answers.copies = ['Night (CDJ-2000)', 'Party (CDJ-2000)'].map(f => ({ ...made_(f, '1'), goal: { sound: f } })); const gig_ = answers.activity.find(e => e.name === 'Friday 2');
+  answers.activity = [{ ...gig_, id: 'p', name: 'Party', path: 'Party (CDJ-2000)' }, { ...gig_, id: 'g', name: 'Deleted', path: 'Deleted (CDJ-2000)' }, ...answers.activity];
+  await copies(); await enter(); said.opens = [];
+  for (const name of ['Party', 'Friday 2', 'Deleted', 'Friday 3']) { box_(name).click(); await wait(); said.opens.push($('gig').open && $('gigTitle').textContent); if ($('gig').open) shutGig(); await wait(); }
+  answers.activity = ['Party (CDJ-2000)', 'Deleted (CDJ-2000)', ''].map(path => ({ ...gig_, id: path, name: path || 'Before', path, state: 'failed', text: 'Not answered' })); await askActs(); answers.plan = 'x'; take();
+  said.again = []; for (const a of answers.activity) { press('Try again', box_(a.name)); await wait(); said.again.push(...take()); shutGig(); await wait(); }
+'''
 GIGS = HELP + r'''
   answers.copies = [made_(COPY, '1')]; const some = [job(path('B'), 'ready'), job(path('C'), 'looking'), job(path('G'), 'waiting'), job(path('E'), 'ask', 'Nobody knows', 'sound')];
   works('working', some); await follow(); await copies(); await enter(); said.runs = [left_(), text('about'), lines().Now, cells('Friday').slice(1), kinds().slice(0, 3)]; const wheel = box_('Friday').querySelector('.spin'), stop_ = box_('Friday').querySelector('.pill');
@@ -130,7 +139,7 @@ FOLDER = HELP + r'''
 
 
 class Activity(Page):
-    pages = dict(kinds=(KINDS, given), buttons=(BUTTONS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
+    pages = dict(renamed=(RENAMED, given), kinds=(KINDS, given), buttons=(BUTTONS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
                  folder=(FOLDER, dict(given, status=checked(rows, folder=r'D:\Music'))), **{str(size): (SIZE, dict(given, size=size)) for size in SIZES})
 
     def test_the_line_on_the_left(self):
@@ -186,6 +195,12 @@ class Activity(Page):
 
     def test_try_again(self):
         self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
+
+    def test_a_gig_opens_its_copy_after_the_playlist_got_another_name(self):
+        self.says('renamed', opens=['Party (CDJ-2000)', 'Night (CDJ-2000)', False, False])
+
+    def test_try_again_opens_the_choices_of_the_copy(self):
+        self.says('renamed', again=[['plan', '1', dict(sound='Party (CDJ-2000)')], ['plan', '1', None], ['plan', '1', None]])
 
     def test_a_gig_is_one_row(self):
         self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], did('All 13', 'Now 2')[:3]], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
