@@ -1,4 +1,4 @@
-"""python -m unittest - the old fakes go to the Recycle Bin, and nothing else ever does. The bin is a folder here."""
+"""python -m unittest - the old versions go to the Recycle Bin, and nothing else ever does. The bin is a folder here."""
 import json
 import os
 import shutil
@@ -49,15 +49,24 @@ class World(Gig):
         self.upgrade(path)
         return path
 
+    def small(self, name='Small.mp3', **more):
+        """One that is honest and below 320, which was upgraded too."""
+        path = self.add(name, 'mp3', '3', kbps=192, **more)
+        self.somebody(name, f'Better {name[:-4]}.flac', 'flac')
+        self.api.library()
+        self.assertEqual(self.api._list.rows[path]['state'], 'low')
+        self.upgrade(path)
+        return path
+
     def whys(self):
-        return {os.path.basename(f['old']): f['why'] for f in self.api.old_fakes()}
+        return {os.path.basename(f['old']): f['why'] for f in self.api.old_versions()}
 
     def stays(self, why, path=''):
         """Whoever looks sees why, and pressing the button does nothing."""
         path, before = path or self.fake, content(path or self.fake)
         self.assertEqual(self.api.delete_old([path], True), dict(rows=[], text=f'1 stays: {why}.'))
         self.assertEqual((content(path), os.listdir(self.bin)), (before, []))
-        if why not in ('Another program uses it', "It isn't an old fake anymore", "Windows couldn't put it into the Recycle Bin"):
+        if why not in ('Another program uses it', "It isn't an old version anymore", "Windows couldn't put it into the Recycle Bin"):
             self.assertEqual(self.whys()[os.path.basename(path)], why)
 
 
@@ -65,13 +74,13 @@ class Deleting(World):
     def test_one(self):
         self.upgrade()
         size, orders = os.path.getsize(self.fake), self.orders()
-        self.assertEqual(self.api.old_fakes(), [dict(new=[self.there], old=self.fake, size=size, cues=0, why='')])
+        self.assertEqual(self.api.old_versions(), [dict(new=[self.there], old=self.fake, size=size, cues=0, why='')])
         done = self.api.delete_old([self.fake])
-        self.assertEqual(done['text'], f'The old fake is in the Recycle Bin. {MISSING}')
+        self.assertEqual(done['text'], f'The old version is in the Recycle Bin. {MISSING}')
         r, = done['rows']
         self.assertEqual((r['path'], r['undo'], r['was'], r['became'], r['lists']), (self.there, [], None, '', ['1', '2']))
         self.assertEqual((os.listdir(self.bin), os.path.exists(self.fake), os.path.isfile(self.there), self.orders()), (['Fake.flac'], False, True, orders))
-        self.assertEqual((self.api.old_fakes(), self.api.delete_old([self.fake])['text']), ([], "1 stays: It isn't an old fake anymore."))
+        self.assertEqual((self.api.old_versions(), self.api.delete_old([self.fake])['text']), ([], "1 stays: It isn't an old version anymore."))
         json.dumps(done)                            # it goes to the page
 
     def test_after_the_app_was_closed(self):
@@ -80,7 +89,7 @@ class Deleting(World):
         self.api.delete_old([self.fake.upper()])
         self.assertEqual(os.listdir(self.bin), ['Fake.flac'])
         self.reopened()
-        self.assertEqual((self.api._list.rows[self.there]['undo'], self.api.old_fakes()), ([], []))
+        self.assertEqual((self.api._list.rows[self.there]['undo'], self.api.old_versions()), ([], []))
 
     def test_restored_from_the_bin(self):
         self.upgrade()
@@ -91,14 +100,50 @@ class Deleting(World):
         self.assertIsInstance(self.api.undo(self.there, None), list)
         self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac'])
 
+    def test_one_below_320(self):
+        path = self.small()
+        self.assertEqual(self.api.old_versions(), [dict(new=[os.path.join(self.music, 'Better Small.flac')], old=path, size=os.path.getsize(path), cues=0, why='')])
+        self.assertEqual(self.api.delete_old([path])['text'], f'The old version is in the Recycle Bin. {MISSING}')
+        self.assertEqual((os.listdir(self.bin), os.path.exists(path), self.whys()), (['Small.mp3'], False, {}))
+
+    def test_one_below_320_restored_from_the_bin(self):
+        path, new = self.small(), os.path.join(self.music, 'Better Small.flac')
+        self.api.delete_old([path])
+        shutil.move(os.path.join(self.bin, 'Small.mp3'), path)
+        self.reopened()
+        self.assertEqual((self.api._list.rows[new]['undo'], self.whys()), ([['3']], {'Small.mp3': ''}))
+        self.assertIsInstance(self.api.undo(new, None), list)
+        self.assertIn('Small.mp3', self.order('3'))
+        self.assertNotIn('Better Small.flac', self.order('3'))
+
+    def test_one_below_320_together_with_a_fake(self):
+        path = self.small()
+        self.upgrade()
+        self.assertEqual(self.whys(), {'Small.mp3': '', 'Fake.flac': ''})
+        self.assertIn('2 old versions are in the Recycle Bin.', self.api.delete_old([path, self.fake])['text'])
+        self.assertEqual((sorted(os.listdir(self.bin)), self.whys()), (['Fake.flac', 'Small.mp3'], {}))
+
+    def test_one_below_320_that_the_owner_called_good(self):
+        """That doesn't make it any better."""
+        path = self.add('Called good.mp3', 'mp3', '3', sound=DULL, kbps=192)
+        self.somebody('Called good.mp3', 'Sure.flac', 'flac')
+        self.api.library()
+        self.api.answer(path, 'good')
+        r = self.api._list.rows[path]
+        self.assertEqual((r['said'], r['state']), ('good', 'low'))
+        self.upgrade(path)
+        self.assertEqual(self.whys(), {'Called good.mp3': ''})
+        self.api.delete_old([path])
+        self.assertEqual(os.listdir(self.bin), ['Called good.mp3'])
+
     def test_several_and_one_stays(self):
         odd = self.another('Žąsis \N{OWL}.flac', 'Goose.flac')
         cues, kept = self.another('Cues.flac', 'No cues.flac', cues=3), self.another('Kept.flac', 'New.flac')
         self.upgrade()
         self.change("UPDATE djmdSongPlaylist SET ContentID = 'Kept.flac' WHERE ID = '1-1'")
-        self.assertEqual({os.path.basename(f['old']): f['cues'] for f in self.api.old_fakes() if f['cues']}, {'Cues.flac': 3})
+        self.assertEqual({os.path.basename(f['old']): f['cues'] for f in self.api.old_versions() if f['cues']}, {'Cues.flac': 3})
         done = self.api.delete_old([kept, odd, cues, self.fake])
-        self.assertEqual(done['text'], '2 old fakes are in the Recycle Bin. To take them out of rekordbox too, plug in your drives and choose File > Display All Missing Files there. '
+        self.assertEqual(done['text'], '2 old versions are in the Recycle Bin. To take them out of rekordbox too, plug in your drives and choose File > Display All Missing Files there. '
                                        "2 stay: It's in a playlist again.")
         self.assertEqual((sorted(os.listdir(self.bin)), os.path.isfile(kept), os.path.isfile(cues), len(done['rows'])), (['Fake.flac', os.path.basename(odd)], True, True, 2))
 
@@ -112,15 +157,15 @@ class Deleting(World):
     def test_cues(self):
         """They only go when the button said so."""
         cues = self.another('Cues.flac', 'No cues.flac', cues=1)
-        self.assertEqual(self.api.old_fakes()[0]['cues'], 1)
+        self.assertEqual(self.api.old_versions()[0]['cues'], 1)
         self.assertEqual(self.api.delete_old([cues])['text'], '1 stays: It has cues.')
         self.assertTrue(os.path.isfile(cues))
-        self.assertIn('The old fake is in', self.api.delete_old([cues], cues=True)['text'])
+        self.assertIn('The old version is in', self.api.delete_old([cues], cues=True)['text'])
         self.assertEqual(os.listdir(self.bin), ['Cues.flac'])
 
     def test_cues_since_the_owner_looked(self):
         self.upgrade()
-        self.assertEqual(self.api.old_fakes()[0]['cues'], 0)
+        self.assertEqual(self.api.old_versions()[0]['cues'], 0)
         self.cues('Fake.flac', 2)
         self.assertEqual(self.api.delete_old([self.fake])['text'], '1 stays: It has cues.')
         self.assertTrue(os.path.isfile(self.fake))
@@ -146,7 +191,7 @@ class Deleting(World):
         first = self.api._checked.result(self.better)
         for playlist in '12':
             self.api._swap(self.fake, {**first, 'path': self.there if playlist == '2' else self.better}, [playlist], 'Replaced')
-        self.assertEqual([f['old'] for f in self.api.old_fakes()], [self.fake])
+        self.assertEqual([f['old'] for f in self.api.old_versions()], [self.fake])
 
     def test_converted_after_the_upgrade(self):
         """Fake.flac became Better.flac, and a gig made Better.aiff from that. The fake can go, and Better.flac can't."""
@@ -156,18 +201,18 @@ class Deleting(World):
         for _ in range(2):                          # also after the app was closed
             r, = (r for r in self.api._list.results if r['name'] == 'Better.aiff')
             self.assertEqual((r['became'], r['upgraded'], r['was']['name']), ('Converted', True, 'Better.flac'))
-            self.assertEqual([(f['new'], f['old'], f['why']) for f in self.api.old_fakes()], [([r['path']], self.fake, '')])
+            self.assertEqual([(f['new'], f['old'], f['why']) for f in self.api.old_versions()], [([r['path']], self.fake, '')])
             self.reopened()
         done = self.api.delete_old([self.fake, self.there])
         self.assertEqual((os.listdir(self.bin), os.path.isfile(self.there)), (['Fake.flac'], True))
         self.assertEqual([(r['name'], r['became'], r['upgraded'], len(r['undo'])) for r in done['rows']], [('Better.aiff', 'Converted', False, 1)])
-        self.assertIn("1 stays: It isn't an old fake anymore", done['text'])
+        self.assertIn("1 stays: It isn't an old version anymore", done['text'])
 
     def test_converted_in_one_of_two_playlists(self):
         """Both tracks took the place of the fake, and it's still one file."""
         self.upgrade()
         self.api._swap(self.there, self.api._checked.result(write(os.path.join(self.home, 'Better.aiff'), 16)), ['1'], 'Converted')
-        f, = self.api.old_fakes()
+        f, = self.api.old_versions()
         self.assertEqual((f['old'], sorted(map(os.path.basename, f['new']))), (self.fake, ['Better.aiff', 'Better.flac']))
         self.assertEqual(sorted((r['name'], r['upgraded']) for r in self.api.delete_old([self.fake])['rows']), [('Better.aiff', False), ('Better.flac', False)])
 
@@ -176,7 +221,7 @@ class Deleting(World):
         self.upgrade()
         c = {**self.api._list.changes[self.there][0], 'how': 'Converted'}
         self.api._list.changes.update({self.there: [{**c, 'old': self.song}], self.song: [{**c, 'old': self.there}]})
-        self.assertEqual(self.api.old_fakes(), [])
+        self.assertEqual(self.api.old_versions(), [])
 
 
 class Staying(World):
@@ -184,8 +229,12 @@ class Staying(World):
 
     def setUp(self):
         super().setUp()
+        self.before()
         self.upgrade()
         self.assertEqual(self.whys(), {'Fake.flac': ''})
+
+    def before(self):
+        self.assertEqual(self.api._list.rows[self.fake]['state'], 'fake')
 
     def test_the_new_one_is_gone(self):
         os.remove(self.there)
@@ -264,7 +313,7 @@ class Staying(World):
     def test_nobody_knows_the_copies(self):
         real = files.read
         with mock.patch.object(files, 'read', lambda path: real(path) if 'copies' not in path else (_ for _ in ()).throw(OSError(13, 'Permission denied'))):
-            said = self.api.old_fakes()
+            said = self.api.old_versions()
             self.assertEqual(self.api.delete_old([self.fake]), dict(rows=[], text=said))
         self.assertEqual((said, os.path.isfile(self.fake)), ("DJ Helper can't read which copies it made: Permission denied", True))
 
@@ -288,7 +337,7 @@ class Staying(World):
             kernel.CloseHandle(handle)
         with open(self.fake, 'rb'):
             self.stays('Another program uses it')
-        self.assertIn('The old fake is in', self.api.delete_old([self.fake])['text'])
+        self.assertIn('The old version is in', self.api.delete_old([self.fake])['text'])
 
     def test_windows_fails(self):
         other = self.another('Other.flac', 'New.flac')
@@ -300,7 +349,7 @@ class Staying(World):
         with mock.patch.object(bin, 'throw', throw):
             done = self.api.delete_old([self.fake, other])
         self.assertEqual((done['text'], [r['name'] for r in done['rows']]),
-                         (f"The old fake is in the Recycle Bin. {MISSING} 1 stays: Windows couldn't put it into the Recycle Bin.", ['New.flac']))
+                         (f"The old version is in the Recycle Bin. {MISSING} 1 stays: Windows couldn't put it into the Recycle Bin.", ['New.flac']))
         self.assertEqual((os.listdir(self.bin), self.api._list.rows[self.there]['undo']), (['Other.flac'], [['1', '2']]))
 
     def test_windows_says_it_worked_but_it_is_still_there(self):
@@ -312,19 +361,19 @@ class Staying(World):
 
     def test_it_was_taken_back(self):
         self.api.undo(self.there, None)
-        self.stays("It isn't an old fake anymore")
+        self.stays("It isn't an old version anymore")
 
     def test_the_owner_says_that_the_old_one_is_good(self):
         self.api._checked.say(self.fake, 'good')
-        self.stays("It isn't an old fake anymore")
+        self.stays("It isn't an old version anymore")
 
     def test_it_became_a_good_file(self):
         shutil.copyfile(self.there, self.fake)
-        self.stays("It isn't an old fake anymore")
+        self.stays("It isn't an old version anymore")
 
     def test_the_library_can_not_be_read(self):
         with mock.patch.object(rekordbox, 'read', side_effect=RuntimeError("can't read it")):
-            self.assertEqual((self.api.old_fakes(), self.api.delete_old([self.fake])), ("can't read it", dict(rows=[], text="can't read it")))
+            self.assertEqual((self.api.old_versions(), self.api.delete_old([self.fake])), ("can't read it", dict(rows=[], text="can't read it")))
         with mock.patch.object(rekordbox, 'cues', side_effect=RuntimeError("no cues")):
             self.assertEqual(self.api.delete_old([self.fake]), dict(rows=[], text='no cues'))
         self.api._list.library = self.second
@@ -344,11 +393,11 @@ class Staying(World):
 
     def test_a_list_that_does_not_show_it(self):
         self.api.scan(self.music)
-        self.stays("It isn't an old fake anymore")
+        self.stays("It isn't an old version anymore")
 
     def test_it_works_while_rekordbox_is_open(self):
         self.running.add('rekordbox.exe')
-        self.assertIn('The old fake is in', self.api.delete_old([self.fake])['text'])
+        self.assertIn('The old version is in', self.api.delete_old([self.fake])['text'])
 
     def test_another_library(self):
         """What was upgraded in the first one isn't in its list."""
@@ -358,21 +407,37 @@ class Staying(World):
         shutil.copyfile(self.library, self.second)
         settings.save(library=self.second)
         self.api.library()
-        self.stays("It isn't an old fake anymore")
+        self.stays("It isn't an old version anymore")
         settings.save(library=None)
         self.api.library()
         self.assertEqual(self.whys(), {'Fake.flac': ''})
 
 
+class StayingBelow320(Staying):
+    """The same for a file that is honest and below 320. It has the name of the fake, so that all of them fit."""
+
+    def before(self):
+        small = os.path.join(self.tmp, 'small.mp3')
+        encode(small, 'mp3', NOISE, kbps=192)
+        os.replace(small, self.fake)
+        self.api.library()
+        self.assertEqual(self.api._list.rows[self.fake]['state'], 'low')
+
+    def test_the_owner_says_that_the_old_one_is_good(self):
+        """It's still below 320."""
+        self.api._checked.say(self.fake, 'good')
+        self.assertEqual(self.whys(), {'Fake.flac': ''})
+
+
 class WhatTheOwnerHas(World):
-    """Only a fake can go, whatever is asked for."""
+    """Only a fake or one below 320 can go, whatever is asked for."""
 
     def swap(self, old, how='Replaced'):
         new = os.path.join(self.home, f'New {os.path.splitext(os.path.basename(old))[0]}.wav')
         self.api._swap(old, self.api._checked.result(write(new, 16)), None, how)
 
     def test_everything_else_stays(self):
-        table = {'Fine.flac': ('flac', {}), 'Small.mp3': ('mp3', dict(kbps=128)), 'Maybe.wav': ('pcm_s16le', dict(sr=22050)), 'Called good.flac': ('flac', dict(sound=DULL)),
+        table = {'Fine.flac': ('flac', {}), 'Fine.mp3': ('mp3', dict(kbps=320)), 'Converted small.mp3': ('mp3', dict(kbps=128)), 'Maybe.wav': ('pcm_s16le', dict(sr=22050)), 'Called good.flac': ('flac', dict(sound=DULL)),
                  'Converted fake.flac': ('flac', dict(sound=DULL)), 'Both.flac': ('flac', dict(sound=DULL)), 'Damaged.mp3': ('mp3', {})}
         paths = {name: self.add(name, codec, '3', **more) for name, (codec, more) in table.items()}
         with open(paths['Damaged.mp3'], 'wb') as f:
@@ -380,15 +445,15 @@ class WhatTheOwnerHas(World):
         self.api.library()
         self.api.answer(paths['Called good.flac'], 'good')
         states = {name: self.api._list.rows[p]['state'] for name, p in paths.items()}
-        self.assertEqual(states, {'Fine.flac': 'good', 'Small.mp3': 'low', 'Maybe.wav': 'unsure', 'Called good.flac': 'good', 'Converted fake.flac': 'fake', 'Both.flac': 'fake', 'Damaged.mp3': 'broken'})
+        self.assertEqual(states, {'Fine.flac': 'good', 'Fine.mp3': 'good', 'Converted small.mp3': 'low', 'Maybe.wav': 'unsure', 'Called good.flac': 'good', 'Converted fake.flac': 'fake', 'Both.flac': 'fake', 'Damaged.mp3': 'broken'})
         for name, path in paths.items():
-            self.swap(path, 'Converted' if name == 'Converted fake.flac' else 'Replaced')
+            self.swap(path, 'Converted' if name.startswith('Converted') else 'Replaced')
         self.api._list.changes['another.aiff'] = [{**self.api._list.changes[os.path.join(self.music, 'New Both.wav')][0], 'how': 'Converted'}]
         self.upgrade()
         before = {p: content(p) for p in (*paths.values(), self.good, self.song, self.there)}
         self.assertEqual(self.whys(), {'Fake.flac': ''})
         done = self.api.delete_old([*before, self.fake], cues=True)
-        self.assertIn(f"{len(before)} stay: It isn't an old fake anymore", done['text'])
+        self.assertIn(f"{len(before)} stay: It isn't an old version anymore", done['text'])
         self.assertEqual((os.listdir(self.bin), {p: content(p) for p in before}), (['Fake.flac'], before))
 
 

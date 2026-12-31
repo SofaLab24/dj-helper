@@ -47,7 +47,7 @@ If a download is a fake, it's deleted and the next one gets its turn, up to five
 
 ## Your old tracks, and Undo
 
-DJ Helper doesn't change the old file, and only deletes it when you [press the button for it](#delete-the-old-fakes). The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
+DJ Helper doesn't change the old file, and only deletes it when you [press the button for it](#delete-the-old-versions). The old track leaves your playlists and stays in the collection. The new file moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
 
 **Undo** puts the old track back into its playlists. Put the mouse on the row, or press **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**. In a playlist, there is also **Undo all**. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
 
@@ -55,15 +55,15 @@ To compare an upgraded track with the old one, click it, then press **Play old**
 
 If you haven't analyzed the new track yet and no other playlist has it, **Undo** also takes it out of the collection, and its file goes back to `Music\DJ Helper`. Otherwise both stay.
 
-### Delete the old fakes
+### Delete the old versions
 
-When you're happy with the new tracks, you don't need the old fakes anymore. Press **Upgraded** above the list, in a playlist or in **All tracks**, then **Delete 2 old fakes**. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
+When you're happy with the new tracks, you don't need the old versions anymore. Press **Upgraded** above the list, in a playlist or in **All tracks**, then **Delete 2 old versions**. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
 
-An old fake with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old fake**. It says above the button how many cues there are.
+An old version with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old version**. It says above the button how many cues there are.
 
 To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track is under **Upgraded** again, with **Undo**. If you already deleted the old track from the collection, **Undo** can't put it back.
 
-DJ Helper only deletes fakes and tracks that stop in the middle. A track that is good, below 320 or not sure stays when you upgrade it, and so does the original of a converted track. An old fake also stays when
+DJ Helper only deletes fakes, tracks below 320 and tracks that stop in the middle. A good MP3 320 stays when a lossless file takes its place. So does a track that is not sure or can't be read, and the original of a converted track. An old version also stays when
 
 - the new file is gone, or isn't good enough
 - the old one is in a playlist again, or a [copy of a playlist](copies.md) was made from it

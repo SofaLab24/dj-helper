@@ -1,4 +1,4 @@
-"""Puts an old fake into the Recycle Bin of Windows. This is the only code that takes away music that DJ Helper didn't convert or
+"""Puts an old version into the Recycle Bin of Windows. This is the only code that takes away music that DJ Helper didn't convert or
 download itself. Api.delete_old() is the only one that may ask for it, and checks everything about the file before.
 
 There is no other way in here: what the Recycle Bin doesn't take stays where it is.

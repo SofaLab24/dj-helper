@@ -86,7 +86,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Add** | put a new track at the end of the playlist. It gets downloaded first if you don't have it. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
-| **Delete 2 old fakes**, **Delete the old fake** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when the window is small. One with cues only has the button on the right |
+| **Delete 2 old versions**, **Delete the old version** | under **Upgraded**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too, and in the smallest window the icon. One with cues only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
 | **Use it**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
@@ -113,7 +113,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 ## How it behaves
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
-- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old fake goes to the Recycle Bin, and can be restored there.
+- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old version goes to the Recycle Bin, and can be restored there.
 - A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip it always shows.
 - The list never jumps. A new track takes the row of the old one until you go to another list.
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
