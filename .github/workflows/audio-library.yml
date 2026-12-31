@@ -57,10 +57,11 @@ jobs:
       - name: The tests of the app, with it
         shell: bash
         run: |
-          pip install -q -r requirements.txt
-          pip install -q --force-reinstall --no-deps wheel/*.whl
-          python -c "import av; print(av.library_versions)"
-          python tests/run.py
+          python -m venv .venv            # without Cython and what else built it, or the test of the licenses finds them
+          .venv/Scripts/python -m pip install -q -r requirements.txt
+          .venv/Scripts/python -m pip install -q --force-reinstall --no-deps wheel/*.whl
+          .venv/Scripts/python -c "import av; print(av.__version__, av.library_versions)"
+          .venv/Scripts/python tests/run.py
 
   publish:                      # by itself, because only this part may change something in the repo
     needs: build
