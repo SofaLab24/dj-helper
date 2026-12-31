@@ -49,7 +49,7 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
     const b = el('button', 'chip');
     const sign = at !== acts && (signs[k] || (() => mark(k)))();
     if (sign) sign.setAttribute('aria-hidden', true);
-    b.append(sign || '', `${text} ${n}`); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
+    b.append(sign || '', group('', `${text} `, el('span', 'n', n))); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
     b.onclick = () => go(at, k);
     return b;
   }));
@@ -66,7 +66,8 @@ function offer() {                               // the button for all of these.
   const count = el('span', '', n), gets = bars('up');
   count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.style.visibility = n ? '' : 'hidden';
-  b.title = `Find ${n === 1 ? 'a better version' : 'better versions'} of ${plural(n, 'track')}${sign === 'up' ? ` and put ${n === 1 ? 'it' : 'them'} into every playlist` : ''}`;
+  const minutes = Math.round(n / 3), takes = minutes < 90 ? plural(minutes, 'minute') : plural(Math.round(minutes / 60), 'hour');      // three searches in a minute
+  b.title = [`Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'), minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
 function bar() {                                 // the headings, and the button above them

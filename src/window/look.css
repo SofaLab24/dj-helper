@@ -104,7 +104,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .chip { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 15px; color: var(--grey); font-size: 14px; white-space: nowrap; }
 .chip > svg { width: 16px; height: 16px; }
 .chip:hover { background: var(--hover); }
-.chip[aria-pressed=true] { background: var(--panel); color: var(--text); }
+.chip .n { color: var(--text); font-weight: 700; }
+.chip[aria-pressed=true] { color: var(--text); box-shadow: 0 2px var(--text); border-radius: 0; }      /* only a button is filled */
 .end { flex: 1 1 0; min-width: min-content; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 36px; }       /* the search gives way, so that all of it stays in one line */
 .end .pill { flex: none; }
 .end .field { flex: 0 1 176px; min-width: 104px; background: var(--panel); }

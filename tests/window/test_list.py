@@ -114,6 +114,7 @@ CHIPS = r'''
   said.signs = [...$('kinds').children].map(b => b.firstChild.className?.trim()); said.button = each(() => text('up'));
   go(whole); said.tip = [$('up').title, $('up').querySelector('.bars').className.trim(), $('up').querySelector('.bars').getAttribute('aria-hidden')];
   type('search', 'low'); said.typed = [text('up'), $('up').title]; type('search', 'good'); $('up').focus(); said.nothing = [text('up'), document.activeElement === $('up')]; type('search', '');
+  const real_ = rows; said.takes = [90, 300, 420].map(n => { rows = Array.from({ length: n }, () => ({ ...row('L') })); offer(); return $('up').title.split('. ')[2]; }); rows = real_; offer();
   $('up').click(); await wait(); said.every = take();
   go(playlists[2], 'low'); $('up').click(); await wait(); said.one = take();
   const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: '' }), tips = () => [whole, playlists[2]].map(p => [numbers_(p.button), p.button.title.split('\n').slice(1).join()]);
@@ -162,8 +163,11 @@ class Chips(Page):
 
     def test_the_button_is_about_the_tracks_that_you_see(self):
         self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': '', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': '', 'Lossless': ''},
-                  tip=['Find better versions of 5 tracks and put them into every playlist', 'bars bup', 'true'],
-                  typed=['Upgrade 1', 'Find a better version of 1 track and put it into every playlist'], nothing=['', False])
+                  tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 2 minutes. You can stop it in Activity', 'bars bup', 'true'],
+                  typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['', False])
+
+    def test_how_long_it_takes_is_under_the_mouse(self):
+        self.says('chips', takes=['At least 30 minutes', 'At least 2 hours', 'At least 2 hours'])
 
     def test_the_button_upgrades_them(self):
         path = lambda *names: [rf'D:\Music\{n}.mp3' for n in names]
@@ -259,7 +263,7 @@ class CheckAndStart(Page):
         broken=("said.start = [$('start').hidden, $('note').textContent]", dict(status=checked([], error='The library cannot be read'))))
 
     def test_a_folder(self):
-        self.says('folder', first=['House', '', 'House1', False], words=['Download', 'Download 1', 'Find a better version of 1 track'], there='Show the file', more='',
+        self.says('folder', first=['House', '', 'House1', False], words=['Download', 'Download 1', 'Find 320 or better for 1 track'], there='Show the file', more='',
                   calls=[['upgrade', [r'D:\Music\B fake.mp3'], None], ['reveal', r'D:\DJ\b.wav']],
                   settings=['Look again', 'My rekordbox library', 'Another library', 'Check another folder', 'Soulseek: me'])
 
