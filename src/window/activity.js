@@ -17,7 +17,7 @@ const search = s => ({ what: 'search', name: s.text, kind: into('Search', sought
 const coming = () => [...new Set((finding.new || []).flatMap(s => s.versions))].filter(v => v.active);      // the new tracks that are on their way
 function live() {                                // what waits for an answer, and then what is running
   const tracks = run.tracks || [], list = [], ears = run.state === 'almost', todo = tracks.filter(t => ears ? t.ask : t.state !== 'ready' && !t.ask);
-  if (alive() && gigging()) list.push(deed('gig', { part: ears ? 'Needs you' : 'Now', what: 'gig', name: run.name, kind: run.folder ? `Gig, copy for ${short(run.folder, from(run))}` : 'Gig', n: todo.length || 1,
+  if (alive() && gigging()) list.push(deed('gig', { part: ears ? 'Needs you' : 'Now', what: 'gig', name: run.name, kind: run.folder ? `Gig, copy for ${run.kind}` : 'Gig', n: todo.length || 1,
     word: stopping ? 'Stopping' : run.state === 'rekordbox' ? 'Waiting' : `${gigShare()}%`, text: run.text, stop, open: () => openGig({ view: 'run' }) }));
   for (const s of finding.new || []) if (searching(s)) list.push(deed(`search ${s.text}`, { ...search(s), part: 'Now', word: s.state === 'waiting' ? 'Waiting' : s.files ? plural(s.files, 'file') : 'Searching', stop: () => endSearch(s.text) }));
   for (const v of coming()) list.push(deed(`new ${v.path}`, { part: 'Now', what: 'new', name: v.name, kind: into('New', v.adds?.playlist), word: onItsWay(v), text: v.adds?.text || v.text, stop: () => drop(v) }));
@@ -42,9 +42,9 @@ function finished() {                             // what is finished, the newes
   });
   const list = log.map(e => {
     const r = known(e.path), lists = e.place && e.what !== 'upgrade' ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
-    const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && short(c.copy, p) === e.text);
+    const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && c.kind === e.text && (!e.path || c.copy === e.path));
     for (const r of back) seen.add(r.path + lists);        // only the last one can be taken back
-    const again = !failed ? null : gig ? p && (() => choose(p)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
+    const again = !failed ? null : gig ? p && (() => choose(p, lines.find(c => c.copy === e.path)?.goal)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
     return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
   }).concat(over).sort((a, b) => b.when - a.when).map(x => x.a);
   if (alive() && gigging()) for (const t of run.tracks) told.add(t.new);       // it's written down when the gig is over

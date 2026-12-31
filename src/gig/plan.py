@@ -73,6 +73,14 @@ def kind(goal):
     return SMALL if goal['sound'] == SMALL else goal['player'] or copies.ANY
 
 
+def choices(kind):
+    """The other way around: what was chosen for a copy of this kind. An MP3 320 doesn't say for which player."""
+    if kind == SMALL:
+        return dict(sound=SMALL, into=COPY)
+    player = kind.removesuffix('lossless').strip()
+    return dict(sound=WHOLE if player != kind else BETTER, player='' if kind == copies.ANY else player, into=COPY)
+
+
 def turned(r, path):
     """The result for a file that was converted from the one of r, without reading it. It isn't worth more than before."""
     small, rate, channels = path.lower().endswith('.mp3'), convert.rate_for(r['rate']), min(2, r['channels'])

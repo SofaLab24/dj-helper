@@ -156,7 +156,7 @@ class Copies:
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
-                found.append(dict(folder=c['folder'], playlist=c['playlist'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
+                found.append(dict(folder=c['folder'], playlist=c['playlist'], kind=c['kind'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
         return sorted(found, key=lambda c: -c['when'])
 
     def asks(self, folder, yes):
@@ -281,8 +281,11 @@ class Copies:
         return set(map(os.path.normcase, needs))
 
     def _one(self, copies, playlist, name, kind):
-        """-> this copy: the one from before, or a new one that isn't in the memory yet"""
-        copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
+        """-> this copy: the one from before, or a new one that isn't in the memory yet. One that is there keeps its name when the playlist
+        gets another one. When there are more, it's the one with the name of the playlist, otherwise the newest"""
+        same = [c for c in copies if (c['playlist'], c['kind']) == (playlist, kind)]
+        copy = max((c for c in same if not c['deleted'] and self._ours(c)), key=lambda c: (c['name'] == name, c['when']), default=None)
+        copy = copy or next((c for c in same if c['name'] == name), None)
         if copy and (copy['deleted'] or not os.path.lexists(self._folder(copy))):
             copy['music'] = True                    # nothing is left in the old place
         if copy and os.path.lexists(self._folder(copy)) and not self._ours(copy):

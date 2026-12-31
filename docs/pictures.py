@@ -102,7 +102,7 @@ def scenes(drawing, found):
     friday, does = [r for r in rows if '1' in r['lists']], dict(Nightbus='find', Hale='ask', Selma='aiff', Ferro='find', Marta='find', Paper='find')
     base = dict(which_library=dict(path='x', chosen=False), account=dict(name='second_me', share=''), spectrogram=drawing, getting_ready=dict(state='idle'),
                 finding=dict(state='idle', text='', new=[]), changed=[], choices=dict(players=list(players.PLAYERS), rekordbox=True), copies=[], versions=dict(tracks=[], asks=[], files=[], cues={}, working=False), old_versions=[], activity=[], status=status(rows),
-                plan=dict(goal=goal, copy=COPY, tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
+                plan=dict(goal=goal, copy=COPY, kind='CDJ-2000', tracks=[dict(path=r['path'], do=does.get(r['name'].split(' ')[0], '')) for r in friday], size=390 * 2 ** 20, seconds=100))
     upgraded = [better(r, 'Nightbus - Harbour Lights.wav', became='Replaced', upgraded=True, was=dict(name=r['name'], state='fake'), undo=[['1', '5']]) if r['path'] == path['Nightbus'] else r for r in rows]
     upgrading = run('working', [job('Marta', 'downloading', 'Downloading 45%'), job('Paper', 'looking', 'Searching'), job('Ferro', 'ask', 'May be another version. Listen before you use it', 'new', 'x')])
     typed = dict(text='oru copper wire', state='looking', asked=time.time(), wait=0, note='', worse=1, kinds=['MP3 192'], files=61, people=43, more=0, versions=[
@@ -114,11 +114,11 @@ def scenes(drawing, found):
             for name, seconds, lists, became in (('Oru - Copper Wire.aiff', 214, ['1'], 'Added'), ('Oru - Copper Wire (Kolm Remix).wav', 344, ['3'], ''))]
     copied = [better(r, r['name'].rsplit('.', 1)[0] + '.aiff') if r['name'].split(' ')[0] in ('Selma', 'Marta', 'Paper') else dict(r, verdict=q.OK, level=320, state='good', bars='2') if r['verdict'] == q.CHECK else r
               for r in friday]
-    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready', 'You kept the old one'), job('Marta', 'ready'), job('Paper', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY),
-                 copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
+    ready = dict(getting_ready=run('done', [job('Nightbus', 'ready', 'You kept the old one'), job('Marta', 'ready'), job('Paper', 'ready'), job('Ferro', 'ready', 'Nobody has a better one')], goal=goal, folder=COPY, kind='CDJ-2000'),
+                 copies=[dict(folder=COPY, playlist='1', kind='CDJ-2000', when=1, tracks=3, size=1, state='')], copy_tracks=[{k: v for k, v in r.items() if k not in ('lists', 'undo')} for r in copied])
     did = lambda id, what, days=0, state='done', **more: {**dict(id=id, when=time.time() - days * 86400, what=what, state=state, name=id, place='1', was='', now='', path='', paths=[], text='', into=''), **more}
     others = [better(rows[0], name, search='', lists=['1'], became=became, undo=[['1']]) for name, became in (('Oru - Night Ferry.aiff', 'Added'), ('Lune - Coastline.aiff', 'Converted'))]
-    activity = dict(status=status(upgraded + others), getting_ready=upgrading, finding=dict(state='working', text='', new=[dict(typed, text='kolm seventh floor', files=12, people=9, versions=typed['versions'][-2:]), dict(typed, state='done', versions=typed['versions'][:1])]), copies=[dict(folder=COPY, playlist='1', when=1, tracks=3, size=1, state='')],
+    activity = dict(status=status(upgraded + others), getting_ready=upgrading, finding=dict(state='working', text='', new=[dict(typed, text='kolm seventh floor', files=12, people=9, versions=typed['versions'][-2:]), dict(typed, state='done', versions=typed['versions'][:1])]), copies=[dict(folder=COPY, playlist='1', kind='CDJ-2000', when=1, tracks=3, size=1, state='')],
                     activity=[did('Nightbus - Harbour Lights', 'upgrade', was='1', now='3', path=upgraded[1]['path']), did('Oru - Night Ferry', 'new', now='3', path=others[0]['path']),
                               did('Kolm - Seventh Floor', 'upgrade', state='failed', place='2', was='1', text='Nobody has a better one'),
                               did('Friday', 'gig', 1, into='copy', text='CDJ-2000'), did('Peak time', 'gig', 1, into='here', place='1', text='CDJ-2000', paths=[others[1]['path']])])

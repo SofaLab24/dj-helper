@@ -32,7 +32,8 @@ def without(puts, path, lists):
 
 
 class Activity:
-    """activity.json holds the entries of every rekordbox library, by their id. An entry only shows up in its own library."""
+    """activity.json holds the entries of every rekordbox library, by their id. An entry only shows up in its own library.
+    path: the new file, or for a gig the folder of its copy. Gigs from before that was written down have none."""
 
     def __init__(self):
         self._lock, self._unsaved = threading.Lock(), {}        # what couldn't be written, like on a full disk. None is an entry that went away
