@@ -24,7 +24,7 @@ FULL = GIG + r'''
   const every_old = answers.old_versions, typed_ = answers.finding.new, log_ = answers.activity; answers.activity = [];
   const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
   const worded = b => (b.id === 'toActs' ? 'Activity' : b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
-    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^((Upgrade|Download|Undo) all) \d+$/, '$1').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^(Upgrade|Download) \d+$/, '$1').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
   const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > (next.querySelector('.pill')?.getBoundingClientRect() || words(next)).left; };      // a heading of a column only has to end before the next one
@@ -41,7 +41,7 @@ FULL = GIG + r'''
   await show('all tracks', () => 0);
   await show('playlist', () => list('Friday').click());
   for (const i of [1, 2, 3, 4, 5, 6]) await show('sorted by ' + i, () => $('head').children[i].querySelector('button').click()); sort = '';
-  for (const k of ['fake', 'unsure', 'low', 'broken']) await show(k, () => go(at, k));
+  for (const k of ['fake', 'unsure', 'low', 'broken', 'mp3', 'whole']) await show(k, () => go(at, k));
   await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
   await show('fake on the right', () => row('B').box.click());
   await show('not sure on the right', () => row('D').box.click());
@@ -116,7 +116,7 @@ class Design(Page):
         words = {w for line in table.splitlines() if line.startswith('| **') for w in re.findall(r'\*\*(.+?)\*\*', line.split('|')[1])}
         self.assertEqual(self.states(lambda seen: set(seen['words']) - words), {})
         used = {w for size in SIZES for seen in self.said[size]['seen'].values() for w in seen['words']}
-        self.assertEqual(words - used, {'Download all'}, 'on the list, but on no button')        # there is only one fake in the folder
+        self.assertEqual(words - used, set(), 'on the list, but on no button')
 
 
 if __name__ == '__main__':

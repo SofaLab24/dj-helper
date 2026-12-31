@@ -10,11 +10,10 @@ async function upgrade(tracks, place = at.id ?? null) {
   if (!tracks.length) return;
   const was = working();
   for (const r of tracks) { r.job = { state: 'waiting', text: '' }; paint(r); }
-  info();
+  bar(); info();
   const why = await pywebview.api.upgrade(tracks.map(r => r.path), place);
   if (why) for (const r of tracks) { r.job = null; paint(r); }
-  if (why === 'login') { info(); return login(''); }
-  if (why) { info(); return say(why); }
+  if (why) { bar(); info(); return why === 'login' ? login('') : say(why); }
   if (!was) begun();
   await follow();
 }
@@ -74,12 +73,12 @@ function attach() {                              // gives each track what the ru
     const t = jobs.get(r.path), had = asks(r);
     if (t && !(done && t.state !== 'ready')) r.job = t; else if (!settled(r)) r.job = null;
     if (r.back && r.job && settled(r) && !r.job.text) r.job = null;       // that was before the Undo
-    if (had !== asks(r)) { other = true; if (had && rows.includes(r)) r.kept ??= { ...r }; }     // it stays where it was decided
+    if (had !== asks(r)) { other = true; if (rows.includes(r)) r.kept ??= { ...r }; }     // it stays where it was
     paint(r);
   }
   numbers(); banner(); gigButton();
   if (adding || at === acts) return;
-  if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
+  if (other) render(); else { chips(); bar(); info(); }
 }
 function went(upgraded, added) {                 // added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
   const what = [upgraded && `${plural(upgraded, 'track')} upgraded`, added.length && `${plural(added.length, 'track')} added`].filter(Boolean).join(', ');

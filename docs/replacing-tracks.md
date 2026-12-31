@@ -4,14 +4,16 @@
 
 **Upgrade** finds a better version of a track on Soulseek, checks it, and puts it into every playlist that had the old one. If you want a whole playlist ready for a gig, use [Get gig-ready](copies.md) instead. It upgrades the bad tracks too.
 
-1. Put the mouse on a fake, a broken track or one below 320, and press **Upgrade** in its row. For all of them, press **Fake**, **Below 320** or **Broken** above the list, then **Upgrade all**.
+1. Click a playlist and press **Upgrade 12** above the list. That's for all its fakes, broken tracks and those below 320. For only some of them, press **Fake**, **Below 320** or **Broken** first, or search. For a single one, put the mouse on it and press **Upgrade** in its row.
 2. Close rekordbox when a bar at the top asks for it. It goes on by itself.
 3. Open rekordbox. The new tracks are in the same playlists, in the same places. Select them, right-click and choose **Analyze Track**. rekordbox doesn't do that by itself for these, even with **Auto Analysis** on.
 4. If the playlist is on a USB stick already, export it again.
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-You can upgrade more tracks while it works. **Stop** ends it, and **Upgrade** goes on later.
+The bars in the button show what you get: 320 or better. It doesn't count tracks that are being upgraded already, that you want to keep, or that nobody had better when you just tried. After you close the app, the last two count again. Put the mouse on the button to see how long it takes at least.
+
+You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
 
 ## Activity
 
@@ -89,8 +91,6 @@ Click the new track to see why it stays. If another program uses it, DJ Helper o
 
 Before it changes anything, DJ Helper makes a copy of your rekordbox library. [Get the old library back](problems.md#get-the-old-library-back) says how to use it.
 
-## Search yourself
+## If you download something yourself
 
-Press **Fake** above the list, then **Save list**. It makes a text file with one track per line, like `Artist - Title`, and opens it. The names come from the tags in the file, or from the file name if there are no tags. Some may look odd, so look over them before you search.
-
-After you download something yourself, check it with **Settings > Check a folder** before you import it. A file that says 320 can be a fake again.
+Check it with **Settings > Check a folder** before you import it. A file that says 320 can be a fake again.

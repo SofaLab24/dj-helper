@@ -19,12 +19,12 @@ function about(mine = inside(at)) {
 function render() {                              // the whole middle. paint() is for single rows
   const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), shows = at === acts && !adding;
   $('chips').hidden = adding; $('list').hidden = adding || shows; $('acts').hidden = !shows;
-  $('search').parentNode.hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
+  $('search').parentNode.hidden = $('up').hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
   $('toNew').hidden = adding || shows || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = $('line').hidden = !scan || shows;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
   banner();
-  if (shows) { rows = []; $('save').hidden = true; return drawActs(); }
+  if (shows) { rows = []; return drawActs(); }
   about(mine);
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
@@ -39,9 +39,9 @@ function render() {                              // the whole middle. paint() is
   settleCur(); info();
 }
 
-function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
-  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), all: () => '' };
-  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+function chips(mine = at === acts ? doings : inside(at)) {      // each with its number. All of them are always there, so that nothing moves
+  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), mp3: () => bars('2'), whole: () => bars('3'), all: () => '' };
+  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]);
   const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
   chips.shows = shows;
@@ -49,26 +49,36 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
     const b = el('button', 'chip');
     const sign = at !== acts && (signs[k] || (() => mark(k)))();
     if (sign) sign.setAttribute('aria-hidden', true);
-    b.append(sign || '', `${text} ${n}`); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
+    b.append(sign || '', group('', `${text} `, el('span', n ? 'n' : '', n))); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
     b.onclick = () => go(at, k);
     return b;
   }));
   if (focus) $('kinds').querySelector(`[data-chip=${focus}]`)?.focus();
 }
 
-const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
+const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better right now
+$('up').onclick = () => upgrade(todo());
+function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
+  const n = todo().length, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits]), b = $('up');
+  if (shows === offer.shows) return;
+  offer.shows = shows;
+  if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
+  const count = el('span', '', n), gets = bars('up');
+  count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
+  b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
+  const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
+  b.title = !n ? 'Nothing to upgrade here' : [`Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'), minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
+}
 
-function bar() {                                 // the headings, and what can be done with all of them
+function bar() {                                 // the headings, and the button above them
   if (at === acts) return drawActs();
-  const n = todo().length;
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : null;
-  const shows = JSON.stringify([sort, dir, what]);
-  $('save').hidden = chip !== 'fake' || !rows.length;
+  offer();
+  const shows = JSON.stringify([sort, dir]);
   if (shows === bar.shows) return;
   bar.shows = shows;
   const focus = [...$('head').children].findIndex(c => c.contains(document.activeElement));
-  $('head').replaceChildren(...COLUMNS.map(([key, text, right], i) => {
-    const cell = el('span', right ? 'right' : i === 7 ? 'last' : '');
+  $('head').replaceChildren(...COLUMNS.map(([key, text, right]) => {
+    const cell = el('span', right ? 'right' : '');
     cell.setAttribute('role', 'columnheader');
     if (key) {
       const b = el('button', key === sort ? `on${dir < 0 ? ' down' : ''}` : '', text);
@@ -76,10 +86,6 @@ function bar() {                                 // the headings, and what can b
       b.onclick = () => { [sort, dir] = sort !== key ? [key, 1] : dir > 0 ? [key, -1] : ['', 1]; render(); $('list').scrollTop = 0; };
       if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
       cell.append(b);
-    } else if (i === 7 && what) {
-      const s = el('span'), b = button('pill', what[0], what[1], what[0] === 'stop' ? stop : () => upgrade(todo()));
-      b.disabled = what[1] === 'Stopping'; s.append(b);
-      cell.append(s);
     }
     return cell;
   }));

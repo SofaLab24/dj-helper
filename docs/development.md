@@ -28,7 +28,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `realquality.py` - listens to the sound and judges it, and draws the picture of a track
     - `facts.py` - what a file says about itself: tags, format and length. It also notices when the sound stops too early
     - `players.py` - which files each CDJ and XDJ plays
-    - `names.py` - turns tags and file names into the lines of a saved list
+    - `names.py` - turns tags and file names into what the app searches for
     - `checked.py` - remembers the results of the checks, so that only new and changed tracks are checked again, and what you said about a track
   - `gig/` - gets a playlist ready for a gig
     - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes

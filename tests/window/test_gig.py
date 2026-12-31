@@ -1,10 +1,10 @@
 """python -m unittest - the export window, from its settings to the finished playlist, and the copies on the left."""
 import unittest
 
-from tests.window.world import FAKE, GIG, OPEN, Page, checked, playlists, some, track
+from tests.window.world import FAKE, GIG, OPEN, Page, checked, chips, playlists, some, track
 
 gigs = playlists(some, ('0', 'Gigs', 0, '1'), ('1', 'Friday', 1, ''), ('2', '<i>Odd</i>', 0, ''))
-LEFT = ['All tracks 3', 'Gigs 3', 'Friday 3', '<i>Odd</i>']
+LEFT = ['All tracks 3 1', 'Gigs 3 1', 'Friday 3 1', '<i>Odd</i>']
 SETTINGS = GIG + r'''
   said.where = ['All tracks', 'Gigs', 'Friday'].map(n => { list(n).click(); return text('toGig'); }); $('toNew').click(); said.where.push(text('toGig')); $('done').click();
   row('B').box.click(); plan(['find', 'aiff', 'ask', '', 'find', 'find']); await open();
@@ -101,14 +101,14 @@ class Gig(Page):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
 
     def test_almost(self):
-        self.says('working', ears=['Friday needs your ears: look in Activity', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('CDJ-2000')],
+        self.says('working', ears=['Friday needs your ears: look in Activity', 'Almost', chips('All 6', 'Fake 3', 'Not sure 1', 'Below 320 1', '320 1'), self.left('CDJ-2000')],
                   almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse newKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use new', 'Keep old']]],
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
     def test_the_answers(self):
         self.says('working', fake=[[['answer', r'D:\Music\D maybe.mp3', 'fake', False], ['answer', r'D:\Music\D maybe.mp3', 'fake', True]], ['?D maybe45%', '?F smallMay be another versionOldNewUse newKeep old']],
                   keep=[[['answer', r'D:\Music\F small.mp3', 'keep', False]], '2of 3ConvertingF smallStop'],
-                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3', 'Gigs 3', 'Friday 3', 'CDJ-2000', '<i>Odd</i>']])
+                  use=[[['answer', r'D:\Music\F small.mp3', 'use', False]], ['All tracks 3 1', 'Gigs 3 1', 'Friday 3 1', 'CDJ-2000', '<i>Odd</i>']])
 
     def test_a_copy_is_ready(self):
         steps = 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'
@@ -137,7 +137,7 @@ COPIES = GIG + r'''
   await wait(); said.left = left(); said.steps = lines.map(c => parseFloat(c.button.style.paddingLeft) - (from(c) ? parseFloat(from(c).button.style.paddingLeft) : 8) > 0);
   type('find', 'cdj-2000'); said.name = left(); said.mouse = copy(COPY).button.title; type('find', 'friday'); said.playlist = left(); type('find', '');
   copy(COPY).button.click(); await wait(); said.header = [text('title'), text('about'), names(), kinds(), text('toGig'), text('toss'), text('toNew')];
-  const G = rows.find(r => r.name[0] === 'G').box; press('Fake 2'); G.click(); await wait(); said.quiet = [names(), text('head').includes('Upgrade'), G.lastChild.textContent, [...$('draw').querySelectorAll('button')].filter(shown).map(b => b.textContent)]; shut(); press('All 3');
+  const G = rows.find(r => r.name[0] === 'G').box; press('Fake 2'); G.click(); await wait(); said.quiet = [names(), text('up'), G.lastChild.textContent, [...$('draw').querySelectorAll('button')].filter(shown).map(b => b.textContent)]; shut(); press('All 3');
   type('search', 'odd'); said.search = [names(), text('more'), $('rows').querySelectorAll('i i, b').length]; type('search', '');
   $('head').children[2].querySelector('button').click(); said.sorted = names(); sort = ''; render();
   await open(); said.old = [box(), $('gigBody').querySelectorAll('.none').length, $('gigBody').querySelectorAll('.none b, .none i').length]; $('gigClose').click(); await wait(); take();
@@ -164,10 +164,10 @@ class Copies(Page):
 
     def test_copies_on_the_left(self):
         self.says('copies', left=[*LEFT[:3], 'CDJ-2000', '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)'], steps=[True, True, False],
-                  name=['Gigs 3', 'Friday 3', 'CDJ-2000'], playlist=['Gigs 3', 'Friday 3', 'CDJ-2000', '<b>Friday</b>'])
+                  name=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000'], playlist=['Gigs 3 1', 'Friday 3 1', 'CDJ-2000', '<b>Friday</b>'])
 
     def test_the_page_of_a_copy(self):
-        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', ['All 3', 'Fake 2'], 'Gig-ready', 'Delete this copy', ''], quiet=['GB', False, '', ['', 'Play', 'Show the file']],
+        self.says('copies', header=['Friday (CDJ-2000)', '3 tracks, 2 MB', 'GEB', chips('All 3', 'Fake 2', '320 1'), 'Gig-ready', 'Delete this copy', ''], quiet=['GB', 'Upgrade 0', '', ['', 'Play', 'Show the file']],
                   search=['E', '', 0], sorted='BEG', unfinished=['<b>Friday</b>', 'Get gig-ready'])
 
     def test_an_old_copy(self):

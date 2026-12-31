@@ -1,7 +1,7 @@
 """python -m unittest - Activity: what is running, what needs an answer, what is finished, and the way back from there."""
 import unittest
 
-from tests.window.world import FAKE, GIG, OPEN, SIZES, Page, checked, playlists, track
+from tests.window.world import FAKE, GIG, OPEN, SIZES, Page, checked, chips, did, playlists, track
 
 new = lambda n, became, lists='1', **more: track(n, became=became, undo=[[i for i in lists]], lists=lists, claims='AIFF lossless', kbps=1411, **more)
 rows = [track('B fake.mp3', FAKE, level=160, lists='1', search='B fake'), track('C fake.mp3', FAKE, level=128, lists='1', search='C fake'), track('E good.mp3', lists='1'),
@@ -34,7 +34,7 @@ HELP = GIG + r'''
 KINDS = HELP + r'''
   await wait(); said.calm = [left_(), asked]; answers.copies = [made_(COPY, '1')]; await copies();
   up([job(path('B'), 'downloading', 'Downloading 45%'), asks_('C'), job(path('E'), 'ready', 'Nobody')]); finds(fresh('Fen <b>x</b>', 'converting'), fresh('Later', 'waiting', '', 'waiting', null), fresh('Idle', '', '', '')); await follow();
-  said.left = [left_(), [...$('lists').children].map(b => b.lastChild.textContent)]; await enter();
+  said.left = [left_(), [...$('lists').children].map(numbers_)]; await enter();
   said.header = [text('title'), text('about'), text('stopAll'), kinds(), text('toNew'), text('toGig'), shown($('search')), $('toActs').getAttribute('aria-current'), $('lists').querySelectorAll('[aria-current=true]').length, $('lists').querySelectorAll('[tabindex="0"]').length];
   said.lines = lines(); said.asked = asked;
   said.rows = Object.fromEntries(['B fake', 'C fake', 'Fen', 'Later', 'U was', 'N', 'G fake', 'Lost', 'Friday', 'Friday 2', 'Friday 3', 'Broke', 'U before', 'O', 'P', 'Q'].map(n => [n, [cells(n)[1], bars_(n).join(' '), cells(n)[3]]]));
@@ -133,10 +133,10 @@ class Activity(Page):
                  folder=(FOLDER, dict(given, status=checked(rows, folder=r'D:\Music'))), **{str(size): (SIZE, dict(given, size=size)) for size in SIZES})
 
     def test_the_line_on_the_left(self):
-        self.says('kinds', calm=[['', 'ears', False], 0], left=[['3 left', 'busy', True], ['3', '2', '', '1', '']], ears=['2 need you', 'ears', False], over=[['', 'ears', False], 'Nothing is running'])
+        self.says('kinds', calm=[['', 'ears', False], 0], left=[['3 left', 'busy', True], ['2 1', '1 1', '', '1', '']], ears=['2 need you', 'ears', False], over=[['', 'ears', False], 'Nothing is running'])
 
     def test_what_is_above_the_list(self):
-        self.says('kinds', header=['Activity', '3 left, 1 needs your ears', 'Stop all', ['All 16', 'Needs you 1', 'Now 3', 'Done 6', 'Gigs 4', "Didn't work 3"], '', '', False, 'true', 0, 1], only=['2 need your ears', ''])
+        self.says('kinds', header=['Activity', '3 left, 1 needs your ears', 'Stop all', did('All 16', 'Needs you 1', 'Now 3', 'Done 6', 'Gigs 4', "Didn't work 3"), '', '', False, 'true', 0, 1], only=['2 need your ears', ''])
 
     def test_the_parts_and_their_order(self):
         parts = self.said['kinds']['lines']
@@ -166,7 +166,7 @@ class Activity(Page):
         self.says('kinds', right=['U new', True], shut=[True, False], lost=True)
 
     def test_back_to_a_playlist(self):
-        self.says('kinds', away=[True, False, ['All 9', 'Fake 2', 'Not sure 1'], '', '', 'false'])
+        self.says('kinds', away=[True, False, chips('All 9', 'Fake 1', 'Not sure 1', '320 1', 'Lossless 6'), '', '', 'false'])
 
     def test_stop(self):
         self.says('buttons', stop=[['stop_finding', ['new: Fen']]], single=0, stopping=['Stopping', True], all=[['stop_getting_ready'], ['stop_finding', ['new: Fen', 'new: Two']]], fresh=['Stopping', ['stop_finding', ['new: Fen', 'new: Two']]])
@@ -184,7 +184,7 @@ class Activity(Page):
         self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
 
     def test_a_gig_is_one_row(self):
-        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 13', 'Now 2', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
+        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], did('All 13', 'Now 2')[:3]], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
                   stopping='Stopping', stop=[['stop_getting_ready']], waits=['WaitingStop', OPEN], here='Gig')
 
     def test_a_gig_with_questions(self):
@@ -228,7 +228,7 @@ class Activity(Page):
 
     def test_a_search_that_runs(self):
         name = 'fen <b>x</b>'
-        self.says('search', runs=[['1 left', 'busy', True], '1 left', [name], ['Search, Friday', '', 'SearchingStop'], 'Stop all', ['All 13', 'Now 1', 'Done 6', 'Gigs 4', "Didn't work 3"]],
+        self.says('search', runs=[['1 left', 'busy', True], '1 left', [name], ['Search, Friday', '', 'SearchingStop'], 'Stop all', did('All 13', 'Now 1', 'Done 6', 'Gigs 4', "Didn't work 3")],
                   more=['12 filesStop', True, '12 files from 9 people so far, in 2 versions'], stop=[['stop_finding', None, name]], waits=['2 left', 'WaitingStop'], all=[['stop_finding', None]])
 
     def test_a_search_that_is_over(self):
@@ -238,7 +238,7 @@ class Activity(Page):
 
     def test_both_sizes(self):
         for size in SIZES:
-            self.says(str(size), fits=[True, [], []], before=size != SIZES[0], name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
+            self.says(str(size), fits=[True, [], []], before=True, name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
 
     def test_in_a_folder(self):
         self.says('folder', line=True, rows=[['B fake'], '1 left', 0, 'Only fakes'])

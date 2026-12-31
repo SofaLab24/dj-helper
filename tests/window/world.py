@@ -15,7 +15,7 @@ from check import realquality as q
 EDGE = os.path.join(os.environ['ProgramFiles(x86)'], r'Microsoft\Edge\Application\msedge.exe')
 FAKE, CHECK, OK, MISSING = q.FAKE, q.CHECK, q.OK, q.MISSING
 IDLE = dict(state='idle')
-SIZES = (860, 560), (1240, 820)           # the smallest window, and the usual one
+SIZES = (1184, 560), (1240, 820)          # the page in the smallest window, and in the usual one
 OPEN = 'Close rekordbox, then it goes on by itself'
 
 
@@ -37,6 +37,18 @@ def checked(rows, lists=(), folder=api.LIBRARY, **more):
     return dict(dict(state='done', total=len(rows), error='', folder=folder, stopped=False, results=rows, playlists=list(lists)), **more)
 
 
+def chips(*some, of=('Fake', 'Not sure', 'Below 320', 'Broken', '320', 'Lossless')):
+    """All chips above the list, with 0 for those that aren't in some, like in chips('All 3', 'Fake 1')"""
+    numbers = dict(s.rsplit(' ', 1) for s in some)
+    assert set(numbers) <= {'All', *of}, numbers
+    return [f'{name} {numbers.get(name, 0)}' for name in ('All', *of)]
+
+
+def did(*some):
+    """The same in Activity"""
+    return chips(*some, of=('Needs you', 'Now', 'Done', 'Gigs', "Didn't work"))
+
+
 def data(x):
     return json.dumps(x).replace('<', r'\u003c')
 
@@ -56,7 +68,7 @@ def run(steps, size=None, **answers):
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
       const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{ key, bubbles: true, cancelable: true, ...more }}));
-      const shown = e => e && !e.closest('[hidden]') && e.offsetParent !== null;
+      const shown = e => !!e && !e.closest('[hidden]') && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
       const text = id => shown($(id)) ? $(id).textContent : '';
       const names = () => rows.map(r => r.name[0]).join('');
       const row = name => all.find(r => r.name.startsWith(name));
@@ -65,6 +77,7 @@ def run(steps, size=None, **answers):
       const kinds = () => [...$('kinds').children].map(c => c.textContent.replace(/^[?!]/, ''));
       const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
       const list = name => [whole, ...playlists].find(p => p.name === name).button;
+      const numbers_ = b => [...b.querySelectorAll('b')].map(e => e.textContent).filter(Boolean).join(' '), beside = name => numbers_(list(name));       // the red one and the orange one next to it
       const take = () => calls.splice(0);
       const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
@@ -80,7 +93,7 @@ def run(steps, size=None, **answers):
             with open(path, 'w', encoding='utf-8') as page:
                 page.write('''<iframe src="page.html" style="border: 0; width: %spx; height: %spx"></iframe><script>
                   onmessage = e => document.body.append(Object.assign(document.createElement('pre'), { id: 'said', textContent: JSON.stringify(e.data) }))</script>''' % size)
-        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1040,700', '--virtual-time-budget=20000', '--dump-dom', path],
+        dom = subprocess.run([EDGE, '--headless', '--disable-gpu', f'--user-data-dir={tmp}\\edge', '--window-size=1240,700', '--virtual-time-budget=20000', '--dump-dom', path],
                              check=True, capture_output=True, timeout=60).stdout.decode('utf-8')
     answer = re.search(r'<pre id="said">(.*?)</pre>', dom, re.S)
     assert answer, 'the page stopped with an error'
@@ -100,7 +113,7 @@ GIG = r'''
   const plan = (does, more) => { const { size = 512 * 2 ** 20, seconds = 250, ...rest } = more || {}; answers.plan = { goal: goal(rest), copy: COPY, tracks: does.map((d, i) => ({ path: all[i].path, do: d })), size, seconds }; };
   const job = (path, state, text = '', ask = '', new_ = '') => ({ path, do: 'find', state, text, ask, new: new_ });
   const works = (state, tracks, more) => { answers.getting_ready = { state, text: '', playlist: '1', name: 'Friday', goal: goal(), folder: COPY, file: '', login: false, done: tracks.filter(t => t.state === 'ready').length, total: tracks.length, tracks, ...more }; };
-  const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : e.lastChild.textContent].join(' ').trim());
+  const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : numbers_(e)].filter(Boolean).join(' '));
   const on = () => [$('gig').querySelector('select').value, ...[...$('gig').querySelectorAll('[aria-pressed=true]')].map(b => b.textContent)];
   const box = () => $('gig').open ? [$('gigTitle').textContent, $('gigBody').textContent] : 'closed';
   const line = i => [...$('gigBody').querySelectorAll('.none')][i], open = async () => { $('toGig').click(); await wait(); }, copy = folder => lines.find(c => c.copy === folder);

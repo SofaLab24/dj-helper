@@ -367,13 +367,6 @@ class Together(Case):
         self.assertEqual(self.order('1')[1], 'Song.wav')
         self.right()
 
-    def test_the_saved_list(self):
-        self.convert('1')
-        path, self.api._window = os.path.join(self.tmp, 'list.txt'), mock.Mock()
-        self.api._window.create_file_dialog.return_value = (path,)
-        with mock.patch.object(os, 'startfile'):
-            self.assertIn('1 track saved', self.api.export('x', [self.aiff]))
-
     def test_another_check_in_the_middle(self):
         real = replace.put
 
