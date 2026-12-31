@@ -15,6 +15,7 @@ import files
 import settings
 import soulseek
 from api import Api
+from check import players
 from check import realquality as q
 from gig import convert
 from library import rekordbox, replace
@@ -237,6 +238,29 @@ class TheFile(Case):
         files.save(settings.beside('replaced.json'), **{os.path.normcase(self.song): other})
         self.assertEqual(self.convert('1')[-1]['path'], self.aiff)
 
+    def test_what_was_converted_before_has_to_be_newer_and_fine(self):
+        def used():
+            r = self.api._converted_before(self.song, CDJ, '.aiff')
+            return r and r['path']
+
+        def times(song, aiff):
+            os.utime(self.song, ns=(song, song))
+            os.utime(self.aiff, ns=(aiff, aiff))
+        self.convert('1')
+        self.assertEqual(used(), self.aiff)
+        times(10 ** 18, 10 ** 18)
+        self.assertIsNone(used(), 'nobody knows which one is newer')
+        times(10 ** 18, 10 ** 18 + 1000)
+        self.assertEqual(used(), self.aiff)
+        known = self.api._checked.tracks()[self.aiff]
+        for wrong in (dict(verdict=q.ERROR), dict(stops=3), dict(problems=players.problems('AIFF', 'aiff', 96000, 24)),
+                      dict(problems=players.problems('AIFF', 'aiff', 44100, 16, True))):         # it only might not play
+            with mock.patch.dict(self.api._checked.tracks(), {self.aiff: [known[0], {**known[1], **wrong}]}):
+                self.assertIsNone(used(), wrong)
+        self.assertEqual(used(), self.aiff)
+        os.remove(self.song)
+        self.assertIsNone(used(), 'the old one is gone')
+
     def test_a_taken_name(self):
         for folder in (self.music, self.home):
             write(os.path.join(folder, 'Song.aiff'), kind='wav')
@@ -273,6 +297,32 @@ class Taking(Case):
         self.undo()
         self.assertEqual((self.order('2'), os.path.isfile(self.aiff)), (['Song.wav'], False), 'now nobody needs it')
         self.right()
+
+    def test_what_took_its_place_is_only_forgotten_with_the_last_playlist(self):
+        def remembered():
+            return files.load(settings.beside('replaced.json'))
+        entry = {os.path.normcase(self.song): self.aiff}
+        self.convert('1')
+        self.convert('2')
+        self.undo('1')
+        self.assertEqual(remembered(), entry, 'Saturday still has the new one')
+        self.undo('2')
+        self.assertEqual(remembered(), {})
+
+    def test_what_another_file_replaced_is_not_forgotten(self):
+        self.convert('1')
+        entry = {os.path.normcase(self.song): 'C:/another.aiff'}
+        files.save(settings.beside('replaced.json'), **entry)
+        self.undo('1')
+        self.assertEqual(files.load(settings.beside('replaced.json')), entry)
+
+    def test_a_full_disk(self):
+        self.convert('1')
+        before = self.orders()
+        with mock.patch.object(replace, 'take_back', side_effect=OSError(28, 'No space left on device')):
+            self.assertEqual(self.undo('1'), 'The disk is full, so nothing was changed')
+        self.assertEqual(self.orders(), before)
+        self.assertEqual(len(self.undo('1')), 2, 'it can be tried again')
 
     def test_it_was_in_this_playlist_already(self):
         self.convert('1')

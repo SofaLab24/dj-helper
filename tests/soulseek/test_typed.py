@@ -61,6 +61,15 @@ class Searching(ByHand):
         again = self.opened()
         self.assertEqual((self.look('Artist - Song', again)[0]['state'], again.knows('Artist - Song')), ('again', False))
 
+    def test_does_not_know_a_search_from_yesterday(self):
+        """It would be sent again, and that needs the login."""
+        self.has('a')
+        self.look('Artist - Song')
+        self.world.time += memory.DAY - 1000
+        self.assertIs(self.finder.knows('Artist - Song'), True)
+        self.world.time += 1000
+        self.assertIs(self.finder.knows('Artist - Song'), False)
+
     def test_also_after_nobody_had_it(self):
         for finder in (self.finder, self.finder, self.opened()):
             s, = self.look('Artist - Song', finder)
