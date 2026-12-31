@@ -99,8 +99,9 @@ const upgraded = r => r.upgraded && canUndo(r);
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
-const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
-  low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'] };
+const kindOf = r => asks(r) ? 'unsure' : r.state !== 'good' ? r.state : r.bars === '3' ? 'whole' : 'mp3';     // each track is of one kind: its chip, and its number on the left
+const CHIPS = { all: ['All', () => true] };
+for (const [kind, text] of Object.entries({ fake: 'Fake', unsure: 'Not sure', low: 'Below 320', broken: 'Broken', mp3: '320', whole: 'Lossless' })) CHIPS[kind] = [text, r => kindOf(r) === kind];
 
 function word(t) {                               // how far it is
   if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';

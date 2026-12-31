@@ -19,12 +19,12 @@ function about(mine = inside(at)) {
 function render() {                              // the whole middle. paint() is for single rows
   const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), shows = at === acts && !adding;
   $('chips').hidden = adding; $('list').hidden = adding || shows; $('acts').hidden = !shows;
-  $('search').parentNode.hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
+  $('search').parentNode.hidden = $('up').hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
   $('toNew').hidden = adding || shows || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = $('line').hidden = !scan || shows;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
   banner();
-  if (shows) { rows = []; $('save').hidden = true; return drawActs(); }
+  if (shows) { rows = []; return drawActs(); }
   about(mine);
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
@@ -40,7 +40,7 @@ function render() {                              // the whole middle. paint() is
 }
 
 function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
-  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), all: () => '' };
+  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), mp3: () => bars('2'), whole: () => bars('3'), all: () => '' };
   const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
   const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
@@ -56,19 +56,28 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
   if (focus) $('kinds').querySelector(`[data-chip=${focus}]`)?.focus();
 }
 
-const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
+const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody|Already)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better today
+$('up').onclick = () => upgrade(todo());
+function offer() {                               // the button for all of these. It keeps its place, whatever is in the list
+  const n = todo().length, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits]), b = $('up');
+  if (shows === offer.shows) return;
+  offer.shows = shows;
+  if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
+  const count = el('span', '', n), gets = bars('up');
+  count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
+  b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.style.visibility = n ? '' : 'hidden';
+  b.title = `Find ${n === 1 ? 'a better version' : 'better versions'} of ${plural(n, 'track')}${sign === 'up' ? ` and put ${n === 1 ? 'it' : 'them'} into every playlist` : ''}`;
+}
 
-function bar() {                                 // the headings, and what can be done with all of them
+function bar() {                                 // the headings, and the button above them
   if (at === acts) return drawActs();
-  const n = todo().length;
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : null;
-  const shows = JSON.stringify([sort, dir, what]);
-  $('save').hidden = chip !== 'fake' || !rows.length;
+  offer();
+  const shows = JSON.stringify([sort, dir]);
   if (shows === bar.shows) return;
   bar.shows = shows;
   const focus = [...$('head').children].findIndex(c => c.contains(document.activeElement));
-  $('head').replaceChildren(...COLUMNS.map(([key, text, right], i) => {
-    const cell = el('span', right ? 'right' : i === 7 ? 'last' : '');
+  $('head').replaceChildren(...COLUMNS.map(([key, text, right]) => {
+    const cell = el('span', right ? 'right' : '');
     cell.setAttribute('role', 'columnheader');
     if (key) {
       const b = el('button', key === sort ? `on${dir < 0 ? ' down' : ''}` : '', text);
@@ -76,10 +85,6 @@ function bar() {                                 // the headings, and what can b
       b.onclick = () => { [sort, dir] = sort !== key ? [key, 1] : dir > 0 ? [key, -1] : ['', 1]; render(); $('list').scrollTop = 0; };
       if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
       cell.append(b);
-    } else if (i === 7 && what) {
-      const s = el('span'), b = button('pill', what[0], what[1], what[0] === 'stop' ? stop : () => upgrade(todo()));
-      b.disabled = what[1] === 'Stopping'; s.append(b);
-      cell.append(s);
     }
     return cell;
   }));

@@ -45,12 +45,12 @@ UPGRADE = r'''
   const plainOf = r => { const { box, job, homes, kept, words, ...x } = r; return x; };
   list('Friday').click(); press('Fake 3');
   works([job('B fake.mp3', 'looking', 'Searching')]);
-  press('Upgrade', row('B').box); await wait(); said.one = [take(), last('B'), last('C'), text('head').includes('Stop'), names()];
+  press('Upgrade', row('B').box); await wait(); said.one = [take(), last('B'), last('C'), text('head').includes('Stop'), text('up'), names()];
   works([job('B fake.mp3', 'downloading', 'Downloading 45%'), job('C fake.wav', 'looking', 'Waiting 20 seconds')]);
-  press('Upgrade', row('C').box); await wait(); said.joined = [take(), last('B'), last('C'), list('Friday').lastChild.textContent, list('Empty').lastChild.textContent];
+  press('Upgrade', row('C').box); await wait(); said.joined = [take(), last('B'), last('C'), beside('Friday'), beside('Empty')];
   const top = names(), height = row('B').box.offsetHeight;
   answers.changed = [swapped('B', 'B new.wav')]; works([job('C fake.wav', 'checking')]);
-  await wait(1200); said.swapped = [names() === top, row('B').name, last('B'), kinds(), list('Friday').lastChild.textContent, row('B').box.offsetHeight === height, last('C')];
+  await wait(1200); said.swapped = [names() === top, row('B').name, last('B'), kinds(), beside('Friday'), row('B').box.offsetHeight === height, last('C')];
   works([job('C fake.wav', 'checking')], { state: 'rekordbox', text: OPEN });
   await wait(1200); said.open = [text('banner'), $('banner').classList.contains('warn')];
   list('All tracks').click(); said.everywhere = text('banner').startsWith('Close rekordbox'); list('Friday').click(); press('Fake 2'); said.away = names();
@@ -68,15 +68,14 @@ UPGRADE = r'''
   const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
   answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], upgraded: false, became: '' }, old];
   press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said')]; take();
-  press('Fake 3'); said.all = text('head').includes('Upgrade all'); works([]); press('Upgrade all 2'); await wait(); said.these = take();
-  press('Stop', $('head')); await wait(); said.stop = take();
+  press('Fake 3'); works([]); press('Upgrade 1'); await wait(); said.these = take();
 '''
 CONVERTED = r'''
   const sees = () => getComputedStyle(row('H').box.querySelector('.last .pill').parentNode).opacity; said.calm = [last('H'), sees()];
   row('H').box.click(); await wait(); said.old_news = text('draw').includes('Analyze Track'); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
 '''
 LOGIN = r'''
-  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade it'); await wait(); said.asked = [$('login').open, take(), last('B')]; said.skip = text('skip');
+  answers.upgrade = 'login'; press('Fake 1'); press('Upgrade 1'); await wait(); said.asked = [$('login').open, take(), last('B')]; said.skip = text('skip');
   $('user').value = 'me'; $('password').value = 'secret'; answers.upgrade = ''; answers.getting_ready = { state: 'working', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'looking', text: '', ask: '', new: '' }] };
   $('enter').click(); await wait(); said.goes_on = [$('login').open, take(), last('B')];
   answers.getting_ready = { state: 'failed', text: 'Wrong name or password', login: true, tracks: [] }; await wait(1200); said.wrong = [$('login').open, $('wrong').textContent, $('password').value]; take();
@@ -96,34 +95,34 @@ class Upgrade(Page):
         login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
 
     def test_upgrade_one(self):
-        self.says('upgrade', one=[[['upgrade', [r'D:\Music\B fake.mp3'], '1']], 'Searching', 'Upgrade', True, 'BCG'])
+        self.says('upgrade', one=[[['upgrade', [r'D:\Music\B fake.mp3'], '1']], 'Searching', 'Upgrade', False, 'Upgrade 2', 'BCG'])
 
     def test_another_one_joins(self):
-        self.says('upgrade', joined=[[['upgrade', [r'D:\Music\C fake.wav'], '1']], '45%', 'Waiting', '3', ''])
+        self.says('upgrade', joined=[[['upgrade', [r'D:\Music\C fake.wav'], '1']], '45%', 'Waiting', '3 1', ''])
 
     def test_a_replaced_track_stays_until_another_list(self):
-        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', ['All 6', 'Fake 2', 'Not sure 1', 'Below 320 1'], '2', True, 'Checking'], away='CG')
+        self.says('upgrade', swapped=[True, 'B new.wav', 'Undo', ['All 6', 'Fake 2', 'Not sure 1', 'Below 320 1', '320 1', 'Lossless 1'], '2 1', True, 'Checking'], away='CG')
 
     def test_rekordbox_is_open(self):
         self.says('upgrade', open=[OPEN + 'Stop', True], everywhere=True)
 
     def test_a_doubt(self):
         self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look under Not sure.', False,
-                                   ['All 6', 'Fake 2', 'Not sure 2', 'Below 320 1']],
+                                   ['All 6', 'Fake 2', 'Not sure 2', '320 1', 'Lossless 1']],
                   doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use new', 'Keep old'],
                   played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
                   used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
     def test_undo(self):
         self.says('upgrade', upgraded=['Undo', 'Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
-                  undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1'], 'The old one is back'])
+                  undone=['B fake.mp3', ['All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'], 'The old one is back'])
 
     def test_play_the_old_and_the_new_one(self):
         self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
         self.says('converted', listen=['Play'], old_news=False)
 
-    def test_upgrade_all_leaves_out_what_was_taken_back(self):
-        self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\C fake.wav', r'D:\Music\G fake.mp3'], '1']], stop=[['stop_getting_ready']])
+    def test_the_button_leaves_out_what_was_taken_back_and_what_nobody_has(self):
+        self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\G fake.mp3'], '1']])
 
     def test_undo_only_shows_under_the_mouse(self):
         self.says('converted', calm=['Undo', '0'])

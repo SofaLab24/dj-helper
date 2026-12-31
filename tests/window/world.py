@@ -56,7 +56,7 @@ def run(steps, size=None, **answers):
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
       const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{ key, bubbles: true, cancelable: true, ...more }}));
-      const shown = e => e && !e.closest('[hidden]') && e.offsetParent !== null;
+      const shown = e => !!e && !e.closest('[hidden]') && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
       const text = id => shown($(id)) ? $(id).textContent : '';
       const names = () => rows.map(r => r.name[0]).join('');
       const row = name => all.find(r => r.name.startsWith(name));
@@ -65,6 +65,7 @@ def run(steps, size=None, **answers):
       const kinds = () => [...$('kinds').children].map(c => c.textContent.replace(/^[?!]/, ''));
       const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
       const list = name => [whole, ...playlists].find(p => p.name === name).button;
+      const numbers_ = b => [...b.querySelectorAll('b')].map(e => e.textContent).filter(Boolean).join(' '), beside = name => numbers_(list(name));       // the red one and the orange one next to it
       const take = () => calls.splice(0);
       const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
@@ -100,7 +101,7 @@ GIG = r'''
   const plan = (does, more) => { const { size = 512 * 2 ** 20, seconds = 250, ...rest } = more || {}; answers.plan = { goal: goal(rest), copy: COPY, tracks: does.map((d, i) => ({ path: all[i].path, do: d })), size, seconds }; };
   const job = (path, state, text = '', ask = '', new_ = '') => ({ path, do: 'find', state, text, ask, new: new_ });
   const works = (state, tracks, more) => { answers.getting_ready = { state, text: '', playlist: '1', name: 'Friday', goal: goal(), folder: COPY, file: '', login: false, done: tracks.filter(t => t.state === 'ready').length, total: tracks.length, tracks, ...more }; };
-  const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : e.lastChild.textContent].join(' ').trim());
+  const left = () => [...$('lists').children].filter(shown).map(e => [e.querySelector('span').textContent, e.classList.contains('ghost') ? 'dashed' : numbers_(e)].filter(Boolean).join(' '));
   const on = () => [$('gig').querySelector('select').value, ...[...$('gig').querySelectorAll('[aria-pressed=true]')].map(b => b.textContent)];
   const box = () => $('gig').open ? [$('gigTitle').textContent, $('gigBody').textContent] : 'closed';
   const line = i => [...$('gigBody').querySelectorAll('.none')][i], open = async () => { $('toGig').click(); await wait(); }, copy = folder => lines.find(c => c.copy === folder);

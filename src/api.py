@@ -3,7 +3,6 @@ import base64
 import collections
 import contextlib
 import os
-import re
 import struct
 import subprocess
 import threading
@@ -35,11 +34,6 @@ def png(img):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0))
             + chunk(b'IDAT', zlib.compress(rows, 3)) + chunk(b'IEND', b''))
-
-
-def file_name(name):
-    """A name Windows accepts. The end stays when it is too long: the playlist and the quality are there."""
-    return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', name)[-100:].strip(' .') + '.txt'
 
 
 def stem(path):
@@ -194,29 +188,6 @@ class Api:
     def reveal(self, path):
         if self._known(path):
             subprocess.Popen(f'explorer /select,"{path}"')
-
-    def export(self, name, paths):
-        """A text file to copy from: one track per line, each of them once."""
-        picked = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=file_name(name),
-                                                 file_types=('Text file (*.txt)',))
-        if not picked:
-            return None
-        path = picked if isinstance(picked, str) else picked[0]
-        if not path.lower().endswith('.txt'):   # it gets opened, so it has to be a text file
-            path += '.txt'
-        names = {r['path']: r['search'] for r in self._list.results}
-        lines = {}
-        for p in paths:
-            if p in names:
-                lines.setdefault(names[p].casefold(), names[p])
-        try:
-            with open(path, 'w', encoding='utf-8', errors='replace', newline='\r\n') as f:
-                f.writelines(line + '\n' for line in lines.values())
-        except OSError as e:
-            return f'Could not save: {e.strerror}'
-        with contextlib.suppress(OSError):      # it is saved, also when nothing can open it
-            os.startfile(path)
-        return f"{len(lines)} track{'' if len(lines) == 1 else 's'} saved to {path}"
 
     # a copy of a playlist for one export. The page calls a copy by the name of its folder
 

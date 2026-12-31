@@ -77,7 +77,6 @@ $('more').onclick = () => toNew($('search').value.trim());
 $('ask').onsubmit = e => { e.preventDefault(); $('new').select(); if ($('new').value.trim()) seek($('new').value.trim()); };
 $('search').oninput = () => { render(); $('list').scrollTop = 0; };
 $('find').oninput = narrow;
-$('save').onclick = async () => { const text = await pywebview.api.export(`${at.full} fake`, rows.map(r => r.path)); if (text) say(text); };
 addEventListener('pointerdown', e => { if (!$('panel').hidden && !$('panel').contains(e.target) && !$('settings').contains(e.target)) settings(false); });
 for (const id of ['rows', 'versions', 'doings']) $(id).addEventListener('focusin', e => { const r = e.target.closest('.item')?.r; if (r && r !== cur) { cur = r; tab(r); info(); } });
 

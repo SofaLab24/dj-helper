@@ -49,7 +49,7 @@ function sidebar() {
   for (const p of [whole, ...playlists]) {
     const b = p.button = el('button', 'pl'), sign = p === whole ? (folder === LIBRARY || !folder ? 'lib' : 'folder') : p.folder ? 'folder' : '';
     if (sign) b.append(icon(sign));
-    b.append(el('span', 'cut', p.name), el('b'));
+    b.append(el('span', 'cut', p.name), el('b'), el('b', 'ears'));
     b.style.paddingLeft = indent(p.depth);
     b.onclick = () => go(p);
   }
@@ -81,7 +81,7 @@ function lay() {                                 // a line for each copy, also f
   lay.shows = shows;
   lines = want.map(({ folder, playlist, state }) => {
     const c = Object.assign(lines.find(c => c.copy === folder) || { copy: folder, name: folder, full: folder, tracks: null }, { playlist, state }), p = from(c);
-    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b')); c.button.onclick = () => go(c); }
+    if (!c.button) { c.button = el('button', 'pl'); c.button.append(icon('deck'), el('span', 'cut'), el('b'), el('b', 'ears')); c.button.onclick = () => go(c); }
     c.button.children[1].textContent = short(folder, p); c.button.style.paddingLeft = indent(p?.depth, p); c.text = plain(`${folder} ${p?.full || ''}`);
     return c;
   });
@@ -99,11 +99,12 @@ const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r =
 
 function numbers() {                             // after every change of a track
   const list = places();
-  for (const p of list) p.fakes = 0;
-  for (const r of all) if (r.state === 'fake') for (const p of r.homes) p.fakes++;
-  for (const p of list) {
-    p.button.lastChild.textContent = p.fakes || '';
-    p.button.title = p.full + (p.fakes ? `\n${plural(p.fakes, 'fake')}` : '');
+  for (const p of list) p.fake = p.unsure = 0;
+  for (const r of all) { const kind = kindOf(r); if (kind === 'fake' || kind === 'unsure') for (const p of r.homes) p[kind]++; }
+  for (const { button: b, full, fake, unsure } of list) {
+    const says = [fake && plural(fake, 'fake'), unsure && `${unsure} not sure`].filter(Boolean).join(', '), title = full + (says && `\n${says}`);
+    if (b.title === title) continue;             // the numbers are in there too
+    b.title = title; [...b.querySelectorAll('b')].forEach((e, i) => e.textContent = [fake, unsure][i] || '');
   }
 }
 function current() {

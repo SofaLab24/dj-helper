@@ -6,21 +6,21 @@ from tests.window.world import CHECK, FAKE, GIG, Page, checked, playlists, some,
 rows = [*some, track('H maybe.mp3', CHECK, level=192, lists='1'), track('S stops.mp3', stops=20, lists='1'),
         track('U maybe.mp3', CHECK, level=192, lists='1', became='Converted', undo=[['1']], was=dict(name='U.wav', state='unsure'))]
 SAYS = GIG + r'''
-  const reply = (name, said, state, bars) => { answers.answer = [{ path: path(name), said, state, bars }]; }, numbers_ = () => [list('Friday').lastChild.textContent, kinds()];
+  const reply = (name, said, state, bars) => { answers.answer = [{ path: path(name), said, state, bars }]; }, tally_ = () => [beside('Friday'), kinds()];
   const mark_ = name => row(name).box.children[1].firstChild.className, shy = name => getComputedStyle(row(name).box.querySelector('.shy')).opacity;
   const right = () => shown($('draw')) && [$('draw').querySelector('.say span:last-child').textContent, [...$('draw').querySelectorAll('button')].filter(shown).map(b => b.textContent)];
 '''
 ROW = SAYS + r'''
   list('Friday').click(); said.all = [last('D'), last('E'), shy('D')];
-  press('Not sure 3'); said.before = [names(), shy('H'), numbers_()];
+  press('Not sure 3'); said.before = [names(), shy('H'), tally_()];
   const [good, fake] = row('D').box.querySelectorAll('.last button'); row('D').box.focus(); said.tab = [good.tabIndex, fake.tabIndex, row('H').box.querySelector('.last button').tabIndex];
   reply('D', 'good', 'good', '2'); good.focus(); good.click(); await wait();
-  said.good = [take(), names(), mark_('D'), last('D'), document.activeElement === row('D').box, numbers_(), text('said')]; render(); said.stays = names();
+  said.good = [take(), names(), mark_('D'), last('D'), document.activeElement === row('D').box, tally_(), text('said')]; render(); said.stays = names();
   key('ArrowDown'); said.next = document.activeElement === row('H').box;
-  reply('H', 'fake', 'fake', '1'); press('Fake', row('H').box); await wait(); said.fake = [take(), names(), mark_('H'), numbers_(), text('said')];
+  reply('H', 'fake', 'fake', '1'); press('Fake', row('H').box); await wait(); said.fake = [take(), names(), mark_('H'), tally_(), text('said')];
   said.no_upgrade = [last('H'), lastOf(row('H'))[0]];
   answers.answer = 'It is busy'; press('Undo', $('said')); await wait(); said.busy = [take()[0], mark_('H'), text('said')]; say('You did', 8000, () => answer(row('H'), '')); 
-  reply('H', '', 'unsure', 'q1'); press('Undo', $('said')); await wait(); said.back = [take(), text('said'), last('H'), numbers_()];
+  reply('H', '', 'unsure', 'q1'); press('Undo', $('said')); await wait(); said.back = [take(), text('said'), last('H'), tally_()];
   answers.answer = []; press('Good', row('H').box); await wait(); said.cannot = [take(), text('said'), last('H')];
   list('All tracks').click(); press('Not sure 2'); said.later = names();
   said.quiet = [working(), text('halt'), text('banner'), text('head').includes('Stop')];
@@ -31,7 +31,7 @@ ROW = SAYS + r'''
 RIGHT = SAYS + r'''
   row('D').box.click(); said.unsure = right(); reply('D', 'fake', 'fake', '1'); press('Fake', $('draw')); await wait(); said.fake = [take(), right(), shown($('draw').querySelector('.go'))];
   reply('D', '', 'unsure', 'q1'); press('Undo', $('draw')); await wait(); said.back = [take(), right()[0], text('said')];
-  row('B').box.click(); said.bad = right(); reply('B', 'good', 'good', '2'); press("No, it's good", $('draw')); await wait(); said.good = [take(), right(), last('B'), numbers_()];
+  row('B').box.click(); said.bad = right(); reply('B', 'good', 'good', '2'); press("No, it's good", $('draw')); await wait(); said.good = [take(), right(), last('B'), tally_()];
   row('S').box.click(); said.stops = right()[1]; row('E').box.click(); said.fine = right()[1]; row('U').box.click(); said.undo = right()[1];
   renew(row('B'), [{ ...row('B'), said: '', state: 'fake', bars: '1', became: 'Converted', undo: [['1']], was: { name: 'B.wav', state: 'fake', path: 'B.wav' } }]); row('B').box.click(); said.still_bad = [last('B'), right()[1]];
   begun({}); works('working', [job(path('C'), 'looking')], { goal: { sound: 'upgrade' } }); await follow(); row('C').box.click(); said.busy = right()[1];
@@ -39,7 +39,7 @@ RIGHT = SAYS + r'''
 IN_GIG = SAYS + r'''
   list('Friday').click(); works('almost', [job(path('D'), 'ask', 'Nobody knows', 'sound'), job(path('H'), 'ask', 'Nobody knows', 'sound')]); await follow(); await open();
   reply('D', 'fake', 'fake', '1'); works('working', [job(path('D'), 'looking'), job(path('H'), 'ask', 'Nobody knows', 'sound')]); press('Fake', line(0)); await wait();
-  said.behind = [take(), mark_('D'), text('said'), numbers_()[1], box()[1]];
+  said.behind = [take(), mark_('D'), text('said'), tally_()[1], box()[1]];
   $('gigClose').click(); await wait(); works('almost', [job(path('H'), 'ask', 'Nobody knows', 'sound')]); await follow(); said.waits = [text('toGig'), working()];
   answers.answer = []; press('Good', row('U').box); await wait(); said.other = working(); take();
   reply('H', 'good', 'good', '2'); works('working', [job(path('H'), 'converting')]); press('Good', row('H').box); await wait(); said.goes_on = [take(), working(), text('said')];
@@ -64,19 +64,19 @@ class Answers(Page):
         self.says('row', all=['GoodFake', '', '0'])
 
     def test_they_are_always_there_under_not_sure(self):
-        self.says('row', before=['DHU', '1', ['4', ['All 9', 'Fake 4', 'Not sure 3', 'Below 320 1']]])
+        self.says('row', before=['DHU', '1', ['4 3', ['All 9', 'Fake 4', 'Not sure 3', 'Below 320 1', '320 1']]])
 
     def test_with_the_keyboard(self):
         self.says('row', tab=[0, 0, -1], next=True)
 
     def test_good(self):
-        self.says('row', good=[[['answer', self.D, 'good', False]], 'DHU', 'st good', '', True, ['4', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1']], "You said it's good.Undo"])
+        self.says('row', good=[[['answer', self.D, 'good', False]], 'DHU', 'st good', '', True, ['4 2', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2']], "You said it's good.Undo"])
 
     def test_fake(self):
-        self.says('row', fake=[[['answer', self.H, 'fake', False]], 'DHU', 'st fake', ['5', ['All 9', 'Fake 5', 'Not sure 1', 'Below 320 1']], "You said it's fake.Undo"])
+        self.says('row', fake=[[['answer', self.H, 'fake', False]], 'DHU', 'st fake', ['5 1', ['All 9', 'Fake 5', 'Not sure 1', 'Below 320 1', '320 2']], "You said it's fake.Undo"])
 
     def test_undo_in_the_text_at_the_bottom(self):
-        self.says('row', back=[[['answer', self.H, '', False]], '', 'GoodFake', ['4', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1']]])
+        self.says('row', back=[[['answer', self.H, '', False]], '', 'GoodFake', ['4 2', ['All 9', 'Fake 4', 'Not sure 2', 'Below 320 1', '320 2']]])
 
     def test_nothing_happens_when_it_can_not_be_marked(self):
         self.says('row', cannot=[[['answer', self.H, 'good', False]], '', 'GoodFake'])
@@ -100,7 +100,7 @@ class Answers(Page):
 
     def test_a_fake_that_is_good(self):
         self.says('right', bad=['Says 320, sounds like 160', ['', 'Play', 'Upgrade', "No, it's good", 'Show the file']],
-                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Undo', 'Show the file']], '', ['3', ['All 9', 'Fake 3', 'Not sure 3', 'Below 320 1']]])
+                  good=[[['answer', r'D:\Music\B fake.mp3', 'good', False]], ["You said it's good", ['', 'Play', 'Undo', 'Show the file']], '', ['3 3', ['All 9', 'Fake 3', 'Not sure 3', 'Below 320 1', '320 2']]])
 
     def test_where_there_is_nothing_to_say(self):
         self.says('right', stops=['', 'Play', 'Upgrade', 'Show the file'], fine=['', 'Play', 'Show the file'], busy=['', 'Play', 'Show the file'],
@@ -110,7 +110,7 @@ class Answers(Page):
         self.says('right', still_bad=['Upgrade', ['', 'Play', 'Upgrade', 'Undo, put the old one back', "No, it's good", 'Show the file']])
 
     def test_the_list_behind_the_gig(self):
-        self.says('gig', behind=[[['answer', self.D, 'fake', False]], 'st fake', '', ['All 9', 'Fake 5', 'Not sure 2', 'Below 320 1'],
+        self.says('gig', behind=[[['answer', self.D, 'fake', False]], 'st fake', '', ['All 9', 'Fake 5', 'Not sure 2', 'Below 320 1', '320 1'],
                                  'Almost?D maybeSearching?H maybeNobody knowsGoodFake'])
 
     def test_an_answer_in_the_list_lets_the_gig_go_on(self):

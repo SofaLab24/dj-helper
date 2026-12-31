@@ -11,7 +11,7 @@ HELP = r'''
   const finds = (list, state = 'working', text = '') => { answers.finding = { state, text, new: [search('oru', list)] }; return follow(); };
   const comes = (path, lists, more) => { const old = answers.status.results[0], name = path.split('\\').at(-1);
     answers.changed.push({ old: '', new: !more?.known, rows: [{ ...old, path, name, state: 'good', bars: '2', verdict: 'OK', claims: 'MP3 320', kbps: 320, search: '', lists, became: 'Added', was: null, undo: [lists], ...more }] }); };
-  const fakes = name => list(name).lastChild.textContent;
+  const fakes = name => beside(name);
 '''
 NEW = HELP + r'''
   list('Friday').click(); type('search', 'oru copper'); press('Find “oru copper” as a new track'); await wait(); said.sent = [take(), text('title'), $('new').value, shown($('list')), text('done')];
@@ -250,7 +250,7 @@ class NewTracks(Page):
         self.says('way', bar=[OPEN, True, True], outside=OPEN + 'Stop', inside=False, quit=[['stop_finding', None]])
 
     def test_it_goes_to_the_end_of_the_playlist(self):
-        self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, ['All 3', 'Fake 1'], 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
+        self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, ['All 3', 'Fake 1', '320 1', 'Lossless 1'], 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
 
     def test_when_the_last_one_is_in(self):
         self.says('way', last=['2 tracks added. In rekordbox, select them and choose Analyze Track.', '', ''], **{'in': ['In Friday', 'Undo', 'You have itAdd']})

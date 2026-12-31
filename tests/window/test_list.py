@@ -1,7 +1,7 @@
 """python -m unittest - the tracks in the middle and the one on the right, the keyboard, the check and the start."""
 import unittest
 
-from tests.window.world import CHECK, FAKE, MISSING, OK, Page, checked, few, playlists, some, track
+from tests.window.world import CHECK, FAKE, MISSING, OK, SIZES, Page, checked, few, playlists, some, track
 
 rows = [track('A gone.mp3', MISSING, '', 0, lists='12', seconds=0, kbps=0), track('B fake.mp3', FAKE, level=160, lists='12', size=3 * 2 ** 20),
         track('C <b>flac</b>.flac', claims='FLAC lossless', kbps=900), track('D maybe.mp3', CHECK, level=192, lists='2', size=2 ** 20),
@@ -15,7 +15,7 @@ LIST = r'''
   said.marks = Object.fromEntries(all.map(r => { const c = r.box.children; return [r.name[0], [c[1].firstChild.className, c[4].firstChild?.className.trim() ?? '', c[5].textContent, c[6].textContent, c[6].classList.contains('fake'), c[1].firstChild.title]]; }));
   const paints = Object.fromEntries(['good', 'bad', 'ear', 'text', 'off'].map(c => { const e = document.body.appendChild(el('p')); e.style.color = `var(--${c})`; const rgb = getComputedStyle(e).color; e.remove(); return [rgb, c]; }));
   said.colours = ['B', 'W', 'E', 'X'].map(n => [...row(n).box.children[4].querySelectorAll('i')].map(i => paints[getComputedStyle(i).backgroundColor]).join(' '));
-  said.left = [whole, ...playlists].map(p => [p.name, p.button.lastChild.textContent]);
+  said.left = [whole, ...playlists].map(p => [p.name, numbers_(p.button)]);
   const head = i => $('head').children[i].querySelector('button').click();
   const sign = () => { const b = $('head').children[1].firstChild; return [b.title, b.querySelectorAll('.st').length, b.querySelector('use')?.getAttribute('href') || getComputedStyle(b, '::after').content.trim(), b.parentNode.getAttribute('aria-sort')]; };
   said.signs = [sign()];
@@ -24,11 +24,10 @@ LIST = r'''
   said.thrice = [2, 2, 2].map(i => { head(i); return [names(), $('head').querySelectorAll('.on').length]; });
   list('Gigs').click(); said.folder = [names(), text('about')];
   list('Empty').click(); said.empty = [text('empty'), kinds(), names()];
-  list('All tracks').click(); press('Fake 3'); said.fake = [names(), text('head').includes('Upgrade all 3'), text('save'), getComputedStyle(row('B').box.querySelector('.shy')).opacity];
-  press('Save list'); said.save = take();
-  press('Not sure 1'); said.unsure = [names(), text('save'), last('D')];
-  press('Broken 1'); said.broken = [names(), text('head').includes('Upgrade it')];
-  press('All 9'); said.quiet = [getComputedStyle(row('B').box.querySelector('.shy')).opacity, last('E'), text('head').includes('Upgrade')];
+  list('All tracks').click(); press('Fake 3'); said.fake = [names(), getComputedStyle(row('B').box.querySelector('.shy')).opacity];
+  press('Not sure 1'); said.unsure = [names(), last('D')];
+  press('Broken 1'); said.broken = names();
+  press('All 9'); said.quiet = [getComputedStyle(row('B').box.querySelector('.shy')).opacity, last('E')];
   type('search', 'GOOD e'); said.search = [names(), text('more')];
   type('search', 'zzz'); said.none = [text('empty'), text('more')]; type('search', '');
   type('find', 'gigs'); said.find = playlists.filter(p => !p.button.hidden).map(p => p.name);
@@ -65,11 +64,11 @@ class List(Page):
         self.says('list', colours=['bad off off', 'text text off', 'text text off', 'good good good'])
 
     def test_all_tracks_and_the_numbers(self):
-        self.says('list', first=['All tracks', '9 tracks, 5 MB', 'ABCDELSWX', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1'], False],
-                  left=[['All tracks', '3'], ['Gigs', '1'], ['Friday', '1'], ['New', '1'], ['Empty', ''], ['<i>Odd</i>', '']])
+        self.says('list', first=['All tracks', '9 tracks, 5 MB', 'ABCDELSWX', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], False],
+                  left=[['All tracks', '3 1'], ['Gigs', '1 1'], ['Friday', '1'], ['New', '1 1'], ['Empty', ''], ['<i>Odd</i>', '']])
 
     def test_a_playlist_has_the_order_of_rekordbox(self):
-        self.says('list', playlist=['Friday', '3 tracks, 4 MB', 'EBA', ['All 3', 'Fake 1', 'Broken 1']], folder=['ABDEL', '5 tracks, 5 MB'],
+        self.says('list', playlist=['Friday', '3 tracks, 4 MB', 'EBA', ['All 3', 'Fake 1', 'Broken 1', '320 1']], folder=['ABDEL', '5 tracks, 5 MB'],
                   empty=['No tracks here', ['All 0'], ''])
 
     def test_sorting(self):
@@ -86,8 +85,7 @@ class List(Page):
         self.says('list', thrice=[['ABE', 1], ['EBA', 1], ['EBA', 0]])
 
     def test_the_chips(self):
-        self.says('list', fake=['BSW', True, 'Save list', '1'], unsure=['D', '', 'GoodFake'], broken=['A', True], quiet=['0', '', False],
-                  save=[['export', 'All tracks fake', [rf'D:\Music\{n}' for n in ('B fake.mp3', 'S stops.mp3', 'W fake.wav')]]])
+        self.says('list', fake=['BSW', '1'], unsure=['D', 'GoodFake'], broken='A', quiet=['0', ''])
 
     def test_both_searches(self):
         self.says('list', search=['E', 'Find “GOOD e” as a new track'], none=['No track called “zzz”', 'Find “zzz” as a new track'],
@@ -108,6 +106,92 @@ class List(Page):
     def test_1300_tracks(self):
         self.assertEqual(self.said['many']['rows'], 1300)
         self.assertLess(self.said['many']['time'], 1500)
+
+
+CHIPS = r'''
+  const each = act => Object.fromEntries(Object.entries(CHIPS).map(([k, [text]]) => { go(whole, k); return [text, act()]; }));
+  said.kinds = each(names); said.counts = kinds().map(t => +t.split(' ').at(-1)); go(whole);
+  said.signs = [...$('kinds').children].map(b => b.firstChild.className?.trim()); said.button = each(() => text('up'));
+  go(whole); said.tip = [$('up').title, $('up').querySelector('.bars').className.trim(), $('up').querySelector('.bars').getAttribute('aria-hidden')];
+  type('search', 'low'); said.typed = [text('up'), $('up').title]; type('search', 'good'); $('up').focus(); said.nothing = [text('up'), document.activeElement === $('up')]; type('search', '');
+  $('up').click(); await wait(); said.every = take();
+  go(playlists[2], 'low'); $('up').click(); await wait(); said.one = take();
+  const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: '' }), tips = () => [whole, playlists[2]].map(p => [numbers_(p.button), p.button.title.split('\n').slice(1).join()]);
+  go(whole, 'fake'); said.before = tips();
+  answers.getting_ready = { state: 'working', text: '', tracks: [job('B', 'looking'), job('S', 'ready', 'You kept yours'), job('W', 'ask', 'May be another version', 'new'), job('L', 'ready', 'Nobody has a better one'), job('A', 'ready', 'Already searched for today')] };
+  await follow(); said.asked = [names(), kinds(), text('up'), tips(), text('head')]; go(whole); said.busy = text('up'); go(whole, 'unsure'); said.doubts = names();
+  answers.getting_ready.tracks[2] = job('W', 'ready', 'You kept yours'); await follow(); said.kept = [names(), kinds(), tips()];
+  go(whole, 'unsure'); answers.getting_ready.tracks[1] = job('S', 'ask', 'May be another version', 'new'); await follow(); said.comes = names();
+  answers.getting_ready.tracks = [job('B', 'looking')]; for (const r of all) r.job = null; await follow(); go(whole, 'broken'); $('up').focus(); answers.getting_ready.tracks.push(job('A', 'looking')); await follow(); said.focus = [text('up'), document.activeElement.textContent];
+  const { box, homes, kept, job: _, ...real } = row('X'); go(acts); answers.undo = [{ ...real, away: true, lists: [] }, { ...real, path: 'D:\\Music\\Y.mp3', name: 'Y.mp3', state: 'fake', bars: '1', lists: ['2'] }]; await takeBack([row('X')]); said.undone = tips();
+'''
+FIT = r'''
+  list('Friday').click();
+  const at_ = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, find_ = $('search').parentNode, places = () => JSON.stringify([at_($('up')), at_(find_)]);
+  const parts = [...$('kinds').children, $('up'), find_], spots = parts.map(at_), [left, , right] = at_($('chips')), middle = spots.map(([, top, , bottom]) => (top + bottom) / 2);
+  said.button = [text('up'), kinds()]; said.lines = middle.filter((y, i) => !i || Math.abs(y - middle[i - 1]) > 10).length;
+  said.overlap = spots.flatMap((a, i) => spots.slice(i + 1).filter(b => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]));
+  said.cut = parts.filter((e, i) => e.scrollWidth > e.clientWidth || spots[i][0] < left || spots[i][2] > right).map(e => e.textContent);
+  const first = places(); said.moved = Object.keys(CHIPS).filter(k => { go(at, k); return places() !== first; }); go(at); type('search', 'nothing like it'); said.gone = [text('up'), places() === first]; type('search', '');
+  const long = playlists[3].button, numbers = [...long.querySelectorAll('b')]; said.name = [long.querySelector('.cut').textContent, long.querySelector('.cut').scrollWidth > long.querySelector('.cut').clientWidth, long.querySelectorAll('.cut *').length];
+  said.numbers = [numbers.map(b => b.textContent), numbers.every(b => b.scrollWidth <= b.clientWidth && at_(b)[2] <= at_(long)[2] - 8), new Set([...$('lists').querySelectorAll('.pl')].map(b => [...b.querySelectorAll('b')].filter(shown).at(-1)).filter(Boolean).map(b => at_(b)[2])).size];
+'''
+
+
+def of_each_kind(n):
+    return [track(f'{kind} {i:03}.{end}', verdict, claims, level, lists='1', kbps=kbps) for kind, end, verdict, claims, level, kbps in (
+        ('F', 'mp3', FAKE, 'MP3 320', 160, 320), ('N', 'mp3', CHECK, 'MP3 320', 192, 320), ('L', 'mp3', OK, 'MP3 192', 192, 192),
+        ('B', 'mp3', MISSING, '', 0, 0), ('M', 'mp3', OK, 'MP3 320', 320, 320), ('W', 'wav', OK, 'WAV lossless', 320, 1411)) for i in range(n)]
+
+
+def full(n):
+    tracks = [*of_each_kind(n), track('Z.mp3', FAKE, lists='2')]
+    return dict(status=checked(tracks, playlists(tracks, ('1', 'Friday', 0, ''), ('2', 'Other', 0, ''), ('3', 'Empty', 0, ''), ('4', 'Gigs and a lot more of them <i>every week</i>', 0, '12'))))
+
+
+class Chips(Page):
+    small, usual = SIZES
+    pages = dict(chips=(CHIPS, dict(status=checked(rows, lists))), **{name: (FIT, dict(full(n), size=size))
+                                                                    for name, n, size in (('small', 140, small), ('usual', 140, usual), ('two digits', 16, usual))})
+
+    def test_each_track_is_under_one_chip(self):
+        kinds = {'Fake': 'BSW', 'Not sure': 'D', 'Below 320': 'L', 'Broken': 'A', '320': 'E', 'Lossless': 'CX'}
+        self.says('chips', kinds={'All': 'ABCDELSWX', **kinds}, signs=[None, 'st fake', 'st unsure', 'bars b1', 'st broken', 'bars b2', 'bars b3'])
+        every, *rest = self.said['chips']['counts']
+        self.assertEqual((every, sum(rest)), (9, 9))
+
+    def test_the_button_is_about_the_tracks_that_you_see(self):
+        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': '', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': '', 'Lossless': ''},
+                  tip=['Find better versions of 5 tracks and put them into every playlist', 'bars bup', 'true'],
+                  typed=['Upgrade 1', 'Find a better version of 1 track and put it into every playlist'], nothing=['', False])
+
+    def test_the_button_upgrades_them(self):
+        path = lambda *names: [rf'D:\Music\{n}.mp3' for n in names]
+        self.says('chips', every=[['upgrade', [*path('A gone', 'B fake', 'L low', 'S stops'), r'D:\Music\W fake.wav'], None]], one=[['upgrade', path('L low'), '2']])
+
+    def test_what_runs_was_kept_or_has_nothing_better_does_not_count(self):
+        self.says('chips', busy='', focus=['', '!Broken 1'])
+
+    def test_a_question_makes_it_not_sure(self):
+        self.says('chips', before=[['3 1', '3 fakes, 1 not sure'], ['1 1', '1 fake, 1 not sure']],
+                  asked=['BSW', ['All 9', 'Fake 2', 'Not sure 2', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], '', [['2 2', '2 fakes, 2 not sure'], ['1 1', '1 fake, 1 not sure']], 'TrackTimeQualityFormatBit rate'],
+                  doubts='DW', comes='DS', kept=['DW', ['All 9', 'Fake 3', 'Not sure 1', 'Below 320 1', 'Broken 1', '320 1', 'Lossless 2'], [['3 1', '3 fakes, 1 not sure'], ['1 1', '1 fake, 1 not sure']]])
+
+    def test_undo_in_activity_counts_too(self):
+        self.says('chips', undone=[['4 1', '4 fakes, 1 not sure'], ['2 1', '2 fakes, 1 not sure']])
+
+    def test_all_of_it_fits(self):
+        for page, n, lines in (('small', 140, 2), ('usual', 140, 2), ('two digits', 16, 1)):
+            with self.subTest(page):
+                self.says(page, button=[f'Upgrade {n * 3}', [f'All {n * 6}', *(f'{k} {n}' for k in ('Fake', 'Not sure', 'Below 320', 'Broken', '320', 'Lossless'))]], lines=lines, overlap=[], cut=[])
+
+    def test_the_button_never_moves(self):
+        for page in ('small', 'usual', 'two digits'):
+            self.says(page, moved=[], gone=['', True])
+
+    def test_a_long_name_is_cut_and_not_its_numbers(self):
+        for page, n in (('small', 140), ('usual', 140), ('two digits', 16)):
+            self.says(page, name=['Gigs and a lot more of them <i>every week</i>', True, 0], numbers=[[f'{n + 1}', f'{n}'], True, 1])
 
 
 KEYS = r'''
@@ -139,13 +223,13 @@ class Keyboard(Page):
         self.says('keys', tabs=1, inside=True, nameless=0)
 
     def test_playlists_with_the_keyboard(self):
-        self.says('keys', playlist='Friday', up='Gigs1')
+        self.says('keys', playlist='Friday', up='Gigs11')
 
 
 folder = [{k: v for k, v in dict(track('B fake.mp3', FAKE, level=160), folder='House').items() if k != 'lists'}]
 FOLDER = r'''
   said.first = [text('title'), text('toNew'), $('lists').textContent, shown($('find'))];
-  press('Fake 1'); said.words = [last('B'), text('head').includes('Download it')];
+  press('Fake 1'); said.words = [last('B'), text('up'), $('up').title];
   answers.getting_ready = { state: 'done', text: '', playlist: null, login: false, tracks: [{ path: all[0].path, do: 'find', state: 'ready', text: '', ask: '', new: 'D:\\DJ\\b.wav' }] };
   press('Download', row('B').box); await wait(); said.there = last('B'); press('Show the file', row('B').box); said.calls = take();
   type('search', 'x'); said.more = text('more'); type('search', '');
@@ -175,7 +259,7 @@ class CheckAndStart(Page):
         broken=("said.start = [$('start').hidden, $('note').textContent]", dict(status=checked([], error='The library cannot be read'))))
 
     def test_a_folder(self):
-        self.says('folder', first=['House', '', 'House1', False], words=['Download', True], there='Show the file', more='',
+        self.says('folder', first=['House', '', 'House1', False], words=['Download', 'Download 1', 'Find a better version of 1 track'], there='Show the file', more='',
                   calls=[['upgrade', [r'D:\Music\B fake.mp3'], None], ['reveal', r'D:\DJ\b.wav']],
                   settings=['Look again', 'My rekordbox library', 'Another library', 'Check another folder', 'Soulseek: me'])
 
