@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 import files
+import settings
 from check import realquality as q
 from tracks import LIBRARY, Tracks
 
@@ -34,6 +35,9 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = tmp.name
+        patch = mock.patch.object(settings, 'SETTINGS', os.path.join(tmp.name, 'app', 'settings.json'))
+        patch.start()
+        self.addCleanup(patch.stop)
         self.one, self.two, self.old, self.new, self.newer = (self.file(n) for n in ('one.mp3', 'two.mp3', 'old.mp3', 'new.wav', 'newer.wav'))
         self.remembered = Remembered()
 
@@ -172,7 +176,7 @@ class Replacing(Changing):
         self.assertEqual(self.playlists(now), [['one.mp3', 'new.wav', 'two.mp3'], ['two.mp3', 'one.mp3', 'new.wav'], ['new.wav', 'one.mp3']])
         self.assertEqual((now.added, self.new in now.paths, now.rows[self.new] in now.results), ({self.new}, True, True))
         row = now.rows[self.new]
-        self.assertEqual((row['name'], row['became'], row['was'], row['undo']), ('new.wav', 'Replaced', dict(name='old.mp3', state='fake'), [['10', '20', '30']]))
+        self.assertEqual((row['name'], row['became'], row['was'], row['undo']), ('new.wav', 'Replaced', dict(name='old.mp3', state='fake', path=self.old), [['10', '20', '30']]))
         (change,) = now.news
         self.assertEqual((change['old'], [(r['path'], r.get('away', False)) for r in change['rows']]), (self.old, [(self.old, True), (self.new, False)]))
 
@@ -210,7 +214,8 @@ class Replacing(Changing):
         results, playlists, _ = self.picture(now)
         self.replace(now, self.ALL)
         self.assertEqual(self.picture(now), (results, playlists, {self.new}))
-        self.assertEqual((self.new in now.paths, self.new in now.rows, now.changes, now.news), (True, False, {}, []))
+        self.assertEqual((self.new in now.paths, self.new in now.rows, now.news), (True, False, []))
+        self.assertEqual([(c['old'], c['lost']) for c in now.changes[self.new]], [(self.old, [[self.old, ['10', '20', '30']]])], 'the next check has its Undo')
 
 
 class PuttingBack(Changing):

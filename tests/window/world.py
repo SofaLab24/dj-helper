@@ -23,6 +23,7 @@ def track(name, verdict=OK, claims='MP3 320', level=320, lists=(), size=0, kbps=
     r = q.result(rf'D:\Music\{name}', verdict, 'Nobody knows')
     r.update(name=name, claims=claims, level=level, kbps=kbps, cutoff=16.8, expected=20, seconds=200, lists=list(lists), date=5, size=size, became='', was=None, undo=[])
     r.update(more)
+    r.setdefault('upgraded', r['became'] == 'Replaced')
     return dict(r, state=q.state(r), bars=q.bars(r))
 
 
@@ -45,11 +46,12 @@ def run(steps, size=None, **answers):
     size: of the page. Without it, Edge takes something off for a window that nobody sees"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
                       changed=[], upgrade='', answer=[], undo=[], look='', download='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
-                      get_ready='', delete_copy={}), **answers}
+                      get_ready='', delete_copy={}, old_fakes=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
-      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}};
+      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0;
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-        if (!['status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks'].includes(name)) calls.push([name, ...args]);
+        if (name === 'old_fakes') looks++;
+        if (!['old_fakes', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks'].includes(name)) calls.push([name, ...args]);
         if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));

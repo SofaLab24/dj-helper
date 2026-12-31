@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 
@@ -34,7 +34,7 @@ function finish(s) {
   sidebar(); numbers();
   if (stay && at === whole && !cur) go(stay); else render();
   if (s.error) say(`The check ended early: ${s.error}`);
-  follow(); copies();
+  follow(); copies(); askOlds();
 }
 
 // ---------------------------------------------- left: the playlists
@@ -123,7 +123,7 @@ function go(p, to = 'all') {                     // to another list. That is whe
   if (p.copy && p !== at) load(p);
   at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
-  current(); render(); $('list').scrollTop = 0;
+  current(); render(); $('list').scrollTop = 0; askOlds();
 }
 
 function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies
@@ -151,5 +151,5 @@ $('toss').onclick = async () => {
   if (at === c || at.copy === c.copy) go(p || whole);
   if (!stay) return say('This copy is not there anymore');
   const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
-  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.`, 20000);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.`, 20000);
 };

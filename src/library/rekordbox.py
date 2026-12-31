@@ -75,30 +75,39 @@ def _copy(path, target):
         time.sleep(wait)
 
 
-def _query(path):
-    with tempfile.TemporaryDirectory() as tmp:
-        copy = os.path.join(tmp, 'master.db')
-        _copy(path, copy)
-        db = sqlite.connect(copy)
-        try:
-            db.execute(f"PRAGMA key='{KEY}'")
-            return [db.execute(sql).fetchall() for sql in (
-                'SELECT ID, Name, ParentID, Attribute FROM djmdPlaylist'
-                f' WHERE rb_local_deleted = 0 AND Attribute IN (0, {FOLDER}) ORDER BY Seq',
-                'SELECT ID, FolderPath FROM djmdContent WHERE rb_local_deleted = 0',
-                'SELECT ContentID, PlaylistID FROM djmdSongPlaylist WHERE rb_local_deleted = 0 ORDER BY TrackNo')]
-        finally:
-            db.close()
+def _query(path, *questions):
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = os.path.join(tmp, 'master.db')
+            _copy(path, copy)
+            db = sqlite.connect(copy)
+            try:
+                db.execute(f"PRAGMA key='{KEY}'")
+                return [db.execute(sql).fetchall() for sql in questions]
+            finally:
+                db.close()
+    except (sqlite.Error, OSError) as e:
+        raise RuntimeError("DJ Helper can't read this rekordbox library. It has to be the master.db of rekordbox 6 or 7. "
+                           "If it is, rekordbox may have changed in an update. Choosing a folder still works.") from e
+
+
+def cues(path):
+    """-> {track path like in read(): how many cues and loops it has}, without those that have none"""
+    found = {}
+    for track, n in _query(path, 'SELECT FolderPath, count(*) FROM djmdCue JOIN djmdContent ON djmdContent.ID = ContentID'
+                                 ' WHERE djmdCue.rb_local_deleted = 0 AND djmdContent.rb_local_deleted = 0 GROUP BY FolderPath')[0]:
+        if track:
+            found[os.path.normpath(track)] = found.get(os.path.normpath(track), 0) + n
+    return found
 
 
 def read(path):
     """-> {track path: [playlist ids]}, and the playlists and folders in the order rekordbox shows them.
     tracks: the paths in a playlist, in its order. One that is in it twice is there twice"""
-    try:
-        lists, content, entries = _query(path)
-    except (sqlite.Error, OSError) as e:
-        raise RuntimeError("DJ Helper can't read this rekordbox library. It has to be the master.db of rekordbox 6 or 7. "
-                           "If it is, rekordbox may have changed in an update. Choosing a folder still works.") from e
+    lists, content, entries = _query(
+        path, f'SELECT ID, Name, ParentID, Attribute FROM djmdPlaylist WHERE rb_local_deleted = 0 AND Attribute IN (0, {FOLDER}) ORDER BY Seq',
+        'SELECT ID, FolderPath FROM djmdContent WHERE rb_local_deleted = 0',
+        'SELECT ContentID, PlaylistID FROM djmdSongPlaylist WHERE rb_local_deleted = 0 ORDER BY TrackNo')
 
     def walk(parent, depth, above):
         found = []

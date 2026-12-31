@@ -174,7 +174,7 @@ class Copies(Page):
         self.says('copies', almost='Almost', old=[['Friday (CDJ-2000)', 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stickG fakesounds like 128B fakesounds like 160'], 2, 0])
 
     def test_delete_a_copy(self):
-        rest = 'If you imported it, delete its playlist in rekordbox too, and then what is under File > Display All Missing Files.'
+        rest = 'If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
         self.says('copies', deleted=[[['stop_getting_ready'], ['delete_copy', 'Friday (CDJ-2000)']], 'Friday', f'The copy is deleted. {rest}', [*LEFT[:3], '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)']],
                   long=True, stay=['All tracks', f'The copy is deleted, apart from 1 track that another program uses and 2 tracks whose original is gone or was changed. {rest}'],
                   cannot=['<b>Friday</b>', 'It could not be written down'])
