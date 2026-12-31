@@ -105,7 +105,7 @@ class Finder:
                     self._begin(row['path'], LIMIT, refuse if small else partial(_no_use, refuse), small)
                     good = [f for f in self._best_first(row, files) if small or choosing.is_lossless(f)]
                     self._files[row['path']] = good = sorted(good, key=lambda f: choosing.is_lossless(f) == small)
-                    row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='')
+                    row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='', into='mp3' if small else 'aiff')
 
     def follow(self, before, now):
         """A file that was downloaded is somewhere else now."""

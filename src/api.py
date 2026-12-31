@@ -439,11 +439,11 @@ class Api:
 
     def _new_tracks(self, status):
         """The versions of all searches by hand. A file that was moved or deleted by somebody else is gone from its row.
-        into: 'aiff' or 'mp3' once it's there as that"""
+        into: 'aiff' or 'mp3', what it is or becomes"""
         found = [v for s in status['new'] for v in s['versions']]
         for v in found:
             v['new'] = v['new'] if os.path.isfile(v['new']) else ''
-            v['into'] = {'.aiff': 'aiff', '.aif': 'aiff', '.mp3': 'mp3'}.get(os.path.splitext(v['new'])[1].lower(), '')
+            v['into'] = {'.aiff': 'aiff', '.aif': 'aiff', '.mp3': 'mp3'}.get(os.path.splitext(v['new'])[1].lower(), v.get('into', ''))
         return found
 
     def _versions(self):

@@ -168,9 +168,9 @@ class Downloading(ByHand):
         for small in (False, True):
             self.world.nobody_sends = {'mp3', 'other mp3'}
             self.during('convert', lambda: self.take('Artist - Song', wait=False, small=small),
-                        lambda: (seen.append([self.finder.status()['new'][0]['versions'][0][k] for k in ('state', 'text')]), self.finder.stop()),
+                        lambda: (seen.append([self.finder.status()['new'][0]['versions'][0][k] for k in ('state', 'text', 'into')]), self.finder.stop()),
                         count=len(seen) + 1)
-        self.assertEqual(seen, [['converting', 'Making the AIFF'], ['converting', 'Making the MP3']])
+        self.assertEqual(seen, [['converting', 'Making the AIFF', 'aiff'], ['converting', 'Making the MP3', 'mp3']])
         self.assertEqual((self.files(), self.finder.status()['new'][0]['versions'][0]['state']), ([], ''))
 
     def test_as_aiff_nobody_is_asked_for_an_mp3(self):
