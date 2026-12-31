@@ -55,12 +55,12 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
-  for (const n of news) { if (n.old) tally++; else { past = true; joined.add(n.rows[0].path); } renew(all.find(r => r.path === n.old), n.rows); }
+  for (const n of news) { if (n.old) tally++; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
   lay(); attach(); stock(); drawGig();
-  const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? joined.size : 0;      // when the last one is in
-  if (fresh) joined.clear();
-  if (fresh && (gigging() || !was || working())) say(went(0, fresh));
+  const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
+  if (fresh.length) joined.clear();
+  if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
   if (was && !working()) over(left, fresh);
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
@@ -78,9 +78,10 @@ function attach() {                              // gives each track what the ru
   if (adding) return;
   if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
 }
-function went(upgraded, added) {
-  const what = [upgraded && `${plural(upgraded, 'track')} upgraded`, added && `${plural(added, 'track')} added`].filter(Boolean).join(', ');
-  return what && `${what}. In rekordbox, select ${upgraded + added === 1 ? 'it' : 'them'} and choose Analyze Track.`;
+function went(upgraded, added) {                 // added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
+  const what = [upgraded && `${plural(upgraded, 'track')} upgraded`, added.length && `${plural(added.length, 'track')} added`].filter(Boolean).join(', ');
+  const n = upgraded + added.filter(Boolean).length, one = n === 1, them = n < upgraded + added.length ? `the new one${one ? '' : 's'}` : one ? 'it' : 'them';
+  return what && `${what}.${n ? ` In rekordbox, select ${them} and choose Analyze Track.` : ''}`;
 }
 function over(left, added) {
   if (gigging()) return gigOver();
@@ -90,7 +91,7 @@ function over(left, added) {
     return login(refused);
   }
   const text = [went(tally, added), ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure${away}.`];
-  if (tally || added || ears) say(text.filter(Boolean).join(' '));
+  if (tally || added.length || ears) say(text.filter(Boolean).join(' '));
 }
 function banner() {                              // what the owner has to do, or why it waits
   const pauses = ['pausing', 'problem', 'rekordbox'].includes(finding.state) && finding.text;
@@ -100,7 +101,7 @@ function banner() {                              // what the owner has to do, or
   const [line, b] = $('banner').children;
   $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', (ofRun ? run : finding).state === 'rekordbox');
   if (line.textContent !== text) line.textContent = text;
-  b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends;
+  b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends; b.hidden = adding && works && !its;      // there is one above the versions
   b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : quit;
 }
 

@@ -69,7 +69,7 @@ h1 { font-size: 40px; line-height: 1.15; }
 
 /* the window */
 #window { height: 100%; display: flex; flex-direction: column; position: relative; }
-#banner { display: flex; align-items: center; gap: 14px; padding: 9px 16px; background: var(--panel); }
+#banner { min-height: 45px; display: flex; align-items: center; gap: 14px; padding: 9px 16px; background: var(--panel); }
 #banner span { flex: 1; }
 #banner.warn { background: var(--warn); color: var(--ink); font-weight: 600; }
 #banner .pill { background: var(--bg); }

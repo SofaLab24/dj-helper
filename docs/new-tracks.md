@@ -8,7 +8,7 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file and pu
 2. Type an artist or a title and press Enter. The first time it asks for a [Soulseek login](replacing-tracks.md#the-first-time).
 3. After about 15 seconds you see the versions that people have. Press **Add** next to the one you want.
 4. Close rekordbox if a bar at the top asks for it. It goes on by itself.
-5. The row says **In Friday**, or whatever your playlist is called. In rekordbox, select the new tracks, right-click and choose **Analyze Track**.
+5. The row says **In Friday**, or whatever your playlist is called. In rekordbox, select the new tracks, right-click and choose **Analyze Track**. A track that you had before doesn't need that.
 
 **Done** goes back to the playlist.
 
@@ -20,7 +20,7 @@ A row is one version, no matter how many people have it. It has the same columns
 
 A radio edit and an extended mix are often called the same. The length tells them apart. Remixes, edits and live versions have their own rows.
 
-If you already have a track like it, a line above the versions says so, with its playlists. Only files at 320 or better are listed, and a line says if people have worse ones. FLAC is only there if the player you last chose in **Get gig-ready** plays it.
+If you already have a track like it, a line above the versions says so, with its playlists, and if yours is a fake. Only files at 320 or better are listed, and a line says if people have worse ones. FLAC is only there if the player you last chose in **Get gig-ready** plays it.
 
 ## What the row says
 

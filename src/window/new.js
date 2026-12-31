@@ -34,7 +34,7 @@ function stock() {                               // takes over what the app says
   const open = new Set(list.filter(v => v.active).map(v => v.to));
   for (const v of list) { if (!open.has(v.to)) v.to = undefined; tell(v); }
   numbers();
-  if (adding) shelve();
+  if (adding) { about(); shelve(); }
 }
 
 function shelve(anew) {                          // one part for each search, the newest one first. anew: also when nothing is different
@@ -66,7 +66,7 @@ function owned(typed) {                          // the same track in the librar
   const words = wordsOf(typed), names = all.filter(r => {
     r.words ??= new Set(wordsOf(`${title(r)} ${r.search || ''}`));
     return words.length && words.every(w => r.words.has(w));
-  }).map(r => `${title(r)} (${homes(r).map(p => p.name).join(', ') || 'in no playlist'})`);
+  }).map(r => `${title(r)} (${r.state === 'fake' ? 'a fake, ' : ''}${homes(r).map(p => p.name).join(', ') || 'in no playlist'})`);
   return names.length ? `You already have ${names.length > 1 ? `${names.length} like this: ` : ''}${names.join(', ')}` : '';
 }
 function message(s) {

@@ -110,7 +110,7 @@ class Tracks:
             self._tracks(place[0]).append(r['path'])
         self.changes.setdefault(r['path'], []).append(c)
         self._can_undo(r)
-        self.news.append(dict(old='', rows=[r]))
+        self.news.append(dict(old='', new=added, rows=[r]))
 
     def goes(self, r, c, left):
         """After the Undo of comes(). -> like put_back()"""

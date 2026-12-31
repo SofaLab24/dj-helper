@@ -10,7 +10,7 @@ HELP = r'''
   const box = name => [...versions.values()].find(x => x.name === name).box, end = name => box(name).lastChild.textContent, under = name => box(name).lastChild.title;
   const finds = (list, state = 'working', text = '') => { answers.finding = { state, text, new: [search('oru', list)] }; return follow(); };
   const comes = (path, lists, more) => { const old = answers.status.results[0], name = path.split('\\').at(-1);
-    answers.changed.push({ old: '', rows: [{ ...old, path, name, state: 'good', bars: '2', verdict: 'OK', claims: 'MP3 320', kbps: 320, search: '', lists, became: 'Added', was: null, undo: [lists], ...more }] }); };
+    answers.changed.push({ old: '', new: !more?.known, rows: [{ ...old, path, name, state: 'good', bars: '2', verdict: 'OK', claims: 'MP3 320', kbps: 320, search: '', lists, became: 'Added', was: null, undo: [lists], ...more }] }); };
   const percent = name => list(name).lastChild.textContent;
 '''
 NEW = HELP + r'''
@@ -35,7 +35,7 @@ NEW = HELP + r'''
   answers.finding.new.unshift(search('ab cd', [], { state: 'waiting', wait: 20 })); type('new', 'ab cd'); $('ask').requestSubmit(); await wait(); said.next = [take(), lines()[0], shelved.map(x => x.name)];
   answers.look = 'short'; type('new', 'a'); $('ask').requestSubmit(); await wait(); said.short = text('said');
   said.messages = [{ state: 'looking' }, { state: 'done' }, { state: 'done', worse: 2, kinds: ['MP3 192', 'OGG'] }, { state: 'again', note: '18:00' }].map(s => message(search('x', [], s)));
-  said.owned = [owned('good e'), owned('nothing')];
+  said.owned = [owned('good e'), owned('nothing'), owned('b fake')];
   answers.finding = { state: 'pausing', text: 'Soulseek sent us away. It goes on in 10 minutes', new: [] }; await follow(); said.pause = text('banner');
 '''
 # in the library: Kolm in Friday, Vesna only in Saturday, a fake one, and one that was added from a file
@@ -68,8 +68,8 @@ WAY = HELP + r'''
   list('Friday').click(); $('toNew').click();
   const one = (...more) => v('One', 'MP3 320', 320, ...more), two = (...more) => v('Two', 'MP3 320', 320, ...more), file = 'D:\\DJ\\one.mp3';
   await finds([one('downloading', 'Downloading 50%', '', to('1')), two('downloading', '', '', to('2'))]); await finds([one('downloading', 'Downloading 50%', '', to('1')), two('found', 'MP3 320', 'D:\\DJ\\two.mp3', to('2', 'rekordbox', OPEN))], 'rekordbox', OPEN);
-  said.tabs = box('Two').querySelector('.play').tabIndex; said.both = [percent('Friday'), percent('Saturday'), percent('All tracks'), end('Two')]; said.bar = [text('banner'), $('banner').classList.contains('warn'), looking()];
-  press('Stop', $('banner')); await wait(); said.quit = take();
+  said.tabs = box('Two').querySelector('.play').tabIndex; said.both = [percent('Friday'), percent('Saturday'), percent('All tracks'), end('Two')]; said.bar = [$('banner').children[0].textContent, $('banner').classList.contains('warn'), looking()];
+  $('done').click(); said.outside = text('banner'); press('Stop', $('banner')); await wait(); said.quit = take(); $('toNew').click(); said.inside = shown($('banner').children[1]);
   $('done').click(); list('Saturday').click(); said.away = [percent('Friday'), text('banner')]; list('Friday').click(); const order = names();
   run = { state: 'done', playlist: '1', goal: { sound: '320+', into: 'here' }, tracks: [] }; answers.getting_ready = run; past = false; gigButton(); said.gig = text('toGig');
   comes(file, ['1']); await finds([one('found', 'MP3 320', file), two('found', 'MP3 320', 'D:\\DJ\\two.mp3', to('2', 'rekordbox', OPEN))], 'rekordbox', OPEN);
@@ -77,11 +77,12 @@ WAY = HELP + r'''
   comes('D:\\DJ\\two.mp3', ['2']); await finds([one('found', 'MP3 320', file), two('found', 'MP3 320', 'D:\\DJ\\two.mp3')], 'done');
   said.last = [text('said'), text('banner'), percent('Saturday')];
   $('toNew').click(); said.in = [box('One').lastChild.firstChild.textContent, box('One').lastChild.lastChild.textContent, end('Two')];
-  const gone = { ...answers.changed[0].rows[0], away: true, lists: [], undo: [], became: '' }; answers.undo = 'Close rekordbox first'; press('Undo', box('One')); said.doing = end('One'); await wait(); said.refused = [take(), text('said'), box('One').lastChild.firstChild.textContent];
-  answers.undo = [gone]; press('Undo', box('One')); await wait(); said.undone = [text('said'), end('One'), !!row('one'), percent('Friday')]; take();
-  answers.finding.new[0].versions[0].new = file; comes(file, ['1']); await follow(); $('done').click(); said.again = [names() === order + 'o', text('said')];
+  said.many = [text('about')]; const gone = { ...answers.changed[0].rows[0], away: true, lists: [], undo: [], became: '' }; answers.undo = 'Close rekordbox first'; press('Undo', box('One')); said.doing = end('One'); await wait(); said.refused = [take(), text('said'), box('One').lastChild.firstChild.textContent];
+  answers.undo = [gone]; press('Undo', box('One')); await wait(); said.undone = [text('said'), end('One'), !!row('one'), percent('Friday')]; take(); said.many.push(text('about'));
+  answers.finding.new[0].versions[0].new = file; comes(file, ['1']); await follow(); said.many.push(text('about')); $('done').click(); said.again = [names() === order + 'o', text('said')];
   row('one').box.click(); await wait(); said.right = text('draw').includes('Undo, take it out again'); press('Undo, take it out again', $('draw')); await wait(); said.out = [take(), text('said'), names() === order, document.activeElement === rows.at(-1).box];
   comes(file, []); list('All tracks').click(); await follow(); press('Undo', row('one').box); await wait(); said.alone = [take(), text('said')];
+  const had = { known: true }; comes(all[1].path, ['1'], had); await follow(); said.had = [text('said')]; comes(all[1].path, ['1'], had); comes(file, ['1']); await follow(); said.had.push(text('said'));
 '''
 BESIDE = HELP + r'''
   const works = (state, text) => { answers.getting_ready = { state, text, playlist: '1', login: false, goal: { sound: 'upgrade' }, tracks: [{ path: all[2].path, do: 'find', state: 'checking', text: '', ask: '', new: '' }] }; };
@@ -135,7 +136,7 @@ class NewTracks(Page):
     def test_what_a_search_says(self):
         self.says('new', messages=['Searching. This takes 12 seconds.', 'Nobody has it right now. Check the spelling, or try fewer words.', 'People only have it as MP3 192 and OGG.',
                                    'Already searched for today. It can search again after 18:00.'],
-                  owned=['You already have E good (Friday)', ''], pause='Soulseek sent us away. It goes on in 10 minutesStop')
+                  owned=['You already have E good (Friday)', '', 'You already have B fake (a fake, Friday)'], pause='Soulseek sent us away. It goes on in 10 minutesStop')
 
     def test_the_words_in_a_row(self):
         self.rows(friday=['In Friday', 'Add', 'You have it/Add', 'Add', 'Downloaded/Add', 'Not added/Add', 'File is gone/Add', 'Only fakes/Add', 'Waiting/Stop'],
@@ -166,13 +167,20 @@ class NewTracks(Page):
         self.says('way', tabs=-1, both=['50%', '95%', '1', 'WaitingStop'], away=['50%', OPEN + 'Stop'])
 
     def test_rekordbox_is_open(self):
-        self.says('way', bar=[OPEN + 'Stop', True, True], quit=[['stop_finding']])
+        self.says('way', bar=[OPEN, True, True], outside=OPEN + 'Stop', inside=False, quit=[['stop_finding']])
 
     def test_it_goes_to_the_end_of_the_playlist(self):
         self.says('way', gig='Gig-ready', first=['', True, '1', 'Get gig-ready', 0, ['All 3', 'Fake 1'], 'Undo'], again=[True, '1 track added. In rekordbox, select it and choose Analyze Track.'])
 
     def test_when_the_last_one_is_in(self):
         self.says('way', last=['2 tracks added. In rekordbox, select them and choose Analyze Track.', '', ''], **{'in': ['In Friday', 'Undo', 'You have itAdd']})
+
+    def test_one_that_rekordbox_had_already_needs_nothing(self):
+        self.says('way', had=['1 track added.', '2 tracks added. In rekordbox, select the new one and choose Analyze Track.'])
+
+    def test_how_many_are_in_the_playlist(self):
+        """Also while the versions are there."""
+        self.says('way', many=['3 tracks, 0 MB', '2 tracks, 0 MB', '3 tracks, 0 MB'])
 
     def test_undo_in_the_row(self):
         self.says('way', doing='Undoing', refused=[[['undo', r'D:\DJ\one.mp3', ['1']]], 'Close rekordbox first', 'In Friday'], undone=["It's out of the playlist again", 'DownloadedAdd', False, '1'])

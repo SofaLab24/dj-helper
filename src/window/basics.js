@@ -13,7 +13,7 @@ let scan = null, timer = 0;                      // the check that is running
 let whole = {}, playlists = [], holders = {};    // holders: playlist -> itself and the folders it is in
 let at = whole, chip = 'all', sort = '', dir = 1;       // what the list shows
 let rows = [], cur = null, opened = false;       // cur: the track with the keyboard on it. opened: whether it's on the right side
-let joined = new Set();                          // paths of the new tracks that went in since the last time it said so
+let joined = new Map();                          // the tracks that were added since the last time it said so: path -> whether rekordbox didn't have it before
 let run = { state: 'idle' }, tally = 0, closed = '';    // the upgrade or the gig, how many tracks it changed, and the text that was closed
 let finding = { state: 'idle', new: [] }, adding = false, addPlace = whole;    // new tracks, and the playlist they were searched for
 let versions = new Map(), folded = new Set(), shelves = '';     // folded: searches that only show what was downloaded, since the next one

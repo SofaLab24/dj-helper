@@ -12,13 +12,17 @@ function ordered(tracks) {                       // without a heading that was c
     : (a, b) => n(a) - n(b) || byName(a, b));
 }
 
+function about(mine = inside(at)) {
+  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+}
+
 function render() {                              // the whole middle. paint() is for single rows
   const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), fits = CHIPS[chip][1];
   for (const id of ['chips', 'list']) $(id).hidden = adding;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
   $('toNew').hidden = adding || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = !scan; $('line').hidden = !scan;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
-  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+  about(mine); banner();
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
   rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));

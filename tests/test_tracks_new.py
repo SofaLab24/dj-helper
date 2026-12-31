@@ -64,7 +64,7 @@ class Coming(Case):
         r = self.comes('A')
         self.right()
         self.assertEqual((r['became'], r['was'], r['undo'], r['name'], r['bars']), ('Added', None, [['A']], 'new.mp3', '2'))
-        self.assertEqual(self.now.news, [dict(old='', rows=[r])])
+        self.assertEqual(self.now.news, [dict(old='', new=True, rows=[r])])
         self.assertIn(NEW, self.now.paths)
 
     def test_only_into_the_collection(self):
@@ -78,7 +78,7 @@ class Coming(Case):
         before = self.now.rows[OLD]
         self.assertIs(self.comes('A', OLD, added=False), before)
         self.right()
-        self.assertEqual((before['undo'], self.now.can_leave(OLD)), ([['A']], False))
+        self.assertEqual((before['undo'], self.now.can_leave(OLD), self.now.news[0]['new']), ([['A']], False, False))
 
     def test_while_a_folder_is_open(self):
         self.now = self.check(self.now, folder='C:/other')
