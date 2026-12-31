@@ -201,7 +201,7 @@ class Activity(Page):
         self.says('more', unfinished='')
 
     def test_a_gig_that_was_stopped_halfway(self):
-        self.says('more', half=[['Gig, changed', '', 'You stopped itUndo all'], 'You stopped it', ['P before']], halfway=[['undo', FULL['O'], ['1']], ['undo', FULL['Q'], ['1']]])
+        self.says('more', half=[['Gig, changed', '', 'You stopped itTry againUndo all'], 'You stopped it', ['P before']], halfway=[['undo', FULL['O'], ['1']], ['undo', FULL['Q'], ['1']]])
 
     def test_what_has_the_focus_does_not_move(self):
         self.says('more', focus=0)

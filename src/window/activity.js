@@ -119,7 +119,7 @@ function paintDeed(a) {
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
-    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
+    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))] }[what]?.() || [], more);
 }
 
 function drawBin() {                             // the button for all old versions
