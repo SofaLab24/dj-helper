@@ -12,6 +12,7 @@ SETTINGS = GIG + r'''
   said.players = [...$('gig').querySelectorAll('option')].map(o => o.textContent); said.dashed = left();
   key('Escape'); said.escape = [shown($('draw')), $('gig').open];
   plan(['find', 'mp3', 'ask', '', 'find', 'find'], { sound: 'MP3 320', size: 40 * 2 ** 20, seconds: 20 }); press('MP3 320', $('gig')); await wait(); said.sound = [take(), on(), [...$('gig').querySelectorAll('.what > *, .tile > .sm')].map(e => e.textContent), document.activeElement.textContent, text('gigBody').includes('less than a minute')];
+  plan(['find'], { sound: 'Lossless' }); press('Lossless', $('gig')); await wait(); said.lossless = [take(), on(), [...$('gig').querySelectorAll('.opt')].map(b => b.textContent)];
   plan(['find'], { player: '', into: 'here' }); press('Change it', $('gig')); await wait(); said.here = [take()[0][2].into, on(), box()[1].includes('Friday changes'), left()];
   const select = $('gig').querySelector('select'); select.value = 'CDJ-3000'; select.dispatchEvent(new Event('change')); await wait(); said.player = take()[0][2].player;
   answers.plan = 'Only checked in part'; press('New copy', $('gig')); await wait(); said.cannot = [$('gig').querySelector('.what').textContent, $('gig').querySelector('.start').disabled, left()]; $('gigClose').click(); await wait();
@@ -73,6 +74,7 @@ class Gig(Page):
     def test_each_click_asks_for_a_new_plan(self):
         self.says('settings', sound=[[['plan', '1', dict(self.GOAL, sound='MP3 320')]], ['CDJ-2000', 'MP3 320', 'New copy'],
                                      ['Player', 'Sound', '6 MB → 40 MB', 'Playlist', 'Friday (CDJ-2000)', '1stays', '1to MP3', '3upgrade', '?1for your ears'], 'Startless than a minute', True],
+                  lossless=[[['plan', '1', dict(self.GOAL, sound='Lossless')]], ['CDJ-2000', 'Lossless', 'New copy'], ['MP3 320', '320+', 'Lossless', 'New copy', 'Change it']],
                   here=['here', ['', '320+', 'Change it'], True, LEFT], player='CDJ-3000')
 
     def test_why_it_can_not_start(self):

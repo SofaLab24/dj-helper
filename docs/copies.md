@@ -12,9 +12,10 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
 2. **Sound** is how the tracks should be:
    - **MP3 320** turns everything lossless into an MP3. This is the smallest.
    - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them.
+   - **Lossless** looks for a lossless version of every MP3 and every fake, AIFF first. If it finds a FLAC or WAV, it turns that into an AIFF, which sounds exactly the same. Your own FLACs and WAVs stay as they are if the player can play them. The playlist gets about four times larger, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 3. **Playlist** is where the result goes:
-   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`. Friday stays as it is.
-   - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one.
+   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`, or `Friday (CDJ-2000 lossless)` for **Lossless**. Friday stays as it is.
+   - **Change it** changes Friday itself. A better version goes into every playlist that has the old track. A track in the wrong format only changes in this one. With **Lossless**, a good MP3 also changes only in this one, so your other playlists keep the small file.
 4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 
 You can close the window and use the app while it works. The playlist or its copy on the left shows how far it is. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
@@ -44,7 +45,7 @@ A copy with open questions is never **Gig-ready**. If you closed the app before 
 
 After **Change it**, the button above the list stays on **Gig-ready** until you start something else, check the library again or undo something. Press it to see these steps, and **Start again** there to get the playlist ready once more.
 
-Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. A track whose file is gone and that nobody has isn't in a copy.
+Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. With **Lossless**, an MP3 that nobody has lossless stays an MP3, and it says so next to the track. A track whose file is gone and that nobody has isn't in a copy.
 
 Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't, because a converted track is new for rekordbox. It also gets a new beat grid.
 

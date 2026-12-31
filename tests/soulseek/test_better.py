@@ -31,8 +31,14 @@ class Tracks(Finding):
         self.has('mp3', 'other mp3')
         self.world.answers['artist song'] += self.lossless('wav')
         self.world.bad = {u: ('FAKE', 128) for u in ('mp3', 'other mp3')}
-        self.run_all('Artist - Song', mp3_first=True)
+        self.run_all('Artist - Song', first='mp3')
         self.assertEqual(self.world.what('download'), ['mp3', 'other mp3', 'wav'])
+
+    def test_aiff_first_for_a_lossless_playlist(self):
+        self.world.answers['artist song'] = [*self.lossless('wav'), file('Artist - Song.aiff', 'aiff', free=False)]
+        self.world.bad = {'aiff': ('FAKE', 128)}
+        self.run_all('Artist - Song', first='aiff')
+        self.assertEqual(self.world.what('download'), ['aiff', 'wav'])
 
     def lossless(self, *users):
         return [file('Artist - Song.wav', u, size=200 + i, speed=100 - i) for i, u in enumerate(users)]

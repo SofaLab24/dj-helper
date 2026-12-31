@@ -1,6 +1,6 @@
 // Get gig-ready: the export window. gig/plan.py decides what happens to each track
 
-const SOUNDS = [['MP3 320', '2'], ['320+', 'up']];
+const SOUNDS = [['MP3 320', '2'], ['320+', 'up'], ['Lossless', '3']];
 const DOES = [['', 'same', 'stay'], ['mp3', 'swap', 'to MP3'], ['aiff', 'swap', 'to AIFF'], ['find', 'up', 'upgrade'], ['ask', '', 'for your ears']];
 const called = path => title({ name: path.split('\\').at(-1) });
 const known = path => all.find(r => r.path === path);

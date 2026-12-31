@@ -39,10 +39,10 @@ class Finder:
 
     def __init__(self, home):
         self.home, self.files, self.asked, self.tracks, self.state, self.text = home, {}, [], [], 'idle', ''
-        self.mp3_first, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
+        self.first, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
 
-    def start(self, wanted, limit, folder, types, share, refuse, mp3_first):
-        self.mp3_first, self.state = mp3_first, 'working'
+    def start(self, wanted, limit, folder, types, share, refuse, first):
+        self.first, self.state = first, 'working'
         self.asked += [os.path.basename(w['path']) for w in wanted]
         self.refuse, self.types, self.picky = refuse, types, {w['path'] for w in wanted if w.get('lossless')}
         self.tracks = [dict(path=w['path'], state='waiting', text='', new='') for w in wanted]
