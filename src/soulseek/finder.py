@@ -611,8 +611,8 @@ class Finder:
                         if not await self._made(path, new, ending == '.mp3'):
                             tries['failed'].add((file.user, file.path))
                             continue
-                    name = re.sub(r'[\\/]', '-', track['name']) + '.x' if 'name' in track else file.path       # a new track is called like its row
-                    return self._result(track, 'found', text, self._downloads.keep(new or path, name), file)
+                    name = track.get('name') or track['search'] or choosing.parts(file.path)[0]      # like its row, or like the old track
+                    return self._result(track, 'found', text, self._downloads.keep(new or path, re.sub(r'[\\/]', '-', name) + '.x'), file)
             finally:
                 for left in (path, new, new + '.part'):     # .part: converting crashed in the middle
                     self._downloads.delete(left)

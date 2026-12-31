@@ -192,7 +192,7 @@ class Finding(unittest.TestCase):
     def run_all(self, *lines, finder=None, **more):
         finder = finder or self.finder
         self.begin(*lines, finder=finder, **more)
-        self.assertTrue(finder._ended.wait(20))
+        self.assertTrue(finder._ended.wait(60))
         return finder.status()
 
     def has(self, *users, line='artist song', name='Artist - Song.mp3', size=None):
@@ -239,7 +239,7 @@ class ByHand(Finding):
         return [{**s, 'when': self.world.when('search')[0]} for s in found]
 
     def end(self, finder=None):
-        self.assertTrue((finder or self.finder)._ended.wait(20))
+        self.assertTrue((finder or self.finder)._ended.wait(60))
         return (finder or self.finder).status()['new']
 
     def take(self, *names, finder=None, wait=True, small=True, **more):

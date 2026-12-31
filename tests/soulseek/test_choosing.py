@@ -139,12 +139,21 @@ class Versions(unittest.TestCase):
                 'Summer Hits (2024) [CD2] - 04 - Kolm - Ninth Floor': 'Kolm - Ninth Floor',
                 '1-04 Kolm - Ninth Floor': 'Kolm - Ninth Floor',
                 'Kolm - Ninth Floor [Oru Remix]': 'Kolm - Ninth Floor (Oru Remix)',
+                'Kolm - Ninth Floor [Extended]': 'Kolm - Ninth Floor (Extended)',
+                'Kolm - Ninth Floor [Radio Version] [Harbour]': 'Kolm - Ninth Floor (Radio Version)',
+                'Kolm - Ninth Floor (Oru Remix)[Clean]': 'Kolm - Ninth Floor (Oru Remix) (Clean)',
                 'Kolm - Live in Riga - 04 - Ninth Floor': 'Kolm - Live in Riga - 04 - Ninth Floor',        # or it would look like the studio version
                 'Kolm - Low Tide - 9 Ninth Floor': 'Kolm - Low Tide - 9 Ninth Floor',                      # the 9 may be in the title
                 'Kolm - Ninth Floor 128': 'Kolm - Ninth Floor 128',
-                '[Kolm Ninth Floor]': '[Kolm Ninth Floor]'}.items():
+                '[Kolm Ninth Floor]': '(Kolm Ninth Floor)'}.items():
             with self.subTest(name):
                 self.assertEqual([n for n, *_ in sorted_out(self.TYPED, name + '.mp3')], [wanted])
+
+    def test_a_word_of_the_search_stays_in_the_name(self):
+        for typed, name, wanted in (('kolm harbour', 'Kolm - Ninth Floor [Harbour]', 'Kolm - Ninth Floor (Harbour)'), ('kolm 07 dust', 'Kolm - 07 Dust', 'Kolm - 07 Dust'),
+                                    ('kolm low tide', 'Kolm - Low Tide - 04 - Ninth Floor', 'Kolm - Low Tide - 04 - Ninth Floor')):
+            with self.subTest(typed):
+                self.assertEqual([n for n, *_ in sorted_out(typed, name + '.mp3')], [wanted])
 
     def test_the_name_is_what_most_people_write(self):
         for files, wanted in (
