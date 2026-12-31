@@ -63,8 +63,8 @@ ROWS = HELP + r'''
   said.enter = [await on('Kolm - Ninth Floor (Original Mix)', 'Enter'), await on('Lanterns - Vesna K', 'Enter'), await on('Loaded', 'Enter'), await on('Waits', 'Enter'), await on('Ferro - Engines', 'Enter'), await on('Fakes', 'Enter')];
   said.space = [await on('Kolm - Ninth Floor (Original Mix)', ' '), await on('Loaded', ' '), await on('Ferro - Engines', ' ')];
   const kolm = box('Kolm - Ninth Floor (Original Mix)'); kolm.focus(); said.word = getComputedStyle(kolm.querySelector('.word')).visibility; const add_ = box('Loaded'); add_.focus(); said.swaps = getComputedStyle(add_.querySelector('.word')).visibility;
-  said.both = [sees(box('Lanterns - Vesna K').querySelector('.picks')), [...box('Lanterns - Vesna K').querySelectorAll('.picks button')].map(b => b.title), $('shelfHead').lastChild.textContent];
-  press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless = [take()]; press('MP3 320', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
+  said.lossless_ = cells('Lanterns - Vesna K'); said.both = [sees(box('Lanterns - Vesna K').querySelector('.picks')), [...box('Lanterns - Vesna K').querySelectorAll('.picks button')].map(b => b.title), $('shelfHead').lastChild.textContent];
+  press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless = [take()]; press('Your MP3', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
   const vesna = more => finds(all_.map(x => x.name === 'Lanterns - Vesna K' ? { ...x, ...more } : x)), like_ = () => [box('Lanterns - Vesna K').children[5].textContent, ends()[2]];
   versions.get('new: Lanterns - Vesna K').mine = false; await vesna({ state: 'downloading', text: 'Downloading 5%', into: 'aiff', adds: to('1') }); said.lossless.push(like_()); await vesna({ state: 'only fakes', text: 'Only fakes, 3 of them' }); said.lossless.push([...like_(), under('Lanterns - Vesna K')]);
   await vesna({ state: 'found', text: 'AIFF', into: 'aiff', new: 'D:\\DJ\\v.aiff' }); said.lossless.push(like_()); press('AIFF', box('Lanterns - Vesna K')); await wait(); said.lossless.push(take());
@@ -156,7 +156,7 @@ class NewTracks(Page):
             self.says(f'search{size[0]}', **steps)
 
     def test_the_wheel_turns_from_enter_until_it_is_over(self):
-        self.search(enter=[True, 'Starts in a moment'], login=[True, 'Logging in to Soulseek'], looking=[True, '9 files from 7 people so far'], over=[False, '9 files from 7 people', True])
+        self.search(enter=[True, 'Starts in a moment'], login=[True, 'Logging in to Soulseek'], looking=[True, '9 files from 7 people so far, in 20 versions'], over=[False, '9 files from 7 people, in 21 versions', True])
 
     def test_the_wheel_does_not_start_again(self):
         self.search(same=True)
@@ -199,7 +199,7 @@ class NewTracks(Page):
         self.says('new', sent=[[['look', 'oru copper', False]], 'Friday', 'oru copper', False, 'Done'])
 
     def test_versions(self):
-        self.says('new', versions=['oru copper9 files from 7 people. 1 more version is only there as MP3 192.', '||Oru (Dub)|3:20||WAV||9|AIFFMP3 320', '||Oru|3:20||MP3|320|9|MP3 320'],
+        self.says('new', versions=['oru copper9 files from 7 people, in 2 versions. 1 more version is only there as MP3 192.', '||Oru (Dub)|3:20||WAV||9|AIFFMP3 320', '||Oru|3:20||MP3|320|9|MP3 320'],
                   grey=[0, 'bars b3 raw', 0])
 
     def test_add(self):
@@ -224,26 +224,30 @@ class NewTracks(Page):
     def test_what_a_search_says(self):
         self.says('new', messages=['Searching', 'Nobody has it right now. Check the spelling, or try fewer words.', 'People only have it as MP3 192 and OGG.',
                                    'Starts in a moment'],
-                  counts=['9 files from 7 people so far', '1 file from 1 person so far', '9 files from 7 people', '9 files from 7 people. 2 more versions are only there as OGG. These are the first 1 versions. Type more words to find others.',
+                  counts=['9 files from 7 people so far, all the same version', '1 file from 1 person so far', '9 files from 7 people, all the same version', '9 files from 7 people, in 4 versions. 2 more versions are only there as OGG. These are the first 1 versions. Type more words to find others.',
                           'Stopped. Search again to go on.', 'Logging in to Soulseek'],
                   owned=['You already have E good (Friday)', '', 'You already have B fake (a fake, Friday)'], pause='Soulseek sent us away. It goes on in 10 minutesStop')
 
     def test_answers_from_earlier_say_so(self):
         """Otherwise it looks as if Enter did nothing."""
-        self.says('new', earlier=['9 files from 7 people. Searched at 09:05.', '9 files from 7 people. Searched yesterday at 23:45. 1 more version is only there as OGG.', 'People only have it as OGG. Searched at 09:05.'])
+        self.says('new', earlier=['9 files from 7 people, all the same version. Searched at 09:05.', '9 files from 7 people, all the same version. Searched yesterday at 23:45. 1 more version is only there as OGG.', 'People only have it as OGG. Searched at 09:05.'])
 
     def test_search_again(self):
         self.says('new', again=[[False, False, True], [['look', 'oru', True]], [True, True, False], 'Stop'])
 
     def test_the_words_in_a_row(self):
-        self.rows(friday=['In Friday', 'MP3 320', 'AIFFMP3 320', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
+        self.rows(friday=['In Friday', 'MP3 320', 'AIFFYour MP3', 'AIFFMP3 320', 'Downloaded/Add', 'Not added/Add', 'File is gone/MP3 320', 'Only fakes/MP3 320', 'Waiting/Stop'],
                   titles=['In Gigs / Friday', '', r'D:\DJ\loaded.mp3', 'The disk is full', OPEN])
 
     def test_you_have_the_mp3_and_people_have_it_lossless(self):
         name, file = 'new: Lanterns - Vesna K', r'D:\Music\Vesna K - Lanterns (Extended Mix).mp3'
-        self.rows(both=[1, ['Get it as AIFF and put it into Friday', 'You have this one. Put it into Friday, without a download'], 'Add as'],
-                  lossless=[[['add', name, '1', '', False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['MP3', 'Only fakes/AIFFMP3 320', 'Only fakes, 3 of them'],
-                            ['MP3', 'AIFFMP3 320'], [['add', name, '1', '', None]], ['MP3', 'You have it/Add']])
+        self.rows(both=[1, ['Get it as AIFF and put it into Friday', 'The one you have. Put it into Friday, without a download'], 'Add as'],
+                  lossless=[[['add', name, '1', '', False]], [['add', name, '1', file, None]], ['AIFF', '5%/Stop'], ['WAV', 'Only fakes/AIFFYour MP3', 'Only fakes, 3 of them'],
+                            ['AIFF', 'AIFFYour MP3'], [['add', name, '1', '', None]], ['MP3', 'You have it/Add']])
+
+    def test_its_row_shows_what_people_have(self):
+        """With the bars and the format of your MP3, the AIFF next to it would look like a fake."""
+        self.rows(lossless_=['', 'bars b3 raw', 'WAV', '', True])
 
     def test_a_word_only_leaves_for_a_button(self):
         self.rows(word='visible', swaps='hidden')

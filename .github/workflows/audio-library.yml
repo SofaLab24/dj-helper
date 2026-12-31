@@ -59,4 +59,4 @@ jobs:
           pip install -q -r requirements.txt
           pip install -q --force-reinstall --no-deps wheel/*.whl
           python -c "import av; print(av.library_versions)"
-          python -m unittest
+          python tests/fast.py

@@ -16,9 +16,9 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file and pu
 
 ## The versions
 
-A row is one version, no matter how many people have it. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
+A row is one version, no matter how many people have it. So 12 files can be a single row, with FLAC, AIFF and MP3 together. The row shows the best of them. Its name is artist and title, put together from what most people call their files. The new file gets the same name. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
 
-The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. **Stop** next to the wheel ends it when you've seen enough. Your downloads go on. The line below counts the files so far. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
+The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. **Stop** next to the wheel ends it when you've seen enough. Your downloads go on. The line below counts the files so far, and how many versions they are. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
 
 A radio edit and an extended mix are often called the same. The length tells them apart. Remixes, edits and live versions have their own rows.
 
@@ -40,7 +40,7 @@ Many people have FLAC or WAV. After the check, DJ Helper turns it into an AIFF t
 - **Waiting**: it waits for its turn, or until you close rekordbox.
 - **In Friday**: it's in this playlist.
 - **You have it**: the same version is in your library, but not in this playlist. **Add** puts that track in and downloads nothing.
-- **AIFF** and **MP3 320** next to a track with a green mark: you have it as an MP3, and people have it lossless. **MP3 320** puts yours in and downloads nothing. **AIFF** gets the lossless one, and your MP3 stays where it is.
+- **AIFF** and **Your MP3**: you have it as an MP3, and people have it lossless. **Your MP3** puts that one in and downloads nothing. **AIFF** gets the lossless one, and your MP3 stays where it is. The rest of the row is about the lossless one, and only the play button plays yours.
 - **Downloaded**: the file is on your PC, but not in rekordbox. If you close the app while a track waits for rekordbox, you see this the next time you search for it. Press **Add** again. If you took the wrong format, the button for the other one is next to it.
 - **Not added**: something was in the way. Put the mouse on it to see what.
 - **Only fakes**, **Nobody sent it**, **Not good enough**: it didn't get a good file. Put the mouse on the row to try again with **AIFF** or **MP3 320**.

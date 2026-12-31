@@ -231,6 +231,14 @@ class Downloading(ByHand):
         self.assertEqual(self.world.what('convert'), [('good', '.aiff')], 'the fake is thrown away before that')
         self.assertEqual(self.finder.status()['done'], 0, 'the better versions are something else')
 
+    def test_the_file_is_called_like_its_row(self):
+        """Not like the file of whoever sent it, because that's the name in your list later."""
+        self.world.answers['artist song'] = [file(r'Artist - Album\\04 Song [www.tracks.example].flac', 'anna'), file('Artist／Other - Song (Joe Remix).mp3', 'ben', seconds=90)]
+        self.assertEqual([v['name'] for v in self.look('Artist - Song')[0]['versions']], ['Artist - Song', 'Artist/Other - Song (Joe Remix)'])
+        self.take('Artist - Song', small=False)
+        self.take('Artist/Other - Song (Joe Remix)')
+        self.assertEqual(sorted(self.files()), ['Artist - Song.aiff', 'Artist-Other - Song (Joe Remix).mp3'])
+
     def test_the_next_one_after_a_cut_off_file(self):
         self.has('cut', 'whole')
         self.world.bad = dict(cut=('OK', 320, 201.6))

@@ -80,6 +80,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
 | **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
+| **Your MP3** | next to **AIFF**: put the MP3 that you have into the playlist, without a download |
 | **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong, also in **Activity** |
 | **Delete this copy** | delete what was converted for it |
@@ -110,7 +111,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | Words | What they mean |
 |---|---|
 | **In Friday**, **In rekordbox** | a new track is in this playlist, or in the library if you didn't choose a playlist |
-| **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, **AIFF** and **MP3 320** are there instead, without the mouse on it |
+| **You have it** | it's in the library, but not in this playlist. When yours is an MP3 and people have it lossless, the row shows the lossless one, with **AIFF** and **Your MP3** instead of these words |
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **Waiting** | for its turn, or until rekordbox is closed |
