@@ -434,13 +434,13 @@ class Api:
         import soulseek
         return bool(soulseek.load_login())
 
-    def look(self, text):
-        """A search by hand, for a new track. -> 'login' when that is needed first, 'short' when nothing was sent, or ''"""
+    def look(self, text, fresh=False):
+        """A search by hand, for a new track. fresh: also when it's there from before. -> 'login' when that is needed first, 'short' when nothing was sent, or ''"""
         if sum(c.isalnum() for c in text) < 3:
             return 'short'
-        if not (self._finder and self._finder.knows(text)) and not self._logged_in():
+        if (fresh or not (self._finder and self._finder.knows(text))) and not self._logged_in():
             return 'login'
-        self._soulseek().look(text.strip(), settings.new_files(), settings.load().get('share', ''))
+        self._soulseek().look(text.strip(), settings.new_files(), settings.load().get('share', ''), fresh)
         return ''
 
     def download(self, paths, small=False):

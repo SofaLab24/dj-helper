@@ -41,7 +41,7 @@ function render() {                              // the whole middle. paint() is
 
 function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
   const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), all: () => '' };
-  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, at === acts ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : k === 'all' ? mine.length : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
   const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
   chips.shows = shows;

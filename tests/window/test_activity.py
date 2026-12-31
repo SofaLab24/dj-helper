@@ -167,10 +167,10 @@ class Activity(Page):
         self.says('buttons', gig=[[['undo', FULL['H'], ['1']], ['undo', FULL['I'], ['1']]], '2 tracks are back as they were', False, 1])
 
     def test_try_again(self):
-        self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost']], 'Acid', 'Lost'])
+        self.says('buttons', again=[['upgrade', [FULL['G']], '2']], choose=[[['plan', '1', None]], 'Get Friday gig-ready'], search=[[['look', 'Lost', False]], 'Acid', 'Lost'])
 
     def test_a_gig_is_one_row(self):
-        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 14', 'Now 2', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
+        self.says('gigs', runs=[['2 left', 'busy', True], '2 left', ['Friday'], ['Gig, copy for CDJ-2000', '', '25%Stop'], ['All 13', 'Now 2', 'Done 6']], later=['50%Stop', True, True], window='Friday (CDJ-2000)',
                   stopping='Stopping', stop=[['stop_getting_ready']], waits=['WaitingStop', OPEN], here='Gig')
 
     def test_a_gig_with_questions(self):

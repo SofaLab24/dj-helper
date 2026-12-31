@@ -437,7 +437,7 @@ class Looking(Direct):
         for state, said, wanted in (('only fakes', '2 not good enough', 'Nobody has a better one. 2 not good enough'),
                                     ('not found', 'Nobody has a file that fits', 'Nobody has a better one'),
                                     ('not found', '', 'Nobody has a better one'),
-                                    ('waiting', 'Already searched for today. It can search again after 21:40.', 'Already searched for today. It can search again after 21:40.')):
+                                    ('waiting', 'Something else was in the way', 'Something else was in the way')):
             self.assertEqual(self.text(state, said), wanted, (state, said))
 
     def test_everything_was_done_already(self):

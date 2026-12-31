@@ -71,6 +71,6 @@ You can search for the next track while the last one is downloading, and go to o
 
 Soulseek blocks people who search too often, so there are [at least 20 seconds between two searches](replacing-tracks.md#why-it-takes-a-while). What you type goes before the upgrades.
 
-It doesn't send the same text twice in 24 hours. It keeps the answers of the last 20 searches for that long, so you can type one again and see the same versions right away, even after closing the app. The line above them says when it searched, and when it can search for that again. If you stopped a search, that's what came until then.
+It keeps the answers of the last 20 searches for 24 hours. So you can type one again and see the same versions right away, even after closing the app. The line above them says when it searched. If you want to know who has it now, press **Search again** next to it. New versions come below the ones that are there.
 
 After a search it stays connected to Soulseek for five minutes. During that time your account can't be logged in anywhere else.

@@ -65,10 +65,11 @@ const searching = s => ['waiting', 'looking'].includes(s.state);
 function lead(s, lines) {
   if (!leads.has(s.text)) {
     const box = el('div', 'lead'), top = el('div', 'asked'), h = el('h2', 'cut', s.text);
-    h.title = s.text; top.append(h, el('span', 'spin'), button('pill', 'stop', 'Stop', () => endSearch(s.text))); box.append(top, el('p', 'cut'), el('p')); leads.set(s.text, box);
+    h.title = s.text; top.append(h, el('span', 'spin'), button('pill', 'stop', 'Stop', () => endSearch(s.text)), button('pill', 'again', 'Search again', () => seek(s.text, true))); box.append(top, el('p', 'cut'), el('p')); leads.set(s.text, box);
   }
-  const box = leads.get(s.text), [top, ...texts] = box.children;
-  for (const e of [...top.children].slice(1)) e.hidden = !searching(s);
+  const box = leads.get(s.text), [top, ...texts] = box.children, [, spin, halt, more] = top.children, had = [halt, more].includes(document.activeElement);
+  spin.hidden = halt.hidden = !searching(s); more.hidden = searching(s);
+  if (had) (more.hidden ? halt : more).focus({ preventScroll: true });
   texts.forEach((p, i) => { p.hidden = !lines[i]; if (p.textContent !== lines[i]) p.textContent = p.title = lines[i]; });
   return box;
 }
@@ -84,18 +85,17 @@ function message(s) {
   if (s.state === 'waiting') return finding.state === 'connecting' ? 'Logging in to Soulseek' : finding.state === 'pausing' ? 'Waiting for Soulseek' : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment';
   const count = s.files ? `${plural(s.files, 'file')} from ${s.people === 1 ? '1 person' : `${s.people} people`}` : '';
   if (s.state === 'looking') return count ? `${count} so far` : 'Searching';
-  if (s.state === 'again') return `Already searched for today. It can search again after ${s.note}.`;
   if (s.state === 'stopped') return 'Stopped. Search again to go on.';
   if (s.versions.length) {
     const rest = [earlier(s), s.worse && `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${and(s.kinds)}.`, s.more && `These are the first ${s.versions.length} versions. Type more words to find others.`].filter(Boolean);
     return [count + (count && rest.length ? '.' : ''), ...rest].join(' ').trim();
   }
-  return `${s.worse ? `People only have it as ${and(s.kinds)}.` : s.when ? 'Nobody had it.' : 'Nobody has it right now. Check the spelling, or try fewer words.'} ${earlier(s)}`.trim();
+  return `${s.worse ? `People only have it as ${and(s.kinds)}.` : 'Nobody has it right now. Check the spelling, or try fewer words.'} ${earlier(s)}`.trim();
 }
-function earlier({ when }) {                     // why it didn't search this time, or ''
+function earlier({ when }) {                     // that it didn't search this time, or ''
   if (!when) return '';
   const d = new Date(when * 1000), today = d.toDateString() === new Date().toDateString(), at = [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
-  return `Searched ${today ? '' : 'yesterday '}at ${at}, and it can search for this again ${today ? 'tomorrow' : 'today'} at ${at}.`;
+  return `Searched ${today ? '' : 'yesterday '}at ${at}.`;
 }
 
 function version(v) {
@@ -160,16 +160,16 @@ function tell(v) {                               // only what is different
   put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length || better(v) ? 'picks' : ''}`.trim(), ...b)] : []], more);
 }
 
-async function seek(text) {
-  again = () => seek(text);
+async function seek(text, fresh = false) {       // fresh: also when the answers from before are there
+  again = () => seek(text, fresh);
   if (refused) return login(refused);
   const had = (finding.new || []).find(s => s.text === text);
   owns.delete(text);
-  if (had?.state !== 'done') {                   // the wheel turns before the app answers
+  if (fresh || had?.state !== 'done' || !had.versions.length) {                   // the wheel turns before the app answers
     finding.new = [{ versions: [], ...had, text, state: 'waiting', wait: 0 }, ...(finding.new || []).filter(s => s !== had)];
     stock(); $('shelf').scrollTop = 0;
   }
-  const why = await pywebview.api.look(text);
+  const why = await pywebview.api.look(text, fresh);
   if (why) await follow();
   if (why === 'short') return say('Type at least 3 letters or digits.');
   if (why === 'login') return login('');
