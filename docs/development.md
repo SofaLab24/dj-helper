@@ -13,8 +13,6 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
 ```
 
-Turn on the hook that stops pushes to `main` once per clone: `git config core.hooksPath .githooks`
-
 ## Where things are
 
 - `src/` - the app. What everybody uses is at the top, and each part has a folder:

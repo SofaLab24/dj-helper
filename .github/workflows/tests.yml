@@ -1,14 +1,13 @@
 name: Tests
 
 on:
-  push:
-    branches-ignore: [main]     # only what was tested on its branch gets there, and a release runs them again
-    paths: [src/**, tests/**, vendor/**, requirements.txt, .github/workflows/tests.yml]
+  pull_request:                 # all of them, because GitHub doesn't merge one without these tests. A release runs them again
+    branches: [main]
 
 permissions:
   contents: read
 
-concurrency:                    # a newer push to the same branch stops the older run
+concurrency:                    # a newer push to the same pull request stops the older run
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 

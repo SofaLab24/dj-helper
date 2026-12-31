@@ -158,10 +158,8 @@ bash $board 51 Status Ready && bash $board 51 Priority P1 && bash $board 51 Size
    ```bash
    gh pr checks --watch && gh pr merge --squash --delete-branch
    ```
-   The tests only run after a push that changes the code, and `gh pr checks` only looks at
-   the last push. If it finds nothing, look at the last run of the branch, which has to be
-   green: `gh run list --branch feature/wont-play-on-cdj --limit 1`. A pull request with
-   nothing but docs has no run at all and can be merged.
+   The tests run once the pull request is open, and again after each push to it. GitHub only merges a
+   branch that has everything from `main`: `git merge origin/main` brings that in.
 9. **Replaced or no longer wanted:** cross the item out and say why. For a whole
    ticket, close it with the reason or a link to its
    successor: `gh issue close 9 --reason "not planned" --comment "Replaced by #12."`

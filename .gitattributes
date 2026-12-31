@@ -1,3 +1,2 @@
 # The shell can't run a script with Windows line endings
-.githooks/* text eol=lf
 *.sh text eol=lf
