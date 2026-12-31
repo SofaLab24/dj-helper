@@ -6,6 +6,7 @@ import hashlib
 import itertools
 import multiprocessing
 import os
+import re
 import threading
 import time
 from concurrent.futures import wait
@@ -610,7 +611,8 @@ class Finder:
                         if not await self._made(path, new, ending == '.mp3'):
                             tries['failed'].add((file.user, file.path))
                             continue
-                    return self._result(track, 'found', text, self._downloads.keep(new or path, file), file)
+                    name = re.sub(r'[\\/]', '-', track['name']) + '.x' if 'name' in track else file.path       # a new track is called like its row
+                    return self._result(track, 'found', text, self._downloads.keep(new or path, name), file)
             finally:
                 for left in (path, new, new + '.part'):     # .part: converting crashed in the middle
                     self._downloads.delete(left)

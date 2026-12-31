@@ -97,6 +97,37 @@ def _readable(path):
     return names.search_name((SIDE.sub('', stem) or stem) + '.x')
 
 
+def _plain(name):
+    """Only "Artist - Title (Joe Remix)": without labels, websites, the album and the number on it."""
+    text = re.sub(r'\[([^\[\]]*)\]|\{([^{}]*)\}', lambda m: f'({m[1] or m[2]})' if words(m[0]) & (VERSIONS | {'mix'}) else ' ', name)
+    text = re.sub(r'[\s(-]*\bwww\.[\w.-]+\)?|\(\s*[\w-]+\.(?:com|org|net)\s*\)', ' ', text, flags=re.I)
+    text = re.sub(r'\(\s*original(?:\s+(?:mix|version))?\s*\)|\boriginal\s+mix\s*$', ' ', text, flags=re.I)
+    text = re.sub(r'^\s*\d{1,2}-\d\d\s+(?=\S)', '', text)
+    text = [' '.join(p.split()) for p in re.split(r'(?:\s+[-–—]+)+\s+', f' {text} ') if p.strip(' -–—')]
+    number = max((i for i in range(1, len(text) - 1) if re.fullmatch(r'\d{1,3}(?:-\d{1,3})?', text[i])), default=None)
+    if number:                                      # "Artist - Album - 02 - Title", or "Album - 02 - Artist - Title"
+        less = text[number + 1:] if len(text) - number > 2 else [text[0], text[-1]]
+    else:
+        less = [text[0], re.sub(r'^(?:\d-\d\d|0\d)[.\s]+(?=\S)', '', text[-1])] if len(text) > 1 and re.match(r'(?:\d-\d\d|0\d)[.\s]+\S', text[-1]) else text
+    less = ' - '.join(less if words(' '.join(text)) & VERSIONS <= words(' '.join(less)) else text)
+    return less if words(less) else name
+
+
+def _called(names, files, searched, extra):
+    """What a version is called: like most people write it, and with the artist if somebody does."""
+    plain = [_plain(n) for n in names]
+    there = {n.casefold() for n in plain}
+    for i, n in enumerate(plain):                   # a number that isn't there for others is from a record, or it's the tempo
+        plain[i] = next((less for less in (re.sub(r'^(?:[A-H]?\d{1,4}[\s.-]+)+', '', n), re.sub(r'\s+\d{2,3}$', '', n)) if less != n and less.casefold() in there), n)
+    same, exact = Counter(n.casefold() for n in plain), Counter(plain)
+    name = max(exact, key=lambda n: (searched <= words(n), ' - ' in n, same[n.casefold()], not (n.islower() or n.isupper()), len(extra(n)), exact[n], n))
+    if ' - ' not in name and (missing := searched - words(name)):       # then a folder has the artist, like "Artist - Album"
+        folders = [p.replace('_', ' ') for f in files for p in re.split(r'[\\/]', f.path)[:-1]]
+        artists = Counter(a for p in folders for a, *album in [re.split(r'\s+[-–—]\s+', p.strip())] if missing <= words(a) and (album or missing == words(a)))
+        name = f'{artists.most_common(1)[0][0]} - {name}' if artists else name
+    return name
+
+
 def _artist(typed, found):
     """The words of the artist in what was typed. Only those may be missing in the name of a file, when a folder has them:
     in "Artist - Title\\Artist - Other.mp3" it's the title, so that's another track. found: words of all names"""
@@ -144,10 +175,7 @@ def versions(files, typed):
         groups[group][2].append(f)
         groups[group][3].append(name)
 
-    def best(names):
-        same, exact = Counter(n.casefold() for n in names), Counter(names)
-        return max(exact, key=lambda n: (searched <= words(n), same[n.casefold()], ' - ' in n, not (n.islower() or n.isupper()), len(extra(n)), exact[n], n))
-    return sorted((Version(best(names), seconds, files) for seconds, _, files, names in groups),
+    return sorted((Version(_called(names, files, searched, extra), seconds, files) for seconds, _, files, names in groups),
                   key=lambda v: (-len({f.user for f in v.files}), v.name, v.seconds))
 
 

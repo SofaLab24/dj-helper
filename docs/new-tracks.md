@@ -16,7 +16,7 @@ Search Soulseek for a track you don't have yet. DJ Helper checks the file and pu
 
 ## The versions
 
-A row is one version, no matter how many people have it. So 12 files can be a single row, with FLAC, AIFF and MP3 together. The row shows the best of them. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
+A row is one version, no matter how many people have it. So 12 files can be a single row, with FLAC, AIFF and MP3 together. The row shows the best of them. Its name is artist and title, put together from what most people call their files. The new file gets the same name. It has the same columns as your own tracks, and the number next to the little people is how many have it. Put the mouse on that number to see how many have it lossless and how many as MP3. The bars are grey until the file was downloaded and checked.
 
 The search goes on for 45 seconds, and the wheel next to it turns until it's over. It can end sooner if you search for something else meanwhile. **Stop** next to the wheel ends it when you've seen enough. Your downloads go on. The line below counts the files so far, and how many versions they are. The first versions are sorted by how many people have them, and later ones come at the end, so nothing moves away from under your mouse. You see up to 100 versions. Type more words if yours isn't there.
 

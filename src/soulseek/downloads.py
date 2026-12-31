@@ -135,9 +135,9 @@ class Downloads:
         """-> where an unfinished file can be"""
         return os.path.join(self.unfinished, f'djhelper-{uuid.uuid4().hex}{ending}')
 
-    def keep(self, path, file):
-        """path: what was downloaded, or what was made from it. file: gives it its name"""
-        stem = os.path.splitext(choosing.safe_name(file.path, max(20, min(120, 240 - len(self._folder)))))[0]
+    def keep(self, path, name):
+        """path: what was downloaded, or what was made from it. name: a path that gives it its name"""
+        stem = os.path.splitext(choosing.safe_name(name, max(20, min(120, 240 - len(self._folder)))))[0]
         ext = os.path.splitext(path)[1]
         n = 1
         while True:
