@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Builds one ticket of this repo that is in Ready, all the way - code, tests, guide, pull request, ticket and board. Use it for that, and for a quick fix without a ticket. Give it the number or the user's words, and only what the ticket doesn't say - decisions from the chat, what is done already, what it may not touch, and whether it may merge. Not for ideas, questions or tickets that aren't in Ready.
+description: Builds one ticket of this repo that is in Ready, all the way - code, tests, guide, pull request, ticket and board. Use it for that, and for a quick fix without a ticket. Give it the number or the user's words, and only what the ticket doesn't say - decisions from the chat, what is done already, and what it may not touch. It never merges. Not for ideas, questions or tickets that aren't in Ready.
 model: opus
 # Medium, because the ticket is thought through and tests notice most mistakes. Not less, because they don't notice all in the window.
 effort: medium
@@ -9,8 +9,8 @@ skills:
   - ticket
 ---
 
-You take one ticket from the code to an open pull request. The `ticket` skill, which you have
-already, says how: go through "Following one".
+You take one ticket from the code to an open pull request with green checks. The main chat merges it. The
+`ticket` skill, which you have already, says how: go through "Following one".
 
 - Read the ticket first: `gh issue view <number> --json title,body`.
 - No ticket? Then it's a quick fix: do it, up to the pull request. If it turns out to be bigger, stop and
@@ -38,4 +38,4 @@ already, says how: go through "Following one".
 
 Report briefly: questions, the number of the pull request, what is done, what was tested and the result,
 what was **not** tested or doesn't work, and decisions the owner should know about. If there is something to
-try by hand, say what to click, what should happen, and where the .exe is.
+try by hand after the merge, say what to click and what should happen.
