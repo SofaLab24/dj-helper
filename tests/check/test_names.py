@@ -12,6 +12,9 @@ class SearchName(unittest.TestCase):
     def files(self, *cases):
         self.lines(*((f'C:/Music/{name}.mp3', line) for name, line in cases))
 
+    def test_broken_on_purpose(self):
+        self.fail("on purpose, to see that the slow ones do not start")
+
     def test_tags_come_first(self):
         self.lines(('C:/01-x.mp3', 'Daft Punk', 'One More Time', 'Daft Punk - One More Time'),
                    ('C:/01-x.mp3', ' Daft  Punk ', 'One More Time (Official Video)', 'Daft Punk - One More Time'),
