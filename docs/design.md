@@ -85,6 +85,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
 | **Download**, **Download it**, **Download all** | get the file, without a playlist |
+| **Delete old fakes**, **Delete the old fake**, **Delete the old fake and its 3 cues** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. The size is behind it, or under the mouse when the window is small |
 | **Undo**, **Undo all**, **Undo, put the old one back** | the old track goes back into its playlists. **Undo** also takes back what you said about a track |
 | **Use it**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
@@ -99,7 +100,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 ## How it behaves
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
-- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again.
+- There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old fake goes to the Recycle Bin, and can be restored there.
 - The list never jumps. A new track takes the row of the old one until you go to another list.
 - Up and Down go through a list, Enter opens or downloads, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.

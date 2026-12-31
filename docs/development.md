@@ -33,9 +33,10 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `plan.py` - decides what each track of a playlist needs before a gig, and says how large the playlist gets and how long that takes
     - `run.py` - does what `plan.py` decided, with the help of the others. An upgrade of single tracks runs through it too
     - `convert.py` - turns tracks into MP3 320 or AIFF, with PyAV and [mutagen](https://github.com/quodlibet/mutagen)
-    - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files
+    - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files for good
   - `library/` - the rekordbox library
     - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
+    - `bin.py` - puts an old fake into the Recycle Bin. `Api.delete_old` checks before if it can go
     - `replace.py` - compares a new file with the old one and puts the new track into the playlists. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)
   - `soulseek/` - everything about Soulseek, for upgrades and new tracks
     - `finder.py` - decides what is searched, downloaded and checked, and when

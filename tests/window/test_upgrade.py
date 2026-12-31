@@ -4,6 +4,33 @@ import unittest
 from tests.window.world import OPEN, Page, checked, few, playlists, some, track
 
 converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
+upgraded = [track(f'{n} new.wav', became='Replaced', undo=[['1']], lists='1', was=dict(name=f'{n}.mp3', state='fake', path=rf'D:\Music\{n}.mp3')) for n in 'PQRST']
+olds = [dict(new=rf'D:\Music\{n} new.wav', old=rf'D:\Music\{n}.mp3', size=size * 2 ** 20, cues=cues, why=why) for n, size, cues, why in (
+    ('P', 40, 0, ''), ('Q', 51, 0, ''), ('R', 12, 3, ''), ('S', 7, 0, "It's in a playlist again"))]
+FAKES = r'''
+  const every = () => !!shown($('every')) && [$('every').textContent, $('every').title, $('every').disabled], old = () => [...$('draw').querySelectorAll('.set')].map(b => b.textContent).filter(t => /old fake/.test(t));
+  const gone = (...names) => ({ rows: names.map(n => { const { box, homes, kept, ...r } = row(n); return { ...r, became: '', undo: [], was: null }; }), text: 'In the Recycle Bin.' });
+  const start = answers.old_fakes;
+  said.nowhere = [looks, every()];
+  press('Upgraded 5'); await wait(); said.button = [looks, every(), names(), last('P')];
+  go(playlists.find(p => p.name === 'Friday'), 'up'); await wait(); said.playlist = [looks, every()]; go(playlists.find(p => p.name === 'Empty'), 'up'); await wait(); said.none = every(); go(whole, 'up'); await wait(); take(); looks = 0;
+  const right = async name => { row(name).box.click(); await wait(250); const x = [old(), [...$('draw').querySelectorAll('p')].map(p => p.textContent).filter(t => /old fake/.test(t))]; return x; };
+  said.right = [await right('P'), await right('R'), await right('S'), await right('T'), looks];
+  await right('R'); answers.delete_old = gone('R'); answers.old_fakes = answers.old_fakes.filter(o => !o.new.includes('R new')); [...$('draw').querySelectorAll('.set')].find(b => /old fake/.test(b.textContent)).click();
+  said.busy = [every(), $('draw').querySelector('.set:last-child').disabled]; await wait(); said.one = [take(), text('said'), names(), last('R'), old(), kinds(), every()]; shut();
+  looks = 0; answers.delete_old = gone('P', 'Q'); answers.old_fakes = answers.old_fakes.slice(2); $('every').click(); $('every').click(); await wait(); said.all = [take(), names(), last('P'), every(), looks, kinds()];
+  go(whole, 'up'); said.later = names(); go(whole); looks = 0; await right('S'); said.elsewhere = looks; shut();
+  answers.getting_ready = { state: 'working', text: '', playlist: '1', goal: { sound: '320+', into: 'copy' }, folder: 'x', tracks: [], total: 1, done: 0 }; answers.old_fakes = start; await follow(); go(whole, 'up'); looks = 0; await right('S'); said.working = [every(), looks, old(), text('draw').includes('old fake')];
+  answers.getting_ready = { state: 'done', tracks: [] }; await follow(); await wait(); said.over = [looks, $('draw').textContent.includes("The old fake stays: it's in a playlist again.")]; shut();
+  looks = 0; answers.undo = []; await takeBack([row('T')]); await wait(); said.undone = looks;
+  answers.old_fakes = "DJ Helper can't read this"; go(whole, 'up'); await wait(); said.unreadable = [every(), text('said')];
+'''
+SLOW = r'''
+  let let_go; const ask = window.pywebview.api; let first = true;
+  window.pywebview.api = new Proxy({}, { get: (_, name) => name === 'old_fakes' && first ? () => { first = false; return new Promise(done => let_go = () => done(answers.old_fakes)); } : ask[name] });
+  go(whole, 'up'); await wait(); begin(); await wait(200); let_go(); await wait(); said.another = olds.length;
+  first = true; go(whole, 'up'); await wait(); answers.delete_old = { rows: [], text: 'x' }; const stale = let_go; olds = [answers.old_fakes[0]]; discard(olds, false); answers.old_fakes = []; await wait(); stale(); await wait(); said.before = olds.length;
+'''
 UPGRADE = r'''
   const job = (name, state, text = '', ask = '', new_ = '') => ({ path: `D:\\Music\\${name}`, do: 'find', state, text, ask, new: new_ });
   const works = (tracks, more) => { answers.getting_ready = { state: 'working', text: '', playlist: '1', login: false, tracks, ...more }; };
@@ -56,6 +83,8 @@ class Upgrade(Page):
     pages = dict(
         upgrade=(UPGRADE, dict(status=checked(some, few))),
         converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
+        fakes=(FAKES, dict(status=checked(upgraded, playlists(upgraded, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))), old_fakes=olds)),
+        slow=(SLOW, dict(status=checked(upgraded), old_fakes=olds)),
         login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
 
     def test_upgrade_one(self):
@@ -90,6 +119,25 @@ class Upgrade(Page):
 
     def test_undo_all(self):
         self.says('converted', shown=['HI', 'was WAVUndo'], first=[r'D:\Music\H.mp3', r'D:\Music\I.mp3'], toast='2 tracks are back as they were')
+
+    def test_the_button_for_the_old_fakes(self):
+        size = ['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', False]
+        self.says('fakes', nowhere=[0, False], button=[1, size, 'PQRST', 'was MP3Undo'], playlist=[2, size], none=False)
+
+    def test_an_old_fake_on_the_right(self):
+        self.says('fakes', right=[[['Delete the old fake, 40 MB'], []], [['Delete the old fake and its 3 cues, 12 MB'], []], [[], ["The old fake stays: it's in a playlist again."]], [[], []], 4])
+
+    def test_delete_one_with_its_cues(self):
+        kinds = ['All 5', 'Upgraded 4']
+        self.says('fakes', busy=[['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', True], True],
+                  one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', '', [], kinds, ['Delete old fakes, 91 MB', 'Delete old fakes, 91 MB', False]])
+
+    def test_delete_all_and_they_stay_in_the_list_for_now(self):
+        self.says('fakes', all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'PQRST', '', False, 1, ['All 5', 'Upgraded 2']], later='ST')
+
+    def test_when_the_app_is_asked_about_them(self):
+        self.says('fakes', elsewhere=1, working=[False, 0, [], False], over=[1, True], undone=1, unreadable=[False, "DJ Helper can't read this"])
+        self.says('slow', another=0, before=0)
 
     def test_login_first_and_then_it_goes_on(self):
         self.says('login', asked=[True, [['upgrade', [r'D:\Music\B fake.mp3'], None]], 'Upgrade'], skip='',

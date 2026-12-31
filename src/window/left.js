@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 
@@ -34,7 +34,7 @@ function finish(s) {
   sidebar(); numbers();
   if (stay && at === whole && !cur) go(stay); else render();
   if (s.error) say(`The check ended early: ${s.error}`);
-  follow(); copies();
+  follow(); copies(); askOlds();
 }
 
 // ---------------------------------------------- left: the playlists
@@ -119,7 +119,7 @@ function go(p, to = 'all') {                     // to another list. That is whe
   if (p.copy && p !== at) load(p);
   at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
-  current(); render(); $('list').scrollTop = 0;
+  current(); render(); $('list').scrollTop = 0; askOlds();
 }
 
 function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies

@@ -211,5 +211,17 @@ class Alone(unittest.TestCase):
         kernel.CloseHandle.assert_not_called()
 
 
+class Used(unittest.TestCase):
+    def test_a_file_that_is_open_or_gone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'Žąsis \N{OWL}.mp3')
+            with open(path, 'w'):
+                self.assertTrue(files.used(path))
+            self.assertFalse(files.used(path))
+            os.rename(path, path + 'x')             # it isn't held open after that
+            self.assertTrue(files.used(path), 'nobody can tell')
+            self.assertEqual(len(os.listdir(tmp)), 1, 'nothing was made')
+
+
 if __name__ == '__main__':
     unittest.main()

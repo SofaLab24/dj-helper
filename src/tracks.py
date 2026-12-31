@@ -192,6 +192,13 @@ class Tracks:
         """The changes that can be taken back: those whose old file is there, or was gone already at the time."""
         return [c for c in self.changes.get(new, []) if not c['stamp'] or files.stamp(c['old'])]
 
+    def went(self, olds):
+        """These old files were deleted. -> the tracks in the list that can't be taken back to them anymore"""
+        rows = [r for r in self.results if any(c['old'] in olds for c in self.changes.get(r['path'], ()))]
+        for r in rows:
+            self._can_undo(r)
+        return rows
+
     def _can_undo(self, r):
         """For the page: how it got there, what it was before, and the playlists of each change that can be taken back.
         The path of the old one is '' when there is nothing to play."""

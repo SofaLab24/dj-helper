@@ -52,8 +52,8 @@ function chips(mine = inside(at)) {              // each with its number, and on
 const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
 
 function bar() {                                 // the headings, and what can be done with all of them
-  const n = todo().length, undo = chip === 'conv' ? rows.filter(canUndo).length : 0;
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : null;
+  const n = todo().length, undo = chip === 'conv' ? rows.filter(canUndo).length : 0, old = chip === 'up' ? rows.map(oldOf).filter(o => o && !o.why && !o.cues) : [];
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', 'Delete old fakes', `, ${space(old.reduce((sum, o) => sum + o.size, 0))}`, old.map(o => o.old)] : null;
   const shows = JSON.stringify([sort, dir, what, undoing]);
   $('save').hidden = chip !== 'fake' || !rows.length;
   if (shows === bar.shows) return;
@@ -69,8 +69,10 @@ function bar() {                                 // the headings, and what can b
       if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
       cell.append(b);
     } else if (i === 7 && what) {
-      const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)) }[what[0]] || (() => upgrade(todo())));
-      b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b); cell.append(s);
+      const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)), bin: () => discard(old, false) }[what[0]] || (() => upgrade(todo())));
+      b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b);
+      if (what[2]) { const text = el('span', '', what[1]); text.append(el('span', 'weight', what[2])); b.lastChild.replaceWith(text); b.title = b.textContent; }      // the size only when there is room
+      cell.append(s);
     }
     return cell;
   }));

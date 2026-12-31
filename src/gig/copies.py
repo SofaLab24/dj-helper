@@ -255,6 +255,12 @@ class Copies:
         made = {os.path.normcase(os.path.join(self._folder(c), n)): was[0] for n, was in c['files'].items()}
         return [(p, made.get(os.path.normcase(p), '')) for p in paths]
 
+    def originals(self):
+        """The tracks of the owner that a copy needs, without capitals: _remove() only deletes a converted file while its original is there,
+        and what didn't have to be converted is in the playlist as it is. OSError when the memory can't be read"""
+        copies = self._read()
+        return {os.path.normcase(p) for c in copies for p in (*(was[0] for was in (*c['files'].values(), *c['plan'].values())), *(t for t, _ in self.tracks(c['folder'])))}
+
     def _one(self, copies, playlist, name, kind):
         """-> this copy: the one from before, or a new one that isn't in the memory yet"""
         copy = next((c for c in copies if (c['playlist'], c['name'], c['kind']) == (playlist, name, kind)), None)
