@@ -2,6 +2,7 @@
 
 const wordsOf = s => plain(s.replace(/['\u2019\u2018\u0060\u00b4]/g, '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 let shelved = [];
+const leads = new Map();                         // search -> what is above its versions, so that the wheel goes on turning
 
 function toNew(text) {
   if (!adding) { adding = true; opened = false; cur = null; addPlace = at; stock(); }
@@ -10,7 +11,7 @@ function toNew(text) {
 }
 function back() { adding = false; cur = null; $('search').value = ''; render(); $('toNew').focus(); }
 
-const BUSY = ['waiting', 'looking', 'downloading', 'checking'], used = v => v.state || v.touched;
+const BUSY = ['waiting', 'looking', 'downloading', 'checking', 'converting'], used = v => v.state || v.touched;
 const sameAs = name => [...new Set(wordsOf(name))].filter(w => !['original', 'extended', 'mix', 'version', 'feat', 'ft', 'featuring'].includes(w)).sort().join(' ');
 const target = () => addPlace === whole || addPlace.folder ? null : addPlace.id;       // null: only the collection
 const inPlace = r => target() === null || r.lists.includes(target());
@@ -18,6 +19,7 @@ const inPlace = r => target() === null || r.lists.includes(target());
 function stock() {                               // takes over what the app says about them
   for (const s of finding.new || []) s.versions = s.versions.map(now => {
     const v = versions.get(now.path) || {};
+    if (v.name !== now.name) v.key = undefined;
     versions.set(now.path, Object.assign(v, now, { active: BUSY.includes(now.state) || !!now.adds && now.adds.state !== 'failed' }));
     return v;
   });
@@ -42,24 +44,33 @@ function shelve(anew) {                          // one part for each search, th
     const kept = i && folded.has(s.text) ? s.versions.filter(used) : [];
     return [s, kept.length ? kept : s.versions, s.state === 'done' ? owned(s.text) : '', message(s)];
   });
-  const stops = looking() && ([...versions.values()].some(v => v.active) || parts.some(([s]) => ['waiting', 'looking'].includes(s.state)));
-  const shows = JSON.stringify([parts.map(([s, list, ...lines]) => [s.text, list.map(v => v.path), lines]), stops, quitting]);
+  const stops = looking() && ([...versions.values()].some(v => v.active) || parts.some(([s]) => searching(s)));
+  const heads = stops ? quitting ? 'Stopping' : 'Stop' : parts.some(([, list]) => list.some(v => picks(v).length > 1)) ? 'Add as' : '';
+  const shows = JSON.stringify([parts.map(([s, list, ...lines]) => [s.text, searching(s), list.map(v => v.path), lines]), heads]);
   if (shows === shelves && !anew) return;
   shelves = shows; shelved = parts.flatMap(([, list]) => list);
-  $('shelfHead').replaceChildren(...['', '', 'Track', 'Time', 'Quality', 'Format', 'Bit rate', '', ''].map((text, i) => {
-    const c = el('span', [3, 6].includes(i) ? 'right' : i === 8 ? 'last' : '', text);
-    c.setAttribute('role', 'columnheader');
-    if (i === 8 && stops) { const b = button('pill', 'stop', quitting ? 'Stopping' : 'Stop', quit); b.disabled = quitting; c.append(group('', b)); }
+  if (shelve.heads !== heads) $('shelfHead').replaceChildren(...['', '', 'Track', 'Time', 'Quality', 'Format', 'Bit rate', '', stops ? '' : heads].map((text, i) => {
+    const c = el('span', [3, 6].includes(i) ? 'right' : i === 8 ? 'last' : '');
+    c.setAttribute('role', 'columnheader'); c.append(i === 8 ? group('', text) : text);
+    if (i === 8 && stops) { const b = button('pill', 'stop', heads, quit); b.disabled = quitting; c.firstChild.append(b); }
     return c;
   }));
+  shelve.heads = heads;
   $('shelfHead').hidden = !parts.length;
-  fill($('versions'), parts.flatMap(([s, list, ...lines]) => {
-    const lead = el('div', 'lead'), h = el('h2', 'cut', s.text);
-    h.title = s.text;
-    lead.append(h, ...lines.filter(Boolean).map(line => { const p = el('p', line === lines[0] ? 'cut' : '', line); p.title = line; return p; }));
-    return [lead, ...list.map(v => v.box ??= version(v))];
-  }));
+  fill($('versions'), parts.flatMap(([s, list, ...lines]) => [lead(s, lines), ...list.map(v => v.box ??= version(v))]));
   settleCur();
+}
+
+const searching = s => ['waiting', 'looking'].includes(s.state);
+function lead(s, lines) {
+  if (!leads.has(s.text)) {
+    const box = el('div', 'lead'), top = el('div', 'asked'), h = el('h2', 'cut', s.text);
+    h.title = s.text; top.append(h, el('span', 'spin')); box.append(top, el('p', 'cut'), el('p')); leads.set(s.text, box);
+  }
+  const box = leads.get(s.text), [top, ...texts] = box.children;
+  top.lastChild.hidden = !searching(s);
+  texts.forEach((p, i) => { p.hidden = !lines[i]; if (p.textContent !== lines[i]) p.textContent = p.title = lines[i]; });
+  return box;
 }
 
 function owned(typed) {                          // the same track in the library
@@ -70,19 +81,21 @@ function owned(typed) {                          // the same track in the librar
   return names.length ? `You already have ${names.length > 1 ? `${names.length} like this: ` : ''}${names.join(', ')}` : '';
 }
 function message(s) {
-  if (s.state === 'waiting') return finding.state === 'pausing' ? 'Waiting for Soulseek' : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment';
-  if (s.state === 'looking') return 'Searching. This takes 12 seconds.';
+  if (s.state === 'waiting') return finding.state === 'connecting' ? 'Logging in to Soulseek' : finding.state === 'pausing' ? 'Waiting for Soulseek' : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment';
+  const count = s.files ? `${plural(s.files, 'file')} from ${s.people === 1 ? '1 person' : `${s.people} people`}` : '';
+  if (s.state === 'looking') return count ? `${count} so far` : 'Searching';
   if (s.state === 'again') return `Already searched for today. It can search again after ${s.note}.`;
   if (s.state === 'stopped') return 'Stopped. Search again to go on.';
-  if (s.versions.length) return s.worse ? `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${and(s.kinds)}.` : '';
+  if (s.versions.length) {
+    const rest = [s.worse && `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${and(s.kinds)}.`, s.more && `These are the first ${s.versions.length} versions. Type more words to find others.`].filter(Boolean);
+    return [count + (count && rest.length ? '.' : ''), ...rest].join(' ').trim();
+  }
   return s.worse ? `People only have it as ${and(s.kinds)}.` : 'Nobody has it right now. Check the spelling, or try fewer words.';
 }
 
 function version(v) {
-  const box = cells(true), name = box.children[2], [, head, tail = ''] = /^(.+?)(\s*[([][^()[\]]*[)\]])?$/.exec(v.name) || ['', v.name];
-  name.append(el('span', '', head), el('span', '', tail)); name.title = v.name;      // the end says which version it is, so it stays
-  box.children[3].textContent = length(v.seconds);
-  box.r = v; v.box = box; v.shows = ''; tell(v);
+  const box = cells(true);
+  box.r = v; v.box = box; v.shows = v.ends = ''; tell(v);
   box.onclick = () => focusOn(v);
   return box;
 }
@@ -90,6 +103,7 @@ const ready = v => v.state === 'found' && !!v.new;
 
 const heard = v => v.own ? v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
 const addable = v => !v.active && !(v.own && (v.own.doing || inPlace(v.own)));        // whether it can be added
+const picks = v => v.active || v.own || ready(v) ? [] : v.whole ? ['AIFF', 'MP3 320'] : ['MP3 320'];      // what it can be downloaded as
 const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
 function ending(v) {                             // the last column: a word or how far it is, the button, and what is under the mouse
@@ -97,47 +111,60 @@ function ending(v) {                             // the last column: a word or h
   if (r?.doing) return ['busy', r.doing, '', ''];
   if (v.active) return ['busy', ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v), 'stop', v.adds?.text || v.text];
   if (r && inPlace(r)) return ['word', target() === null ? 'In rekordbox' : `In ${addPlace.name}`, canUndo(r) ? 'undo' : '', target() === null ? '' : `In ${addPlace.full}`];
-  if (lost(v)) return ['word', 'Not added', 'add', v.adds.text];
+  if (lost(v)) return ['word', 'Not added', picks(v).join() || 'add', v.adds.text];
   if (r) return ['word', 'You have it', 'add', r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist'];
   if (ready(v)) return ['word', 'Downloaded', 'add', v.new];
   const failed = !v.state ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
-  return ['word', failed, 'add', v.text];
+  return ['word', failed, picks(v).join(), v.text];
 }
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const r = v.own, here = ready(v), kind = here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
-  const [type, rate] = r ? [format(r.name), r.kbps] : [kind.split(' ')[0], +kind.split(' ')[1] || v.kbps];
-  const worth = r ? r.bars : ['WAV', 'AIFF', 'FLAC'].includes(type) ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
-  const shows = JSON.stringify([type, rate, worth, state, path, v.people, what, text, act, more]);
-  if (shows === v.shows) return;
-  v.shows = shows;
-  const c = v.box.children, again = what === 'word' && text ? 'shy again' : '';
-  if (c[0].path !== path) { c[0].path = path; c[0].replaceChildren(...path ? [player(path, v.name)] : []); }
-  c[1].replaceChildren(mark(state));
-  c[4].replaceChildren(...worth ? [bars(worth, state === 'raw' ? 'raw' : '')] : []);
-  c[5].textContent = type; c[6].textContent = rate || ''; c[6].classList.toggle('fake', state === 'fake');
-  c[7].replaceChildren(icon('people'), String(v.people)); c[7].title = v.people === 1 ? '1 person has it' : `${v.people} people have it`;
+  const r = v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
+  const type = r ? format(r.name) : kind.split(' ')[0], whole = ['WAV', 'AIFF', 'FLAC'].includes(type), rate = r ? r.kbps : whole ? '' : +kind.split(' ')[1] || v.kbps;
+  const worth = r ? r.bars : whole ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
+  const shows = JSON.stringify([v.name, v.seconds, type, rate, worth, state, path, v.people, v.whole, v.small]), ends = JSON.stringify([what, text, act, more, target(), addPlace.name]), c = v.box.children;
+  if (shows !== v.shows) {
+    v.shows = shows;
+    const [, head, tail = ''] = /^(.+?)(\s*[([][^()[\]]*[)\]])?$/.exec(v.name) || ['', v.name];
+    c[2].replaceChildren(el('span', '', head), el('span', '', tail)); c[2].title = v.name;      // the end says which version it is, so it stays
+    c[3].textContent = length(v.seconds);
+    if (c[0].path !== path) { c[0].path = path; c[0].replaceChildren(...path ? [player(path, v.name)] : []); }
+    c[1].replaceChildren(mark(state));
+    c[4].replaceChildren(...worth ? [bars(worth, state === 'raw' ? 'raw' : '')] : []);
+    c[5].textContent = type; c[6].textContent = rate || ''; c[6].classList.toggle('fake', state === 'fake');
+    const have = n => n === 1 ? '1 person has it' : `${n} people have it`;
+    c[7].replaceChildren(icon('people'), String(v.people)); c[7].title = v.whole ? `${have(v.whole)} lossless${v.small ? `, ${v.small} as MP3` : ''}` : `${have(v.small || v.people)} as MP3`;
+    for (const b of c[0].children) b.tabIndex = v === tabbed ? 0 : -1;
+  }
+  if (ends === v.ends) return;                   // more people while it searches don't take the button away from under the mouse
+  v.ends = ends;
   const stop = act === 'stop' && c[8].querySelector('.spin') && c[8].querySelector('.pill');
-  for (const b of c[0].children) b.tabIndex = v === tabbed ? 0 : -1;
   if (stop) { c[8].querySelector('.spin').nextSibling.data = text; c[8].title = more; return; }       // the button and the focus stay
-  const b = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)) }[act]?.();
-  put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b ? [group(what === 'busy' ? 'shy again' : again, b)] : []], more);
+  const as = text => { const b = button('pill', 'plus', text, () => add(v, text !== 'AIFF')); b.title = `Get it as ${text} and put it into ${target() === null ? LIBRARY : addPlace.name}`; return b; };
+  const b = !act ? [] : { stop: () => [button('pill', 'stop', 'Stop', () => drop(v))], undo: () => [button('pill', 'back', 'Undo', () => takeBack([v.own]))], add: () => [button('pill', 'plus', 'Add', () => add(v))] }[act]?.() || act.split(',').map(as);
+  put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length ? 'picks' : ''}`.trim(), ...b)] : []], more);
 }
 
 async function seek(text) {
   again = () => seek(text);
   if (refused) return login(refused);
+  const had = (finding.new || []).find(s => s.text === text);
+  if (had?.state !== 'done') {                   // the wheel turns before the app answers
+    finding.new = [{ versions: [], ...had, text, state: 'waiting', wait: 0 }, ...(finding.new || []).filter(s => s !== had)];
+    stock(); $('shelf').scrollTop = 0;
+  }
   const why = await pywebview.api.look(text);
+  if (why) await follow();
   if (why === 'short') return say('Type at least 3 letters or digits.');
   if (why === 'login') return login('');
   if (why) return say(why);
   for (const s of finding.new || []) if (s.versions.some(used)) folded.add(s.text);
   closed = ''; await follow(); $('shelf').scrollTop = 0;
 }
-async function add(v) {                          // to the end of the playlist, and what is there already isn't downloaded again
-  again = () => add(v);
+async function add(v, small = !v.whole) {        // to the end of the playlist, and what is there already isn't downloaded again
+  again = () => add(v, small);
   if (refused && !v.own && !ready(v)) return login(refused);
-  if (await pywebview.api.add(v.path, target(), v.own?.path || '') === 'login') return login('');
+  if (await pywebview.api.add(v.path, target(), v.own?.path || '', small) === 'login') return login('');
   v.touched = true; closed = ''; await follow();
 }
 let quitting = false;

@@ -39,7 +39,7 @@ If a feature fits nowhere here, think about the feature again before you add a p
 | Buttons at the end of a row with a question | 2 |
 | Sizes of letters | 40, 28, 20, 16, 14 |
 
-In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. A heading has one line of text under it. Only a search for new tracks can have a second one, when you have the track already. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
+In the window of **Get gig-ready**, a question also has **Old** and **New** to listen to. The choice between **AIFF** and **MP3 320** for a new track counts as a question too. A heading has one line of text under it. A search for new tracks can have a second one, when you have the track already, and the line that counts the files may wrap. Every list has the same columns in the same order: play, mark, Track, Time, Quality, Format, Bit rate. Only names of playlists, tracks and files may be cut off, and they show all of it under the mouse.
 
 ## Marks, bars and colours
 
@@ -78,13 +78,14 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Find new tracks**, **Find "..." as a new track**, **Done** | search Soulseek, search it for what you typed, and back to the playlist |
 | **Get gig-ready**, **Start** | open the choices for a gig, and begin |
 | **45%**, **Almost**, **Gig-ready** | in the place of **Get gig-ready**: how far it is, it needs your ears, or the last steps. After **Change it**, **Gig-ready** stays until something else starts, the library is checked again, you undo something or a new track goes in |
+| **AIFF**, **MP3 320** | download a new track as this, and put it at the end of the playlist. **AIFF** is only there if somebody has it lossless. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
 | **MP3 320**, **320+**, **Lossless**, **New copy**, **Change it** | the choices for a gig: small, good, or lossless for a big system, a second playlist or this one |
 | **Open rekordbox**, **Start again**, **Try again** | the first of the last steps, back to the choices after **Change it**, and after something went wrong |
 | **Delete this copy** | delete what was converted for it |
 | **All**, **Fake**, **Not sure**, **Below 320**, **Broken**, **Upgraded**, **Converted** | the chips: only show these |
-| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark |
+| **Good or fake**, **Track**, **Time**, **Quality**, **Format**, **Bit rate** | the headings: sort by this, then the other way around, then like before. **Good or fake** is two arrows, because the column is only as wide as a mark. Above **AIFF** and **MP3 320** it says **Add as**, which sorts nothing. While something can be stopped, **Stop** is there instead |
 | **Upgrade**, **Upgrade it**, **Upgrade all** | find a better one and put it into every playlist |
-| **Add** | put a new track at the end of the playlist. It gets downloaded first if you don't have it. In **All tracks** and in a folder of playlists it only goes into the rekordbox library |
+| **Add** | the same for a track that you have or that is downloaded already, so there is nothing to choose |
 | **Download**, **Download it**, **Download all** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
 | **Delete 2 old fakes**, **Delete the old fake** | under **Upgraded**: the files that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when the window is small. One with cues only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is only there in a playlist. **Undo** also takes back what you said about a track |
@@ -109,13 +110,15 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 | **Downloaded** | the file is there, but not in rekordbox |
 | **Not added** | something was in the way. The reason is under the mouse |
 | **Waiting** | for its turn, or until rekordbox is closed |
+| **Converting** | the download is good, and becomes an AIFF or an MP3 320 |
 
 ## How it behaves
 
 - Closing something never stops the work. Only **Stop** does, and closing the app.
 - There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old fake goes to the Recycle Bin, and can be restored there.
 - A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip it always shows.
-- The list never jumps. A new track takes the row of the old one until you go to another list.
+- What waits for Soulseek shows a wheel. Next to a search it turns from Enter until the search is over.
+- The list never jumps. A new track takes the row of the old one until you go to another list. While a search runs, new versions come at the end.
 - Up and Down go through a list, Enter opens or adds, Space plays, Ctrl+F searches. Esc closes what is on top, and the focus goes back to where it was.
 - What the app has to say shows up at the bottom for a few seconds.
 - Names come from strangers. They go in as text, never as HTML.

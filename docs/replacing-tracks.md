@@ -33,11 +33,11 @@ The row shows **Use it** and **Keep old** when you have to decide. These tracks 
 
 ## When there is no better one
 
-- **No better one found**: nobody had one, or they were all fakes. Click the track to see which.
+- **No better one found**: nobody had one, or they were all fakes. Click the track to see which. For a track by two artists, it also searched with only the first one.
 - **Searched today**: it only sends the same search once in 24 hours, so try again tomorrow.
 - **Not upgraded**: something was in the way. Click the track to see what.
 
-It only takes files that pass the check at 320 or better. It takes lossless ones first, so your MP3 can end up as a WAV. For a fake that already sounds like a 320 it only takes a really lossless one. FLAC only counts if the player you last chose in **Get gig-ready** plays it. Listen to the new ones before you play them out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
+It only takes files that pass the check at 320 or better. It takes lossless ones first, also FLAC and WAV, and turns them into an AIFF that plays on every CDJ and XDJ. So your MP3 can end up as an AIFF, which is about four times as large as an MP3 320. For a fake that already sounds like a 320 it only takes a really lossless one. Listen to the new ones before you play them out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
 ## Why it takes a while
 
