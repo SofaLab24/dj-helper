@@ -1,7 +1,7 @@
 """python -m unittest - upgrades in the window: how far they are, the doubts, the way back, and the login."""
 import unittest
 
-from tests.window.world import OPEN, Page, checked, chips, did, few, playlists, some, track
+from tests.window.world import FAKE, OPEN, Page, checked, chips, did, few, playlists, some, track
 
 converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
 upgraded = [track(f'{n} new.wav', became='Replaced', undo=[['1']], lists='1', was=dict(name=f'{n}.mp3', state='low' if n in 'QR' else 'fake', path=rf'D:\Music\{n}.mp3')) for n in 'PQRST']
@@ -65,9 +65,9 @@ UPGRADE = r'''
   row('B').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play old', $('draw')); press('Play new', $('draw')); said.listened = take();
   const was = row('B').was; was.path = ''; info.shows = ''; info(); said.no_old = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); was.path = 'D:\\Music\\B fake.mp3'; shut();
   press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
-  const old = { ...answers.status.results.find(r => r.name[0] === 'B'), back: true };
+  const old = { ...answers.status.results.find(r => r.name[0] === 'B'), tried: 'You kept the old one' };
   answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], upgraded: false, became: '' }, old];
-  press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said')]; take();
+  press('Undo', row('B').box); await wait(); said.undone = [row('B').name, kinds(), text('said'), last('B')]; take();
   press('Fake 3'); works([]); press('Upgrade 1'); await wait(); said.these = take();
 '''
 CONVERTED = r'''
@@ -83,6 +83,30 @@ LOGIN = r'''
   $('user').value = 'me'; $('password').value = 'better'; $('enter').click(); await wait(); said.then = take();
 '''
 
+NOBODY, LOSSLESS, KEPT = 'Nobody has a better one', 'Nobody has it lossless', 'You kept the old one'
+tried = [track('B fake.mp3', FAKE, level=160, lists='1', tried=NOBODY), track('C fake.mp3', FAKE, level=160, lists='1', tried=KEPT), track('D fake.mp3', FAKE, level=160, lists='1', tried=''),
+         track('E good.mp3', lists='1', tried=LOSSLESS), track('F fake.mp3', FAKE, level=160, lists='2', tried=NOBODY), track('X real.wav', claims='WAV lossless', kbps=1411, lists='3', tried='')]
+TRIED = r'''
+  const up = () => [text('up'), $('up').title], opacity = name => [...row(name).box.lastChild.children].map(e => getComputedStyle(e).opacity);
+  said.first = [up()[0], ...['B', 'C', 'D', 'E'].map(last)]; said.calm = [opacity('B'), opacity('C')];
+  press('320 1'); said.lossless = up(); press('All 6');
+  list('Other').click(); said.none = up(); list('Real').click(); said.nothing = up(); list('All tracks').click();
+  const says = async (name, what, state, bars) => { answers.answer = [{ path: row(name).path, said: what, state, bars }]; await answer(row(name), what); };
+  await says('B', 'fake', 'fake', '1'); said.fake = [up()[0], last('B')];
+  await says('C', 'good', 'good', '2'); said.good = [up()[0]]; press('320 2'); said.lossless_now = up()[0]; press('All 6');
+  const job = (name, state, text = '', ask = '') => ({ path: row(name).path, do: 'find', state, text, ask, new: ask && 'x' });
+  answers.getting_ready = { state: 'working', text: '', playlist: null, login: false, tracks: [job('F', 'looking', 'Searching'), job('E', 'ask', 'May be another version', 'new')] };
+  await follow(); said.running = [last('F'), last('E'), up()[0]];
+  await says('E', 'fake', 'fake', '1'); said.stays = last('E');
+  begin(); await wait(100); said.again = [last('F'), last('E'), last('C')];
+'''
+AFTER_A_GIG = r'''
+  said.before = text('up'); said.old = last('D'); const tracks = [{ path: row('B').path, do: 'find', state: 'looking', text: '', ask: '', new: '' }], gig = { text: '', playlist: '1', name: 'Friday', goal: { sound: '320+', player: '', into: 'copy' }, folder: '', login: false, done: 0, total: 1, tracks };
+  answers.getting_ready = { ...gig, state: 'working' }; await follow(); said.during = [text('up'), last('B')];
+  answers.tried = { [row('B').path]: 'Nobody has a better one', [row('C').path]: 'You kept the old one' }; answers.getting_ready = { ...gig, state: 'done' };
+  await follow(); await wait(); said.after = [text('up'), last('B'), last('C'), last('D')];
+'''
+
 
 class Upgrade(Page):
     pages = dict(
@@ -92,6 +116,8 @@ class Upgrade(Page):
         twice=(TWICE, dict(status=checked(twice, playlists(twice, ('1', 'Friday', 0, ''), ('2', 'Peak', 0, ''))),
                            old_versions=[dict(new=[r['path'] for r in twice], old=r'D:\Music\U.mp3', size=5 * 2 ** 20, cues=0, why='')])),
         slow=(SLOW, dict(status=checked(upgraded), old_versions=olds)),
+        tried=(TRIED, dict(status=checked(tried, playlists(tried, ('1', 'Friday', 0, ''), ('2', 'Other', 0, ''), ('3', 'Real', 0, ''))))),
+        after_a_gig=(AFTER_A_GIG, dict(status=checked([dict(r, tried=NOBODY if r['name'][0] == 'D' else '') for r in tried], playlists(tried, ('1', 'Friday', 0, ''))))),
         login=(LOGIN, dict(status=checked(some[:1], few), account=dict(name='', share=''))))
 
     def test_upgrade_one(self):
@@ -115,7 +141,7 @@ class Upgrade(Page):
 
     def test_undo(self):
         self.says('upgrade', upgraded=['Undo', 'Undo'], refused=[[['undo', r'D:\DJ\B new.wav', ['1']]], 'Close rekordbox first', True],
-                  undone=['B fake.mp3', chips('All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'), 'The old one is back'])
+                  undone=['B fake.mp3', chips('All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'), 'The old one is back', 'You kept the old oneUpgrade'])
 
     def test_play_the_old_and_the_new_one(self):
         self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
@@ -123,6 +149,23 @@ class Upgrade(Page):
 
     def test_the_button_leaves_out_what_was_taken_back_and_what_nobody_has(self):
         self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\G fake.mp3'], '1']])
+
+    def test_what_nobody_had_or_was_kept_on_another_day_does_not_count(self):
+        self.says('tried', first=['Upgrade 1', 'No better one foundUpgrade', 'You kept the old oneUpgrade', 'Upgrade', 'Nobody has it losslessUpgrade'], calm=[['1', '0'], ['1', '0']])
+
+    def test_why_there_is_nothing_to_upgrade(self):
+        nobody = ['Upgrade 0', 'Nobody had a better one, or you kept the old one']
+        self.says('tried', lossless=nobody, none=nobody, nothing=['Upgrade 0', 'Nothing to upgrade here'])
+
+    def test_good_or_fake_makes_it_count_again(self):
+        self.says('tried', fake=['Upgrade 2', ''], good=['Upgrade 2'], lossless_now='Upgrade 1')
+
+    def test_what_a_gig_found_out_counts_right_away(self):
+        """Also when it found what nobody had before."""
+        self.says('after_a_gig', old='No better one foundUpgrade', before='Upgrade 3', during=['Upgrade 3', 'Upgrade'], after=['Upgrade 2', 'No better one foundUpgrade', 'You kept the old oneUpgrade', 'Upgrade'])
+
+    def test_an_upgrade_that_works_on_it_says_more(self):
+        self.says('tried', running=['Searching', 'Use newKeep old', 'Upgrade 2'], stays='Use newKeep old', again=['Searching', 'Use newKeep old', 'You kept the old oneUpgrade'])
 
     def test_undo_only_shows_under_the_mouse(self):
         self.says('converted', calm=['Undo', '0'])

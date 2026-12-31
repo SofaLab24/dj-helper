@@ -200,6 +200,8 @@ class Changing(unittest.TestCase):
             db.execute(s)
         db.commit()
         db.close()
+        s = os.stat(self.library)
+        os.utime(self.library, ns=(s.st_atime_ns, s.st_mtime_ns + 10 ** 9))      # rekordbox needs seconds. The clock of Windows can say the same time twice here
 
     def ask(self, sql):
         db = library.connect(self.library)

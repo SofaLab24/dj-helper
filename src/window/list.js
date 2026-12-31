@@ -57,10 +57,12 @@ function chips(mine = at === acts ? doings : inside(at)) {      // each with its
 }
 
 const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad, so it only counts when you look at those
-const todo = () => rows.filter(r => wanted()(r) && !r.back && !busy(r) && !asks(r) && !/^(You kept|Nobody)/.test(r.job?.text || ''));     // without what the owner decided already, and what nobody has better right now
+const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '' }; };       // like after an upgrade, also when it was on another day or in a gig
+const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
+const todo = () => rows.filter(r => wanted()(r) && !busy(r) && !asks(r) && !rests(r));
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
-  const list = todo(), n = list.length, whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, sign, digits, whole_, more]), b = $('up');
+  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
@@ -68,7 +70,7 @@ function offer() {                               // the button for all of these.
   count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
   const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
-  b.title = !n ? 'Nothing to upgrade here' : [whole_ ? `Find ${plural(n, 'track')} lossless` : `Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'),
+  b.title = none ? 'Nobody had a better one, or you kept the old one' : !n ? 'Nothing to upgrade here' : [whole_ ? `Find ${plural(n, 'track')} lossless` : `Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'),
     whole_ && `About ${space(more)} more, because the old ${n === 1 ? 'one stays' : 'ones stay'} on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
