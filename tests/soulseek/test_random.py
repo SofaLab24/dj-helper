@@ -27,7 +27,7 @@ class Session(ByHand):
         dice = self.dice
         for text in TYPED + BETTER:
             people = [f'{text} {n}' for n in range(dice.randint(1, 3))]
-            self.has(*people, line=text.replace(' - ', ' ').lower(), name=text + '.mp3')
+            self.has(*people, line=text.replace(' - ', ' ').lower(), name=text + dice.choice(('.mp3', '.flac')))
             for who in people:
                 how = dice.randrange(9)
                 (world.nobody_sends, world.stalls, world.refuses, world.breaks_off)[how].add(who) if how < 4 else None
@@ -67,7 +67,7 @@ class Session(ByHand):
     def pick(self):
         if there := self.versions():
             path = self.dice.choice(list(there))
-            self.finder.download([path], self.folder)
+            self.finder.download([path], self.folder, small=self.dice.random() < .5)
             self.downloads[path] = False
 
     def no_better(self):

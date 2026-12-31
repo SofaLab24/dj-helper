@@ -1,9 +1,10 @@
 """python -m unittest - better versions of tracks, from the search to the new file."""
+import json
 import os
 import shutil
 from unittest import mock
 
-from soulseek import downloads
+from soulseek import downloads, memory
 from tests.soulseek.world import Finding, file
 
 
@@ -31,14 +32,53 @@ class Tracks(Finding):
         self.has('mp3', 'other mp3')
         self.world.answers['artist song'] += self.lossless('wav')
         self.world.bad = {u: ('FAKE', 128) for u in ('mp3', 'other mp3')}
-        self.run_all('Artist - Song', first='mp3')
+        self.run_all('Artist - Song', small=True)
         self.assertEqual(self.world.what('download'), ['mp3', 'other mp3', 'wav'])
 
-    def test_aiff_first_for_a_lossless_playlist(self):
-        self.world.answers['artist song'] = [*self.lossless('wav'), file('Artist - Song.aiff', 'aiff', free=False)]
-        self.world.bad = {'aiff': ('FAKE', 128)}
-        self.run_all('Artist - Song', first='aiff')
-        self.assertEqual(self.world.what('download'), ['aiff', 'wav'])
+    def test_lossless_files_become_an_aiff(self):
+        for ending in ('flac', 'wav'):
+            self.world.answers[f'artist {ending}'] = [file(f'Artist - {ending}.{ending}', ending)]
+            t = self.run_all(f'Artist - {ending}')['tracks'][0]
+            self.assertEqual((t['state'], t['text'], t['new']), ('found', 'AIFF lossless', os.path.join(self.folder, f'Artist - {ending}.aiff')))
+        self.assertEqual(self.world.what('convert'), [('flac', '.aiff'), ('wav', '.aiff')])
+        self.assertEqual(self.files(), ['Artist - flac.aiff', 'Artist - wav.aiff'])
+
+    def test_an_aiff_stays_as_it_is(self):
+        for ending in ('aif', 'aiff'):
+            self.world.answers[f'artist {ending}'] = [file(f'Artist - {ending}.{ending}')]
+            self.assertEqual(self.run_all(f'Artist - {ending}')['tracks'][0]['text'], 'AIFF lossless')
+        self.assertEqual((self.world.what('convert'), self.files()), ([], ['Artist - aif.aif', 'Artist - aiff.aiff']))
+
+    def test_a_small_playlist_gets_an_mp3_from_a_lossless_file(self):
+        self.world.answers['artist song'] = [file('Artist - Song.aiff', 'aiff')]
+        self.assertEqual(self.run_all('Artist - Song', small=True)['tracks'][0]['text'], 'MP3 320')
+        self.assertEqual((self.world.what('convert'), self.files()), ([('aiff', '.mp3')], ['Artist - Song.mp3']))
+
+    def test_the_next_one_when_a_file_can_not_be_converted(self):
+        self.world.answers['artist song'] = self.lossless('broken', 'good')
+        self.world.convert_fails = dict(broken='broken')
+        self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found')
+        self.assertEqual((self.world.what('download'), self.files()), (['broken', 'good'], ['Artist - Song.aiff']))
+
+    def test_the_disk_is_full_while_it_converts(self):
+        self.world.answers['artist song'] = self.lossless('wav', 'other')
+        self.world.convert_fails = dict(wav='full')
+        s = self.run_all('Artist - Song')
+        self.assertEqual((s['state'], s['text'], self.files()), ('problem', 'The disk is almost full.', []))
+
+    def test_a_flac_from_before_is_not_taken_as_it_is(self):
+        """An older version of the app kept it."""
+        self.has('mp3')
+        self.run_all('Artist - Song')
+        old = self.saved()
+        flac = os.path.join(self.folder, 'Old.flac')
+        shutil.copyfile(os.path.join(self.folder, 'Artist - Song.mp3'), flac)
+        old['tracks']['C:/Artist - Song.mp3']['new'] = flac
+        with open(self.state, 'w', encoding='utf-8') as f:
+            json.dump(old, f)
+        self.world.time += memory.DAY
+        self.assertNotEqual(self.run_all('Artist - Song', finder=self.opened())['tracks'][0]['new'], flac)
+        self.assertTrue(os.path.exists(flac))
 
     def lossless(self, *users):
         return [file('Artist - Song.wav', u, size=200 + i, speed=100 - i) for i, u in enumerate(users)]
@@ -117,15 +157,15 @@ class Tracks(Finding):
     def test_an_mp3_with_the_name_of_a_wav_is_no_better_than_a_320(self):
         self.world.answers['artist song'] = self.lossless('mp3 inside', 'real')
         self.world.claims = {'mp3 inside': 'MP3 320'}
-        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'WAV lossless')
+        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'AIFF lossless')
         self.assertEqual(self.world.what('download'), ['mp3 inside', 'real'])
 
     def test_an_mp3_that_was_found_before_is_no_better_than_a_320(self):
         self.has('mp3')
         self.world.answers['artist song'] += self.lossless('real')
-        self.run_all('Artist - Song', types=('.mp3',))
+        self.run_all('Artist - Song', small=True)
         self.assertEqual(self.files(), ['Artist - Song.mp3'])
-        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'WAV lossless')
+        self.assertEqual(self.run_all('Artist - Song', lossless=True)['tracks'][0]['text'], 'AIFF lossless')
 
     def test_a_lossless_one_that_the_player_refuses_is_no_better_than_a_320(self):
         self.world.answers['artist song'] = self.lossless('too modern', 'good')

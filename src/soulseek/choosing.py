@@ -8,8 +8,8 @@ from collections import Counter, defaultdict, namedtuple
 from check import names
 from check import realquality as q
 
-TYPES = ('.mp3', '.wav', '.aiff', '.aif')
 LOSSLESS = ('.flac', '.wav', '.aiff', '.aif')
+TYPES = ('.mp3', *LOSSLESS)
 TOGETHER = 3                # how many seconds may be between two files of the same version
 VERSIONS = set('''remix remixed rmx rework edit live instrumental acapella acappella accapella cappella karaoke cover
     bootleg mashup flip dub vip'''.split())
@@ -47,17 +47,17 @@ def parts(path):
     return os.path.splitext(name)[0], os.path.splitext(name)[1].lower()
 
 
-def promises(file, limit, types):
+def promises(file, limit):
     """Whether it says that it's good enough. Only the check knows if that's true."""
     ext = parts(file.path)[1]
-    return ext in types and file.size > 0 and not (ext == '.mp3' and file.kbps and file.kbps < limit)
+    return ext in TYPES and file.size > 0 and not (ext == '.mp3' and file.kbps and file.kbps < limit)
 
 
-def fits(file, line, whole, seconds, limit, types):
+def fits(file, line, whole, seconds, limit):
     """line: what was searched for. whole: the full name of the track, which says if it should be a remix."""
     stem = parts(file.path)[0]
     name, title = words(stem), words(re.split(r'\s[-–—]\s', line, maxsplit=1)[-1])
-    return (promises(file, limit, types)
+    return (promises(file, limit)
             and title <= name and words(line) <= words(file.path)
             and not name & VERSIONS - words(whole)
             and not (seconds and file.seconds and abs(file.seconds - seconds) > 5))
@@ -67,10 +67,10 @@ def is_lossless(file):
     return parts(file.path)[1] in LOSSLESS
 
 
-def order(file, seconds, first=''):
-    """The best version first, then who is likely to send it soon. first: 'mp3' or 'aiff', when that's better than the others"""
+def order(file, seconds, small=False):
+    """Lossless files first, or MP3s when it has to be small. Then who is likely to send it soon."""
     away = abs(file.seconds - seconds) if seconds and file.seconds else 6
-    return is_lossless(file) == (first == 'mp3'), first == 'aiff' and kind(file) != 'AIFF', not file.free, file.queue, away, -file.speed
+    return is_lossless(file) == small, not file.free, file.queue, away, -file.speed
 
 
 def kind(file):

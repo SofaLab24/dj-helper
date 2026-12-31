@@ -176,7 +176,7 @@ class LosingTheConnection(Finding):
         self.world.refused = network.BadLogin('wrong')
         self.assertEqual(self.run_all('Artist - Song')['state'], 'login')
         self.assertEqual(len(self.world.what('login')), 1)
-        none = Finder(self.state, lambda: None, lambda: PretendNetwork(self.world), self.world)
+        none = self.opened(login=None)
         s = self.run_all('Artist - Song', finder=none)
         self.assertEqual((s['state'], s['text']), ('login', 'Log in to Soulseek first.'))
         self.assertEqual(len(self.world.what('login')), 1)

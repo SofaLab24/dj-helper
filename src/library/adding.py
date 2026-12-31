@@ -6,7 +6,7 @@ import files
 
 from . import replace
 
-BUSY = 'waiting', 'looking', 'downloading', 'checking'       # states of a version that isn't finished
+BUSY = 'waiting', 'looking', 'downloading', 'checking', 'converting'      # states of a version that isn't finished
 LOOK, ASK = .5, 3           # seconds until it looks again how far the downloads are, and if rekordbox is closed
 
 

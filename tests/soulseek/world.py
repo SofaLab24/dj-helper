@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from check import realquality as q
+from gig import convert
 from soulseek import Finder
 from soulseek.choosing import File
 
@@ -28,6 +29,7 @@ class World:
         self.slow, self.breaks_off, self.left_behind = {}, set(), []         # slow: seconds that a download takes
         self.late, self.refuses = {}, set()         # late: seconds until somebody starts to send
         self.claims = {}            # what is really in the file of somebody, when its name says something else
+        self.convert_fails = {}     # who has a file that can't be converted, and what goes wrong
         self.check_takes, self.checks, self.most_checks = 0, 0, 0
 
     # the clock. It only moves on when nobody has anything else to do
@@ -76,8 +78,26 @@ class World:
         with open(paths[0]) as f:
             name = f.read()
         verdict, level, *stops = self.bad.get(name, (q.OK, 320))
-        claims = self.claims.get(name, 'WAV lossless' if paths[0].endswith('.wav') else 'MP3 320')
+        ending = os.path.splitext(paths[0])[1]
+        claims = self.claims.get(name, 'MP3 320' if ending == '.mp3' else f'{ending[1:].upper()} lossless')
         yield {**q.result(paths[0], verdict), 'level': level, 'claims': claims, 'stops': sum(stops)}
+
+    # in the place of gig.convert.alone. When it's stopped it leaves its unfinished file behind, like after a crash
+    def convert(self, source, target, small, stop):
+        with open(source) as f:
+            name = f.read()
+        self.at('convert', (name, '.mp3' if small else '.aiff'))
+        while self.frozen.is_set() and not stop.is_set():
+            time.sleep(.001)
+        if stop.is_set():
+            time.sleep(.1)                          # it takes a moment until it notices
+            self.at('gave up', name)
+        with open(target + '.part', 'w') as f:
+            f.write(name)
+        if stop.is_set() or name in self.convert_fails:
+            return self.convert_fails.get(name, 'stopped')
+        os.rename(target + '.part', target)
+        return ''
 
 
 class PretendNetwork:
@@ -146,9 +166,9 @@ class Finding(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.finder = self.opened()
 
-    def opened(self):
+    def opened(self, login=('me', 'secret pass')):
         """As after opening the app again."""
-        return Finder(self.state, lambda: ('me', 'secret pass'), lambda: PretendNetwork(self.world), self.world)
+        return Finder(self.state, lambda: login, lambda: PretendNetwork(self.world), self.world, into=convert.into, convert=self.world.convert)
 
     def begin(self, *lines, finder=None, **more):
         wanted = [dict(path=f'C:/{line}.mp3', search=line, seconds=60, lossless=more.pop('lossless', False)) for line in lines]
@@ -203,11 +223,11 @@ class ByHand(Finding):
         self.assertTrue((finder or self.finder)._ended.wait(20))
         return (finder or self.finder).status()['new']
 
-    def take(self, *names, finder=None, wait=True, **more):
-        """Downloads the versions with these names."""
+    def take(self, *names, finder=None, wait=True, small=True, **more):
+        """Downloads the versions with these names, as MP3 320 or as AIFF."""
         finder = finder or self.finder
         rows = [v for s in finder.status()['new'] for v in s['versions']]
-        finder.download([v['path'] for v in rows if v['name'] in names], self.folder, **more)
+        finder.download([v['path'] for v in rows if v['name'] in names], self.folder, small=small, **more)
         return self.end(finder) if wait else None
 
     def during(self, phase, begin, act, count=1):

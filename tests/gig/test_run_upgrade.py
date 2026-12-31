@@ -8,7 +8,6 @@ from unittest import mock
 import api
 import files
 import settings
-import soulseek
 from check import realquality as q
 from gig import run
 from library import replace
@@ -60,12 +59,13 @@ class Upgrade(Gig):
         self.assertEqual(self.finder.asked, ['gone.mp3', 'Fake.flac'])
         self.assertEqual(self.api.upgrade([self.good], None), '')
 
-    def test_nothing_is_converted(self):
-        """The player takes no FLAC, so the better FLAC is no better."""
+    def test_a_flac_from_before_that_the_player_refuses(self):
+        """An older version of the app kept it. In a playlist it has to play as it is."""
         settings.save(player=CDJ)
         self.up()
-        self.assertEqual((self.orders(), self.finder.types, self.row(self.fake)['state']), (self.before(), soulseek.TYPES, 'ready'))
+        self.assertEqual((self.orders(), self.row(self.fake)['state']), (self.before(), 'ready'))
         self.assertIn('Nobody has a better one', self.row(self.fake)['text'])
+        self.finder.files.clear()
         self.somebody('Fake.flac', 'Plain.wav', 'pcm_s16le')
         self.up()
         self.assertEqual(self.order('2'), ['Song.wav', 'Plain.wav'])

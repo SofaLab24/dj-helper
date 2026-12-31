@@ -7,8 +7,8 @@ from soulseek.choosing import safe_name, shorter
 from tests.soulseek.world import file
 
 
-def fits(name, line='Artist - Song', whole=None, seconds=60, limit=320, types=choosing.TYPES, **more):
-    return choosing.fits(file(name, **more), line, whole or line, seconds, limit, types)
+def fits(name, line='Artist - Song', whole=None, seconds=60, limit=320, **more):
+    return choosing.fits(file(name, **more), line, whole or line, seconds, limit)
 
 
 def sorted_out(typed, *files):
@@ -34,8 +34,9 @@ class Choosing(unittest.TestCase):
         self.assertTrue(fits('夜 - 東京.mp3', '夜 - 東京'))
 
     def test_types(self):
-        self.assertFalse(fits('Artist - Song.flac'))
-        self.assertTrue(fits('Artist - Song.FLAC', types=('.flac',)))
+        for ending in ('mp3', 'FLAC', 'wav', 'aiff', 'aif'):
+            self.assertTrue(fits(f'Artist - Song.{ending}'), ending)
+        self.assertFalse(fits('Artist - Song.m4a'))
         self.assertFalse(fits('Artist - Song.mp3.exe'))
         self.assertFalse(fits('Artist - Song.mp3', size=0))
 
@@ -48,7 +49,7 @@ class Choosing(unittest.TestCase):
     def test_length(self):
         self.assertTrue(fits('Artist - Song.mp3', seconds=65))
         self.assertFalse(fits('Artist - Song.mp3', seconds=66))
-        self.assertTrue(choosing.fits(file('Artist - Song.mp3', seconds=0), 'Artist - Song', 'Artist - Song', 300, 320, ('.mp3',)))
+        self.assertTrue(choosing.fits(file('Artist - Song.mp3', seconds=0), 'Artist - Song', 'Artist - Song', 300, 320))
         self.assertTrue(fits('Artist - Song.mp3', seconds=0))
 
     def test_another_version(self):
@@ -65,10 +66,10 @@ class Choosing(unittest.TestCase):
         self.assertEqual([f.user for f in sorted(files, key=lambda f: choosing.order(f, 60))],
                          ['lossless', 'busy lossless', 'fast', 'slow', 'far', 'queue', 'busy'])
 
-    def test_aiff_first(self):
+    def test_lossless_or_mp3_first(self):
         files = [file('a.mp3', 'mp3', speed=99), file('a.wav', 'wav', speed=9), file('a.flac', 'flac'), file('a.aif', 'busy aif', free=False), file('a.aiff', 'aiff')]
-        for first, wanted in (('aiff', ['aiff', 'busy aif', 'wav', 'flac', 'mp3']), ('', ['wav', 'flac', 'aiff', 'busy aif', 'mp3']), ('mp3', ['mp3', 'wav', 'flac', 'aiff', 'busy aif'])):
-            self.assertEqual([f.user for f in sorted(files, key=lambda f: choosing.order(f, 60, first))], wanted, first)
+        for small, wanted in ((False, ['wav', 'flac', 'aiff', 'busy aif', 'mp3']), (True, ['mp3', 'wav', 'flac', 'aiff', 'busy aif'])):
+            self.assertEqual([f.user for f in sorted(files, key=lambda f: choosing.order(f, 60, small))], wanted, small)
 
 
 class SearchText(unittest.TestCase):

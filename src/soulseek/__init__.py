@@ -14,7 +14,6 @@ login.py     the name and password, in the Windows Credential Manager
 
 The names below are the ones that the rest of the app uses. It loads slowly, so api.py and gig/plan.py import it only when they need it.
 """
-from .choosing import TYPES
 from .finder import Finder
 from .login import forget_login, load_login, save_login
 from .pace import SEARCH_GAP

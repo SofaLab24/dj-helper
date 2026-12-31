@@ -42,6 +42,11 @@ class Stopping(Finding):
         self.world.check_takes = .1                 # or it may be finished before it's stopped
         self.stop_at('check')
 
+    def test_while_converting(self):
+        self.has('a', name='Artist - Song.flac')
+        self.stop_at('convert')
+        self.assertEqual((self.world.what('convert'), self.world.what('gave up')), ([('a', '.aiff')], ['a']), 'stop() waits for it')
+
     def slowly(self, name):
         """The connection takes a moment for this. -> the patch, and an event when it begins"""
         begun, real = threading.Event(), getattr(PretendNetwork, name)
@@ -344,10 +349,11 @@ class OnlyItsOwnFiles(Finding):
         unfinished = os.path.join(self.folder, downloads.UNFINISHED)
         os.makedirs(unfinished)
         left = os.path.join(unfinished, f'djhelper-{"0" * 32}.mp3')     # from a crash
-        for path in (left, os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
+        half, other = left[:-3] + 'aiff.part', left[:-3] + 'aiff.part.txt'      # it crashed while it converted
+        for path in (left, half, other, os.path.join(unfinished, 'mine.aiff.part'), os.path.join(unfinished, 'mine.mp3'), os.path.join(self.folder, 'Artist - Song.mp3')):
             open(path, 'w').close()
         self.run_all('Artist - Song')
-        self.assertEqual(self.files(), ['Artist - Song.mp3', os.path.join(downloads.UNFINISHED, 'mine.mp3')])
+        self.assertEqual(self.files(), ['Artist - Song.mp3', *(os.path.join(downloads.UNFINISHED, n) for n in (os.path.basename(other), 'mine.aiff.part', 'mine.mp3'))])
 
     def test_refuses_a_path_outside_its_folder(self):
         self.run_all()

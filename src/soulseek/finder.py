@@ -2,6 +2,7 @@
 import asyncio
 import contextlib
 import ctypes
+import multiprocessing
 import os
 import threading
 import time
@@ -19,13 +20,14 @@ from .memory import DAY, Answers, Memory
 from .network import BadLogin, Lost, Network, Problem
 from .pace import Clock, Line
 
+LIMIT = 320                 # an MP3 that a search by hand shows has at least this
 LISTEN = 12                 # how long answers to a search are collected
 TRIES, ON_LOSSLESS = 5, 3   # downloads per track that really started, and how many may be lossless while there are MP3s
 CHECKS = 2                  # tracks at once. More would get in the way of DJ software
 LINGER = 5 * 60             # stays connected after a search by hand, or the download would wait for the next login
 ROWS = 30                   # versions on the screen
 MOST = 2000                 # files of one search by hand
-WORKING = 'waiting', 'looking', 'downloading', 'checking'       # states of something that isn't finished
+WORKING = 'waiting', 'looking', 'downloading', 'checking', 'converting'      # states of something that isn't finished
 
 _kernel = ctypes.WinDLL('kernel32')
 _kernel.SetThreadExecutionState.argtypes = [wintypes.DWORD]
@@ -40,15 +42,17 @@ class Finder:
     """Three kinds of work share one connection: better versions of tracks, searches by hand, and downloads of what those
     found. All of it can be added while it runs."""
 
-    def __init__(self, state_file, login=load_login, network=Network, clock=Clock):
-        self._file, self._clock = state_file, clock
+    def __init__(self, state_file, login=load_login, network=Network, clock=Clock, *, into, convert):
+        """What happens to a good file, because this folder knows nothing about converting: into(result of the check, small) -> the ending
+        of what it has to become, or ''. convert(source, target, small, stop) -> what went wrong: '', 'broken', 'full' or 'stopped'"""
+        self._file, self._clock, self._into, self._convert = state_file, clock, into, convert
         self._line = Line(state_file, login, network, clock, self._show, self._next_typed)      # the only way to Soulseek
         self._downloads = Downloads(self._line)
         self._tracks, self._searched, self._finished, self._hunting = {}, set(), set(), False   # the better versions
-        self._typed, self._good_enough = {}, (320, choosing.TYPES)       # the searches by hand, the newest is the last one
+        self._typed = {}                            # the searches by hand, the newest is the last one
         self._answers, self._checked, self._kept = {}, {}, None      # kept while the app is open, so that you can stop and go on
         self._asking = ''                           # the text that is sent, until its answers are here
-        self._rules, self._tries = {}, {}           # for each download: the limit and refuse, and what was tried
+        self._rules, self._tries = {}, {}           # for each download: the limit, refuse and small, and what was tried
         self._for_better, self._for_new = {}, {}    # the tasks: 'better' or 'typed' for the searches, and the path of each download
         self._moves, self._begun = [], False        # files that were moved and aren't in the memory yet, and whether that was read for this work
         self._files = {}                            # for a version that was picked: the files to try
@@ -58,20 +62,20 @@ class Finder:
         self._ended.set()
         self._show('idle')
 
-    def start(self, wanted, limit, folder, types=choosing.TYPES, share='', refuse=None, first=''):
+    def start(self, wanted, limit, folder, share='', refuse=None, small=False):
         """Looks for better versions. wanted: dicts with path, search and seconds, and lossless when nothing else helps.
-        folder: where good files go. share: a folder, or ''. refuse(result of the check): true when the file is no use, like one that a player can't play.
-        first: 'mp3' for a playlist that has to be small, 'aiff' for one that has to be lossless"""
+        folder: where good files go. share: a folder, or ''. refuse(result of the check): true when the file is no use, like an MP3 that a player can't play.
+        small: everything has to be an MP3. Otherwise a lossless file becomes an AIFF, and an MP3 is only for when there is none"""
         with self._adding(folder, share):
             if self._looking_for_better():
                 return
             self._tracks = {w['path']: dict(path=w['path'], search=w['search'], state='waiting', text='', new='') for w in wanted}
             self._seconds = {w['path']: w.get('seconds') or 0 for w in wanted}
-            self._limit, self._types, self._first = limit, types, first
+            self._limit, self._small = limit, small
             self._searched, self._finished, self._hunting = set(), set(), True      # paths
             self._lossless = {w['path'] for w in wanted if w.get('lossless')}
             for path in self._tracks:
-                self._begin(path, limit, partial(_no_use, refuse) if path in self._lossless else refuse)
+                self._begin(path, limit, partial(_no_use, refuse) if path in self._lossless else refuse, small)
 
     def look(self, text, folder, share=''):
         """A search by hand. Again for the same text only shows what it found."""
@@ -93,17 +97,14 @@ class Finder:
         """Whether a search by hand is finished and less than a day old. Any other is sent again."""
         return bool(s) and s['state'] == 'done' and abs(self._clock.now() - s['when']) < DAY
 
-    def good_enough(self, limit, types):
-        """Which of the found versions are shown."""
-        self._good_enough = limit, types
-
-    def download(self, wanted, folder, share='', refuse=None):
-        """wanted: paths of versions from status()"""
+    def download(self, wanted, folder, share='', refuse=None, small=False):
+        """wanted: paths of versions from status(). small: as an MP3, otherwise as an AIFF, and then nobody is asked for an MP3"""
         with self._adding(folder, share):
             for row, files in self._versions():
                 if row['path'] in wanted and row['state'] not in WORKING and not os.path.isfile(row['new']):
-                    self._begin(row['path'], self._good_enough[0], refuse)
-                    self._files[row['path']] = good = self._best_first(row, files)
+                    self._begin(row['path'], LIMIT, refuse if small else partial(_no_use, refuse), small)
+                    good = [f for f in self._best_first(row, files) if small or choosing.is_lossless(f)]
+                    self._files[row['path']] = good = sorted(good, key=lambda f: choosing.is_lossless(f) == small)
                     row.update(state='waiting' if good else 'not found', text='' if good else 'only worse files', new='')
 
     def follow(self, before, now):
@@ -133,8 +134,8 @@ class Finder:
                 memory.save()
             del self._moves[:len(moves)]
 
-    def _begin(self, path, limit, refuse):
-        self._rules[path] = limit, refuse
+    def _begin(self, path, limit, refuse, small):
+        self._rules[path] = limit, refuse, small
         self._tries[path] = dict(count=0, lossless=0, waited=0, failed=set(), taken_back=set())
 
     @contextlib.contextmanager
@@ -253,8 +254,7 @@ class Finder:
 
     def _best_first(self, row, files):
         """Without those that aren't good enough."""
-        limit, types = self._good_enough
-        return sorted((f for f in files if choosing.promises(f, limit, types)),
+        return sorted((f for f in files if choosing.promises(f, LIMIT)),
                       key=lambda f: (not choosing.is_lossless(f), 0 if choosing.is_lossless(f) else -f.kbps, choosing.order(f, row['seconds'])))
 
     def _versions(self):
@@ -431,12 +431,11 @@ class Finder:
         """-> the files that fit, the best one first. Without any there is nothing left to do for this track."""
         old = self._line.memory['tracks'].get(track['path'], {})
         if old.get('state') == 'found':
-            # checked again, because the one before may have been looked for with another quality or player
-            if os.path.isfile(old['new']) and self._is_good(track['path'], await self._check(old['new'])):
+            # checked again, because the one before may have been looked for with another quality or player, or wasn't converted yet
+            if os.path.isfile(old['new']) and self._is_good(track['path'], r := await self._check(old['new'])) and not self._into(r, False):
                 return self._finish(track, **old)
             old = {}
         whole, seconds = track['search'], self._seconds[track['path']]
-        types = [t for t in self._types if t in choosing.LOSSLESS or track['path'] not in self._lossless]
         texts = set()
         for line in (whole, choosing.shorter(whole)):
             text = choosing.spaced(line).lower()
@@ -447,9 +446,10 @@ class Finder:
             if again:                               # nobody knows what it found, so don't guess
                 clock = time.strftime('%H:%M', time.localtime(again))
                 return self._finish(track, old.get('state', 'waiting'), f'Already searched for today. It can search again after {clock}.')
-            good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit, types)]
+            good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit)
+                    and (choosing.is_lossless(f) or track['path'] not in self._lossless)]
             if good:
-                return sorted(good, key=lambda f: choosing.order(f, seconds, self._first))
+                return sorted(good, key=lambda f: choosing.order(f, seconds, self._small))
         self._result(track, 'not found', 'Nobody has a file that fits')
 
     async def _look(self, track, text, words, by_hand=False):
@@ -511,15 +511,23 @@ class Finder:
             here = await self._downloads.download(track, sorted(left, key=lambda f: (f.size in sizes, f in tries['taken_back'])), tries)
             if not here:
                 continue
-            file, path = here
+            (file, path), new = here, ''
             try:
                 track.update(state='checking', text='Checking the quality')
                 r = self._checked[file.user, file.path] = await self._check(path)
                 if self._is_good(wanted, r):
-                    new = self._downloads.keep(path, file)
-                    return self._result(track, 'found', r['claims'], new)
+                    ending = self._into(r, self._rules[wanted][2])
+                    text = 'MP3 320' if ending == '.mp3' else 'AIFF lossless' if r['claims'].endswith(' lossless') else r['claims']
+                    if ending:
+                        new = self._downloads.place(ending)
+                        track.update(state='converting', text=f'Making the {text.split()[0]}')
+                        if not await self._made(path, new, ending == '.mp3'):
+                            tries['failed'].add((file.user, file.path))
+                            continue
+                    return self._result(track, 'found', text, self._downloads.keep(new or path, file))
             finally:
-                self._downloads.delete(path)
+                for left in (path, new, new + '.part'):     # .part: converting crashed in the middle
+                    self._downloads.delete(left)
         unfit = sum(self._honest(wanted, r) for _, r in bad)
         text = [f'{n} {what}' for n, what in ((len(bad) - unfit, 'not good enough'), (unfit, "won't play on your player"),
                                               (len(tries['failed']), 'did not arrive')) if n]
@@ -534,6 +542,20 @@ class Finder:
                 return await asyncio.shield(work)
             finally:
                 await asyncio.wait([work], timeout=10)
+
+    async def _made(self, path, new, small):
+        """-> whether new is there now. When stopped it ends quickly, and until then both files are in use, like in _check()."""
+        async with self._checking:
+            stop = multiprocessing.Event()
+            work = asyncio.ensure_future(asyncio.to_thread(lambda: self._convert(path, new, small, stop)))
+            try:
+                why = await asyncio.shield(work)
+            finally:
+                stop.set()
+                await asyncio.wait([work], timeout=10)
+        if why == 'full':
+            raise Problem('The disk is almost full.')
+        return not why
 
     def _finish(self, track, state, text, new=''):
         track.update(state=state, text=text, new=new)

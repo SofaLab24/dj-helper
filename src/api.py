@@ -19,7 +19,7 @@ from check import players
 from check import realquality as q
 from check.checked import Checked, about
 from check.players import refused
-from gig import copies, plan
+from gig import convert, copies, plan
 from library import bin, rekordbox
 from library.adding import Adding
 from tracks import LIBRARY, Tracks
@@ -379,23 +379,18 @@ class Api:
     def share_nothing(self):
         settings.save(share='')
 
-    def _find_better(self, wanted, types, refuse, first):
-        """For a run. wanted, refuse: like in soulseek.Finder.start()"""
-        self._soulseek().start(wanted, 320, settings.new_files(), types, settings.load().get('share', ''), refuse, first)
+    def _find_better(self, wanted, refuse, small):
+        """For a run. wanted, refuse, small: like in soulseek.Finder.start()"""
+        self._soulseek().start(wanted, 320, settings.new_files(), settings.load().get('share', ''), refuse, small)
 
     def _soulseek(self):
         import soulseek
-        self._finder = self._finder or soulseek.Finder(settings.beside('soulseek.json'))
+        self._finder = self._finder or soulseek.Finder(settings.beside('soulseek.json'), into=convert.into, convert=convert.alone)
         return self._finder
 
     def _logged_in(self):
         import soulseek
         return bool(soulseek.load_login())
-
-    def _types(self, player):
-        """What a new file may be when nothing gets converted."""
-        import soulseek
-        return soulseek.TYPES + (('.flac',) if player and 'FLAC' in players.PLAYERS[player][1] else ())
 
     def look(self, text):
         """A search by hand, for a new track. -> 'login' when that is needed first, 'short' when nothing was sent, or ''"""
@@ -403,32 +398,26 @@ class Api:
             return 'short'
         if not (self._finder and self._finder.knows(text)) and not self._logged_in():
             return 'login'
-        self._good_enough()
         self._soulseek().look(text.strip(), settings.new_files(), settings.load().get('share', ''))
         return ''
 
-    def _good_enough(self):
-        """Which versions of new tracks are shown. -> the player that has to take them"""
-        player = plan.goal(settings.load(), None)['player']
-        self._soulseek().good_enough(320, self._types(player))
-        return player
-
-    def download(self, paths):
-        """Versions of new tracks. -> 'login' when that is needed first, or ''"""
+    def download(self, paths, small=False):
+        """Versions of new tracks, as MP3 320 when small, otherwise as AIFF. -> 'login' when that is needed first, or ''"""
         if not self._logged_in():
             return 'login'
-        player = self._good_enough()
-        self._soulseek().download(paths, settings.new_files(), settings.load().get('share', ''), lambda r: refused(r, player))
+        player = plan.goal(settings.load(), None)['player']
+        self._soulseek().download(paths, settings.new_files(), settings.load().get('share', ''),
+                                  lambda r: not convert.lossless(r) and refused(r, player), small)
         return ''
 
-    def add(self, path, playlist, have=''):
+    def add(self, path, playlist, have='', small=False):
         """A version of a new track goes to the end of this playlist, or only into the collection for None. have: the path of the same track in
-        the list. Then that one is put in, and nothing is downloaded. -> 'login' when a download needs that first, or ''"""
+        the list. Then that one is put in, and nothing is downloaded. small: like in download(). -> 'login' when a download needs that first, or ''"""
         now, version = self._list, next((v for v in self._versions() if v['path'] == path), None)
         if not version or now.folder != LIBRARY or not now.library or have and have not in now.rows \
                 or playlist is not None and not any(p['id'] == playlist and not p['folder'] for p in now.playlists):
             return ''
-        if not have and not version['new'] and self.download([path]):
+        if not have and not version['new'] and self.download([path], small):
             return 'login'
         self._adding.add(path, playlist, have)
         return ''
@@ -449,10 +438,12 @@ class Api:
         return dict(state=state, text=text, new=s['new'])
 
     def _new_tracks(self, status):
-        """The versions of all searches by hand. A file that was moved or deleted by somebody else is gone from its row."""
+        """The versions of all searches by hand. A file that was moved or deleted by somebody else is gone from its row.
+        into: 'aiff' or 'mp3' once it's there as that"""
         found = [v for s in status['new'] for v in s['versions']]
         for v in found:
             v['new'] = v['new'] if os.path.isfile(v['new']) else ''
+            v['into'] = {'.aiff': 'aiff', '.aif': 'aiff', '.mp3': 'mp3'}.get(os.path.splitext(v['new'])[1].lower(), '')
         return found
 
     def _versions(self):
