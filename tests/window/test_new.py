@@ -82,7 +82,7 @@ WAY = HELP + r'''
   said.last = [text('said'), text('banner'), percent('Saturday')];
   $('toNew').click(); said.in = [box('One').lastChild.firstChild.textContent, box('One').lastChild.lastChild.textContent, end('Two')];
   said.many = [text('about')]; const gone = { ...answers.changed[0].rows[0], away: true, lists: [], undo: [], became: '' }; answers.undo = 'Close rekordbox first'; press('Undo', box('One')); said.doing = end('One'); await wait(); said.refused = [take(), text('said'), box('One').lastChild.firstChild.textContent];
-  answers.undo = [gone]; press('Undo', box('One')); await wait(); said.undone = [text('said'), end('One'), !!row('one'), percent('Friday')]; take(); said.many.push(text('about'));
+  answers.undo = [gone]; answers.finding.new[0].versions[0].new = 'D:\\Back\\one.mp3'; press('Undo', box('One')); await wait(); said.place = under('One'); said.undone = [text('said'), end('One'), !!row('one'), percent('Friday')]; take(); said.many.push(text('about'));
   answers.finding.new[0].versions[0].new = file; comes(file, ['1']); await follow(); said.many.push(text('about')); $('done').click(); said.again = [names() === order + 'o', text('said')];
   row('one').box.click(); await wait(); said.right = ['Undo, take it out again', 'Analyze Track'].map(t => text('draw').includes(t)); press('Undo, take it out again', $('draw')); await wait(); said.out = [take(), text('said'), names() === order, document.activeElement === rows.at(-1).box];
   comes(file, []); list('All tracks').click(); await follow(); press('Undo', row('one').box); await wait(); said.alone = [take(), text('said')];
@@ -119,7 +119,7 @@ SEARCH = HELP + r'''
   const five = versions.get('new: Track 5').box; said.late = [shelved.at(-1).name, shelf.scrollTop === scrolled && scrolled > 0, five.getBoundingClientRect().top === was, document.activeElement === two[1], lead().querySelector('button') === stop && shown(stop)];
   said.renamed = [five.children[2].textContent, five.children[2].title, five.children[3].textContent, versions.get('new: Track 5').key, five.children[7].title, box('Late').children[7].title];
   said.heading = [text('shelfHead').split('Bit rate')[1]]; two[0].click(); await wait(); two[1].click(); await wait(); said.sends = take(); said.titles = [...two].map(b => b.title);
-  said.same = wheel() === first && lead() === box_; const high = lead().offsetHeight; await says('done', {}, 'done'); said.jumps = lead().offsetHeight - high; said.over = [...line(), wheel() === first]; said.heading.push(text('shelfHead').split('Bit rate')[1]);
+  said.same = wheel() === first && lead() === box_; const high = lead().offsetHeight; comes('D:\\DJ\\oru.mp3', ['1'], { search: 'Oru' }); await says('done', {}, 'done'); said.jumps = [lead().offsetHeight - high, owned('oru')]; said.over = [...line(), wheel() === first]; said.heading.push(text('shelfHead').split('Bit rate')[1]);
   const inside = e => { const cell = e.closest('.last').getBoundingClientRect(), b = [...e.children].map(x => x.getBoundingClientRect()); return b.length === 2 && b[0].left >= cell.left && b[1].right <= cell.right && b[0].right <= b[1].left && b[0].top === b[1].top; };
   said.fits = [inside(box('Late').querySelector('.picks')), box('Late').children[2].clientWidth >= 180, shelf.scrollWidth <= shelf.clientWidth, sees(box('Late').querySelector('.picks'))];
   const like = (more) => { list_.length = 1; Object.assign(list_[0], more); return says('done'); }, cells = () => { const c = box('Track 0').children; return [c[4].firstChild.className.trim(), c[5].textContent, c[6].textContent, c[8].textContent]; };
@@ -152,7 +152,8 @@ class NewTracks(Page):
         self.search(same=True)
 
     def test_the_end_of_a_search_moves_nothing(self):
-        self.search(jumps=0)
+        """Also when the first track is in the library by now."""
+        self.search(jumps=[0, 'You already have oru (Friday)'])
 
     def test_late_versions_move_nothing(self):
         """The new one is at the end, and the scrolling, the row, the focus and the buttons stay."""
@@ -263,6 +264,9 @@ class NewTracks(Page):
 
     def test_undo_in_the_row(self):
         self.says('way', doing='Undoing', refused=[[['undo', r'D:\DJ\one.mp3', ['1']]], 'Close rekordbox first', 'In Friday'], undone=["It's out of the playlist again", 'DownloadedAdd', False, '1'])
+
+    def test_undo_moves_the_file_so_the_row_has_the_new_place(self):
+        self.says('way', place=r'D:\Back\one.mp3')
 
     def test_undo_in_the_list_and_on_the_right(self):
         self.says('way', right=[True, True], out=[[['undo', r'D:\DJ\one.mp3', ['1']]], "It's out of the playlist again", True, True], alone=[[['undo', r'D:\DJ\one.mp3', None]], "It's out of rekordbox again"])

@@ -126,6 +126,8 @@ async function takeBack(tracks) {                   // one by one, until somethi
     }
   } finally { undoing = false; }
   if (n) past = true;
+  if (n && versions.size) finding = await pywebview.api.finding();       // the file of a new track is somewhere else now
+  if (all !== list) return;
   stock(); bar(); gigButton(); askOlds();
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }
