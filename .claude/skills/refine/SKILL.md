@@ -1,13 +1,17 @@
 ---
-name: plan-feature
-description: Plan a new feature or a change for this repo before building it - find out what the user is really after, walk through every step they would have to take, compare ways to do it, criticise the plan, prove the risky part, then split it into tickets and start. Use it when the user describes an idea ("I was wondering if...", "I'd like to be able to...", "I'm thinking about..."), complains that something is clunky or takes too many steps, asks for anything that takes more than one sitting, and before any change that adds a step, a setting or an install for the user, even a small one.
+name: refine
+description: Get an idea or a ticket of this repo ready to build - check what is true today, walk through every step the user would have to take, compare ways to do it, criticise the plan, prove the risky part, and write it down so that an agent can build it without asking anything. Use it when the user says "refine", describes an idea ("I was wondering if...", "I'd like to be able to...") or wants a ticket built that isn't in Ready, and before any change that adds a step, a setting or an install for the user, even a small one. The main chat doesn't do this itself, it gives it to an agent.
 ---
 
-# Plan a feature
+# Refine an idea or a ticket
 
 The user wants to open the app, point it at their music and get an answer. The first plan
 is usually too big and thinks from the code's side. Building it anyway costs more than
 planning twice.
+
+If you are the main chat, stop here and give this to an agent, as `CLAUDE.md` says. An
+agent can't ask the user, so its questions go into your report. You take one idea or one ticket.
+For a small one, many of these steps are a sentence or nothing at all.
 
 ## 1. Get the facts
 
@@ -17,6 +21,8 @@ planning twice.
   version, the formats in use. Read only. Don't plan for a state that you only assume.
 - **What already exists.** Read the docs of rekordbox and the manuals of the players. The
   best feature is often something rekordbox can do already.
+- **Is the ticket still true?** Check what it says against the code and what was merged since it was written.
+  If it's done already or not worth it anymore, suggest closing it, and stop there.
 - Don't ask the user what you can check yourself.
 
 ## 2. Walk through it as the user
@@ -86,38 +92,30 @@ Fix what the review found. It should normally be smaller than the first.
 
 Name the one assumption that would sink the plan if it were wrong, and try exactly that on a
 copy **before** building the rest. If only the user can try it, make it a two-minute test and
-ask for it now, not at the end.
+report that now, not at the end.
 
-## 7. Tell the user, briefly
+## 7. Write it down
 
-Start with what they will do, as numbered steps. Then what was wrong with the first plan in a
-line or two, the limits, and what couldn't be tested. Ask only about choices that are really
-theirs. If they only asked to investigate, stop here and recommend one option.
+Put it into the ticket with the `ticket` skill, or into a new one, with what was decided against and why. Keep
+the user's own words. Split what is too large by what can be finished and tested on its own, in the order it
+has to be built, rarely into more than four. The first one is the smallest version that is useful by itself.
 
-## 8. Tickets
+Change no other ticket that is there: what it needs goes into your report. Set the size. If the ticket
+has a priority, the user may have chosen it: suggest another one in your report, but don't change it.
 
-Split it by what can be finished and tested on its own, in the order it has to be
-built. Often that is one ticket, rarely more than four. Write them with the `ticket`
-skill, including what was decided against and why.
+It's **Ready** when an agent that has only this ticket and the repo could build it without asking anything:
 
-## 9. Start
+- everything in it is true today, and everything from "Writing one" is there
+- no question is open, and the user's answers are in it
+- the tickets that it needs are done or Ready
 
-- Start with the smallest version that is useful by itself.
-- Give the building to the `builder` agent, one ticket at a time. Two builders can work at
-  once when they change files in different folders, each in a worktree of its own.
-- You read the code, so that the builder doesn't have to. The brief names the ticket, its branch
-  and the user's steps, and then:
-  - each place to change, as file, function and lines, and what it has to do afterwards
-  - the functions it can use, with what they take and give back
-  - the decisions already made, and what not to touch
-  - the cases that have to work, each one as a test
+Read it once more as that agent, then move the card to Ready. With a question left, write it at the end of the
+ticket and leave the card in Backlog. The answers come as a message. Put them in, and move it then.
 
-  Leave out the code itself, or you write everything twice. The agent knows the general rules.
-- Keep a run to about 20 steps and three files, and split what is larger. The guide and its
-  pictures are a run of their own, because they need hardly any code.
-- Leave the effort at medium, and the model on Opus. In tests of Opus 5.6, low effort was only 3%
-  ([Zapier](https://zapier.com/benchmarks/claude-opus5_6-report)) to 11% cheaper per task, and one
-  round that goes wrong costs more than that. Reading little and few steps save far more.
-- Check the result yourself before ticking boxes: run the tests, look at the real window,
-  read the changes. Then compare the steps that are really needed with the ones in the
-  ticket. If there are more, it isn't finished.
+## 8. Report, briefly
+
+The main chat passes it on to the user. Start with what they will do, as numbered steps. Then the limits, what
+couldn't be tested, and the numbers of the tickets with their columns. Ask only about choices that are really
+theirs, and say with each what you would do. If they only asked to investigate, recommend one option and write no ticket.
+
+Don't build anything, unless you are the `builder`. Then go on with the ticket right away when nothing is left to ask.
