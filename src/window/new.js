@@ -83,12 +83,13 @@ function owned(typed) {                          // the same track in the librar
 }
 function message(s) {
   if (s.state === 'waiting') return finding.state === 'connecting' ? 'Logging in to Soulseek' : finding.state === 'pausing' ? 'Waiting for Soulseek' : s.wait ? `Starts in ${plural(s.wait, 'second')}. Soulseek blocks people who search too quickly.` : 'Starts in a moment';
-  const count = s.files ? `${plural(s.files, 'file')} from ${s.people === 1 ? '1 person' : `${s.people} people`}` : '';
-  if (s.state === 'looking') return count ? `${count} so far` : 'Searching';
+  const count = s.files ? `${plural(s.files, 'file')} from ${s.people === 1 ? '1 person' : `${s.people} people`}` : '', n = s.versions.length + (s.more || 0);
+  const rows = !count || s.files === 1 ? '' : n === 1 ? ', all the same version' : n ? `, in ${n} versions` : '';      // or it looks as if files were missing
+  if (s.state === 'looking') return count ? `${count} so far${rows}` : 'Searching';
   if (s.state === 'stopped') return 'Stopped. Search again to go on.';
   if (s.versions.length) {
     const rest = [earlier(s), s.worse && `${s.worse === 1 ? '1 more version is' : `${s.worse} more versions are`} only there as ${and(s.kinds)}.`, s.more && `These are the first ${s.versions.length} versions. Type more words to find others.`].filter(Boolean);
-    return [count + (count && rest.length ? '.' : ''), ...rest].join(' ').trim();
+    return [count + rows + (count && rest.length ? '.' : ''), ...rest].join(' ').trim();
   }
   return `${s.worse ? `People only have it as ${and(s.kinds)}.` : 'Nobody has it right now. Check the spelling, or try fewer words.'} ${earlier(s)}`.trim();
 }
@@ -111,7 +112,7 @@ const addable = v => !v.active && !(v.own && (v.own.doing || inPlace(v.own)));  
 const mp3 = path => /\.mp3$/i.test(path), has = v => !ready(v) ? '' : mp3(v.new) ? 'MP3 320' : 'AIFF';
 const better = v => !v.active && !!v.own && !v.own.doing && !inPlace(v.own) && v.own.bars !== '3' && v.whole > 0;      // you have it, and people have it lossless
 const picks = v => v.active || v.own ? [] : [v.whole && 'AIFF', 'MP3 320'].filter(as => as && as !== has(v));      // what it can be downloaded as
-const ways = v => better(v) ? `AIFF,${mp3(v.own.path) ? 'MP3 320' : 'add'}` : [(v.own || ready(v)) && 'add', ...picks(v)].filter(Boolean).join();
+const ways = v => better(v) ? `AIFF,${mp3(v.own.path) ? 'Your MP3' : 'add'}` : [(v.own || ready(v)) && 'add', ...picks(v)].filter(Boolean).join();
 const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
 const onItsWay = v => ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v);
@@ -129,7 +130,7 @@ function ending(v) {                             // the last column: a word or h
 }
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const r = v.active && v.mine === false ? null : v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : v.active && v.into ? 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
+  const r = better(v) || v.active && v.mine === false ? null : v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : v.active && v.into ? 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
   const type = r ? format(r.name) : kind.split(' ')[0], whole = ['WAV', 'AIFF', 'FLAC'].includes(type), rate = r ? r.kbps : whole ? '' : +kind.split(' ')[1] || v.kbps;
   const worth = r ? r.bars : whole ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
   const shows = JSON.stringify([v.name, v.seconds, type, rate, worth, state, path, v.people, v.whole, v.small]), ends = JSON.stringify([what, text, act, more, target(), addPlace.name]), c = v.box.children;
@@ -153,7 +154,7 @@ function tell(v) {                               // only what is different
   const as = text => {                           // the MP3 that you have goes in as it is, and an AIFF that was downloaded before too
     const mine = better(v) && text !== 'AIFF', place = target() === null ? LIBRARY : addPlace.name;
     const b = button('pill', 'plus', text, () => mine ? add(v) : add(v, has(v) === text ? null : text !== 'AIFF', ''));
-    b.title = mine ? `You have this one. Put it into ${place}, without a download` : `Get it as ${text} and put it into ${place}`; return b;
+    b.title = mine ? `The one you have. Put it into ${place}, without a download` : `Get it as ${text} and put it into ${place}`; return b;
   };
   const does = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)) };
   const b = act ? act.split(',').map(way => does[way]?.() || as(way)) : [];
