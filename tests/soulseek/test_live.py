@@ -254,7 +254,7 @@ class Ending(Live):
 
     def test_a_download_goes_on_when_it_is_searched_again_a_day_later(self):
         self.answers(('a', 60, 0))
-        self.world.slow = dict(a=30)
+        self.world.slow = dict(a=finder.DAY + 30)      # still busy after that day
         self.look('Artist - Song')
 
         def act():
