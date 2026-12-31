@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; olds = []; clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; kin = new Map(); others = new Map(); cues = {}; clearTimeout(askVersions.t); clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 
@@ -71,7 +71,7 @@ function place() {
 async function copies() {
   const list = folder === LIBRARY && await pywebview.api.copies();
   if (!list || scan) return;
-  made = list; lay(); numbers();
+  made = list; lay(); numbers(); askVersions();
 }
 function lay() {                                 // a line for each copy, also for the one that is being made
   const want = scan || folder !== LIBRARY ? [] : [...made];

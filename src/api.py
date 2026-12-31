@@ -22,6 +22,7 @@ from check.players import refused
 from gig import convert, copies, plan
 from library import bin, rekordbox
 from library.adding import Adding
+from library.versions import Versions
 from tracks import LIBRARY, Tracks
 
 
@@ -59,6 +60,7 @@ class Api:
         self._list = Tracks()
         self._activity = activity.Activity()
         self._adding = Adding(self)             # new tracks on their way into a playlist
+        self._files = Versions(self)            # which files are the same track
 
     def _open(self, dropped=''):
         """What is there without a click: the folder that was dropped on the .exe, or the library. Without them, the start screen."""
@@ -119,8 +121,8 @@ class Api:
                 now.recall()
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
-            return {p: dict(lists=ids) for p, ids in tracks.items()     # without those that were replaced and are in no playlist
-                    if ids or os.path.normcase(new.get(os.path.normcase(p), '')) not in here}, playlists
+            now.left_out = [p for p, ids in tracks.items() if not ids and os.path.normcase(new.get(os.path.normcase(p), '')) in here]
+            return {p: dict(lists=ids) for p, ids in tracks.items() if p not in now.left_out}, playlists
         return self._start(LIBRARY, find)
 
     def _start(self, folder, find):
@@ -151,6 +153,10 @@ class Api:
         """What a run changed in the list since the page looked the last time: the path of the old track, and the tracks that are
         different now. Those that are gone have away"""
         return self._list.news[seen:]
+
+    def versions(self):
+        """Which files are the same track, see Versions.shown() in library/versions.py."""
+        return self._files.shown()
 
     # what the app did
 
@@ -692,6 +698,7 @@ class Api:
         """A file of ours was moved. Everything that remembers it has to know."""
         if now != before:
             self._checked.follow(before, now)
+            self._files.follow(before, now)
             with contextlib.suppress(OSError):
                 self._copies().follow(before, now)
             with contextlib.suppress(OSError):
