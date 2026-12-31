@@ -4,6 +4,7 @@ import os
 import time
 from unittest import mock
 
+from check import realquality as q
 from soulseek import downloads, finder, memory, pace
 from tests.pretend.soulseek import ByHand, file
 
@@ -198,6 +199,33 @@ class Finding(ByHand):
             v, = self.take('Artist - Song', small=small)[0]['versions']
             self.assertEqual((v['state'], os.path.basename(v['new']), self.files()), ('found', 'Artist - Song.mp3' if small else 'Artist - Song.aiff', new))
         self.assertEqual(self.world.what('download'), ['a', 'a'], 'what is there already stays')
+
+    def other(self, act=None):
+        """An MP3 is there, and as an AIFF there are only fakes. act: what happens while that is downloaded. -> its row, now and after opening the app again"""
+        self.world.answers['artist song'] = [file('Artist - Song.mp3', 'a'), file('Artist - Song.flac', 'b')]
+        self.world.bad['b'] = q.FAKE, 128
+        self.look('Artist - Song')
+        self.new = self.take('Artist - Song')[0]['versions'][0]['new']
+        take = lambda: self.take('Artist - Song', small=False, wait=False)
+        self.during('download', take, act, count=2) if act else take()
+        row, = self.end()[0]['versions']
+        again, = self.look('Artist - Song', self.opened())[0]['versions']
+        return [(v['state'], v['text'], v['new']) for v in (row, again)]
+
+    def test_the_first_file_is_still_known_when_the_other_format_does_not_work_out(self):
+        self.assertEqual(self.other(), [('only fakes', '1 not good enough', self.new), ('found', 'MP3 320', self.new)])
+        self.take('Artist - Song')
+        self.assertEqual(self.world.what('download'), ['a', 'b'], 'it is not downloaded again')
+
+    def test_the_first_file_is_still_known_when_the_other_format_is_stopped(self):
+        self.assertEqual(self.other(self.finder.stop_new), [('found', 'MP3 320', self.new)] * 2)
+
+    def test_the_first_file_moves_while_the_other_format_comes(self):
+        def moves():
+            self.finder.follow(self.new, before := self.new.replace('Artist', 'Moved'))
+            os.rename(self.new, before)
+            self.new = before
+        self.assertEqual(self.other(moves)[0], ('only fakes', '1 not good enough', self.new))
 
     def test_no_login(self):
         none = self.opened(login=None)

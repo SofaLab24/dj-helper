@@ -19,6 +19,8 @@ You can upgrade more tracks while it works. **Stop all** in [Activity](#activity
 
 An MP3 320 is fine, so **Upgrade** leaves it alone when you look at **All**. If you want it lossless, press **320** above the list, then **Upgrade 48** for all of them or **Upgrade** in one row. The button is also on the right side when you click a track. It only takes lossless files and turns them into an AIFF, which goes into every playlist that has the MP3.
 
+You can also choose the version yourself: [search for the track](new-tracks.md#a-better-one-of-a-track-that-you-have) and press **AIFF**.
+
 Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made from your lossless file doesn't count, because **Undo** gets that one back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 
 ## Activity
@@ -48,7 +50,7 @@ You can change the folder or log out in **Settings > Soulseek**. **Log out** als
 
 The row shows **Use new** and **Keep old** when you have to decide. These tracks are also under **Not sure**, and at the top of [Activity](#activity). Click the track to see why, and to play the old and the new one.
 
-- **It may be another version.** Tracks shorter than about half a minute always end up here, because there is too little to compare.
+- **It may be another version.** It doesn't ask this when you [chose the version yourself](new-tracks.md#a-better-one-of-a-track-that-you-have). Tracks shorter than about half a minute always end up here, because there is too little to compare.
 - **The old one has cues.** They stay with the old track, so you would have to set them again on the new one.
 - **Your old file is gone**, so there is nothing to compare.
 
@@ -82,6 +84,8 @@ If you haven't analyzed the new track yet and no other playlist has it, **Undo**
 When you're happy with the new tracks, you don't need the old versions anymore. Open [Activity](#activity) and press **Delete 2 old versions** next to the chips. It's about all playlists. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
 
 An old version with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old version**. It says above the button how many cues there are.
+
+An old version isn't part of that button either when the new one says **May be another version**. Listen to the new one first, then click it and press **Delete the old version**.
 
 To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
 

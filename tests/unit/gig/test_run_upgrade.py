@@ -136,8 +136,8 @@ class OneByOne(Direct):
         self.found(self.old, self.track('New.mp3'))
         self.api.found[self.more['path']] = dict(state='looking', text='', new='')
 
-    def go(self, *steps):
-        """steps: what happens each time that it waits. Then the second one isn't found. -> how it was at each of those moments"""
+    def go(self, *steps, more=()):
+        """steps: what happens each time that it waits. Then the second one isn't found. more: what else was replaced -> how it was at each of those moments"""
         def step(do):
             in_there = [d[1] for d in self.api.done if d[0] == 'Replaced']
             self.seen.append((self.r.state, self.r.text, in_there))
@@ -149,12 +149,19 @@ class OneByOne(Direct):
         self.r = self.upgrade(self.old, self.more, steps=[lambda do=do: step(do) for do in (*steps, end)])
         self.r.work()
         self.assertEqual((self.r.state, self.r.text, self.rows(self.r, 'state')), ('done', '', {'Old.mp3': 'ready', 'More.mp3': 'ready'}))
-        self.assertEqual([d for d in self.api.done if d[0] in ('Replaced', 'stop the search')], [('Replaced', 'Old.mp3', 'New.mp3', None)])
+        self.assertEqual([d for d in self.api.done if d[0] in ('Replaced', 'stop the search')], [('Replaced', 'Old.mp3', 'New.mp3', None), *more])
         return self.seen
 
     def test_it_goes_in(self):
         self.assertEqual(self.go(), [('working', '', ['Old.mp3'])])
         self.assertEqual(self.r._stop.waits, [.5])
+
+    def test_one_that_was_downloaded_as_a_new_track_meanwhile(self):
+        """It takes that one, doesn't wait until everything is looked for, and leaves alone what is found after that."""
+        typed = self.track('Typed.mp3')['path']
+        seen = self.go(lambda: self.api.memory.keep(self.more['path'], 'found', typed), lambda: self.found(self.more, self.track('Late.mp3')), more=[('Replaced', 'More.mp3', 'Typed.mp3', None)])
+        self.assertEqual([names for _, _, names in seen], [['Old.mp3'], *[['Old.mp3', 'More.mp3']] * 2])
+        self.assertEqual(self.rows(self.r, 'text'), {'Old.mp3': '', 'More.mp3': ''})
 
     def test_with_rekordbox_open(self):
         self.closed = False

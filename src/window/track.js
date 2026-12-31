@@ -29,14 +29,16 @@ function info() {
   if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
   parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
+  if (doubted(r)) parts.push(p(`${doubted(r)}.`));
   if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
   parts.push(p(r.lists ? (r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist') : r.folder ? `In ${r.folder}` : ''));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
   else if (before) {
-    const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues));
+    const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues, !!before.doubt));
     if (before.cues) parts.push(p(`The old version has ${plural(before.cues, 'cue')}.`));
+    if (before.doubt && !doubted(r)) parts.push(p('The new one may be another version.'));
     b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);

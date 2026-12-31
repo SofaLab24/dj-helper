@@ -101,7 +101,7 @@ function ends(a) {                               // the last column: what it is,
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
   if (a.word && a.what === 'search') return ['found', a.word, a.text];
   if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
-  return [a.back.length ? a.what === 'gig' ? 'all' : 'undo' : a.open ? 'ready' : '', '', ''];
+  return [a.back.length ? a.what === 'gig' ? 'all' : 'undo' : a.open ? 'ready' : '', ...a.back.length && a.what === 'upgrade' ? [a.text, a.back.map(doubted).join('')] : ['', '']];
 }
 function paintDeed(a) {
   const [what, text, more] = ends(a), shows = JSON.stringify([a.name, a.kind, a.was, a.now, !!a.r]), end = JSON.stringify([what, text, more]);
@@ -126,13 +126,13 @@ function paintDeed(a) {
   const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
     ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
-    undo: () => [group('', b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))], found: () => [group('', b('search', text, () => a.open()))] }[what]?.() || [], more);
+    undo: () => [group('', ...text ? [el('span', 'sm', text)] : [], b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))], found: () => [group('', b('search', text, () => a.open()))] }[what]?.() || [], more);
 }
 
 function drawBin() {                             // the button for all old versions
-  const them = [...new Set(all.map(oldOf))].filter(o => o && !o.why), old = them.filter(o => !o.cues), cues = them.length - old.length, size = space(old.reduce((sum, o) => sum + o.size, 0)), b = $('bin');
-  b.hidden = !old.length; b.disabled = undoing; b.onclick = () => discard(old, false);
-  b.title = `${plural(old.length, 'file')}, ${size}, for the Recycle Bin${cues ? `. ${plural(cues, 'old version')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
+  const them = [...new Set(all.map(oldOf))].filter(o => o && !o.why), old = them.filter(o => !o.cues && !o.doubt), cues = them.filter(o => o.cues).length, doubts = them.length - old.length - cues, size = space(old.reduce((sum, o) => sum + o.size, 0)), b = $('bin');
+  b.hidden = !old.length; b.disabled = undoing; b.onclick = () => discard(old);
+  b.title = `${plural(old.length, 'file')}, ${size}, for the Recycle Bin${cues ? `. ${plural(cues, 'old version')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}${doubts ? `. ${plural(doubts, 'old version')} ${doubts === 1 ? 'stays' : 'stay'}, because the new one may be another version` : ''}`;
   b.lastChild.replaceChildren('Delete ', el('span', 'weight', old.length > 1 ? `${old.length} ` : 'the '), old.length > 1 ? 'old versions' : 'old version', el('span', 'weight', `, ${size}`));      // how many and how big only when there is room
 }
 $('toActs').onclick = () => go(acts);

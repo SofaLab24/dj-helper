@@ -118,6 +118,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 212px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
      content-visibility: auto; contain-intrinsic-size: auto 41px; scroll-margin-top: 34px; font-size: 14px; }
 .add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 178px; }
+.add .both-ends > :nth-child(8) { display: none; }      /* the words and Undo need the place of the people */
+.add .both-ends > .last { grid-column: span 2; }
 .r > * { min-width: 0; }
 .item:hover { background: var(--hover); }
 .item.open { background: var(--panel); }

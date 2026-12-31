@@ -32,11 +32,14 @@ function stock() {                               // takes over what the app says
   const list = [...versions.values()], paths = new Map(), names = new Map();
   if (list.length) for (const r of all) {
     paths.set(r.path.toLowerCase(), r);
-    if (r.state === 'good') { r.key ??= sameAs(r.search || title(r)); if (!names.has(r.key)) names.set(r.key, []); names.get(r.key).push(r); }
+    if (r.state === 'good' || flawed(r)) { r.key ??= sameAs(r.search || title(r)); if (!names.has(r.key)) names.set(r.key, []); names.get(r.key).push(r); }
   }
-  for (const v of list) {                        // own: its track in the library
-    const like = (names.get(v.key ??= sameAs(v.name)) || []).filter(r => v.key && Math.abs(r.seconds - v.seconds) <= 3);
-    v.own = v.new && paths.get(v.new.toLowerCase()) || like.find(inPlace) || like[0];
+  for (const v of list) {                        // own: its track in the library. whole_: whether another one there is lossless already
+    const like = (names.get(v.key ??= sameAs(v.name)) || []).filter(r => v.key && Math.abs(r.seconds - v.seconds) <= 3), got = v.new && paths.get(v.new.toLowerCase());
+    const left = got && !got.lists.length && like.some(r => r !== got);        // an Undo took it out of all playlists, so it's only a file
+    const worth = r => flawed(r) ? inPlace(r) * (got ? 5.5 : 1) : 4 + inPlace(r) * 2 + (r === got || r.bars === '3');
+    v.own = [...got && !left ? [got] : [], ...like.filter(r => r !== got)].sort((a, b) => worth(b) - worth(a))[0];
+    v.whole_ = like.some(r => r !== got && r.bars === '3' && r.lists.length);
   }
   list.forEach(tell);
   numbers();
@@ -50,7 +53,7 @@ function shelve(anew) {                          // one part for each search, th
     return [s, kept.length ? kept : s.versions, owns.get(s.text), message(s)];
   });
   const stops = looking() && [...versions.values()].filter(v => v.active).length > 1;
-  const heads = stops ? quitting ? 'Stopping' : 'Stop all' : parts.some(([, list]) => list.some(v => picks(v).length > 1 || better(v))) ? 'Add as' : '';
+  const heads = stops ? quitting ? 'Stopping' : 'Stop all' : parts.some(([, list]) => list.some(v => picks(v).length > 1 || swaps(v).length && !settledIn(v))) ? 'Add as' : '';
   const shows = JSON.stringify([parts.map(([s, list, ...lines]) => [s.text, searching(s), list.map(v => v.path), lines]), heads]);
   if (shows === shelves && !anew) return;
   shelves = shows; shelved = parts.flatMap(([, list]) => list);
@@ -110,32 +113,42 @@ function version(v) {
   box.onclick = () => focusOn(v);
   return box;
 }
-const ready = v => v.state === 'found' && !!v.new;
+const ready = v => !!v.new, isOwn = v => ready(v) && v.new.toLowerCase() === v.own?.path.toLowerCase();
 
-const heard = v => v.own ? v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
-const addable = v => !v.active && !(v.own && (v.own.doing || inPlace(v.own)));        // whether it can be added
+const flawed = r => ['fake', 'low'].includes(r.state), held = r => !!r.doing || busy(r) || asks(r);        // held: something is done with it, or it has a question
+const settledIn = v => !!v.own && inPlace(v.own) && !flawed(v.own);
+const heard = v => v.own ? asks(v.own) ? v.own.job.new : v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
+const addable = v => !v.active && (!v.own || !held(v.own) && (!inPlace(v.own) || flawed(v.own) && swaps(v).length > 0));        // whether Enter adds it
 const mp3 = path => /\.mp3$/i.test(path), has = v => !ready(v) ? '' : mp3(v.new) ? 'MP3 320' : 'AIFF';
-const better = v => !v.active && !!v.own && !v.own.doing && !inPlace(v.own) && v.own.bars !== '3' && v.whole > 0;      // you have it, and people have it lossless
+function swaps(v) {                              // you have it, and people have it better: what can take its place
+  const r = v.own, bad = r && flawed(r), like320 = bad && r.state === 'fake' && !r.stops && r.level >= 320, made = r?.became === 'Converted' && r.was?.state === 'good';     // made: a gig made it small on purpose
+  if (v.active || !r || held(r) || !bad && (r.state !== 'good' || r.bars === '3' || made || v.whole_)) return [];
+  return [(v.whole > 0 || has(v) === 'AIFF') && 'AIFF', bad && !like320 && 'MP3 320'].filter(as => as && !(isOwn(v) && as === has(v)));
+}
 const picks = v => v.active || v.own ? [] : [v.whole && 'AIFF', 'MP3 320'].filter(as => as && as !== has(v));      // what it can be downloaded as
-const ways = v => better(v) ? `AIFF,${mp3(v.own.path) ? 'Your MP3' : 'add'}` : [(v.own || ready(v)) && 'add', ...picks(v)].filter(Boolean).join();
+const ways = v => (swaps(v).length ? [settledIn(v) && canUndo(v.own) && 'undo', ...swaps(v), !flawed(v.own) && !inPlace(v.own) && (mp3(v.own.path) ? 'Your MP3' : 'add')] : [(v.own || ready(v)) && 'add', ...picks(v)]).filter(Boolean).join();
 const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
 const onItsWay = v => ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v);
 function ending(v) {                             // the last column: a word or how far it is, the button, and what is under the mouse
-  const r = v.own;
-  const failed = !v.state || ready(v) ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
+  const r = v.own, swap = swaps(v).length > 0 && !doubted(r), place = target() === null ? 'In rekordbox' : `In ${addPlace.name}`, full = target() === null ? '' : `In ${addPlace.full}`;
+  const failed = !v.state || v.state === 'found' && v.new ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
   if (r?.doing) return ['busy', r.doing, '', ''];
   if (v.active) return ['busy', onItsWay(v), 'stop', v.adds?.text || v.text];
-  if (r && inPlace(r)) return ['word', target() === null ? 'In rekordbox' : `In ${addPlace.name}`, canUndo(r) ? 'undo' : '', target() === null ? '' : `In ${addPlace.full}`];
+  if (r && asks(r)) return ['word', '', 'use,keep', r.job.text];
+  if (r && busy(r)) return ['busy', word(r.job), '', r.job.text];
+  if (r && inPlace(r) && !swap) return ['word', doubted(r) ? r.doubt : place, canUndo(r) ? 'undo' : '', doubted(r) ? `${full || place}. ${doubted(r)}` : full];
   if (lost(v)) return ['word', 'Not added', ways(v), v.adds.text];
-  if (better(v)) return ['word', failed, ways(v), failed && v.text];
+  if (swap && settled(r) && outcome(r.job) === 'Not upgraded') return ['word', 'Not added', ways(v), r.job.text];
+  if (swap) return ['word', failed || (settledIn(v) ? place : ''), ways(v), failed ? v.text : settledIn(v) ? full : ''];
+  if (r && flawed(r)) return ['word', 'You have it', 'add', 'Yours sounds like a 320 already, and nobody has it lossless'];
   if (r) return ['word', 'You have it', 'add', r.lists.length ? `In ${and(homes(r).map(p => p.full))}` : 'In no playlist'];
-  if (ready(v)) return ['word', 'Downloaded', ways(v), v.new];
+  if (ready(v)) return ['word', failed || 'Downloaded', ways(v), failed ? v.text : v.new];
   return ['word', failed, ways(v), v.text];
 }
 function tell(v) {                               // only what is different
   if (!v.box) return;
-  const r = better(v) || v.active && v.mine === false ? null : v.own, here = ready(v), kind = (here || v.active) && v.into === 'mp3' ? 'MP3 320' : v.active && v.into ? 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
+  const r = swaps(v).length && !settledIn(v) || v.own && !v.own.doing && held(v.own) || v.active && v.mine === false ? null : v.own, here = ready(v) && !isOwn(v), kind = (here || v.active) && v.into ? v.into === 'mp3' ? 'MP3 320' : 'AIFF' : here ? v.text : v.kind, path = heard(v), [what, text, act, more] = ending(v);
   const type = r ? format(r.name) : kind.split(' ')[0], whole = ['WAV', 'AIFF', 'FLAC'].includes(type), rate = r ? r.kbps : whole ? '' : +kind.split(' ')[1] || v.kbps;
   const worth = r ? r.bars : whole ? 3 : 2, state = r ? r.state : here ? 'good' : 'raw';
   const shows = JSON.stringify([v.name, v.seconds, type, rate, worth, state, path, v.people, v.whole, v.small]), ends = JSON.stringify([what, text, act, more, target(), addPlace.name]), c = v.box.children;
@@ -157,13 +170,18 @@ function tell(v) {                               // only what is different
   const stop = act === 'stop' && c[8].querySelector('.spin') && c[8].querySelector('.pill');
   if (stop) { c[8].querySelector('.spin').nextSibling.data = text; c[8].title = more; return; }       // the button and the focus stay
   const as = text => {                           // the MP3 that you have goes in as it is, and an AIFF that was downloaded before too
-    const mine = better(v) && text !== 'AIFF', place = target() === null ? LIBRARY : addPlace.name;
-    const b = button('pill', 'plus', text, () => mine ? add(v) : add(v, has(v) === text ? null : text !== 'AIFF', ''));
-    b.title = mine ? `The one you have. Put it into ${place}, without a download` : `Get it as ${text} and put it into ${place}`; return b;
+    const r = v.own, place = target() === null ? LIBRARY : addPlace.name, mine = text === 'Your MP3';
+    const b = button('pill', 'plus', text, () => mine ? add(v) : r ? add(v, text !== 'AIFF', r.path) : add(v, has(v) === text ? null : text !== 'AIFF', ''));
+    b.title = mine ? `The one you have. Put it into ${place}, without a download` : !r ? `Get it as ${text} and put it into ${place}`
+      : `Get it as ${text}. It takes the place of your ${r.state === 'fake' ? 'fake' : format(r.name)} in every playlist${inPlace(r) ? '' : `, and goes into ${place}`}`;
+    return b;
   };
-  const does = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)) };
+  const does = { stop: () => button('pill', 'stop', 'Stop', () => drop(v)), undo: () => button('pill', 'back', 'Undo', () => takeBack([v.own])), add: () => button('pill', 'plus', 'Add', () => add(v)),
+    use: () => button('pill', '', 'Use new', () => answer(v.own, 'use')), keep: () => button('pill', '', 'Keep old', () => answer(v.own, 'keep')) };
   const b = act ? act.split(',').map(way => does[way]?.() || as(way)) : [];
-  put(v, c[8], [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length || better(v) ? 'picks' : ''}`.trim(), ...b)] : []], more);
+  const both = act === 'undo' && !!doubted(v.own);       // you just pressed AIFF, so the mouse is still here, and the word has to stay next to Undo
+  v.box.classList.toggle('both-ends', both);
+  put(v, c[8], both ? [group('', el('span', 'sm', text), ...b)] : [...what === 'busy' ? [progress(text, 'word')] : text ? [group('word', el('span', 'cut', text))] : [], ...b.length ? [group(`${what === 'busy' || text ? 'shy again' : ''} ${picks(v).length || swaps(v).length ? 'picks' : ''}`.trim(), ...b)] : []], more);
 }
 
 async function seek(text, fresh = false) {       // fresh: also when the answers from before are there
@@ -183,11 +201,11 @@ async function seek(text, fresh = false) {       // fresh: also when the answers
   for (const s of finding.new || []) if (s.versions.some(used)) folded.add(s.text);
   closed = ''; await follow(); $('shelf').scrollTop = 0;
 }
-async function add(v, small = v.own || ready(v) ? null : !v.whole, have = v.own?.path || '') {       // null: what is there. To the end of the playlist, and what is there already isn't downloaded again
+async function add(v, small = v.own && flawed(v.own) && swaps(v).length ? swaps(v)[0] !== 'AIFF' : v.own || ready(v) ? null : !v.whole, have = v.own?.path || '') {       // to the end of the playlist. small: null for what is there. With small and have, the new one takes the place of that track
   again = () => add(v, small, have);
-  if (refused && small !== null) return login(refused);
+  if (refused && small !== null && has(v) !== (small ? 'MP3 320' : 'AIFF')) return login(refused);
   if (await pywebview.api.add(v.path, target(), have, small) === 'login') return login('');
-  v.touched = true; v.mine = !!have; closed = ''; await follow();
+  v.touched = true; v.mine = !!have && small === null; closed = ''; await follow();
 }
 let quitting = false;
 async function drop(v) { await pywebview.api.stop_finding([v.path]); await follow(); }
