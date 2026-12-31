@@ -85,6 +85,14 @@ class Kept(Gig):
         self.assertEqual((s['state'], self.finder.asked, self.order('2')), ('done', [], ['Song.aiff', 'Fake.aiff']))
         self.assertEqual(self.row(os.path.join(self.music, 'Fake.aiff'))['text'], KEPT)
 
+    def test_cues_are_asked_about_with_the_reason(self):
+        """That is another question: not about a better one, but because it has to be converted."""
+        self.keep_the_cues()
+        for sound, into in (('320+', 'AIFF'), ('MP3 320', 'MP3 320')):
+            self.ready('2', into='here', sound=sound)
+            self.assertEqual(self.waits(), {'Fake.flac': 'new'})
+            self.assertRegex(self.row(self.fake)['text'], f'^Has to become an {into}. Has 1 cue')
+
     def test_fake_asks_again(self):
         self.keep_another_version()
         self.api.answer(self.fake, 'fake')

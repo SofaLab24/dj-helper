@@ -602,7 +602,7 @@ class Run:
             except (replace.Stop, replace.NotThere):        # _put() says why
                 return False
             if t.cues and t.cues != t.agreed:
-                self._ask(t, t.cues)
+                self._ask(t, t.cues if r is t.new else f"Has to become an {'MP3 320' if do == 'mp3' else 'AIFF'}. {t.cues}")
         return bool(t.ask)
 
     def _made(self, t):
