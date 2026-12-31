@@ -6,8 +6,8 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
-.venv\Scripts\python tests\fast.py                                    the tests, side by side
-.venv\Scripts\python tests\fast.py quick                              only the quick ones, in a few seconds
+.venv\Scripts\python tests\run.py                                     the tests, side by side
+.venv\Scripts\python tests\run.py unit                                only the unit tests, in a few seconds
 .venv\Scripts\python tests\mistakes.py check/names                    small mistakes in one file, and which of them no test notices
 .venv\Scripts\python src\report.py "D:\Music" --csv report.csv        check a folder from the command line
 .venv\Scripts\python docs\pictures.py                                 draw the pictures of this guide again
@@ -60,29 +60,37 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
     - `new.js` - the search for new tracks, and adding them to a playlist
     - `activity.js` - **Activity**: what is running, what needs an answer, what is finished, and the line on the left
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
-- `tests/` - a folder for each one in `src/`, and the tests of the files at the top. What the tests of a folder share is in its `world.py`. They make their own audio with `sounds.py`
-  - `check/` - fakes, broken files, and what each player takes
-  - `gig/` - converting, copies, and whole playlists from start to finish
-  - `library/` - with a small rekordbox library that they make themselves
-  - `soulseek/` - with a pretend Soulseek
-  - `window/` - the page in Edge, without opening a window. There is one file for each part of it
-  - `fast.py` - runs them side by side, `mistakes.py` tries how good they are, and `__init__.py` keeps them away from your real files
+- `tests/` - [the tests](#the-tests), sorted by what they do:
+  - `unit/` and `integration/` - with a folder for each one in `src/`, and the tests of the files at the top
+  - `ui/` - one file for each part of the window. What they share is in its `world.py`
+  - `pretend/` - what the others share: a pretend Soulseek, a small rekordbox library, and a playlist that needs something before a gig
+  - `sounds.py` - makes the audio for the tests
+  - `run.py` - runs them side by side, `mistakes.py` tries how good they are, and `__init__.py` keeps them away from your real files
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
-## The three kinds of tests
+## The tests
 
-`tests\fast.py` runs the quick ones first. If one fails, it stops there. GitHub does the same, and gives the others to two computers.
+The folder says what a test does:
 
-- **Quick** ones only look at numbers, names and small text files. A new test is one of these when it says nothing else: `tests\fast.py quick`
-- **Slow** ones make audio files or a small rekordbox library, start other programs, or need more than a few seconds. Their class has `kind = 'slow'` in it, or one of the classes it's based on: `tests\fast.py slow`
-- **Window** ones open the page in Edge and look at what it shows: `tests\fast.py window`
+- **Unit** tests check one piece by itself, and everything around it is pretended. They make no audio and no library: `tests\run.py unit`
+- **Integration** tests check several pieces together, with real audio files, a small rekordbox library, or a whole search on a pretend Soulseek: `tests\run.py integration`
+- **UI** tests open the page of the window in Edge, with a pretend app behind it. They click and type, and look at what the page shows and what it asks the app for: `tests\run.py ui`
 
-You can put names behind it, like `tests\fast.py quick gig`. When a quick test makes audio, opens a library or starts a program, the run stops and says that the mark is missing.
+No test goes through the whole .exe. A release only opens it once to see that it starts, and the rest is tried by hand.
 
-A sound is only made once in each run of Python and copied after that, by `once` in `sounds.py`. All pages of a class open in one Edge, one after the other, by `run` in `window/world.py`.
+`tests\run.py` runs the unit tests first. If one fails, it stops there. GitHub does the same, and gives the others to three computers. You can put names behind it, like `tests\run.py unit gig` or `tests\run.py ui/list`. When a unit test makes audio, opens a library or starts a program, the run stops and says that it belongs somewhere else.
+
+A test is worth having when it fails for a mistake that somebody would notice in the app, and no other test does. So:
+
+- Write it as a unit test if that can show the mistake. Take a real file, a library or the page only when the mistake can't be seen without them.
+- Don't run the same steps again for another case that takes the same way through the code. One test with a table of cases is enough.
+- Never let the result depend on how fast the computer is.
+- Try a new one with `mistakes.py`. If a test can go and the same mistakes are still noticed, delete it.
+
+A sound is only made once in each run of Python and copied after that, by `once` in `sounds.py`. All pages of a class open in one Edge, one after the other, by `run` in `ui/world.py`.
 
 ## How it finds fakes
 
@@ -98,7 +106,7 @@ Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own
 
 What to change for what:
 
-- **A new player:** a line in `PLAYERS` in `check/players.py`, and the same line in the table of `wont-play.md`. The window gets its list from `PLAYERS`. Add the player to `NO_32_KHZ` too if its manual leaves out 32 kHz for MP3 and AAC, because no test can know that. `tests/check/test_players.py` tells you what is missing: `test_the_table_in_the_guide_is_right` fails until the table fits, and the others until the lists and the number of players in that file fit too.
+- **A new player:** a line in `PLAYERS` in `check/players.py`, and the same line in the table of `wont-play.md`. The window gets its list from `PLAYERS`. Add the player to `NO_32_KHZ` too if its manual leaves out 32 kHz for MP3 and AAC, because no test can know that. `tests/unit/check/test_players.py` tells you what is missing: `test_the_table_in_the_guide_is_right` fails until the table fits, and the others until the lists in that file fit too.
 - **A new file type:** its ending in `AUDIO` in `check/realquality.py`, and its name in `kind()` in `check/facts.py`. If it's lossless, `analyze()` in `realquality.py` has to know that. In `check/players.py`, `PLAYERS` says who plays it and `ENDINGS` how its files are called. If it isn't lossless, `_problem()` there needs it next to MP3 and AAC. FFmpeg has to be able to read it, and `vendor/ffmpeg.sh` lists what ours can read.
   - To put it into rekordbox, add its number to `TYPES` in `library/replace.py`.
   - To download it, add it to `LOSSLESS` in `soulseek/choosing.py`, or to `TYPES` there if it isn't lossless. The player doesn't matter for a lossless download, because `into()` in `gig/convert.py` makes an AIFF or an MP3 320 of it.

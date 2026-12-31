@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md) | [For developers](development.md)
 
-Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again. `tests/window/test_design.py` reads the limits and the words from this page, and fails when the window breaks them.
+Read this before you change the window or plan a feature that shows up in it. It says where things go and how they look, so that the window doesn't fill up again. `tests/ui/test_design.py` reads the limits and the words from this page, and fails when the window breaks them.
 
 ## Every part has one job
 

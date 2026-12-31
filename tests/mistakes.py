@@ -25,7 +25,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from fast import MAIN, files_of, module
+from run import KINDS, MAIN, files_of, module
 
 # Runs at the start of every Python in there, also in the processes that the tests start
 GUARD = r'''
@@ -185,7 +185,7 @@ def test_files(name, chosen):
         files = [f for c in chosen for f in files_of(c)]
     else:
         folder, _, file = name.rpartition('/')
-        files = sorted(glob.glob(f'tests/{folder}/test_{file}*.py')) + (sorted(glob.glob(f'tests/{folder}/test_*.py')) if folder else [])
+        files = [f for some in (f'test_{file}*.py', 'test_*.py' if folder else '') if some for kind in KINDS for f in sorted(glob.glob(f'tests/{kind}/{folder}/{some}'))]
         imports = rf'from {folder} import [^#\n]*\b{file}\b|from {folder}\.{file} import|import {folder}\b' if folder else rf'import {file}\b|from {file} import'
         for f in sorted(glob.glob('tests/**/test_*.py', recursive=True)):
             with open(f, encoding='utf-8') as t:
@@ -195,7 +195,7 @@ def test_files(name, chosen):
 
 
 def main(work, name, first, last, tests):
-    start, workers = time.monotonic(), max(2, os.cpu_count() * 2 // 5)      # as many as fast.py
+    start, workers = time.monotonic(), max(2, os.cpu_count() * 2 // 5)      # as many as run.py
     os.mkdir(os.path.join(work, 'guard'))
     with open(os.path.join(work, 'guard', 'sitecustomize.py'), 'w', encoding='utf-8') as f:
         f.write(GUARD)

@@ -28,7 +28,8 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
     const x = all.find(x => x.path === f.path);
     if (!x) continue;
     if (rows.includes(x)) x.kept ??= { ...x };   // it stays where it was decided
-    Object.assign(x, f); paint(x);
+    Object.assign(x, f); if (rests(x)) x.job = null;       // something else is wanted now
+    paint(x);
   }
   if (fresh.length) {
     numbers(); if (!adding) { chips(); bar(); info(); }
@@ -85,8 +86,14 @@ function went(upgraded, added) {                 // added: for each of them, whe
   const n = upgraded + added.filter(Boolean).length, one = n === 1, them = n < upgraded + added.length ? `the new one${one ? '' : 's'}` : one ? 'it' : 'them';
   return what && `${what}.${n ? ` In rekordbox, select ${them} and choose Analyze Track.` : ''}`;
 }
+async function recall() {                        // a gig also finds out what nobody has, and asks
+  const list = all, why = await pywebview.api.tried();
+  if (list !== all) return;
+  for (const r of all) if (!busy(r) && !asks(r)) { if (rests(r)) r.job = null; leave(r, why[r.path]); paint(r); }
+  if (!adding) { bar(); info(); }
+}
 function over(left, added) {
-  if (gigging()) return gigOver();
+  if (gigging()) { recall(); return gigOver(); }
   const ears = all.filter(asks).length;
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
@@ -109,7 +116,7 @@ function banner() {                              // what the owner has to do, or
 
 // ---------------------------------------------- back to the old ones
 
-async function takeBack(tracks, lists = here()) {   // one by one, until something is in the way. lists: also when another playlist is opened in the meantime
+async function takeBack(tracks, lists = here(), ...gig) {   // one by one, until something is in the way. lists: also when another playlist is opened in the meantime. gig: true for all that a gig changed
   if (undoing) return;
   const list = all;
   let n = 0, why = '', out = '';                 // out: where a new track was taken out of
@@ -118,7 +125,7 @@ async function takeBack(tracks, lists = here()) {   // one by one, until somethi
     for (let r of tracks) {
       r.doing = 'Undoing'; paint(r); bar(); info(); if (adding) versions.forEach(tell);
       const added = r.became === 'Added';
-      const rows = await pywebview.api.undo(r.path, lists);
+      const rows = await pywebview.api.undo(r.path, lists, ...gig);
       r.doing = '';
       if (all !== list) return;
       if (typeof rows === 'string') why = rows; else if (rows.length) { n++; joined.delete(r.path); out = added && (rows[0].away && !r.lists.length ? 'rekordbox' : 'the playlist'); renew(r, rows); }
@@ -178,7 +185,7 @@ function renew(r, fresh) {                       // the tracks that are differen
     Object.assign(x, f, { box: null, text: null, words: null, key: null }); settle(x);
     if (f.away) all.splice(all.indexOf(x), 1);
     if (x === r) continue;
-    others.push(x); x.job = null;
+    others.push(x); x.job = null; leave(x, x.tried);
     for (const p of playlists) if (r && p.order.has(r.path) && !p.order.has(x.path)) p.order.set(x.path, p.order.get(r.path));
     if (shown && !rows.includes(x)) x.kept = keep;
   }
