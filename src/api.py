@@ -532,15 +532,18 @@ class Api:
 
     def old_versions(self):
         """The fakes and the tracks below 320 that the upgraded tracks in the list replaced, each of them once. why: '' when it can go to the Recycle Bin.
-        -> new, old, size, cues and why. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
+        -> new, old, size, cues, doubt and why. doubt: nobody knows if the new one is the same version. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
         from library import replace
-        now, wanted = self._list, {}
+        now, wanted, doubts = self._list, {}, {}
         kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] == 'Converted'}
         for r in list(now.results):
-            for c in now.upgrades(r['path']) if r.get('upgraded') else ():
+            ups = list(now.upgrades(r['path'])) if r.get('upgraded') else []
+            doubt = next((c['doubt'] for c in ups if c.get('doubt')), '')      # also of one in between: the first one may be another version too then
+            for c in ups:
                 key = os.path.normcase(c['old'])
                 if key not in kept and q.state(self._checked.result(c['old'])) in ('fake', 'low'):
                     wanted.setdefault(key, []).append((r['path'], c))
+                    doubts[key] = doubts.get(key) or doubt
         if not wanted:
             return []
         try:
@@ -552,7 +555,7 @@ class Api:
             return str(e)
         except OSError as e:
             return f"DJ Helper can't read which copies it made: {e.strerror}"
-        return [dict(new=[new for new, _ in changes], old=changes[-1][1]['old'], size=files.size(files.stamp(changes[-1][1]['old'])), cues=sum(n for p, n in cues if p == key),
+        return [dict(new=[new for new, _ in changes], old=changes[-1][1]['old'], size=files.size(files.stamp(changes[-1][1]['old'])), cues=sum(n for p, n in cues if p == key), doubt=doubts[key],
                      why=next(filter(None, (self._stays(new, c, used, originals) for new, c in changes)), ''))
                 for key, changes in wanted.items()]
 
@@ -574,8 +577,9 @@ class Api:
             return 'A copy of a playlist was made from it'
         return '' if bin.holds(old) else 'Its drive has no Recycle Bin'
 
-    def delete_old(self, olds, cues=False):
-        """Puts these old versions into the Recycle Bin, if they still can go. cues: also those with cues.
+    def delete_old(self, olds, cues=False, doubt=False):
+        """Puts these old versions into the Recycle Bin, if they still can go. cues: also those with cues. doubt: also
+        those whose new one may be another version. Only the button of one track says so.
         -> rows: the tracks that are different now, like in undo(). text: what happened"""
         with self._replacing:
             if why := self._getting():
@@ -585,7 +589,7 @@ class Api:
                 return dict(rows=[], text=found)
             found, gone, stay = {os.path.normcase(f['old']): f for f in found}, [], []
             for key in dict.fromkeys(map(os.path.normcase, olds)):
-                if why := self._throw(found.get(key), cues):
+                if why := self._throw(found.get(key), cues, doubt):
                     stay.append(why)
                 else:
                     gone.append(found[key]['old'])
@@ -596,12 +600,14 @@ class Api:
             return dict(rows=now.went(), text=' '.join(text))
 
     @staticmethod
-    def _throw(f, cues):
+    def _throw(f, cues, doubt):
         """f: from old_versions(), or None. -> why it stays, or '' when it's in the Recycle Bin"""
         if not f:
             return "It isn't an old version anymore"
         if f['why'] or f['cues'] and not cues:
             return f['why'] or 'It has cues'
+        if f['doubt'] and not doubt:
+            return 'The new one may be another version'
         if files.used(f['old']):
             return 'Another program uses it'
         try:
@@ -642,8 +648,8 @@ class Api:
     def _found_for(self, old, new):
         """A download that takes the place of this track. It's written down first, so that an upgrade uses it whatever happens. -> why that
         can't start now, or ''"""
-        with contextlib.suppress(OSError):
-            for how in ('chosen', 'found'):         # in this order, because an upgrade that runs takes it as soon as it's found
+        for how in ('chosen', 'found'):         # in this order, because an upgrade that runs takes it as soon as it's found. With only one of them it asks or searches
+            with contextlib.suppress(OSError):
                 if self._memory().get(old, how) != new:
                     self._memory().keep(old, how, new)
         if self._list.folder != LIBRARY:
@@ -707,6 +713,9 @@ class Api:
         rows = now.put_back(r, c, left)
         if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
+        if c.get('doubt'):                      # it was the wrong one, so nothing puts it in again by itself
+            with contextlib.suppress(OSError):
+                self._memory().forget(old)
         if c['how'] == 'Replaced' and not gig:  # otherwise the next upgrade puts the new one in again
             self._rest(old, 'You kept the old one')
         return self._with_tried(rows)

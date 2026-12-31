@@ -31,6 +31,7 @@ OLDS = r'''
   answers.getting_ready = { state: 'done', tracks: [] }; await follow(); await wait(); said.over = [looks, $('draw').textContent.includes("The old version stays: it's in a playlist again.")]; shut();
   await open(); looks = 0; answers.undo = []; await takeBack([row('T')]); await wait(); said.undone = looks;
   answers.old_versions = "DJ Helper can't read this"; await open(); said.unreadable = [every(), text('said')];
+  const one = n => ({ ...start[1], new: [`D:\\Music\\${n} new.wav`], old: `D:\\Music\\${n}.mp3` }); answers.old_versions = [{ ...one('S'), doubt: 'May be another version' }, one('T')]; await open(); said.doubt = [every(), []]; go(whole); await right('S'); said.doubt[1].push(text('draw').includes('The new one may be another version.')); take(); [...$('draw').querySelectorAll('.set')].find(b => /old version/.test(b.textContent)).click(); await wait(); said.doubt[1].push(take()); shut();
 '''
 SLOW = r'''
   let let_go; const ask = window.pywebview.api; let first = true;
@@ -181,10 +182,15 @@ class Upgrade(Page):
         self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['Play old', 'Play new'], True], played=[['play', r'D:\Music\U.mp3']])
 
     def test_delete_one_with_its_cues(self):
-        self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True]], 'In the Recycle Bin.', 'PQRST', 'Upgrade', []])
+        self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True, False]], 'In the Recycle Bin.', 'PQRST', 'Upgrade', []])
 
     def test_delete_all_of_them(self):
-        self.says('olds', waits=True, all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False]], 'In the Recycle Bin.', 'ST', False, 1, did('All 2', 'Done 2')])
+        self.says('olds', waits=True, all=[[['delete_old', [r'D:\Music\P.mp3', r'D:\Music\Q.mp3'], False, False]], 'In the Recycle Bin.', 'ST', False, 1, did('All 2', 'Done 2')])
+
+    def test_the_new_one_may_be_another_version(self):
+        """The button for all leaves it out, and the one on the right says it and takes it."""
+        said = '1 file, 51 MB, for the Recycle Bin. 1 old version stays, because the new one may be another version'
+        self.says('olds', doubt=[['Delete the old version, 51 MB', said, False], [True, [['delete_old', [r'D:\Music\S.mp3'], False, True]]]])
 
     def test_when_the_app_is_asked_about_them(self):
         self.says('olds', elsewhere=1, working=[False, 0, [], False], over=[1, True], undone=1, unreadable=[False, "DJ Helper can't read this"])

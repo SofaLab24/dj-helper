@@ -131,7 +131,7 @@ const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
 const onItsWay = v => ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v);
 function ending(v) {                             // the last column: a word or how far it is, the button, and what is under the mouse
-  const r = v.own, swap = swaps(v).length > 0, place = target() === null ? 'In rekordbox' : `In ${addPlace.name}`, full = target() === null ? '' : `In ${addPlace.full}`;
+  const r = v.own, swap = swaps(v).length > 0 && !doubted(r), place = target() === null ? 'In rekordbox' : `In ${addPlace.name}`, full = target() === null ? '' : `In ${addPlace.full}`;
   const failed = !v.state || v.state === 'found' && v.new ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
   if (r?.doing) return ['busy', r.doing, '', ''];
   if (v.active) return ['busy', onItsWay(v), 'stop', v.adds?.text || v.text];

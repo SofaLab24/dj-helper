@@ -137,7 +137,7 @@ SWAP = HELP + r'''
   const old = all[0], { box: _, job: j_, homes: h_, kept: k_, ...plain_ } = old, aiff = { ...plain_, path: 'D:\\Music\\k.aiff', name: 'k.aiff', claims: 'AIFF lossless', bars: '3', became: 'Replaced', undo: [['1']], was: { name: old.name, state: 'good' } };
   answers.changed.push({ old: '', new: false, rows: [{ ...plain_, became: 'Added', undo: [['1']] }] }, { old: old.path, rows: [{ ...plain_, away: true, lists: [] }, aiff] });
   await kolm({ state: 'found', text: 'AIFF lossless', into: 'aiff', new: aiff.path }, 'done'); said.replaced = [looks_(), text('said'), tally];
-  const row_ = versions.get('new: Kolm - Ninth Floor').own; row_.doubt = 'May be another version'; tell(versions.get('new: Kolm - Ninth Floor')); said.doubt = [ends_()[0], under('Kolm - Ninth Floor')]; $('done').click(); paint(row_); said.doubt.push(row_.box.lastChild.title); row_.box.click(); await wait(); said.doubt.push(text('draw').includes('Listen to it, and press Undo')); shut(); $('toNew').click(); row_.doubt = '';
+  const row_ = versions.get('new: Kolm - Ninth Floor').own; row_.doubt = 'May be another version'; tell(versions.get('new: Kolm - Ninth Floor')); said.doubt = [ends_()[0], under('Kolm - Ninth Floor')]; const it_ = versions.get('new: Kolm - Ninth Floor'), new_ = it_.new; row_.bars = '2'; row_.name = 'k.mp3'; it_.new = it_.state = ''; tell(it_); said.small = [ends_()[0]]; row_.doubt = ''; tell(it_); said.small.push(ends_()[0]); row_.doubt = 'May be another version'; row_.bars = '3'; row_.name = 'k.aiff'; it_.new = new_; it_.state = 'found'; tell(it_); $('done').click(); paint(row_); said.doubt.push(row_.box.lastChild.title); row_.box.click(); await wait(); said.doubt.push(text('draw').includes('Listen to it, and press Undo')); shut(); $('toNew').click(); row_.doubt = '';
   answers.undo = [{ ...aiff, lists: [], undo: [], became: '' }, { ...plain_, became: 'Added', undo: [['1']] }]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.back = [looks_(), take()]; press('Undo', box('Kolm - Ninth Floor')); await wait(); said.out = take();
   await finds([v('Paper Moths - Elevator', 'MP3 320', 320), { ...v('Ferro - Engines', 'MP3 320', 320, 'only fakes', '2 not good enough', 'D:\\DJ\\f.aiff'), into: 'aiff' }, { ...v('Loaded', 'FLAC', 900, 'only fakes', '2 not good enough', 'D:\\DJ\\l.aiff'), into: 'aiff' }], 'done'); said.nothing = ['Paper Moths - Elevator', 'Ferro - Engines', 'Loaded'].map(n => [...box(n).lastChild.children].map(c => c.textContent).join('/')); said.first = box('Loaded').children[5].textContent;
   $('done').click(); list('Saturday').click(); $('toNew').click(); said.saturday = [...box('Paper Moths - Elevator').lastChild.children].map(c => c.textContent).join('/');
@@ -301,6 +301,9 @@ class NewTracks(Page):
         """The owner chose it, so it's in, and says so next to Undo, also while the mouse is on the row."""
         listen = "May be another version. Listen to it, and press Undo if it's the wrong one"
         self.says('swap', doubt=['May be another versionUndo', f'In Friday. {listen}', listen, True])
+
+    def test_it_also_says_so_for_an_mp3_320_that_people_have_lossless(self):
+        self.says('swap', small=['May be another versionUndo', 'In Friday/UndoAIFF'])
 
     def test_undo_twice(self):
         """The first one brings the old track back, and the second one takes it out. The AIFF that stays in the collection isn't in the way."""

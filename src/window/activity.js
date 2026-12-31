@@ -130,9 +130,9 @@ function paintDeed(a) {
 }
 
 function drawBin() {                             // the button for all old versions
-  const them = [...new Set(all.map(oldOf))].filter(o => o && !o.why), old = them.filter(o => !o.cues), cues = them.length - old.length, size = space(old.reduce((sum, o) => sum + o.size, 0)), b = $('bin');
-  b.hidden = !old.length; b.disabled = undoing; b.onclick = () => discard(old, false);
-  b.title = `${plural(old.length, 'file')}, ${size}, for the Recycle Bin${cues ? `. ${plural(cues, 'old version')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
+  const them = [...new Set(all.map(oldOf))].filter(o => o && !o.why), old = them.filter(o => !o.cues && !o.doubt), cues = them.filter(o => o.cues).length, doubts = them.length - old.length - cues, size = space(old.reduce((sum, o) => sum + o.size, 0)), b = $('bin');
+  b.hidden = !old.length; b.disabled = undoing; b.onclick = () => discard(old);
+  b.title = `${plural(old.length, 'file')}, ${size}, for the Recycle Bin${cues ? `. ${plural(cues, 'old version')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}${doubts ? `. ${plural(doubts, 'old version')} ${doubts === 1 ? 'stays' : 'stay'}, because the new one may be another version` : ''}`;
   b.lastChild.replaceChildren('Delete ', el('span', 'weight', old.length > 1 ? `${old.length} ` : 'the '), old.length > 1 ? 'old versions' : 'old version', el('span', 'weight', `, ${size}`));      // how many and how big only when there is room
 }
 $('toActs').onclick = () => go(acts);

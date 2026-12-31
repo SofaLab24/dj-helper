@@ -75,6 +75,12 @@ class Memory:
             if how == 'found' and self._all.get('tried', {}).get(os.path.normcase(old), (None, ''))[1].startswith('Nobody'):
                 del self._all['tried'][os.path.normcase(old)]       # somebody has it now
 
+    def forget(self, old):
+        """The file that was found for it is the wrong one."""
+        with self._change():
+            for how in ('chosen', 'found'):
+                self._all.get(how, {}).pop(os.path.normcase(old), None)
+
     def tried(self, path):
         """-> why an upgrade leaves this track out: the owner kept it, or nobody had a better one in the last week. Or ''"""
         with self._lock:
@@ -444,7 +450,7 @@ class Run:
         t.new, t.broken, t.state, t.text = r, False, 'waiting', ''
         self._remember(t.path, 'found', new)
         t.state, doubt, chosen = 'checking', '', self._api._memory().get(t.path, 'chosen') == new
-        if self._goal['into'] != plan.LOOSE and self._api._memory().get(t.path, 'same') != new and (self.upgrades() or not chosen):
+        if self._goal['into'] != plan.LOOSE and self._api._memory().get(t.path, 'same') != new:
             if not os.path.isfile(t.path):
                 doubt = 'Your old file is gone, so there is nothing to compare. Listen to the new one first'
             elif not self._api._same(t.path, new):
@@ -631,7 +637,7 @@ class Run:
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # an AIFF sounds the same, so it goes everywhere, or the track would be there twice. An MP3 only goes into this one
-            new = self._api._swap(t.r['path'], fresh, [self._id] if self._do(t)[1] == 'mp3' else None, 'Converted')
+            new = self._api._swap(t.r['path'], fresh, [self._id] if self._do(t)[1] == 'mp3' else None, 'Converted', t.doubt)
             t.r = {**fresh, 'path': new}
         elif self._do(t)[1] in plan.ENDINGS:
             t.none = GONE

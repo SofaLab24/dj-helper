@@ -85,6 +85,8 @@ When you're happy with the new tracks, you don't need the old versions anymore. 
 
 An old version with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old version**. It says above the button how many cues there are.
 
+An old version isn't part of that button either when the new one says **May be another version**. Listen to the new one first, then click it and press **Delete the old version**.
+
 To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
 
 DJ Helper only deletes fakes, tracks below 320 and tracks that stop in the middle. A good MP3 320 stays when a lossless file takes its place. So does a track that is not sure or can't be read, and the original of a converted track. An old version also stays when

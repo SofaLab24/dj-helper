@@ -92,7 +92,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Upgrade** | find a better one and put it into every playlist. For an MP3 320 that's a lossless one, and then the button has three green bars and isn't green itself. Above the list it says how many, like **Upgrade 12** |
 | **Add** | the same for a track that you have or that is downloaded already. After a download, the other format is next to it |
 | **Download** | only when you check a folder, in the place of **Upgrade**: get the file, without a playlist |
-| **Delete 2 old versions**, **Delete the old version** | in **Activity**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too. One with cues only has the button on the right |
+| **Delete 2 old versions**, **Delete the old version** | in **Activity**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too. One with cues, or whose new one may be another version, only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is in **Activity**, for a gig with **Change it**. **Undo** also takes back what you said about a track |
 | **Use new**, **Keep old** | take the new one, or stay with yours |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |

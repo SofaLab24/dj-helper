@@ -36,8 +36,9 @@ function info() {
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
   else if (before) {
-    const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues));
+    const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues, !!before.doubt));
     if (before.cues) parts.push(p(`The old version has ${plural(before.cues, 'cue')}.`));
+    if (before.doubt && !doubted(r)) parts.push(p('The new one may be another version.'));
     b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);

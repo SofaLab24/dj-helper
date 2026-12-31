@@ -163,12 +163,43 @@ class Asking(Instead):
         self.assertEqual([bool(self.api._memory().get(self.small, how)) for how in ('chosen', 'same')], [True, False])
         self.assertEqual(self.api.activity()[0]['text'], '', 'the owner knows it already')
 
-    def test_a_gig_compares_nothing_that_was_chosen(self):
+    def test_a_gig_does_not_ask_but_says_it_too(self):
         self.other = True
         self.arrives()
         self.api._found_for(self.fake, self.version['new'])
-        self.ready('2')
-        self.assertEqual((self.compared, self.waits()), ([], {}))
+        self.ready('2', into='here')
+        self.assertEqual((len(self.compared), self.waits(), self.api._list.rows[os.path.join(self.music, 'Kolm.aiff')]['doubt']), (1, {}, run.OTHER))
+
+    def test_a_gig_also_says_it_when_it_becomes_an_mp3(self):
+        self.other = True
+        self.arrives()
+        self.api._found_for(self.fake, self.version['new'])
+        self.ready('2', into='here', sound='MP3 320')
+        r, = (r for r in self.api._list.results if r['name'] == 'Kolm.mp3')
+        self.assertEqual((r['became'], r['doubt']), ('Converted', run.OTHER))
+
+    def test_after_undo_nothing_puts_the_wrong_one_in_again(self):
+        """Only the owner does, with AIFF in the search."""
+        self.other = True
+        self.swap(self.small)
+        self.api.undo(os.path.join(self.music, 'Kolm.aiff'), None)
+        self.reopened()
+        self.assertEqual([self.api._memory().get(self.small, how) for how in ('chosen', 'found')], [None, None])
+        self.api.upgrade([self.small], '1')
+        self.assertEqual((len(self.finder.asked), self.orders()), (1, self.before()), 'it searches instead')
+        self.swap(self.small)
+        self.assertEqual(self.order('2')[-1], 'Kolm.aiff')
+
+    def test_one_half_can_not_be_written_down(self):
+        """Then it still knows the file, and asks about it."""
+        self.other, keep = True, run.Memory.keep
+        def fails(memory, old, how, new):
+            if how == 'chosen':
+                raise OSError
+            keep(memory, old, how, new)
+        with mock.patch.object(run.Memory, 'keep', fails):
+            self.swap(self.small)
+        self.assertEqual((self.finder.asked, self.waits(), self.orders()), ([], {'Small.mp3': 'new'}, self.before()))
 
     def test_cues(self):
         self.cues('Small.mp3', 2)

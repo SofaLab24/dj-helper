@@ -157,12 +157,12 @@ function askOlds(ms = 0) {                       // only when they are shown, be
     if (typeof found === 'string') say(found);
   }, ms);
 }
-async function discard(them, cues) {             // cues: also when it has some
+async function discard(them, cues = false, doubt = false) {      // cues: also when it has some. doubt: also when the new one may be another version
   if (undoing) return;
   const list = all;
   let done;
   askOlds.turn++; undoing = true; bar(); info();
-  try { done = await pywebview.api.delete_old(them.map(o => o.old), cues); } finally { undoing = false; }
+  try { done = await pywebview.api.delete_old(them.map(o => o.old), cues, doubt); } finally { undoing = false; }
   for (const f of list === all ? done.rows : []) {
     const x = all.find(x => x.path === f.path);
     if (!x) continue;
