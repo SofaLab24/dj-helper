@@ -329,7 +329,7 @@ class ChangingIt(Direct):
         self.closed, seen = False, []
         r = self.begin(self.wav(), into='here', steps=[lambda: seen.append((r.state, r.text)), lambda: setattr(self, 'closed', True)])
         r.work()
-        self.assertEqual((r._stop.waits, seen, r.state), ([3, 3], [('rekordbox', run.OPEN)], 'done'))
+        self.assertEqual((r._stop.waits, seen, r.state), ([3, 3], [('rekordbox', replace.OPEN)], 'done'))
 
     def test_a_check_begins_right_then(self):
         """Between the last look and the change. The track isn't lost, it goes in after the check."""

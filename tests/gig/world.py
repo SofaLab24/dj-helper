@@ -235,7 +235,7 @@ class Pretend:
     def status(self):
         return dict(self.search, total=len(self.wanted), tracks=[dict(self.found[p], path=p) for p in self.wanted])
 
-    def stop(self):
+    def stop_better(self):
         self.done.append(('stop the search',))
 
     def over(self, state='done', text='', done=None):
