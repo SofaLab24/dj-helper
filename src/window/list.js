@@ -107,7 +107,8 @@ function item(r) {
   if (r.verdict !== 'MISSING') play.append(player(r.path, title(r)));
   name.append(el('span', '', title(r))); name.title = r.name; time.textContent = length(r.seconds); kind.textContent = format(r.name);
   box.r = r; r.box = box; r.shows = ''; paint(r);
-  box.onclick = () => { const same = opened && cur === r; focusOn(r); opened = !same; info(); };
+  box.onpointerdown = () => { box.was = opened && cur === r; };       // the focus opens it before the click comes
+  box.onclick = () => { const same = box.was ?? (opened && cur === r); box.was = null; focusOn(r); opened = !same; info(); };
   return box;
 }
 
