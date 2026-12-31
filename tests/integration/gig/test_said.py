@@ -29,7 +29,7 @@ class Said(Gig):
 
     def test_the_list_knows_it_at_once_and_after_another_check(self):
         for what, bars in (('good', '3'), ('fake', self.marks()[2][1:])):
-            self.assertEqual(self.api.answer(self.path, what), [dict(path=self.path, said=what, state=what, bars=bars)])
+            self.assertEqual(self.api.answer(self.path, what)['rows'], [dict(path=self.path, said=what, state=what, bars=bars)])
             self.assertEqual(self.marks(), (what, what, bars))
             self.api.library()
             self.assertEqual(self.marks(), (what, what, bars), 'another check')
@@ -39,7 +39,7 @@ class Said(Gig):
     def test_taking_it_back(self):
         was = self.marks()
         self.api.answer(self.path, 'good')
-        self.assertEqual(self.api.answer(self.path, ''), [dict(path=self.path, said='', state='unsure', bars=was[2])])
+        self.assertEqual(self.api.answer(self.path, '')['rows'], [dict(path=self.path, said='', state='unsure', bars=was[2])])
         self.reopened()
         self.assertEqual(self.marks(), was)
 
@@ -55,8 +55,8 @@ class Said(Gig):
         self.api._list.rows[cut]['stops'] = 3
         for path in (cut, self.gone, self.better, 'C:/Windows/notepad.exe', '', None):
             for what in ('good', 'fake', ''):
-                self.assertEqual(self.api.answer(path, what), [], path)
-        self.assertEqual(self.api.answer(self.path, 'great'), [])
+                self.assertEqual(self.api.answer(path, what)['rows'], [], path)
+        self.assertEqual(self.api.answer(self.path, 'great')['rows'], [])
         self.assertFalse(os.path.exists(settings.beside('said.json')))
 
     def test_a_fake_that_is_good_is_not_upgraded(self):
@@ -82,33 +82,35 @@ class Said(Gig):
     def test_the_list_and_the_next_gig_know_the_answer(self):
         self.ready('3')
         self.assertEqual(self.waits(), {'Unsure.wav': 'sound'})
-        self.assertEqual([r['state'] for r in self.api.answer(self.path, 'good')], ['good'])
+        self.assertEqual([r['state'] for r in self.api.answer(self.path, 'good')['rows']], ['good'])
         self.assertEqual((self.marks()[:2], self.api.getting_ready()['state']), (('good', 'good'), 'done'))
         self.reopened()
         self.assertEqual((self.marks()[:2], self.ready('3', sound='MP3 320')['state']), (('good', 'good'), 'done'))
 
-    def test_nothing_changes_before_the_login(self):
+    def test_it_is_remembered_before_the_login(self):
         self.ready('3')
         self.login = None
-        self.assertEqual((self.api.answer(self.path, 'fake'), self.marks()[0]), ('login', ''))
-        self.assertFalse(os.path.exists(settings.beside('said.json')))
+        self.assertEqual((self.api.answer(self.path, 'fake')['login'], self.marks()[0], self.waits()), (True, 'fake', {'Unsure.wav': 'sound'}))
+        self.reopened()
+        self.assertEqual(self.marks()[0], 'fake')
 
     def test_no_login_for_the_list_alone(self):
         self.login = None
-        self.assertEqual([r['state'] for r in self.api.answer(self.path, 'fake')], ['fake'])
+        self.assertEqual([r['state'] for r in self.api.answer(self.path, 'fake')['rows']], ['fake'])
 
     def test_taking_it_back_is_only_for_the_list(self):
         self.ready('3')
         self.api.answer(self.path, '')
         self.assertEqual((self.waits(), self.api.getting_ready()['state']), ({'Unsure.wav': 'sound'}, 'almost'))
 
-    def test_taking_it_back_has_to_wait_while_something_is_done_with_the_track(self):
-        self.ready('3')
+    def test_taking_it_back_has_to_wait_when_the_gig_never_asked(self):
+        self.api.answer(self.path, 'fake')
         said = []
         self.finder.meanwhile = lambda: said.append((self.api.answer(self.path, ''), self.marks()[0]))
-        self.api.answer(self.path, 'fake')
+        self.ready('3')
         self.assertEqual(set(said), {('DJ Helper is getting Sunday ready. Wait until it is finished, or stop it', 'fake')})
-        self.assertEqual([r['said'] for r in self.api.answer(self.path, '')], [''], 'it is finished')
+        self.assertEqual([r['said'] for r in self.api.answer(self.path, '')['rows']], [''], 'it is finished')
+        self.assertEqual(self.api.getting_ready()['state'], 'done')
 
     def test_why_it_was_not_searched(self):
         for alone, why in ((True, 'Not searched, because you pressed Skip'), (False, 'Log in to Soulseek to look for a better one')):

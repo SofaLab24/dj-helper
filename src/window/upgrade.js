@@ -19,11 +19,8 @@ async function upgrade(tracks, place = at.id ?? null) {
 }
 function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
-  const r = { path }, asked = what && alive() && run.tracks?.some(t => t.path === path && t.ask === (['use', 'keep'].includes(what) ? 'new' : 'sound'));
-  again = () => answer(r, what);
-  const fresh = await pywebview.api.answer(path, what, alone);
-  if (fresh === 'login') return login('', () => answer(r, what, true));
-  if (typeof fresh === 'string') return say(fresh);
+  const r = { path }, now = await pywebview.api.answer(path, what, alone), fresh = now.rows;
+  if (typeof now === 'string') return say(now);
   for (const f of fresh) {
     const x = all.find(x => x.path === f.path);
     if (!x) continue;
@@ -31,11 +28,15 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
     Object.assign(x, f); if (rests(x)) x.job = null;       // something else is wanted now
     paint(x);
   }
-  if (fresh.length) {
-    numbers(); if (!adding) { chips(); bar(); info(); }
-    if (!what) say(''); else if (!$('gig').open) say(`You said it's ${what}.`, 8000, () => answer(r, ''));
+  if (fresh.length) { numbers(); if (!adding) { chips(); bar(); info(); } }
+  const told = () => say(`You said it's ${what}.${alone ? ` ${run.name} gets ready without Soulseek.` : ''}`, 8000, () => { if ($('gig').open) $('gigClose').focus({ preventScroll: true }); answer(r, ''); });
+  if (now.login) {                               // it's remembered already, but the gig asks until it can go on
+    let on = false; const go = skip => () => { on = true; return answer(r, what, skip); };
+    again = go(false); $('login').addEventListener('close', () => on || told(), { once: true });
+    return login('', go(true));
   }
-  if (!asked) return;                            // no run waits for it
+  if (fresh.length) { if (what) told(); else say(''); }
+  if (!now.gig) return;                          // no run waits for it
   if (!working()) begun(run);
   await follow();
 }

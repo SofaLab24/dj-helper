@@ -93,9 +93,9 @@ class Copy(Gig):
         self.assertEqual((s['state'], self.waits(), s['done'], s['total']), ('almost', {'Fake.flac': 'new'}, 2, 3))
         self.assertIn('another version', self.row(self.fake)['text'])
         self.assertEqual(self.names(), ['Good.wav', 'Song.aiff', 'Fake.flac'], 'everything else is finished')
-        self.assertEqual([r['state'] for r in self.api.answer(self.fake, 'good')], ['good'], 'it counts in the list')
+        self.assertEqual([r['state'] for r in self.api.answer(self.fake, 'good')['rows']], ['good'], 'it counts in the list')
         self.assertEqual(self.waits(), {'Fake.flac': 'new'}, 'not an answer to that')
-        self.assertEqual(self.api.answer(self.fake, 'use'), [])
+        self.assertEqual(self.api.answer(self.fake, 'use'), dict(rows=[], gig=True, login=False))
         self.assertEqual((self.api.getting_ready()['state'], self.names()), ('done', ['Good.wav', 'Song.aiff', 'Better.aiff']))
         self.reopened()
         self.assertEqual((self.ready()['state'], len(self.compared)), ('done', 1), 'the answer is still known')
@@ -123,17 +123,17 @@ class Copy(Gig):
         self.somebody('Unsure.wav', 'Sure.wav', 'pcm_s16le')
         self.ready('3')
         self.login = None
-        self.assertEqual((self.api.answer(path, 'fake'), self.waits()), ('login', {'Unsure.wav': 'sound'}))
+        self.assertEqual((self.api.answer(path, 'fake')['login'], self.waits()), (True, {'Unsure.wav': 'sound'}))
         self.login = ('me', 'x')
-        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake')], ['fake'])
+        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake')['rows']], ['fake'])
         self.assertEqual((self.finder.asked, self.names(of=f'Sunday ({CDJ})')), (['Unsure.wav'], ['Good.wav', 'Song.aiff', 'Sure.wav']))
 
     def test_fake_without_a_login(self):
         path = self.unsure()
         self.login = None
         self.ready('3')
-        self.assertEqual((self.api.answer(path, 'fake'), self.waits()), ('login', {'Unsure.wav': 'sound'}))
-        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake', True)], ['fake'])
+        self.assertEqual((self.api.answer(path, 'fake')['login'], self.waits()), (True, {'Unsure.wav': 'sound'}))
+        self.assertEqual([r['state'] for r in self.api.answer(path, 'fake', True)['rows']], ['fake'])
         self.assertEqual((self.api.getting_ready()['state'], self.finder.asked), ('done', []))
         self.assertEqual(self.row(path)['text'], 'Not searched, because you pressed Skip')
 
@@ -142,7 +142,7 @@ class Copy(Gig):
         path = self.unsure()
         self.login = None
         self.assertEqual(self.api.get_ready('3', goal(), True), '')
-        self.assertEqual((len(self.api.answer(path, 'fake')), self.api.getting_ready()['state']), (1, 'done'))
+        self.assertEqual((self.api.answer(path, 'fake')['login'], self.api.getting_ready()['state']), (False, 'done'))
 
     def test_an_answer_while_it_works(self):
         path = self.unsure()

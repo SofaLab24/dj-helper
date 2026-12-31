@@ -56,7 +56,7 @@ def data(x):
 def page(steps, **answers):
     """-> the page with these answers from the app. It does the steps, and tells the page around it what they put into said"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
-                      changed=[], upgrade='', answer=[], undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
+                      changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
                       tried={}, get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
       const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0;
@@ -67,7 +67,7 @@ def page(steps, **answers):
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
       const key = (key, more) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {{ key, bubbles: true, cancelable: true, ...more }}));
-      const shown = e => !!e && !e.closest('[hidden]') && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden';
+      const shown = e => !!e && !e.closest('[hidden]') && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
       const text = id => shown($(id)) ? $(id).textContent : '';
       const names = () => rows.map(r => r.name[0]).join('');
       const row = name => all.find(r => r.name.startsWith(name));
