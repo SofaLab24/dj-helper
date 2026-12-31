@@ -24,7 +24,7 @@ If it asks you to log in to Soulseek and you don't want to, press **Skip**. The 
 
 With **Change it**, rekordbox has to be closed at the end. If it's open, DJ Helper says so, waits, and goes on by itself. **Undo** also waits until the playlist is ready.
 
-Each playlist remembers what you chose. Press **Start** again later, and it only does what is new.
+Each playlist remembers what you chose. Press **Start** again later, and it only does what is new. **Get gig-ready** in a copy opens what you chose for that copy.
 
 ## Almost
 
@@ -55,7 +55,7 @@ Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, 
 
 ## The copy
 
-The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity).
+The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity). A copy keeps its name when you give the playlist another one in rekordbox, and **Start** still updates that copy.
 
 On your PC it's a folder in `Music\DJ Helper`. A copy that is still in your Downloads from an older version works there until you delete it. Only the converted tracks and the playlist file are in there. For all other tracks the copy uses the files you have, or the better versions, which are next to that folder.
 

@@ -19,7 +19,7 @@ function gigButton() {                           // what it says depends on the 
 }
 $('toGig').onclick = async () => {
   if (changed(at) || mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
-  if (!at.copy || at.state) return choose(at.copy ? from(at) : at);
+  if (!at.copy || at.state) return choose(at.copy ? from(at) : at, at.goal);
   if (!at.tracks) await load(at);
   if (at.copy) openGig({ view: 'old', c: at });
 };

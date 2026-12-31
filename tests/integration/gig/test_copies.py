@@ -1,6 +1,7 @@
 """python -m unittest - copies of a playlist for one export: what is in them, and what stays when something goes wrong."""
 import _winapi
 import contextlib
+import json
 import os
 import subprocess
 import threading
@@ -233,7 +234,7 @@ class Stopping(Case):
         with mock.patch.object(convert, 'ProcessPoolExecutor', ProcessPoolExecutor):
             run = self.make(self.wav('a.wav'), self.wav('b.wav'))
             self.assertEqual((run.state, run.why, len(run.ready)), ('done', {}, 2))
-            run = self.start(*(self.wav(f'{n}.wav', seconds=60) for n in range(20)), name='Long')
+            run = self.start(*(self.wav(f'{n}.wav', seconds=60) for n in range(20)), name='Long', playlist='2')
             run.stop()
             run.work()
         self.assertEqual((run.state, self.there(run.folder)), ('stopped', None))
@@ -343,7 +344,7 @@ class BusyMemory(Case):
     def test_making_one_while_it_is_in_use_for_a_moment(self):
         for n in range(7):                          # that's how often it is read
             with self.subTest(n), busy(self.memory, 1, after=n):
-                self.assertEqual(self.make(self.wav(), name=f'New {n}', playlist='new').state, 'done')
+                self.assertEqual(self.make(self.wav(), name=f'New {n}', playlist=f'new {n}').state, 'done')
             self.assertEqual(self.known(), dict.fromkeys(['Friday', 'Saturday', *(f'New {i}' for i in range(n + 1))], False))
 
     def test_making_one_while_it_stays_in_use(self):
@@ -457,6 +458,54 @@ class Again(Case):
         self.make(self.wav())
         self.copies.delete('Friday (MP3 320)')
         self.assertEqual((self.make(self.path('a.wav')).folder, self.there()), ('Friday (MP3 320)', ['Friday (MP3 320).m3u8', 'a.mp3']))
+
+
+class Renamed(Case):
+    """The playlist got another name after the copy was made."""
+
+    def setUp(self):
+        super().setUp()
+        self.a, self.b = self.wav('a.wav'), self.wav('b.wav')
+        self.make(self.a)
+
+    def there_are(self, *folders):
+        self.assertEqual(sorted(c['folder'] for c in self.copies.rows()), sorted(folders))
+
+    def test_the_copy_is_updated_and_keeps_its_name(self):
+        self.assertEqual(self.copies.called('1', 'Night', 'MP3 320'), 'Friday (MP3 320)', 'the window says it before')
+        run = self.make(self.a, self.b, name='Night')
+        self.assertEqual((run.folder, run.ready), ('Friday (MP3 320)', {self.b}))
+        self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3'])
+        self.there_are('Friday (MP3 320)')
+
+    def test_another_kind_is_another_copy(self):
+        self.make(self.a, name='Night', kind='CDJ-2000', player='CDJ-2000')
+        self.there_are('Friday (MP3 320)', 'Night (CDJ-2000)')
+
+    def test_another_playlist_that_has_the_old_name_now(self):
+        self.assertEqual(self.make(self.a, playlist='2').folder, 'Friday (MP3 320) (2)')
+
+    def test_a_deleted_copy_does_not_give_its_name(self):
+        self.copies.delete('Friday (MP3 320)')
+        self.assertEqual(self.make(self.a, name='Night').folder, 'Night (MP3 320)')
+
+    def test_of_two_copies_the_one_with_the_new_name(self):
+        self.two(2, 3)
+        self.assertEqual(self.copies.called('1', 'Night', 'MP3 320'), 'Night (MP3 320)')
+        self.assertEqual(self.copies.called('1', 'Friday', 'MP3 320'), 'Friday (MP3 320)')
+        self.copies.delete('Night (MP3 320)')
+        self.assertEqual(self.copies.called('1', 'Night', 'MP3 320'), 'Friday (MP3 320)', 'only this one is there now')
+
+    def test_of_two_copies_with_old_names_the_newest(self):
+        for friday, night, newest in ((2, 3, 'Night (MP3 320)'), (3, 2, 'Friday (MP3 320)')):
+            self.two(friday, night)
+            self.assertEqual(self.copies.called('1', 'Party', 'MP3 320'), newest)
+
+    def two(self, friday, night):
+        """An older version of the app made a second copy. The numbers say when they were made."""
+        os.makedirs(self.folder(of='Night (MP3 320)'), exist_ok=True)
+        copy = self.remembered()[0]
+        files.write(self.memory, json.dumps(dict(copies=[dict(copy, when=friday), dict(copy, name='Night', folder='Night (MP3 320)', files={}, when=night)])))
 
 
 class MovedOriginals(Case):
@@ -606,6 +655,21 @@ class InTheLibrary(Case):
         self.db.execute("DELETE FROM djmdSongPlaylist WHERE PlaylistID = '2'")
         self.db.execute("DELETE FROM djmdPlaylist WHERE ID = '2'")
         self.assertEqual((self.look(), self.remembered()), (everything, []), 'now nobody has to remember it')
+
+    def test_get_ready_again_in_each_copy(self):
+        self.look()
+        for sound in (copies.SMALL, '320+'):
+            self.assertEqual(self.api.get_ready('1', dict(sound=sound, player='CDJ-2000', into='copy')), '')
+        settings.save(goals={'1': dict(sound='320+', player='', into='here')})      # and Change it was the last one
+        self.db.execute("UPDATE djmdPlaylist SET Name = 'Night' WHERE ID = '1'")
+        self.look()
+        sounds = {'Friday (MP3 320)': copies.SMALL, 'Friday (CDJ-2000)': '320+'}
+        self.assertEqual({c['folder'] for c in self.api.copies()}, set(sounds))
+        for c in self.api.copies():
+            offer = self.api.plan('1', c['goal'])
+            self.assertEqual((offer['copy'], offer['goal']['sound'], offer['goal']['into']), (c['folder'], sounds[c['folder']], 'copy'))
+            self.assertEqual((self.api.get_ready('1', offer['goal']), self.api.getting_ready()['folder']), ('', c['folder']))
+        self.assertEqual(len(self.api.copies()), 2)
 
     def test_a_converted_track_in_a_playlist_of_the_owner(self):
         """Only the track is hidden, and the playlist can still be copied."""

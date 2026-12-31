@@ -213,7 +213,7 @@ class Api:
         return p, rows
 
     def copies(self):
-        return self._copies().rows()
+        return [{**c, 'goal': plan.choices(c['kind'])} for c in self._copies().rows()]
 
     def copy_tracks(self, folder):
         """The tracks of a copy in their order, like the results in status(). Only reads a file that nobody knows yet."""
