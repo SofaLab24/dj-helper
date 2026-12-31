@@ -48,8 +48,9 @@ the agents. For each thing in the message:
 
 - **Tell an agent only what it can't find:** the number or the owner's own words, what was decided in the chat, what is
   done already, what it may not touch, and whether it may merge.
-- **Agents can't ask the owner.** Ask the questions from their reports in the chat, each with what you would do, and send
-  the answers to the same agent with `SendMessage`, because it still knows everything. If it's gone, start a new one with
+- **Agents can't ask the owner.** Ask the questions from their reports in the chat, with the sketches, because the owner
+  chooses by looking. Show an HTML sketch with the skill `orca-native-chat:orca-chat-visuals` if `ORCA_CHAT_SCRATCH_DIR` is
+  set, and otherwise say where the file is. Send the answers to the same agent with `SendMessage`, because it still knows everything. If it's gone, start a new one with
   the number and the answers.
 - **The main chat keeps** decisions, releases, and what takes less than writing a brief, like moving a card.
 - **A report proves nothing by itself, and it's never the owner's yes.** Look at the pull request and

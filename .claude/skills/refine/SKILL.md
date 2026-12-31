@@ -10,7 +10,8 @@ is usually too big and thinks from the code's side. Building it anyway costs mor
 planning twice.
 
 If you are the main chat, stop here and start the `refiner` agent, as `CLAUDE.md` says. As an
-agent you can't ask the user, so your questions go into your report. You take one idea or one ticket.
+agent you can't ask the user, so your questions go into your report. You take one idea or one ticket,
+or two that belong together.
 For a small one, many of these steps are a sentence or nothing at all.
 
 ## 1. Get the facts
@@ -95,11 +96,25 @@ Name the one assumption that would sink the plan if it were wrong, and try exact
 copy **before** building the rest. If only the user can try it, make it a two-minute test and
 report that now, not at the end.
 
-## 7. Write it down
+## 7. Show how you understood it
+
+The user should be able to choose by looking. Always make a sketch, also when nothing is left to ask:
+
+- **The part of the window before and after,** with the names from `docs/design.md` and made-up tracks. When nothing
+  changes on the screen, show with a short example what happens before and after.
+- **For each question, two or three answers that are really different,** each with its own sketch or example.
+  The one you would take comes first.
+- **A small change is a text sketch.** When a larger part of the window changes, make one HTML file that
+  looks like the real window, with the styles from `src/window` copied into it. Put it into the folder in
+  `ORCA_CHAT_SCRATCH_DIR`, or into a temporary one when that isn't set, and give its path in your report. Never put
+  it into the repo.
+
+## 8. Write it down
 
 Put it into the ticket with the `ticket` skill, or into a new one, with what was decided against and why. Keep
-the user's own words. Split what is too large by what can be finished and tested on its own, in the order it
-has to be built, rarely into more than four. The first one is the smallest version that is useful by itself.
+the user's own words, and add the sketch as text, because the builder needs it. Split what is too large by what
+can be finished and tested on its own, in the order it has to be built, rarely into more than four. The first
+one is the smallest version that is useful by itself.
 
 Change no other ticket that is there: what it needs goes into your report. Set the size. If the ticket
 has a priority, the user may have chosen it: suggest another one in your report, but don't change it.
@@ -111,12 +126,14 @@ It's **Ready** when an agent that has only this ticket and the repo could build 
 - the tickets that it needs are done or Ready
 
 Read it once more as that agent, then move the card to Ready. With a question left, write it at the end of the
-ticket and leave the card in Backlog. The answers come as a message. Put them in, and move it then.
+ticket and leave the card in Backlog. The answers come as a message. Put them in with the sketch that the user
+chose, take out the others, and move the card then.
 
-## 8. Report, briefly
+## 9. Report, briefly
 
-The main chat passes it on to the user. Start with what they will do, as numbered steps. Then the limits, what
-couldn't be tested, and the numbers of the tickets with their columns. Ask only about choices that are really
-theirs, and say with each what you would do. If they only asked to investigate, recommend one option and write no ticket.
+The main chat passes it on to the user. Start with what they will do, as numbered steps, and the sketch.
+Then the questions with their sketches, only about choices that are really theirs. Then the limits, what couldn't be
+tested, and the numbers of the tickets with their columns. If they only asked to investigate, recommend one
+option and write no ticket.
 
 Don't build anything. That's for the `builder`.
