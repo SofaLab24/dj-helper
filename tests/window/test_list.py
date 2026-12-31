@@ -163,11 +163,11 @@ class Chips(Page):
 
     def test_the_button_is_about_the_tracks_that_you_see(self):
         self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': '', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': '', 'Lossless': ''},
-                  tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 2 minutes. You can stop it in Activity', 'bars bup', 'true'],
+                  tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 1 minute. You can stop it in Activity', 'bars bup', 'true'],
                   typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['', False])
 
     def test_how_long_it_takes_is_under_the_mouse(self):
-        self.says('chips', takes=['At least 30 minutes', 'At least 2 hours', 'At least 2 hours'])
+        self.says('chips', takes=['At least 30 minutes', 'At least 100 minutes', 'At least 2 hours'])
 
     def test_the_button_upgrades_them(self):
         path = lambda *names: [rf'D:\Music\{n}.mp3' for n in names]

@@ -66,7 +66,7 @@ function offer() {                               // the button for all of these.
   const count = el('span', '', n), gets = bars('up');
   count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.style.visibility = n ? '' : 'hidden';
-  const minutes = Math.round(n / 3), takes = minutes < 90 ? plural(minutes, 'minute') : plural(Math.round(minutes / 60), 'hour');      // three searches in a minute
+  const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
   b.title = [`Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'), minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }
 
