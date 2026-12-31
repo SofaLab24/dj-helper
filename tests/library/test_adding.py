@@ -22,7 +22,7 @@ class Adding(Case):
             patch = mock.patch.object(target, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.versions = [dict(path=name, state='', text='', new='') for name in ('Kolm', 'Naktis')]
+        self.versions = [dict(path=name, name=name, state='', text='', new='') for name in ('Kolm', 'Naktis')]
         self.downloaded = []
         self.finder.status.side_effect = lambda: dict(state='done', text='', better=False, done=0, total=0, tracks=[],
                                                       new=[dict(text='x', versions=[dict(v) for v in self.versions])])
@@ -97,7 +97,7 @@ class Coming(Adding):
         change, = self.api.changed(seen)
         self.assertEqual((change['old'], [(r['path'], r['lists'], r['became'], r['was'], r['undo']) for r in change['rows']]),
                          ('', [(new, ['1'], 'Added', None, [['1']])]))
-        self.assertEqual(self.api.finding()['new'][0]['versions'][0], dict(path='Kolm', state='found', text='', new=new, into='', adds=None))
+        self.assertEqual(self.api.finding()['new'][0]['versions'][0], dict(path='Kolm', name='Kolm', state='found', text='', new=new, into='', adds=None))
         self.right()
 
     def test_one_after_another(self):
@@ -348,6 +348,62 @@ class ThereAlready(Adding):
         self.add(playlist='2', have=self.gone)
         self.over()
         self.assertEqual((self.states(), self.order('2')), ({}, ['Song.wav', 'gone.mp3']))
+
+
+class Activity(Adding):
+    """What is written down about them."""
+
+    def seen(self):
+        return [(e['name'], e['state'], e['text']) for e in self.api.activity()]
+
+    def test_one_that_went_in(self):
+        path = self.put_in(playlist='2')['path']
+        e, = self.api.activity()
+        self.assertEqual({k: v for k, v in e.items() if k not in ('id', 'when')},
+                         dict(what='new', state='done', name='Kolm', place='2', was='', now='q1', path=path, paths=[], text='', into=''))
+        self.assertIsInstance(self.api.undo(path, None), list)
+        self.assertEqual(self.api.activity(), [])
+
+    def test_only_into_the_collection(self):
+        path = self.put_in(playlist=None)['path']
+        self.assertEqual([(e['place'], e['path']) for e in self.api.activity()], [(None, path)])
+        self.assertIsInstance(self.api.undo(path, None), list)
+        self.assertEqual(self.api.activity(), [])
+
+    def test_nobody_has_a_good_one(self):
+        for state, text, why in (('only fakes', '2 not good enough', 'Nobody has a good one. 2 not good enough'), ('not found', 'Nobody has a file that fits', 'Nobody has a good one')):
+            self.add()
+            self.version('Kolm').update(state=state, text=text)
+            self.over()
+            self.assertEqual(self.seen()[0], ('Kolm', 'failed', why))
+        self.assertEqual([(e['what'], e['place'], e['path'], e['now']) for e in self.api.activity()], [('new', '1', '', '')] * 2)
+
+    def test_it_can_not_go_in(self):
+        for why, text in ((replace.Stop('Another program'), 'Another program'), (replace.NotThere(''), "It isn't in your rekordbox library"), (ValueError('x'), 'Nothing was changed: x')):
+            self.arrives('Kolm')
+            with mock.patch.object(replace, 'add', side_effect=why):
+                self.add()
+                self.over()
+            self.assertEqual(self.seen()[0], ('Kolm', 'failed', text))
+        self.assertEqual(len(self.seen()), 3, 'each of them once')
+
+    def test_stopped(self):
+        self.add()
+        self.looks()
+        self.version('Kolm').update(state='')
+        self.api.stop_finding()
+        self.over()
+        self.assertEqual(self.seen(), [])
+
+    def test_stopped_while_it_fails(self):
+        def fails(*_):
+            self.api._adding._all = {}
+            raise ValueError('x')
+        self.arrives('Kolm')
+        with mock.patch.object(replace, 'add', fails):
+            self.add()
+            self.over()
+        self.assertEqual(self.seen(), [])
 
 
 class Folders(Adding):

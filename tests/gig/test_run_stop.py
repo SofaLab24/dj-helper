@@ -12,7 +12,7 @@ from check import realquality as q
 from gig import convert, copies, run
 from library import replace
 from tests.gig.test_one_playlist import CDJ, content, write
-from tests.gig.world import NEW, Direct, Gig, goal
+from tests.gig.world import DULL, NEW, Direct, Gig, goal
 from tests.soulseek.world import PretendNetwork, World, file
 from tests.sounds import busy
 
@@ -132,6 +132,42 @@ class Stopping(Gig):
         self.assertEqual((self.api.getting_ready()['state'], self.names()), ('stopped', ['Good.wav', 'Song.aiff', 'Fake.flac']))
         self.api.answer(self.fake, 'use')
         self.assertEqual(self.names()[-1], 'Fake.flac')
+
+    def an_upgrade_that_asks(self):
+        """Stopped while Fake waits for an answer and More is still looked for."""
+        settings.save(player=NEW)
+        more = self.add('More.flac', 'flac', '3', sound=DULL)
+        self.api.library()
+        self.cues('Fake.flac')
+        self.finder.meanwhile = lambda: self.waits() and self.api.stop_getting_ready()
+        self.assertEqual(self.api.upgrade([self.fake, more], '1'), '')
+        self.finder.meanwhile = lambda: None
+        self.finder.asked.clear()
+        return more
+
+    def tracks(self):
+        s = self.api.getting_ready()
+        return s['state'], [(os.path.basename(t['path']), t['ask'], t['place']) for t in s['tracks']]
+
+    def test_an_upgrade_keeps_its_questions(self):
+        self.an_upgrade_that_asks()
+        self.assertEqual((self.tracks(), self.api._gig.stopping()), (('almost', [('Fake.flac', 'new', '1')]), False))
+        self.api.answer(self.fake, 'use')
+        self.assertEqual((self.api.getting_ready()['state'], self.finder.asked), ('done', []), 'the other one stays stopped')
+        self.assertIn('Better.flac', self.order('1'))
+
+    def test_stop_does_nothing_when_an_upgrade_only_waits_for_answers(self):
+        more = self.an_upgrade_that_asks()
+        before = self.api.getting_ready()
+        self.api.stop_getting_ready()
+        self.assertEqual((self.api.getting_ready(), self.api.activity()), (before, []))
+        self.assertEqual(self.api.upgrade([more], '3'), '')
+        self.assertEqual((self.finder.asked, self.tracks()), (['More.flac'], ('almost', [('Fake.flac', 'new', '1'), ('More.flac', '', '3')])))
+
+    def test_a_gig_that_asks_is_stopped(self):
+        self.other = True
+        self.finder.meanwhile = lambda: self.waits() and self.api.stop_getting_ready()
+        self.assertEqual(self.ready()['state'], 'stopped')
 
     def test_almost_is_never_ready(self):
         self.other = True

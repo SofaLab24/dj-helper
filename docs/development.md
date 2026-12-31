@@ -21,6 +21,7 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
   - `api.py` - does what the buttons ask for
   - `report.py` - the check on the command line
   - `tracks.py` - what is in the list, and what changes in it after an upgrade or an Undo
+  - `activity.py` - remembers what the app did: upgrades, new tracks and gigs, and what went wrong
   - `settings.py` - where the settings are, and the folders for new files
   - `files.py` - saves the app's own files in one step, and other small things that several parts need
   - `check/` - listens to tracks and says how good they really are
@@ -55,9 +56,10 @@ Turn on the hook that stops pushes to `main` once per clone: `git config core.ho
     - `left.js` - follows the check, and shows the playlists and their copies
     - `list.js` - the tracks in the middle, with search, sorting and chips
     - `track.js` - the right side, with everything about one track
-    - `upgrade.js` - **Upgrade**, **Undo**, and every answer: **Good**, **Fake**, **Use it** and **Keep old**
+    - `upgrade.js` - **Upgrade**, **Undo**, and every answer: **Good**, **Fake**, **Use new** and **Keep old**
     - `gig.js` - the export window, from its settings to the finished copy
     - `new.js` - the search for new tracks, and adding them to a playlist
+    - `activity.js` - **Activity**: what is running, what needs an answer, what is finished, and the line on the left
     - `start.js` - the Soulseek login, settings, buttons and keys, and what happens when the window opens. It has to be the last script
 - `tests/` - a folder for each one in `src/`, and the tests of the files at the top. What the tests of a folder share is in its `world.py`. They make their own audio with `sounds.py`
   - `check/` - fakes, broken files, and what each player takes

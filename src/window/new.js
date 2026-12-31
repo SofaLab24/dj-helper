@@ -5,10 +5,15 @@ let shelved = [];
 const leads = new Map();                         // search -> what is above its versions, so that the wheel goes on turning
 const owns = new Map();                          // search -> what you had when you pressed Enter. What you add later would move the list
 
-function toNew(text) {
+const sought = new Map();                        // search -> the id of the playlist it was for
+function toNew(text = '') {
   if (!adding) { adding = true; opened = false; cur = null; addPlace = at; stock(); }
   render(); $('shelf').scrollTop = 0; $('new').value = text; $('new').focus(); $('new').select();
   if (text) seek(text);
+}
+function toSearch(text, anew) {                  // from Activity to its versions, for the playlist it was for
+  go(playlist(sought.get(text)) || whole); toNew(anew ? text : '');
+  if (!anew) leads.get(text)?.scrollIntoView({ block: 'start' });
 }
 function back() { adding = false; cur = null; $('search').value = ''; render(); $('toNew').focus(); }
 
@@ -29,13 +34,11 @@ function stock() {                               // takes over what the app says
     paths.set(r.path.toLowerCase(), r);
     if (r.state === 'good') { r.key ??= sameAs(r.search || title(r)); if (!names.has(r.key)) names.set(r.key, []); names.get(r.key).push(r); }
   }
-  for (const v of list) {                        // own: its track in the library. to: the playlist it goes to, until all for that one are in
+  for (const v of list) {                        // own: its track in the library
     const like = (names.get(v.key ??= sameAs(v.name)) || []).filter(r => v.key && Math.abs(r.seconds - v.seconds) <= 3);
     v.own = v.new && paths.get(v.new.toLowerCase()) || like.find(inPlace) || like[0];
-    if (v.active && v.adds) v.to = v.adds.playlist;
   }
-  const open = new Set(list.filter(v => v.active).map(v => v.to));
-  for (const v of list) { if (!open.has(v.to)) v.to = undefined; tell(v); }
+  list.forEach(tell);
   numbers();
   if (adding) { about(); shelve(); }
 }
@@ -117,11 +120,12 @@ const picks = v => v.active || v.own ? [] : [v.whole && 'AIFF', 'MP3 320'].filte
 const ways = v => better(v) ? `AIFF,${mp3(v.own.path) ? 'Your MP3' : 'add'}` : [(v.own || ready(v)) && 'add', ...picks(v)].filter(Boolean).join();
 const lost = v => v.adds?.state === 'failed' && v.adds.playlist === target();
 
+const onItsWay = v => ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v);
 function ending(v) {                             // the last column: a word or how far it is, the button, and what is under the mouse
   const r = v.own;
   const failed = !v.state || ready(v) ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
   if (r?.doing) return ['busy', r.doing, '', ''];
-  if (v.active) return ['busy', ['waiting', 'rekordbox'].includes(v.adds?.state) ? 'Waiting' : word(v), 'stop', v.adds?.text || v.text];
+  if (v.active) return ['busy', onItsWay(v), 'stop', v.adds?.text || v.text];
   if (r && inPlace(r)) return ['word', target() === null ? 'In rekordbox' : `In ${addPlace.name}`, canUndo(r) ? 'undo' : '', target() === null ? '' : `In ${addPlace.full}`];
   if (lost(v)) return ['word', 'Not added', ways(v), v.adds.text];
   if (better(v)) return ['word', failed, ways(v), failed && v.text];
@@ -166,7 +170,7 @@ async function seek(text, fresh = false) {       // fresh: also when the answers
   again = () => seek(text, fresh);
   if (refused) return login(refused);
   const had = (finding.new || []).find(s => s.text === text);
-  owns.delete(text);
+  owns.delete(text); sought.set(text, addPlace.id);
   if (fresh || had?.state !== 'done' || !had.versions.length) {                   // the wheel turns before the app answers
     finding.new = [{ versions: [], ...had, text, state: 'waiting', wait: 0 }, ...(finding.new || []).filter(s => s !== had)];
     stock(); $('shelf').scrollTop = 0;
@@ -189,7 +193,7 @@ let quitting = false;
 async function drop(v) { await pywebview.api.stop_finding([v.path]); await follow(); }
 async function endSearch(text) { await pywebview.api.stop_finding(null, text); await follow(); }      // the downloads go on
 async function quit(paths = null) {              // these versions, or all new tracks
-  quitting = true; banner(); if (adding) shelve();
+  quitting = true; banner(); if (adding) shelve(); else bar();
   await pywebview.api.stop_finding(paths);
   quitting = false; shelves = ''; await follow();
 }

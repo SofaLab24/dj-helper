@@ -57,6 +57,7 @@ const screen = id => ['start', 'window'].forEach(s => $(s).hidden = s !== id);
 const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   // so "beyonce" finds "Beyoncé"
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const needs = n => `${n} need${n === 1 ? 's' : ''} your ears`;
 const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
 const length = s => s ? `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}` : '';
 const title = r => r.name.replace(/\.\w{2,4}$/, '');
@@ -93,14 +94,14 @@ const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist ==
 const settled = r => r.job?.state === 'ready';
 const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
 const busy = r => !!r.job && !settled(r) && !asks(r);
-const here = () => at === whole || adding && at.folder ? null : at.holds;      // the playlists that Undo is about. null: all
-const canUndo = r => (r.undo || []).some(lists => !here() || lists.some(i => here().includes(i)));
+const here = () => at === whole || at === acts || adding && at.folder ? null : at.holds;      // the playlists that Undo is about. null: all
+const canUndo = (r, places = here()) => (r.undo || []).some(lists => !places || lists.some(i => places.includes(i)));
+const upgraded = r => r.upgraded && canUndo(r);
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const CHIPS = { all: ['All', () => true], fake: ['Fake', r => r.state === 'fake'], unsure: ['Not sure', r => r.state === 'unsure' || asks(r)],
-  low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'],
-  up: ['Upgraded', r => r.upgraded && canUndo(r)], conv: ['Converted', r => r.became === 'Converted' && canUndo(r)] };
+  low: ['Below 320', r => r.state === 'low'], broken: ['Broken', r => r.state === 'broken'] };
 
 function word(t) {                               // how far it is
   if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';

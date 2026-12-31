@@ -1,4 +1,5 @@
 """New tracks that are on their way into a playlist: after the download, and as soon as rekordbox is closed."""
+import os
 import threading
 import time
 
@@ -61,6 +62,8 @@ class Adding:
         file = e['have'] or version and version['new']
         if not file:                                # nothing came, or it was stopped or deleted
             self._now(e, 'coming')
+            if version and version['state'] in ('not found', 'only fakes'):
+                self._write_down(e, version['name'], 'Nobody has a good one' + (f'. {version["text"]}' if version['text'][:1].isdigit() else ''))
             return bool(version) and version['state'] in BUSY
         if not self._closed():
             self._now(e, 'rekordbox', replace.OPEN)
@@ -78,14 +81,22 @@ class Adding:
             return False
         except replace.Stop as why:
             if replace.is_closed():                 # otherwise it was opened just now
-                self._now(e, 'failed', str(why))
+                self._failed(e, file, str(why))
         except replace.NotThere as why:
-            self._now(e, 'failed', str(why) or "It isn't in your rekordbox library")
+            self._failed(e, file, str(why) or "It isn't in your rekordbox library")
         except OSError as why:
-            self._now(e, 'failed', files.went_wrong(why))
+            self._failed(e, file, files.went_wrong(why))
         except Exception as why:                    # like a file that can't be read. The others still go in
-            self._now(e, 'failed', f'Nothing was changed: {why}')
+            self._failed(e, file, f'Nothing was changed: {why}')
         return True
+
+    def _failed(self, e, file, why):
+        self._write_down(e, os.path.splitext(os.path.basename(file))[0], why)       # first, because the page asks for it as soon as it failed
+        self._now(e, 'failed', why)
+
+    def _write_down(self, e, name, why):
+        if not self._dropped(e):
+            self._api._write_down(dict(what='new', state='failed', name=name, place=e['playlist'], text=why))
 
     def _dropped(self, e):
         """Whether it was stopped, or another library is open by now."""

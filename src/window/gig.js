@@ -6,8 +6,9 @@ const called = path => title({ name: path.split('\\').at(-1) });
 const known = path => all.find(r => r.path === path);
 
 const changed = p => mine(p) && !p.copy && run.state === 'done' && run.goal.into === 'here' && !past;       // its last steps are still to do
+const gigShare = () => Math.floor((run.done || 0) / (run.total || 1) * 100);      // like the ring
 function gigButton() {                           // what it says depends on the last run
-  const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? shares().get(run.folder && lines.find(c => c.copy === run.folder) || from(run)) : null;
+  const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? gigShare() : null;
   const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state || changed(at) ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
   b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at);
   $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null;
@@ -71,7 +72,7 @@ function gigOver() {
   const open = gig?.view === 'run';
   if (run.login) { const p = from(run), { goal, folder, tracks } = run, plan = { goal, copy: folder, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
-  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears: press Almost`);
+  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
 }
 
 function drawGig(anew) {                         // only when something is different, and the focus stays
@@ -139,7 +140,7 @@ function question(t) {                           // what only the owner can deci
   };
   const text = node('div', '', el('div', 'cut', name), el('div', 'sm', t.ask ? t.text : '')), row = el('div', 'none'), there = old?.verdict !== 'MISSING';
   text.firstChild.title = name;
-  const yes = act('check', 'Good', 'good'), no = act('x', 'Fake', 'fake'), use = act('', 'Use it', 'use');
+  const yes = act('check', 'Good', 'good'), no = act('x', 'Fake', 'fake'), use = act('', 'Use new', 'use');
   use.classList.add('gap');
   row.append(...t.ask === 'sound' ? [player(t.path, name), mark('unsure'), text, yes, no] : [el('span', 'play'), mark('unsure'), text, ...!t.ask ? [progress(word(t), 'doing')]
     : [...there ? [listen('Old', t.path)] : [], listen('New', t.new), use, act('', 'Keep old', 'keep')]]);

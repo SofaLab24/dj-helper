@@ -57,7 +57,7 @@ DJ Helper makes a copy of your rekordbox library before it changes it. [Get the 
 
 ## Undo
 
-Put the mouse on **In Friday** and press **Undo**. It's also in the row of the track in your playlist, and stays there after you close the app. The track leaves the playlist, and rekordbox has to be closed for that.
+Put the mouse on **In Friday** and press **Undo**. It's also in the row of the track in your playlist and in [Activity](replacing-tracks.md#activity), and stays there after you close the app. The track leaves the playlist, and rekordbox has to be closed for that.
 
 If you haven't analyzed it yet and no other playlist has it, it also leaves the collection, and the file goes back to `Music\DJ Helper`.
 
@@ -65,7 +65,7 @@ If you haven't analyzed it yet and no other playlist has it, it also leaves the 
 
 For **AIFF** it only takes lossless files. For **MP3 320** it takes the MP3s first, and a lossless one if there is no good MP3. If a file is a fake, it deletes it and takes the next one, up to five times. Listen to the new file before you play it out, because [some fakes pass the check](quality.md#when-not-to-trust-it).
 
-You can search for the next track while the last one is downloading, and go to other playlists. The number next to a playlist on the left is how far its new tracks are. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
+You can search for the next track while the last one is downloading, and go to other playlists. [Activity](replacing-tracks.md#activity) at the bottom left shows how far all of them are, and your searches too. **Stop** in a row ends only that track. When several are on their way, **Stop all** above the versions ends all of them. Gigs and upgrades go on. Your searches stay there until you close the app.
 
 ## Why it waits sometimes
 

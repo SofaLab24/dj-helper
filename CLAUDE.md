@@ -96,7 +96,7 @@ and not open in another program, the new one is there and good enough, and the d
 these isn't sure, the file stays. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
-**Upgrade**, **Use it**, **Undo**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
+**Upgrade**, **Use new**, **Undo**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
 files needs the owner's yes first.
 
@@ -129,8 +129,8 @@ files needs the owner's yes first.
   `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `check/players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
-- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `undo.json`, `checked.json`, `said.json`,
-  `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
+- The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `undo.json`, `activity.json`, `checked.json`,
+  `said.json`, `copies.json`, `gig.json` and `Library copies` in `%APPDATA%\DJ Helper`, the Soulseek login in the Windows Credential Manager,
   and new files in `Music\DJ Helper`, with a folder in it for each copy of a playlist. Copies from before that are in
   `Downloads\DJ Helper` until they are deleted. Nothing else, apart from `library/replace.py`.
 - Never loosen the pace in `soulseek/pace.py`: the pauses are what keeps Soulseek from banning the owner.

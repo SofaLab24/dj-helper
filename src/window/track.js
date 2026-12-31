@@ -1,10 +1,10 @@
 // The right: one track
 
 function info() {
-  const r = cur, box = $('draw');
-  if ($('rows').querySelector('.open') !== r?.box || !opened) $('rows').querySelector('.open')?.classList.remove('open');
+  const r = onRight(), box = $('draw'), was = document.querySelector('.item.open');
+  if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
-  r.box?.classList.add('open'); box.hidden = false;
+  cur.box?.classList.add('open'); box.hidden = false;
   const [kind, text, more] = lastOf(r), before = oldOf(r), shows = JSON.stringify([r.path, kind, text, more, r.state, r.said, r.lists, r.job?.new, before, undoing]);
   if (shows === info.shows) return;
   const same = info.path === r.path, focus = box.contains(document.activeElement) && document.activeElement.textContent;
@@ -17,7 +17,7 @@ function info() {
   if (old) act.append(button('big caps', 'play', 'Play old', listen(old)));
   if (there) act.append(button('big caps', 'play', doubt || loose ? 'Play old' : old ? 'Play new' : 'Play', listen(r.path)));
   if (doubt || loose) act.append(button('big caps', 'play', 'Play new', listen(r.job.new)));
-  if (doubt) act.append(button('big caps go', '', 'Use it', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
+  if (doubt) act.append(button('big caps go', '', 'Use new', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
   else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
   else if (kind === 'can' || kind === 'word') act.append(button('big caps go', ...UP(), () => upgrade([r])));
@@ -40,7 +40,7 @@ function info() {
     b.title = 'It goes to the Recycle Bin'; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
-  if (!same) { box.scrollTop = 0; if (CHIPS.up[1](r)) askOlds(150); }     // not for every track while going through the list with the keys
+  if (!same) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
   if (focus !== false) ([...box.querySelectorAll('button')].find(b => b.textContent === focus) || close).focus({ preventScroll: true });
 }
 function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }
@@ -61,7 +61,7 @@ function picture(r, same) {                      // the sound over the length of
   info.t = setTimeout(async () => {              // not for every track while going through the list with the keys
     const src = await pywebview.api.spectrogram(r.path);
     if (src) r.image = src;
-    const now = cur === r && $('draw').querySelector('.spec');
+    const now = onRight() === r && $('draw').querySelector('.spec');
     if (now && src) { now.replaceWith(picture(r)); } else if (now) now.replaceChildren(el('p', 'sm', 'No picture'));
   }, same ? 0 : 150);
   return box;

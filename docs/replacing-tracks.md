@@ -13,6 +13,19 @@
 
 You can upgrade more tracks while it works. **Stop** ends it, and **Upgrade** goes on later.
 
+## Activity
+
+**Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, searches, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how much is left. When only your answers are missing, it says how many need you.
+
+![Activity: one upgrade has a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
+
+- **Needs you** is at the top. Play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse.
+- **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
+- After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
+- A question waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already.
+
+Click a track to see everything about it. The list is still there after you close the app, but without the searches. What you can't undo leaves it after a week. Tracks from before this list existed are under **Earlier**, as long as you can undo them.
+
 ## The first time
 
 It asks for a Soulseek name and password. Use a second account, not the one you use in SoulseekQt, because an account can only be logged in once at a time. You can also type a new name and password, and Soulseek makes the account when you log in.
@@ -25,7 +38,7 @@ You can change the folder or log out in **Settings > Soulseek**. **Log out** als
 
 ## When it asks you
 
-The row shows **Use it** and **Keep old** when you have to decide. These tracks are also under **Not sure**. Click the track to see why, and to play the old and the new one.
+The row shows **Use new** and **Keep old** when you have to decide. These tracks are also under **Not sure**, and at the top of [Activity](#activity). Click the track to see why, and to play the old and the new one.
 
 - **It may be another version.** Tracks shorter than about half a minute always end up here, because there is too little to compare.
 - **The old one has cues.** They stay with the old track, so you would have to set them again on the new one.
@@ -48,7 +61,7 @@ If a download is a fake, it's deleted and the next one gets its turn, up to five
 
 DJ Helper doesn't change the old file, and only deletes it when you [press the button for it](#delete-the-old-versions). The old track leaves your playlists and stays in the collection. The new file is called artist and title, like `Artist - Title`, and moves into the folder of the old one. If that folder is gone, it stays in `Music\DJ Helper`, so don't delete it there. In rekordbox the new track has the title, artist, comment, rating and color of the old one, but no cues.
 
-**Undo** puts the old track back into its playlists. Put the mouse on the row, or press **Upgraded** above the list. Tracks that **Get gig-ready** converted are under **Converted**. In a playlist, there is also **Undo all**. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
+**Undo** puts the old track back into its playlists. Put the mouse on the row, or open [Activity](#activity), where all of them are together. A gig with **Change it** has **Undo all** there, for everything that it changed in the playlist. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
 
 To compare an upgraded track with the old one, click it, then press **Play old** and **Play new**.
 
@@ -56,11 +69,11 @@ If you haven't analyzed the new track yet and no other playlist has it, **Undo**
 
 ### Delete the old versions
 
-When you're happy with the new tracks, you don't need the old versions anymore. Press **Upgraded** above the list, in a playlist or in **All tracks**, then **Delete 2 old versions**. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
+When you're happy with the new tracks, you don't need the old versions anymore. Open [Activity](#activity) and press **Delete 2 old versions** next to the chips. It's about all playlists. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
 
 An old version with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old version**. It says above the button how many cues there are.
 
-To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track is under **Upgraded** again, with **Undo**. If you already deleted the old track from the collection, **Undo** can't put it back.
+To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
 
 DJ Helper only deletes fakes, tracks below 320 and tracks that stop in the middle. A good MP3 320 stays when a lossless file takes its place. So does a track that is not sure or can't be read, and the original of a converted track. An old version also stays when
 

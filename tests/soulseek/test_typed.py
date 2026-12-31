@@ -29,6 +29,7 @@ class Searching(ByHand):
         sent = self.world.when('search')[0]
         self.world.time += 5000
         self.assertEqual([self.look('Artist - Song', f)[0]['when'] for f in (self.finder, self.opened())], [sent, sent], 'also after opening the app again')
+        self.assertGreaterEqual(self.look('Artist - Song')[0]['asked'], sent + 5000, 'when somebody typed it')
         self.world.time += memory.DAY
         self.assertEqual(self.look('Artist - Song')[0]['when'], 0, 'it was sent again')
 

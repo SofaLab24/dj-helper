@@ -46,12 +46,12 @@ def run(steps, size=None, **answers):
     size: of the page. Without it, Edge takes something off for a window that nobody sees"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
                       changed=[], upgrade='', answer=[], undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
-                      get_ready='', delete_copy={}, old_versions=[], delete_old=dict(rows=[], text='')), **answers}
+                      get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
-      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0;
+      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0;
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-        if (name === 'old_versions') looks++;
-        if (!['old_versions', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks'].includes(name)) calls.push([name, ...args]);
+        if (name === 'old_versions') looks++; if (name === 'activity') asked++;
+        if (!['old_versions', 'activity', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks'].includes(name)) calls.push([name, ...args]);
         if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
@@ -69,7 +69,7 @@ def run(steps, size=None, **answers):
       const put_ = x => parent !== window ? parent.postMessage(x, '*') : document.body.append(Object.assign(el('pre'), {{ id: 'said', textContent: JSON.stringify(x) }}));
       addEventListener('error', e => put_({{ ...said, error: e.message + e.lineno }})); addEventListener('unhandledrejection', e => put_({{ ...said, error: String(e.reason?.stack || e.reason) }}));
       dispatchEvent(new Event('pywebviewready'));
-      setTimeout(async () => {{ {steps}; put_(said); }}, 100);
+      setTimeout(async () => {{ for (let i = 0; i < 30 && !document.hasFocus(); i++) await wait(); {steps}; put_(said); }}, 100);       // on a busy computer the page has the focus later, and without it no row is told about it
     </script></html>'''
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = os.path.join(tmp, 'page.html')

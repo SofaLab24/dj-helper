@@ -259,6 +259,9 @@ class Pretend:
         self.done.append((how, os.path.basename(old), os.path.basename(fresh['path']), playlists))
         return fresh['path']
 
+    def _ended(self, run, state, text):
+        """Written down for Activity."""
+
     def _copies(self):
         return self
 

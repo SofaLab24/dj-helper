@@ -17,15 +17,18 @@ function about(mine = inside(at)) {
 }
 
 function render() {                              // the whole middle. paint() is for single rows
-  const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), fits = CHIPS[chip][1];
-  for (const id of ['chips', 'list']) $(id).hidden = adding;
+  const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), shows = at === acts && !adding;
+  $('chips').hidden = adding; $('list').hidden = adding || shows; $('acts').hidden = !shows;
+  $('search').parentNode.hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
-  $('toNew').hidden = adding || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = !scan; $('line').hidden = !scan;
+  $('toNew').hidden = adding || shows || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = $('line').hidden = !scan || shows;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
-  about(mine); banner();
+  banner();
+  if (shows) { rows = []; $('save').hidden = true; return drawActs(); }
+  about(mine);
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
-  rows = ordered(mine.filter(r => (r.kept || fits(r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
+  rows = ordered(mine.filter(r => (r.kept || CHIPS[chip][1](r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
   fill($('rows'), rows.map(r => r.box ??= item(r)));
   for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
@@ -36,17 +39,17 @@ function render() {                              // the whole middle. paint() is
   settleCur(); info();
 }
 
-function chips(mine = inside(at)) {              // each with its number, and only when there are any
-  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), up: () => icon('up'), conv: () => icon('swap'), all: () => '' };
-  const list = Object.entries(CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
-  const shows = JSON.stringify([list, chip]);
+function chips(mine = at === acts ? doings : inside(at)) {      // each with its number, and only when there are any
+  const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), all: () => '' };
+  const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]).filter(([k, , n]) => n || k === 'all' || k === chip);
+  const shows = JSON.stringify([list, chip, at === acts]);
   if (shows === chips.shows) return;
   chips.shows = shows;
   $('kinds').replaceChildren(...list.map(([k, text, n]) => {
     const b = el('button', 'chip');
-    const sign = (signs[k] || (() => mark(k)))();
+    const sign = at !== acts && (signs[k] || (() => mark(k)))();
     if (sign) sign.setAttribute('aria-hidden', true);
-    b.append(sign, `${text} ${n}`); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
+    b.append(sign || '', `${text} ${n}`); b.dataset.chip = k; b.setAttribute('aria-pressed', k === chip);
     b.onclick = () => go(at, k);
     return b;
   }));
@@ -56,10 +59,10 @@ function chips(mine = inside(at)) {              // each with its number, and on
 const todo = () => rows.filter(r => can(r) && !r.back && !busy(r) && !asks(r) && !/^You kept/.test(r.job?.text || ''));     // without what the owner decided already
 
 function bar() {                                 // the headings, and what can be done with all of them
-  const n = todo().length, undo = chip === 'conv' && here() ? rows.filter(canUndo).length : 0;      // not for every gig there ever was
-  const can_go = chip === 'up' ? [...new Set(rows.map(oldOf))].filter(o => o && !o.why) : [], old = can_go.filter(o => !o.cues), cues = can_go.length - old.length;
-  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : undo ? ['back', `Undo all ${undo}`] : old.length ? ['bin', old.length === 1 ? 'Delete the old version' : 'Delete old versions', space(old.reduce((sum, o) => sum + o.size, 0)), cues, old.map(o => o.old)] : null;
-  const shows = JSON.stringify([sort, dir, what, undoing]);
+  if (at === acts) return drawActs();
+  const n = todo().length;
+  const what = working() && !gigging() ? ['stop', stopping ? 'Stopping' : 'Stop'] : ['fake', 'low', 'broken'].includes(chip) && n ? [UP()[0], `${UP()[1]} ${n === 1 ? 'it' : `all ${n}`}`] : null;
+  const shows = JSON.stringify([sort, dir, what]);
   $('save').hidden = chip !== 'fake' || !rows.length;
   if (shows === bar.shows) return;
   bar.shows = shows;
@@ -74,13 +77,8 @@ function bar() {                                 // the headings, and what can b
       if (key === sort) cell.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
       cell.append(b);
     } else if (i === 7 && what) {
-      const s = el('span'), b = button('pill', what[0], what[1], { stop: stop, back: () => takeBack(rows.filter(canUndo)), bin: () => discard(old, false) }[what[0]] || (() => upgrade(todo())));
-      b.disabled = undoing || what[1] === 'Stopping'; b.id = 'every'; s.append(b);
-      if (what[2]) {                              // how many and how big only when there is room
-        const text = el('span', '', 'Delete ');
-        text.append(el('span', 'weight', old.length > 1 ? `${old.length} ` : 'the '), old.length > 1 ? 'old versions' : 'old version', el('span', 'weight', `, ${what[2]}`)); b.lastChild.replaceWith(text);
-        b.title = `${plural(old.length, 'file')}, ${what[2]}, for the Recycle Bin${cues ? `. ${plural(cues, 'old version')} with cues ${cues === 1 ? 'stays' : 'stay'}` : ''}`;
-      }
+      const s = el('span'), b = button('pill', what[0], what[1], what[0] === 'stop' ? stop : () => upgrade(todo()));
+      b.disabled = what[1] === 'Stopping'; s.append(b);
       cell.append(s);
     }
     return cell;
@@ -105,23 +103,26 @@ function item(r) {
   const box = cells(), [play, , name, time, , kind] = box.children;
   if (r.verdict !== 'MISSING') play.append(player(r.path, title(r)));
   name.append(el('span', '', title(r))); name.title = r.name; time.textContent = length(r.seconds); kind.textContent = format(r.name);
-  box.r = r; r.box = box; r.shows = ''; paint(r);
-  box.onpointerdown = () => { box.was = opened && cur === r; };       // the focus opens it before the click comes
-  box.onclick = () => { const same = box.was ?? (opened && cur === r); box.was = null; focusOn(r); opened = !same; info(); };
+  box.r = r; r.box = box; r.shows = ''; paint(r); pressable(r);
   return box;
+}
+function pressable(r) {                          // a click opens it on the right, or closes it
+  const { box } = r;
+  box.onpointerdown = () => { box.was = opened && cur === r; };       // the focus opens it before the click comes
+  box.onclick = () => { const same = box.was ?? (opened && cur === r); box.was = null; focusOn(r); if (r.open) return r.open(); opened = !same; info(); };
 }
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
   const [what, text, more] = lastOf(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
-  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY, ['up', 'conv'].includes(chip) && chip]);
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY]);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);
   c[1].replaceChildren(doubt ? mark('unsure', r.job.text) : mark(r.state, r.state === 'unsure' && r.reason || MARKS[r.state]));
   c[4].replaceChildren(...r.bars ? [bars(r.bars)] : []);
   c[6].textContent = r.kbps || ''; c[6].classList.toggle('fake', r.state === 'fake');
-  put(r, last, { ask: () => [group('', button('pill', '', 'Use it', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
+  put(r, last, { ask: () => [group('', button('pill', '', 'Use new', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
     sound: () => [group('shy', button('pill', 'check', 'Good', () => answer(r, 'good')), button('pill', 'x', 'Fake', () => answer(r, 'fake')))],
     busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
     word: () => [group('word', el('span', '', text)), group('shy again', upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
@@ -130,8 +131,8 @@ function lastOf(r) {                             // what the last column shows: 
   if (r.doing) return ['busy', r.doing, ''];
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
-  if (doubtful(r) && !['up', 'conv'].includes(chip)) return ['sound', '', ''];      // those are for Undo
-  if (canUndo(r) && (!can(r) || ['up', 'conv'].includes(chip))) return ['undo', r.was?.name, ''];      // a bad one still needs a better one
+  if (doubtful(r)) return ['sound', '', ''];
+  if (canUndo(r) && !can(r)) return ['undo', '', ''];      // a bad one still needs a better one
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (settled(r) && outcome(r.job)) return ['word', outcome(r.job), r.job.text];
   return [can(r) ? 'can' : '', '', ''];
@@ -139,11 +140,7 @@ function lastOf(r) {                             // what the last column shows: 
 const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };
 const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
 const upgrader = r => button('pill', ...UP(), () => upgrade([r]));
-function undoer(r) {
-  const g = group(r.kept || ['up', 'conv'].includes(chip) ? 'was' : 'shy', button('pill', 'back', 'Undo', () => takeBack([r])));      // it's there for good, so it only stands out where it's new
-  if (r.was && (chip === 'conv' || chip === 'up' && r.became === 'Replaced')) g.prepend(el('span', 'sm', `was ${format(r.was.name)}`), ...r.was.state === 'fake' ? [mark('fake')] : []);
-  return g;
-}
+const undoer = r => group(r.kept ? '' : 'shy', button('pill', 'back', 'Undo', () => takeBack([r])));      // it's there for good, so it only stands out where it's new
 function put(r, last, nodes, more) {             // the focus stays in the row when its button goes away
   const focus = last.contains(document.activeElement);
   last.replaceChildren(...nodes); last.title = more || '';
@@ -153,7 +150,8 @@ function put(r, last, nodes, more) {             // the focus stays in the row w
 
 // the keyboard is on one row at a time: Tab goes through its buttons and then on, the arrows go to the next row
 let tabbed = null;
-const lineup = () => adding ? shelved : rows;
+const lineup = () => adding ? shelved : at === acts ? acted : rows;
+const onRight = () => at === acts && !adding ? cur?.r : cur;       // the track that a row is about. In Activity it may not be in the library
 function tab(r) {
   const was = tabbed;
   tabbed = r;

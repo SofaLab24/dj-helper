@@ -98,33 +98,25 @@ function settle(r) { r.homes = [whole, ...new Set((r.lists || []).flatMap(i => h
 const inside = p => p.copy ? p.tracks || [] : p === whole ? all : all.filter(r => r.homes.includes(p));
 
 function numbers() {                             // after every change of a track
-  const list = places(), share = shares();
+  const list = places();
   for (const p of list) p.fakes = 0;
   for (const r of all) if (r.state === 'fake') for (const p of r.homes) p.fakes++;
   for (const p of list) {
-    const b = p.button.lastChild, pct = share.get(p);
-    b.textContent = pct != null ? pct + '%' : p.fakes || ''; b.classList.toggle('busy', pct != null);
+    p.button.lastChild.textContent = p.fakes || '';
     p.button.title = p.full + (p.fakes ? `\n${plural(p.fakes, 'fake')}` : '');
   }
 }
-function shares() {                              // playlist -> how far the work is that was started there
-  const found = new Map(), part = list => Math.floor(list.reduce((sum, t) => sum + portion(t), 0) / list.length * 100);
-  for (const [id, list] of Map.groupBy([...versions.values()].filter(v => v.to !== undefined && (v.active || v.state === 'found')), v => v.to))
-    found.set(playlists.find(p => p.id === id) || whole, part(list.map(v => !v.active ? v : v.adds?.state === 'coming' ? { ...v, state: v.state === 'found' ? 'checking' : v.state } : { state: 'checking' })));
-  const place = playlists.find(p => p.id === run.playlist) || whole;
-  if (working() && gigging()) found.set(lines.find(c => c.copy === run.folder) || place, Math.floor((run.done || 0) / (run.total || 1) * 100));      // like the ring
-  else if (working() && run.tracks?.length) found.set(place, part(run.tracks));
-  return found;
-}
 function current() {
-  for (const p of places()) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = p === at ? 0 : -1; }
+  for (const p of [...places(), acts]) { p.button.setAttribute('aria-current', p === at); p.button.tabIndex = [at, acts].includes(p) || at === acts && p === whole ? 0 : -1; }
 }
 
 function go(p, to = 'all') {                     // to another list. That is when the replaced ones leave
-  if (p.copy && p !== at) load(p);
+  const opens = p !== at;
+  if (p.copy && opens) load(p);
   at = p; chip = to; adding = opened = false; cur = null;
   for (const r of all) r.kept = null;
-  current(); render(); $('list').scrollTop = 0; askOlds();
+  current(); render(); $('list').scrollTop = $('acts').scrollTop = 0;
+  if (p !== acts) askOlds(); else if (opens) { askActs(); askOlds(); }
 }
 
 function lookup() {                              // a folder's name finds everything in it, and a playlist's name its copies

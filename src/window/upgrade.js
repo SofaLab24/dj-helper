@@ -4,21 +4,21 @@
 
 let stopping = false;
 const just = new Set();                          // the tracks that rekordbox didn't analyze yet, as far as we know: what went in since the app was opened
-async function upgrade(tracks) {
-  again = () => upgrade(tracks);
+async function upgrade(tracks, place = at.id ?? null) {
+  again = () => upgrade(tracks, place);
   if (refused) return login(refused);
   if (!tracks.length) return;
   const was = working();
   for (const r of tracks) { r.job = { state: 'waiting', text: '' }; paint(r); }
   info();
-  const why = await pywebview.api.upgrade(tracks.map(r => r.path), at.id ?? null);
+  const why = await pywebview.api.upgrade(tracks.map(r => r.path), place);
   if (why) for (const r of tracks) { r.job = null; paint(r); }
   if (why === 'login') { info(); return login(''); }
   if (why) { info(); return say(why); }
   if (!was) begun();
   await follow();
 }
-function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; }       // it may be over before the first look at it
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
   const r = { path }, asked = what && alive() && run.tracks?.some(t => t.path === path && t.ask === (['use', 'keep'].includes(what) ? 'new' : 'sound'));
   again = () => answer(r, what);
@@ -50,7 +50,7 @@ async function follow() {                        // what happened since the last
   const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
   const now = await pywebview.api.getting_ready(), found = await pywebview.api.finding(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
   if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
-  const before = finding;
+  const before = finding, going = live();
   run = now; finding = found; made = copies || made;
   if (!working()) stopping = false;
   clearTimeout(follow.t);
@@ -58,7 +58,9 @@ async function follow() {                        // what happened since the last
   seen += news.length;
   for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) tally++; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
-  lay(); attach(); stock(); drawGig();
+  lay(); attach(); stock(); drawGig(); pulse();
+  const goes = live();
+  if (at === acts && (news.length || going.some(a => !goes.includes(a)))) askActs(); else drawActs();
   const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
   if (fresh.length) joined.clear();
   if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
@@ -76,7 +78,7 @@ function attach() {                              // gives each track what the ru
     paint(r);
   }
   numbers(); banner(); gigButton();
-  if (adding) return;
+  if (adding || at === acts) return;
   if (other && chip === 'unsure') render(); else { chips(); bar(); info(); }
 }
 function went(upgraded, added) {                 // added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
@@ -86,12 +88,12 @@ function went(upgraded, added) {                 // added: for each of them, whe
 }
 function over(left, added) {
   if (gigging()) return gigOver();
-  const list = all.filter(asks), ears = list.length, away = ears && !list.some(r => inside(at).includes(r)) ? ' in All tracks' : '';
+  const ears = all.filter(asks).length;
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
     return login(refused);
   }
-  const text = [went(tally, added), ears && `${ears === 1 ? '1 needs' : `${ears} need`} your ears: look under Not sure${away}.`];
+  const text = [went(tally, added), ears && `${needs(ears)}${at === acts ? '' : ': look in Activity'}.`];
   if (tally || added.length || ears) say(text.filter(Boolean).join(' '));
 }
 function banner() {                              // what the owner has to do, or why it waits
@@ -108,9 +110,9 @@ function banner() {                              // what the owner has to do, or
 
 // ---------------------------------------------- back to the old ones
 
-async function takeBack(tracks) {                   // one by one, until something is in the way
+async function takeBack(tracks, lists = here()) {   // one by one, until something is in the way. lists: also when another playlist is opened in the meantime
   if (undoing) return;
-  const list = all, lists = here();              // also when another playlist is opened in the meantime
+  const list = all;
   let n = 0, why = '', out = '';                 // out: where a new track was taken out of
   undoing = true;
   try {
@@ -129,17 +131,18 @@ async function takeBack(tracks) {                   // one by one, until somethi
   if (n && versions.size) finding = await pywebview.api.finding();       // the file of a new track is somewhere else now
   if (all !== list) return;
   stock(); bar(); gigButton(); askOlds();
+  if (at === acts) askActs();
   say([n && (out ? `It's out of ${out} again` : n === 1 ? 'The old one is back' : `${n} tracks are back as they were`), why].filter(Boolean).join('. '));
 }
 
 // ---------------------------------------------- the old versions, which go to the Recycle Bin
 
 let olds = [];                                   // what the app says about the old files of the upgraded tracks
-const oldOf = r => CHIPS.up[1](r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
+const oldOf = r => upgraded(r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
 function askOlds(ms = 0) {                       // only when they are shown, because the app copies the library for it
   const list = all, turn = askOlds.turn = (askOlds.turn || 0) + 1;
   clearTimeout(askOlds.t);
-  if (scan || adding || working() || chip !== 'up' && !(opened && cur && CHIPS.up[1](cur))) return;
+  if (scan || adding || working() || folder !== LIBRARY || at !== acts && !(opened && onRight() && upgraded(onRight()))) return;
   askOlds.t = setTimeout(async () => {
     const found = await pywebview.api.old_versions();
     if (list !== all || turn !== askOlds.turn) return;      // that was about another list, or before the last change
@@ -181,7 +184,7 @@ function renew(r, fresh) {                       // the tracks that are differen
     if (shown && !rows.includes(x)) x.kept = keep;
   }
   if (cur === r && r) cur = all.includes(r) && inside(at).includes(r) && !shown ? r : others[0] || r;
-  if (scan || adding) return;
+  if (scan || adding || at === acts) return;
   const top = $('list').scrollTop;
   numbers(); render(); $('list').scrollTop = top;
   const next = cur || rows[Math.min(i, rows.length - 1)];       // the one below, when it's gone
