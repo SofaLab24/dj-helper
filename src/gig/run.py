@@ -156,7 +156,7 @@ class Run:
         were written down right then. state, text: how the run ends"""
         found = []
         for t in self._all():
-            if state == 'stopped' or t.told or t.ask and state != 'failed':
+            if t.told or state == 'stopped' and t.state != 'ready' or t.ask and state != 'failed':
                 continue
             t.told, ready = True, t.state == 'ready'
             loose = ready and self._goal['into'] == plan.LOOSE and t.new
@@ -174,9 +174,9 @@ class Run:
         """tracks: only those with something to do. do: like in plan.what(). state: waiting, looking, downloading or checking like in
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
-        login: only a new login helps"""
+        login: only a new login helps. place: the playlist where the button was"""
         tracks = [t for t in self._all() if t.do]
-        rows = [dict(path=t.path, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
+        rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]
         return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder, login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
@@ -186,12 +186,22 @@ class Run:
         return t.state == 'ready' or bool(making and self._do(t)[0]['path'] in making.ready)
 
     def stop(self):
-        self._stop.set()
-        if making := self._making:
-            making.stop()
+        """What an upgrade asked can still be answered after this."""
+        self._end(None if self.upgrades() else ('stopped', ''))
+
+    def leave(self):
+        """Something else starts, or the app closes: nobody can answer anymore."""
+        self._end(('failed', 'Not answered'))
+
+    def _end(self, almost):
+        """almost: what outcomes() gets when only answers are missing. None: it goes on waiting for them"""
         with self._lock:
-            if self.state == 'almost':
-                self._api._ended(self, 'stopped', '')
+            if self.working():
+                self._stop.set()
+                if making := self._making:
+                    making.stop()
+            elif self.state == 'almost' and almost:
+                self._api._ended(self, *almost)
                 self.state = 'stopped'
 
     def asks(self, path, answer):
@@ -256,6 +266,9 @@ class Run:
                 with self._lock:
                     if not self._stop.is_set() and (self._again or self._missing()):    # one that couldn't be converted has to be found
                         continue
+                    if self._stop.is_set() and self.upgrades() and any(t.ask for t in self._all()):     # only what it asked is left
+                        self._stop.clear()
+                        self._tracks = {key: t for key, t in self._tracks.items() if t.ask or t.state == 'ready'}
                     state = 'stopped' if self._stop.is_set() else 'almost' if any(t.ask for t in self._all()) else 'done'
                     self._api._ended(self, state, '')
                     self.state, self.text = state, ''

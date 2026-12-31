@@ -101,7 +101,7 @@ class Gig(Page):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
 
     def test_almost(self):
-        self.says('working', ears=['Friday needs your ears: press Almost', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('CDJ-2000')],
+        self.says('working', ears=['Friday needs your ears: look in Activity', 'Almost', ['All 6', 'Fake 3', 'Not sure 1', 'Below 320 1'], self.left('CDJ-2000')],
                   almost=[['Friday (CDJ-2000)', 'Almost?D maybeNobody knowsGoodFake?F smallMay be another versionOldNewUse newKeep old'], [['Play', 'Good', 'Fake'], ['Old', 'New', 'Use new', 'Keep old']]],
                   played=[['play', r'D:\Music\D maybe.mp3'], ['play', r'D:\Music\F small.mp3'], ['play', r'D:\DJ\f.wav']])
 
@@ -127,7 +127,7 @@ class Gig(Page):
                   failed=['Friday (CDJ-2000)', 'The disk is fullTry again'], retry='Get Friday gig-ready')
 
     def test_a_doubt_in_another_list(self):
-        self.says('working', elsewhere='1 needs your ears: look under Not sure in All tracks.')
+        self.says('working', elsewhere='1 needs your ears: look in Activity.')
 
 
 made = [dict(folder=n, playlist=p, when=1, tracks=1, size=1, state=s) for n, p, s in (('Friday (CDJ-2000)', '1', ''), ('<b>Friday</b>', '1', 'unfinished'), ('Old party (CDJ-3000)', '9', ''))]

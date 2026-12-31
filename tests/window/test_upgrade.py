@@ -108,7 +108,7 @@ class Upgrade(Page):
         self.says('upgrade', open=[OPEN + 'Stop', True], everywhere=True)
 
     def test_a_doubt(self):
-        self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look under Not sure.', False,
+        self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look in Activity.', False,
                                    ['All 6', 'Fake 2', 'Not sure 2', 'Below 320 1']],
                   doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use new', 'Keep old'],
                   played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],

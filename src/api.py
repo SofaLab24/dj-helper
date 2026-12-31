@@ -117,9 +117,11 @@ class Api:
                     return {}, []
                 was = now.library
                 if not was or not self._getting():
-                    now.library = self.which_library()['path'] or was
-                    if was and not files.same(was, now.library):
+                    path = self.which_library()['path'] or was
+                    if was and not files.same(was, path):
+                        self._leave()           # written down for the old one
                         now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
+                    now.library = path
                 now.recall()
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
@@ -311,6 +313,7 @@ class Api:
             goals = settings.load().get('goals')
             with contextlib.suppress(OSError):      # then it's only not remembered
                 settings.save(goal=goal, goals={**(goals if isinstance(goals, dict) else {}), playlist: goal})
+            self._leave()
             self._gig = run
         except copies.Problem as e:
             return str(e)
@@ -326,6 +329,11 @@ class Api:
     def stop_getting_ready(self):
         if self._gig:
             self._gig.stop()
+
+    def _leave(self):
+        """Something else starts, or the app closes. What waits for an answer is written down, so that it doesn't just disappear."""
+        if self._gig:
+            self._gig.leave()
 
     def skip_soulseek(self):
         """While a gig waits for it. The rest gets done without it."""
@@ -374,6 +382,7 @@ class Api:
             if was != 'almost':
                 if why := self._getting():
                     return why
+                self._leave()
                 self._gig = Run(self, dict(id=place, name=''), tracks, goal)
         threading.Thread(target=self._gig.work, daemon=True).start()
         return ''
