@@ -10,6 +10,7 @@ import json
 import multiprocessing
 import os
 import threading
+import time
 
 import files
 import settings
@@ -21,6 +22,7 @@ from . import convert, copies, plan
 
 SPARE = "Nobody has it lossless, so it's an MP3 320 now"
 GONE = 'The converted file is gone. Start again to make it once more'
+KEPT, WEEK = 'You kept the old one', 7 * 86400     # what nobody had is worth another search after a week
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
 
@@ -28,7 +30,8 @@ LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is close
 
 class Memory:
     """New files that belong to an old one, by the way they came: 'found' on Soulseek, or converted, which is the ending. 'same' is
-    a found one that is the same recording, or that the owner wants anyway. None of them counts when a file has changed since."""
+    a found one that is the same recording, or that the owner wants anyway. 'tried' has no new file, only why an upgrade leaves the old
+    one out, and since when. None of them counts when a file has changed since."""
 
     def __init__(self, path):
         self._path, self._lock = path, threading.Lock()
@@ -37,7 +40,8 @@ class Memory:
             self._all = self._read()
 
     def _read(self):
-        """-> {how: {old path: [stamp of the old file, new path, stamp of the new file]}}. OSError when it is there but can't be read"""
+        """-> {how: {old path: [stamp of the old file, new path, stamp of the new file]}}, and for 'tried' [stamp, why, when].
+        OSError when it is there but can't be read"""
         try:
             return {how: {old: list(e) for old, e in found.items() if len(e) == 3 and isinstance(e[1], str)}
                     for how, found in files.read(self._path).items()}
@@ -67,6 +71,26 @@ class Memory:
     def keep(self, old, how, new):
         with self._change():
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
+            if how == 'found' and self._all.get('tried', {}).get(os.path.normcase(old), (None, ''))[1].startswith('Nobody'):
+                del self._all['tried'][os.path.normcase(old)]       # somebody has it now
+
+    def tried(self, path):
+        """-> why an upgrade leaves this track out: the owner kept it, or nobody had a better one in the last week. Or ''"""
+        with self._lock:
+            e = self._all.get('tried', {}).get(os.path.normcase(path))
+        return e[1] if e and self._counts(e) and files.stamp(path) == e[0] else ''
+
+    @staticmethod
+    def _counts(e):
+        _, why, when = e
+        return why.startswith('You kept') or why.startswith('Nobody') and isinstance(when, (int, float)) and 0 <= time.time() - when <= WEEK
+
+    def rest(self, path, why):
+        """An upgrade leaves this track out from now on, see tried(). why: '' when it counts again"""
+        with self._change():
+            tried = {p: e for p, e in self._all.get('tried', {}).items() if self._counts(e)}
+            tried.pop(os.path.normcase(path), None)
+            self._all['tried'] = {**tried, **({os.path.normcase(path): [files.stamp(path), why, time.time()]} if why else {})}
 
     def follow(self, before, now):
         """This file was moved."""
@@ -215,6 +239,8 @@ class Run:
     def answer(self, path, answer):
         """-> whether work() has to be started again for it"""
         t = self._tracks[os.path.normcase(path)]
+        if answer == 'keep' and t.new:
+            self._rest(t, KEPT)
         if answer == 'use':
             t.sure, t.agreed = True, t.cues
             if t.new:
@@ -223,17 +249,23 @@ class Run:
             t.none = '' if t.new else t.none
             t.new, t.state = None, 'ready'
         elif answer == 'keep':
-            t.new, t.none = None, 'You kept the old one'
+            t.new, t.none = None, KEPT
         else:
             t.r = {**t.r, 'said': answer}
         t.kept = answer == 'keep'
         with self._lock:
-            t.ask, t.text = '', t.none or ('You kept the old one' if answer == 'keep' else '')
+            t.ask, t.text = '', t.none or (KEPT if answer == 'keep' else '')
             t.state = 'ready' if t.state == 'ready' else 'waiting'
             goes_on, self._again = self.state == 'almost', True
             if goes_on:
                 self.state = 'working'
         return goes_on
+
+    def says(self, path, why):
+        """The reason of a finished track is another one now, or '' when it counts again."""
+        t = self._tracks.get(os.path.normcase(path))
+        if t and t.state == 'ready':
+            t.text = why
 
     # ------------------------------------------------ the work
 
@@ -254,6 +286,10 @@ class Run:
     def _remember(self, old, how, new):
         with contextlib.suppress(OSError):          # then it's found or converted again, some other time
             self._api._memory().keep(old, how, new)
+
+    def _rest(self, t, why):
+        with contextlib.suppress(OSError):          # then it only counts until the app is closed
+            self._api._memory().rest(t.path, why)
 
     def work(self):
         """Takes as long as it takes. What needs no answer gets finished, and answers that come meanwhile count."""
@@ -329,10 +365,12 @@ class Run:
                         self._take(t, row['new'])
                         if not t.new:
                             t.none = t.text = self._nobody(t)
+                            self._searched(t, spare)
                 elif row['state'] in ('not found', 'only fakes'):
                     del left[t.path]
                     t.none = t.text = self._nobody(t) + (f'. {row["text"]}' if row['text'][:1].isdigit() else '')      # like "2 not good enough"
                     t.state = 'waiting'
+                    self._searched(t, spare)
             if self._stop.is_set():
                 return finder.stop_better()
             if over:
@@ -357,6 +395,12 @@ class Run:
         else:
             for t in left.values():                 # nobody knows what became of them
                 t.none, t.state = t.text or self._nobody(t), 'waiting'
+
+    def _searched(self, t, spare):
+        """Nobody has a better one. An upgrade doesn't have to search again, if it would have looked for the same: a gig also looks for good
+        tracks that won't play, and only for a lossless one of a fake when an MP3 is there already."""
+        if self.upgrades() or (not t.broken if self._whole and self._picky(t) else q.state(t.r) in ('fake', 'low', 'broken') and t.path not in spare):
+            self._rest(t, self._nobody(t))
 
     def _picky(self, t):
         """Whether only a lossless file is better than this one, like for an MP3 320, for one that may be good, or for a fake that sounds like a 320."""

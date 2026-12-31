@@ -28,7 +28,8 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
     const x = all.find(x => x.path === f.path);
     if (!x) continue;
     if (rows.includes(x)) x.kept ??= { ...x };   // it stays where it was decided
-    Object.assign(x, f); paint(x);
+    Object.assign(x, f); if (rests(x)) x.job = null;       // something else is wanted now
+    paint(x);
   }
   if (fresh.length) {
     numbers(); if (!adding) { chips(); bar(); info(); }

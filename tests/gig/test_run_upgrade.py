@@ -3,7 +3,9 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 import api
@@ -16,7 +18,7 @@ from tests.gig.test_one_playlist import CDJ, content
 from tests.gig.world import NEW, Direct, Gig, goal
 
 
-class Upgrade(Gig):
+class Press(Gig):
     """One press: a better version is found, checked and put into every playlist that has the old one."""
 
     def up(self, *paths, place=None):
@@ -30,6 +32,16 @@ class Upgrade(Gig):
         """The owner has a player that takes it."""
         settings.save(player=NEW)
 
+    def good_mp3(self):
+        """A good MP3 320 in Friday and Saturday."""
+        self.flac()
+        path = self.add('Small.mp3', 'libmp3lame', '1', '2', kbps=320)
+        self.api.library()
+        self.assertEqual(q.state(self.api._list.rows[path]), 'good')
+        return path
+
+
+class Upgrade(Press):
     def test_one_track(self):
         self.flac()
         music = content(self.fake)
@@ -64,14 +76,6 @@ class Upgrade(Gig):
         for path in (self.good, self.song):
             self.assertEqual(self.api.upgrade([path], None), '')
         self.assertEqual((self.finder.asked, self.api.getting_ready()), ([], dict(state='idle')))
-
-    def good_mp3(self):
-        """A good MP3 320 in Friday and Saturday."""
-        self.flac()
-        path = self.add('Small.mp3', 'libmp3lame', '1', '2', kbps=320)
-        self.api.library()
-        self.assertEqual(q.state(self.api._list.rows[path]), 'good')
-        return path
 
     def test_a_good_mp3_becomes_lossless(self):
         small = self.good_mp3()
@@ -398,6 +402,172 @@ class Upgrade(Gig):
         self.finder.meanwhile = lambda: said or said.append(self.api.get_ready('1', goal()))
         self.up()
         self.assertEqual(said, ['DJ Helper is upgrading tracks. Wait until it is finished, or stop it'])
+
+
+class Remembers(Press):
+    """What an upgrade leaves out the next day."""
+
+    def setUp(self):
+        super().setUp()
+        self.flac()
+
+    def tried(self, path=None, days=0):
+        """What the list says after the app was closed for some days."""
+        with mock.patch.object(run, 'time', SimpleNamespace(time=lambda: time.time() + days * 86400)):
+            self.reopened()
+            return next(r['tried'] for r in self.api.status(0)['results'] if r['path'] == (path or self.fake))
+
+    def nobody(self):
+        self.finder.files.clear()
+        self.up()
+
+    def test_nobody_has_a_better_one(self):
+        self.nobody()
+        self.assertEqual([self.tried(days=d) for d in (0, 6.99, 7.01)], ['Nobody has a better one'] * 2 + [''])
+        self.assertEqual(self.tried(self.good), '')
+
+    def test_only_fakes(self):
+        self.finder.files['Fake.flac'] = [self.fake]
+        self.up()
+        self.assertEqual(self.row(self.fake)['text'], 'Nobody has a better one. 1 not good enough')
+        self.assertEqual(self.tried(), 'Nobody has a better one')
+
+    def test_nobody_has_a_good_mp3_lossless_the_next_day(self):
+        small = self.good_mp3()
+        self.up(small)
+        self.assertEqual(self.tried(small), 'Nobody has it lossless')
+
+    def test_a_found_file_that_is_no_use(self):
+        with mock.patch.object(run.Run, '_helps', lambda *_: False):
+            self.up()
+        self.assertEqual((self.row(self.fake)['text'], self.tried()), ('Nobody has a better one', 'Nobody has a better one'))
+
+    def test_a_kept_one(self):
+        self.other = True
+        self.up()
+        self.assertEqual(self.tried(), '', 'a question is no answer')
+        self.up()
+        self.api.answer(self.fake, 'keep')
+        self.assertEqual(self.tried(days=365), 'You kept the old one')
+
+    def test_one_that_was_kept_for_its_cues(self):
+        self.cues('Fake.flac')
+        self.up()
+        self.api.answer(self.fake, 'keep')
+        self.assertEqual(self.tried(), 'You kept the old one')
+
+    def test_one_that_was_kept_in_a_gig(self):
+        self.other = True
+        self.ready()
+        self.api.answer(self.fake, 'keep')
+        self.assertEqual(self.tried(), 'You kept the old one')
+
+    def test_a_gig_that_only_keeps_a_file_as_it_is(self):
+        """Song.wav has cues, and would lose them as an AIFF."""
+        self.cues('11')
+        self.ready(into='here', player=CDJ)
+        self.assertIn('Song.wav', self.waits())
+        self.api.answer(self.song, 'keep')
+        self.assertEqual(self.tried(self.song), '')
+
+    def test_one_that_goes_in(self):
+        self.up()
+        self.reopened()
+        self.assertEqual({r['tried'] for r in self.api.status(0)['results']}, {''})
+
+    def test_undo(self):
+        self.up()
+        self.reopened()
+        self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual(self.tried(days=365), 'You kept the old one')
+
+    def test_undo_and_another_check(self):
+        """The upgrade is still there, and doesn't say anything else."""
+        self.up()
+        self.api.undo(os.path.join(self.music, 'Better.flac'), None)
+        self.assertEqual(self.row(self.fake)['text'], 'You kept the old one')
+
+    def test_undo_of_a_converted_one(self):
+        self.finder.files.clear()
+        self.ready(into='here', player=CDJ)
+        self.assertIsInstance(self.api.undo(os.path.join(self.music, 'Song.aiff'), None), list)
+        self.assertEqual(self.tried(self.song), '')
+
+    def test_a_gig_that_nobody_can_help(self):
+        self.finder.files.clear()
+        self.ready()
+        self.assertEqual(self.tried(), 'Nobody has a better one')
+
+    def test_a_gig_that_only_needs_another_format(self):
+        """It looks for any good MP3 in place of one that won't play, so nobody knows if there is a lossless one."""
+        small = self.good_mp3()
+        with mock.patch.object(run.plan, 'what', lambda r, *_, **__: 'find' if r['path'] == small else ''):
+            self.ready()
+        self.assertIn(os.path.basename(small), self.finder.asked)
+        self.assertEqual(self.tried(small), '')
+
+    def test_a_skipped_search(self):
+        self.api.get_ready('1', goal(), True)
+        self.assertEqual(self.finder.asked, [])
+        self.assertIn('Not searched', self.row(self.fake)['text'])
+        self.assertEqual(self.tried(), '')
+
+    def test_a_skip_while_it_searches(self):
+        self.finder.files.clear()
+        self.finder.meanwhile = self.api.skip_soulseek
+        self.ready()
+        self.assertEqual(self.tried(), '')
+
+    def test_a_search_that_did_not_work(self):
+        for state in ('login', 'problem', 'stopped'):
+            self.finder.meanwhile = lambda: setattr(self.finder, 'state', state)
+            self.up()
+            self.assertEqual(self.tried(), '', state)
+
+    def test_a_changed_file(self):
+        self.nobody()
+        os.utime(self.fake, (1, 1))
+        self.assertEqual(self.tried(), '')
+
+    def test_good_or_fake(self):
+        for what in ('good', 'fake'):
+            self.nobody()
+            self.assertEqual(self.tried(), 'Nobody has a better one')
+            self.api.answer(self.fake, what)
+            self.assertEqual(self.tried(), '', what)
+            self.api.answer(self.fake, '')
+
+    def test_good_or_fake_right_after_the_upgrade(self):
+        self.nobody()
+        self.api.answer(self.fake, 'fake')
+        self.assertEqual((self.row(self.fake)['state'], self.row(self.fake)['text']), ('ready', ''))
+
+    def test_an_answer_leaves_the_other_tracks_of_an_upgrade_alone(self):
+        self.other = True
+        self.up()
+        self.api.answer(self.good, 'fake')
+        asks = self.row(self.fake)['text']
+        self.api.answer(self.fake, 'good')
+        self.assertEqual((asks, self.row(self.fake)['text'], self.waits()), ('May be another version. Listen before you use it', asks, {'Fake.flac': 'new'}))
+
+    def test_an_answer_that_does_not_count(self):
+        self.nobody()
+        self.assertEqual(self.api.answer(self.fake, 'great'), [])
+        self.assertEqual(self.tried(), 'Nobody has a better one')
+
+    def test_upgrade_in_its_row_searches_again(self):
+        self.nobody()
+        self.assertEqual(self.tried(), 'Nobody has a better one')
+        self.finder.files['Fake.flac'] = [self.better]
+        self.finder.asked.clear()
+        self.up()
+        self.assertEqual((self.finder.asked, self.order('2')), (['Fake.flac'], ['Song.wav', 'Better.flac']))
+
+    def test_it_can_not_be_written_down(self):
+        self.finder.files.clear()
+        with mock.patch.object(run.Memory, 'rest', side_effect=OSError):
+            self.assertEqual(self.up()['state'], 'done')
+            self.assertEqual(len(self.api.answer(self.fake, 'good')), 1)
 
 
 class Joining(Direct):
