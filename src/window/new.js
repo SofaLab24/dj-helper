@@ -3,6 +3,7 @@
 const wordsOf = s => plain(s.replace(/['\u2019\u2018\u0060\u00b4]/g, '')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 let shelved = [];
 const leads = new Map();                         // search -> what is above its versions, so that the wheel goes on turning
+const owns = new Map();                          // search -> what you had when you pressed Enter. What you add later would move the list
 
 function toNew(text) {
   if (!adding) { adding = true; opened = false; cur = null; addPlace = at; stock(); }
@@ -41,8 +42,9 @@ function stock() {                               // takes over what the app says
 
 function shelve(anew) {                          // one part for each search, the newest one first. anew: also when nothing is different
   const parts = (finding.new || []).map((s, i) => {
+    if (!owns.has(s.text)) owns.set(s.text, owned(s.text));
     const kept = i && folded.has(s.text) ? s.versions.filter(used) : [];
-    return [s, kept.length ? kept : s.versions, owned(s.text), message(s)];
+    return [s, kept.length ? kept : s.versions, owns.get(s.text), message(s)];
   });
   const stops = looking() && [...versions.values()].filter(v => v.active).length > 1;
   const heads = stops ? quitting ? 'Stopping' : 'Stop all' : parts.some(([, list]) => list.some(v => picks(v).length > 1)) ? 'Add as' : '';
@@ -152,6 +154,7 @@ async function seek(text) {
   again = () => seek(text);
   if (refused) return login(refused);
   const had = (finding.new || []).find(s => s.text === text);
+  owns.delete(text);
   if (had?.state !== 'done') {                   // the wheel turns before the app answers
     finding.new = [{ versions: [], ...had, text, state: 'waiting', wait: 0 }, ...(finding.new || []).filter(s => s !== had)];
     stock(); $('shelf').scrollTop = 0;
