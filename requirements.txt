@@ -1,6 +1,6 @@
 aioslsk==1.7.4
 mutagen==1.48.1
-vendor/av-19.1.0+audio-cp312-abi3-win_amd64.whl
+av @ https://github.com/SofaLab24/dj-helper/releases/download/pyav-19.1.0-audio.5/av-19.1.0%2Baudio.5-cp312-abi3-win_amd64.whl#sha256=5e459d5803ae3d55949a0700c9263fe3bd9bfcbbb96c03009d4b84525a537af1
 numpy==2.6.0
 pywebview==6.2.1
 sqlcipher3-wheels==0.5.7

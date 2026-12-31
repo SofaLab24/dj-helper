@@ -79,6 +79,7 @@ the agents. For each thing in the message:
   turn that off to get something in.
 - **Everybody can read this repo**, also the tickets, their older versions and what the tests print. No names of the owner's tracks,
   no folders of their PC, and nothing about other repos in there.
+  The board is private and stays that way, so a link to it only works for the owner.
 - **`main` can become the next version at any time.** So merge only after the owner has
   tried what only they can try. GitHub runs the tests for each push to a pull request,
   and builds the .exe only for a release.
@@ -161,7 +162,7 @@ files needs the owner's yes first.
 - rekordbox's database is read through `library/rekordbox.py`, which works on a copy. `library/replace.py` opens
   the real one, and refuses when a table has other columns than it knows. The
   key in there is the same for every rekordbox. If an update changes it, look at how
-  `pyrekordbox` solved it. Last tried with rekordbox 7.2.19.
+  `pyrekordbox` or its successor `rbox` solved it. Last tried with rekordbox 7.2.19.
 - The formats in `check/players.py` come from the manuals, under "Supported file formats". A new
   player has to be added there by hand.
 - The app writes `settings.json`, `soulseek.json`, `answers.json`, `replaced.json`, `undo.json`, `activity.json`, `checked.json`,

@@ -1,5 +1,5 @@
-# Builds PyAV with an FFmpeg that has only the audio parts. The result goes into vendor/ by hand.
-# Only needed for a new version of PyAV: Actions > Audio library > Run workflow. Then download the wheel there.
+# Builds PyAV with an FFmpeg that has only the audio parts, tries it with the app and publishes it as a release of its own.
+# Only needed for a new version of PyAV: Actions > Audio library > Run workflow. The run then shows the line for requirements.txt.
 name: Audio library
 
 on:
@@ -11,6 +11,7 @@ permissions:
 env:
   AV: 19.1.0
   AV_SHA256: ad3b5d28670c1fe1ea8d4754f723ed9a05748fc882ff1af41455c9c76e6262b8
+  BUILD: audio.${{ github.run_number }}     # pip only looks at the version, so each build needs one of its own
 
 jobs:
   build:
@@ -40,8 +41,8 @@ jobs:
           curl -fsSLO "https://files.pythonhosted.org/packages/source/a/av/av-$AV.tar.gz"
           echo "$AV_SHA256  av-$AV.tar.gz" | sha256sum -c
           tar -xf "av-$AV.tar.gz"
-          sed -i "s/$AV/$AV+audio/" "av-$AV/av/about.py"      # so that pip doesn't take it for the usual one
-          grep "$AV+audio" "av-$AV/av/about.py"
+          sed -i "s/$AV/$AV+$BUILD/" "av-$AV/av/about.py"      # so that pip doesn't take it for the usual one
+          grep "$AV+$BUILD" "av-$AV/av/about.py"
           pip install -q "setuptools>=78" "cython>=3.3.0,<4" wheel delvewheel
           cd "av-$AV"
           python setup.py --ffmpeg-dir="$(cygpath -m "$GITHUB_WORKSPACE/ffmpeg")" bdist_wheel
@@ -56,7 +57,37 @@ jobs:
       - name: The tests of the app, with it
         shell: bash
         run: |
-          pip install -q -r requirements.txt
-          pip install -q --force-reinstall --no-deps wheel/*.whl
-          python -c "import av; print(av.library_versions)"
-          python tests/run.py
+          python -m venv .venv            # without Cython and what else built it, or the test of the licenses finds them
+          .venv/Scripts/python -m pip install -q -r requirements.txt
+          .venv/Scripts/python -m pip install -q --force-reinstall --no-deps wheel/*.whl
+          .venv/Scripts/python -c "import av; print(av.__version__, av.library_versions)"
+          .venv/Scripts/python tests/run.py
+
+  publish:                      # by itself, because only this part may change something in the repo
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheel
+      - name: Publish the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          file=$(ls *.whl)
+          tag=pyav-$AV-$BUILD             # not v..., those are the versions of the app
+          sum=$(sha256sum "$file" | cut -d' ' -f1)
+          gh release create "$tag" "$file" --target "$GITHUB_SHA" --latest=false --title "PyAV $AV, only audio" --notes "A part of DJ Helper, for building it. **To use the app, take the [newest DJ Helper]($GITHUB_SERVER_URL/$GH_REPO/releases/latest).**
+
+          [PyAV](https://github.com/PyAV-Org/PyAV) reads the music files. This one has an FFmpeg without the video parts, and [GitHub built it]($RUN) from the official sources."
+          {
+            echo "In \`requirements.txt\`:"
+            echo '```'
+            echo "av @ $GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag/${file/+/%2B}#sha256=$sum"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

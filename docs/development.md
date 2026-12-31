@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md)
 
-Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything in it, and puts `DJ Helper.exe` in the main folder.
+Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything in it, and puts `DJ Helper.exe` in the main folder. It needs internet every time, for [our PyAV](#a-new-version-of-pyav).
 
 ```
 .venv\Scripts\python src\app.py                                       the window, without building
@@ -67,8 +67,8 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
   - `sounds.py` - makes the audio for the tests
   - `run.py` - runs them side by side, `mistakes.py` tries how good they are, and `__init__.py` keeps them away from your real files
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
-- `vendor/` - PyAV, which reads the music files, with only the audio parts of FFmpeg in it. `ffmpeg.sh` says which ones. `licenses.py` lists the licenses of everything inside the .exe
-- `.github/workflows/` - runs the tests when the code changes, and builds the releases and what is in `vendor/`
+- `vendor/` - for the parts of the .exe that others made. `ffmpeg.sh` builds an FFmpeg with only the audio parts, which goes into [our PyAV](#a-new-version-of-pyav). `licenses.py` lists the licenses of everything inside the .exe
+- `.github/workflows/` - runs the tests when the code changes, and builds the releases and our PyAV
 - `CLAUDE.md` and `.claude/` - instructions for Claude
 
 ## The tests
@@ -118,11 +118,11 @@ Then run `tests\mistakes.py` on the lines that are new, to see which mistakes in
 
 ## A new version of PyAV
 
-The PyAV that `pip` installs brings all of FFmpeg, and most of that is for video. Ours makes the .exe 26 MB smaller. To move to a newer one:
+The PyAV that `pip` installs brings all of FFmpeg, and most of that is for video. Ours makes the .exe 26 MB smaller. GitHub builds it and publishes it as a release of its own, and `requirements.txt` has its address and checksum. `pip` refuses a file that isn't exactly that one. To move to a newer one:
 
 1. Change the version and checksum of PyAV in `.github/workflows/audio-library.yml`, and of FFmpeg in `vendor/ffmpeg.sh`. It has to be the FFmpeg version that PyAV uses in its own builds.
-2. Open [Audio library](https://github.com/SofaLab24/dj-helper/actions/workflows/audio-library.yml), press **Run workflow** and choose your branch. It takes about 10 minutes.
-3. Download the result there. Put the `.whl` file in `vendor/` in place of the old one, and its name in `requirements.txt`. Put the new versions into `vendor/licenses.py`. The run on GitHub shows those of LAME, mpg123, Opus and zlib where it installs them.
+2. Open [Audio library](https://github.com/SofaLab24/dj-helper/actions/workflows/audio-library.yml), press **Run workflow** and choose your branch. It takes about 10 minutes, and publishes the package when all tests pass with it.
+3. The page of the run shows a line that starts with `av @`. Put it into `requirements.txt` in place of the old one. Put the new versions into `vendor/licenses.py`. The run on GitHub shows those of LAME, mpg123, Opus and zlib where it installs them.
 4. Check a real music folder with the old and the new version. Every track should get the same result.
 
 ## Making a release
