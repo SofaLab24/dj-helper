@@ -157,9 +157,9 @@ class OnlyOneKind(ByHand):
                         self.look('Artist - Track', wait=False)
                     else:
                         self.take('Artist - Other', wait=False)
-                    while phase == 'download' and self.in_use() != ['anna', 'bob']:     # that needs no time
+                    while phase == 'download' and self.in_use() != ['anna', 'bob'] or phase == 'search' and len(self.world.what('search')) < 2:     # that needs no time
                         time.sleep(.001)
-                    if phase != 'download':
+                    if phase == 'check':
                         self.world.frozen.clear()
 
                 def stop():
