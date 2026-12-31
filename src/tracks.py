@@ -44,6 +44,7 @@ class Tracks:
         self.total, self.state, self.error = 0, 'scanning' if folder else 'idle', ''
         self.stop = threading.Event()
         self.library = before and before.library    # the path of the rekordbox library that is read, and the only one that gets changed
+        self.left_out = []                      # tracks of the library that were replaced and are in no playlist
         self.changes = before.changes if before else {}     # new file -> what it replaced in this library, for Undo. The last one is at the end
         self.added = before.added if before else set()      # new files that we put into the collection
         self._checked = None                    # the results of earlier checks

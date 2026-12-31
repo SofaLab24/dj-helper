@@ -34,7 +34,7 @@ LIST = r'''
   type('find', 'friday'); said.around = playlists.filter(p => !p.button.hidden).map(p => p.name);
   type('find', 'nope'); said.nowhere = $('lists').textContent.includes('No playlist called “nope”'); type('find', '');
   said.tags = [document.querySelectorAll('#rows b, #rows img').length, row('C').box.children[2].textContent, list('<i>Odd</i>').textContent];
-  row('B').box.click(); await wait(); said.right = [...$('draw').querySelectorAll('h2, .say, .facts span, p, button')].map(e => e.textContent);
+  row('B').box.click(); await wait(); said.right = [...$('draw').querySelectorAll('h2, h3, .say, .facts span, .file b, .file span.sm, p, button')].map(e => e.textContent);
   row('B').box.click(); said.again = $('draw').hidden;
   const mouse = name => { const { box } = row(name); box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); box.focus(); box.click(); return $('draw').hidden ? 'closed' : $('draw').querySelector('h2').textContent; };
   said.mouse = ['B', 'E', 'B', 'B', 'B', 'E'].map(mouse); shut();
@@ -96,7 +96,7 @@ class List(Page):
 
     def test_the_right_side(self):
         right = self.said['list']['right']
-        for part in ('B fake', 'Says 320, sounds like 160', 'MP3', '320 kbps', '3 MB', 'Play', 'Upgrade', 'In Gigs / Friday and Gigs / New', 'Show the file'):
+        for part in ('B fake', 'Says 320, sounds like 160', 'Versions', 'MP3 fake', '3 MB', 'Upgrade', 'Gigs / Friday and Gigs / New', 'Show the file'):
             self.assertIn(part, right)
         self.says('list', again=True, mouse=['B fake', 'E good', 'B fake', 'closed', 'B fake', 'E good'], cut='Stops at 3:21, should be 4:48', lossless='Says lossless, sounds like 320', why=True, gone=['', '!The file is gone', 'Upgrade'])
 

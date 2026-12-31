@@ -56,13 +56,13 @@ def data(x):
 def page(steps, **answers):
     """-> the page with these answers from the app. It does the steps, and tells the page around it what they put into said"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
-                      changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], copy_tracks=[],
+                      changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], versions=dict(tracks=[], files=[], cues={}, working=False), copy_tracks=[],
                       tried={}, get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
       const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0;
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
         if (name === 'old_versions') looks++; if (name === 'activity') asked++;
-        if (!['old_versions', 'activity', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks', 'tried'].includes(name)) calls.push([name, ...args]);
+        if (!['old_versions', 'versions', 'activity', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks', 'tried'].includes(name)) calls.push([name, ...args]);
         if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));
@@ -75,6 +75,7 @@ def page(steps, **answers):
       const press = (words, where = document) => [...where.querySelectorAll('button')].find(b => shown(b) && b.textContent.replace(/^[?!]/, '') === words).click();
       const kinds = () => [...$('kinds').children].map(c => c.textContent.replace(/^[?!]/, ''));
       const type = (id, words) => {{ $(id).value = words; $(id).dispatchEvent(new Event('input')); }};
+      const played = i => {{ $('draw').querySelectorAll('.file .play')[i].click(); }}, lines_ = () => [...$('draw').querySelectorAll('.file')].map(f => [...f.children].slice(1).map(c => c.className.startsWith('bars') ? /b([a-z0-9]+)/.exec(c.className.slice(5))[1] : [...c.childNodes].map(n => n.textContent).filter(Boolean).join(', ')).filter(Boolean).join(' | '));      // what is under Versions
       const list = name => [whole, ...playlists].find(p => p.name === name).button;
       const numbers_ = b => [...b.querySelectorAll('b')].map(e => e.textContent).filter(Boolean).join(' '), beside = name => numbers_(list(name));       // the red one and the orange one next to it
       const take = () => calls.splice(0);

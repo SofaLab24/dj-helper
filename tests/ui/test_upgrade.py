@@ -11,9 +11,9 @@ olds = [dict(new=[rf'D:\Music\{n} new.wav'], old=rf'D:\Music\{n}.mp3', size=size
 twice = [track('U new.flac', became='Replaced', undo=[['1', '2']], lists='2', was=dict(name='U.mp3', state='fake', path=r'D:\Music\U.mp3')),
          track('V new.aiff', became='Converted', upgraded=True, undo=[['1']], lists='1', was=dict(name='U new.flac', state='good', path=r'D:\Music\U new.flac'))]
 TWICE = r'''
-  const right = () => [[...$('draw').querySelectorAll('.two button')].map(b => b.textContent), text('draw').includes('Delete the old version, 5 MB')];
+  const right = () => [lines_(), text('draw').includes('Delete the old version, 5 MB')];
   go(acts); await wait(); said.once = [text('bin'), $('bin').title]; go(whole);
-  row('V').box.click(); await wait(250); said.converted = right(); take(); press('Play old', $('draw')); said.played = take(); shut();
+  row('V').box.click(); await wait(250); said.converted = right(); take(); played(2); said.played = take(); shut();
 '''
 OLDS = r'''
   const every = () => !!shown($('bin')) && [$('bin').textContent, $('bin').title, $('bin').disabled], old = () => [...$('draw').querySelectorAll('.set')].map(b => b.textContent).filter(t => /old version/.test(t));
@@ -59,12 +59,12 @@ UPGRADE = r'''
   await wait(1200); said.over = [last('C').startsWith('No better one found'), text('banner'), text('said'), text('head').includes('Stop'), kinds()];
   press('All 6'); row('B').box.click(); await wait(); said.just = text('draw').includes('In rekordbox, select it and choose Analyze Track.'); shut();
   press('Not sure 2'); said.doubt = [names(), last('F'), row('F').box.children[1].firstChild.className, row('F').box.lastChild.title];
-  row('F').box.click(); await wait(); said.both = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play new', $('draw')); press('Play old', $('draw')); said.played = take(); shut();
+  row('F').box.click(); await wait(); said.both = [lines_(), [...$('draw').querySelectorAll('.two button')].map(b => b.textContent)]; played(0); played(1); said.played = take(); shut();
   works([job('F small.mp3', 'checking')]); answers.answer = { rows: [], gig: true }; press('Use new', row('F').box); await wait(); said.use = take();
   answers.changed.push(swapped('F', 'F new.wav')); answers.getting_ready = { state: 'done', tracks: [] }; await wait(1200); said.used = [last('F').includes('Undo'), text('said')];
   answers.undo = 'Close rekordbox first'; list('Friday').click(); said.upgraded = [last('B'), last('F')];
-  row('B').box.click(); await wait(); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); press('Play old', $('draw')); press('Play new', $('draw')); said.listened = take();
-  const was = row('B').was; was.path = ''; info.shows = ''; info(); said.no_old = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); was.path = 'D:\\Music\\B fake.mp3'; shut();
+  row('B').box.click(); await wait(); said.listen = lines_(); played(1); played(0); said.listened = take();
+  const was = row('B').was; was.path = ''; info(); said.no_old = lines_(); was.path = 'D:\\Music\\B fake.mp3'; shut();
   press('Undo', row('B').box); await wait(); said.refused = [take(), text('said'), last('B').includes('Undo')];
   const old = { ...answers.status.results.find(r => r.name[0] === 'B'), tried: 'You kept the old one' };
   answers.undo = [{ ...plainOf(row('B')), away: true, lists: [], undo: [], upgraded: false, became: '' }, old];
@@ -73,7 +73,7 @@ UPGRADE = r'''
 '''
 CONVERTED = r'''
   const sees = () => getComputedStyle(row('H').box.querySelector('.last .pill').parentNode).opacity; said.calm = [last('H'), sees()];
-  row('H').box.click(); await wait(); said.old_news = text('draw').includes('Analyze Track'); said.listen = [...$('draw').querySelectorAll('.two button')].map(b => b.textContent); shut();
+  row('H').box.click(); await wait(); said.old_news = text('draw').includes('Analyze Track'); said.listen = lines_(); shut();
 '''
 LOGIN = r'''
   answers.upgrade = 'login'; press('Fake 1'); press('Upgrade 1'); await wait(); said.asked = [$('login').open, take(), last('B')]; said.skip = text('skip');
@@ -136,7 +136,7 @@ class Upgrade(Page):
     def test_a_doubt(self):
         self.says('upgrade', over=[True, '', '1 track upgraded. In rekordbox, select it and choose Analyze Track. 1 needs your ears: look in Activity.', False,
                                    chips('All 6', 'Fake 2', 'Not sure 2', '320 1', 'Lossless 1')],
-                  doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=['Play old', 'Play new', 'Use new', 'Keep old'],
+                  doubt=['DF', 'Use newKeep old', 'st unsure', 'May be another version. Listen before you use it'], both=[['3 | WAV | The new one', '1 | MP3 192 | Friday'], ['Use new', 'Keep old']],
                   played=[['play', r'D:\DJ\f.wav'], ['play', r'D:\Music\F small.mp3']], use=[['answer', r'D:\Music\F small.mp3', 'use', False]],
                   used=[True, '1 track upgraded. In rekordbox, select it and choose Analyze Track.'])
 
@@ -145,8 +145,8 @@ class Upgrade(Page):
                   undone=['B fake.mp3', chips('All 6', 'Fake 3', 'Not sure 1', '320 1', 'Lossless 1'), 'The old one is back', 'You kept the old oneUpgrade'])
 
     def test_play_the_old_and_the_new_one(self):
-        self.says('upgrade', listen=['Play old', 'Play new'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['Play'])
-        self.says('converted', listen=['Play'], old_news=False)
+        self.says('upgrade', listen=['3 | WAV | Friday', 'MP3 fake | In no playlist'], listened=[['play', r'D:\Music\B fake.mp3'], ['play', r'D:\DJ\B new.wav']], no_old=['3 | WAV | Friday'])
+        self.says('converted', listen=['2 | MP3 320 | Friday', 'WAV | In no playlist'], old_news=False)
 
     def test_the_button_leaves_out_what_was_taken_back_and_what_nobody_has(self):
         self.says('upgrade', just=True, these=[['upgrade', [r'D:\Music\G fake.mp3'], '1']])
@@ -179,7 +179,7 @@ class Upgrade(Page):
         self.says('olds', right=[[['Delete the old version, 40 MB'], []], [['Delete the old version, 12 MB'], ['The old version has 3 cues.']], [[], ["The old version stays: it's in a playlist again."]], [[], []], 4])
 
     def test_an_upgraded_track_that_a_gig_converted(self):
-        self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['Play old', 'Play new'], True], played=[['play', r'D:\Music\U.mp3']])
+        self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['2 | AIFF 320 | Friday', '2 | FLAC 320 | Peak', 'MP3 | In no playlist'], True], played=[['play', r'D:\Music\U.mp3']])
 
     def test_delete_one_with_its_cues(self):
         self.says('olds', busy=True, one=[[['delete_old', [r'D:\Music\R.mp3'], True, False]], 'In the Recycle Bin.', 'PQRST', 'Upgrade', []])

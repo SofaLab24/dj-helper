@@ -46,6 +46,16 @@ Windows may ask if DJ Helper can use the network. It's fine to allow it. If you 
 
 You can change the folder or log out in **Settings > Soulseek**. **Log out** also removes your name and password from this PC.
 
+## All files of a track
+
+Click a track. **Versions** on the right lists every file that you have of it, the best one first: the format, the size, its playlists and how many cues it has. You can play each of them. Under it are also old files that you upgraded and files that belong to a [copy for a gig](copies.md). The one with the darker background is the one you clicked. When an upgrade asks you something, the new file is at the top.
+
+![The right side of a fake MP3. Versions lists an AIFF that is in no playlist, and the fake with its playlists and 3 cues](pictures/track.png)
+
+Files belong together when DJ Helper made one from the other, or when they have the same artist and title, are at most 3 seconds apart and sound the same. It compares the sound by itself after the check. That takes a second or two for each pair, and you can use the list meanwhile. During an upgrade or a gig it waits until that's over. Afterwards it remembers the result, until one of the files changes.
+
+It only compares five places of 10 seconds, so a clean version with the same name and length can end up here too. Files shorter than about half a minute can't be compared. With a folder instead of the rekordbox library, each file stands alone.
+
 ## When it asks you
 
 The row shows **Use new** and **Keep old** when you have to decide. These tracks are also under **Not sure**, and at the top of [Activity](#activity). Click the track to see why, and to play the old and the new one.
@@ -75,7 +85,7 @@ DJ Helper doesn't change the old file, and only deletes it when you [press the b
 
 **Undo** puts the old track back into its playlists. Put the mouse on the row, or open [Activity](#activity), where all of them are together. A gig with **Change it** has **Undo all** there, for everything that it changed in the playlist. A [new track](new-tracks.md#undo) has it too. All of that is still there after you close the app, as long as the old file is where it was. Each rekordbox library has its own. rekordbox has to be closed for this too.
 
-To compare an upgraded track with the old one, click it, then press **Play old** and **Play new**.
+To compare an upgraded track with the old one, click it and play both under [**Versions**](#all-files-of-a-track).
 
 If you haven't analyzed the new track yet and no other playlist has it, **Undo** also takes it out of the collection, and its file goes back to `Music\DJ Helper`. Otherwise both stay.
 
