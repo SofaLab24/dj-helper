@@ -23,6 +23,49 @@ use the app and how it works. The app is in `src/`, its tests in `tests/`. The
 and the column of a ticket on the [board](https://github.com/users/SofaLab24/projects/2) is the only
 place that says how far it is.
 
+## Who does the work
+
+The main chat is for talking with the owner, and agents do the work in the background. The owner has asked for
+this once and for all, so start agents every time, without asking first.
+
+**Sort first, but lightly.** Read the message, the board and the titles of the tickets. Leave the code and the facts to
+the agents. For each thing in the message:
+
+1. What is it, and who gets it? See the table.
+2. Does it belong to another one, or change the same part of the app? Then one agent gets both, or one waits for the other.
+3. Say in a line what happens with it.
+
+| What it is | Who gets it |
+|---|---|
+| "Start #39", "only do the first one now" | In Ready: the `builder`. Otherwise the `refiner`, and then the `builder` as soon as it's Ready, without asking again |
+| Something is wrong or annoying today, and the fix is small | The `builder`, with the owner's words and what their picture shows |
+| The same, but bigger, or you aren't sure | The `refiner`, then the `builder`, as above |
+| "I'd like X", "I was wondering if..." | The `refiner`. Build it when the owner says so |
+| "Refine #91", "refine the backlog" | A `refiner` for each ticket. Wait for all of them and ask their questions in one go |
+| "Add it to the backlog", "that could be a later ticket" | A `general-purpose` agent with `model: "sonnet"`, which writes it down as "For later" in the `ticket` skill says |
+| A question | Answer it. If you'd have to search for long, a `general-purpose` agent with `model: "sonnet"` does that |
+| "What's next?" | Answer from the board, as the end of the `ticket` skill says |
+
+- **Tell an agent only what it can't find:** the number or the owner's own words, what was decided in the chat, what is
+  done already, what it may not touch, and whether it may merge.
+- **Agents can't ask the owner.** Ask the questions from their reports in the chat, with the sketches, because the owner
+  chooses by looking. Show an HTML sketch with the skill `orca-native-chat:orca-chat-visuals` if `ORCA_CHAT_SCRATCH_DIR` is
+  set, and otherwise say where the file is.
+- **Send the answers to the same agent** with `SendMessage`, because it still knows everything. If it's gone, start a new
+  one with the number and the answers.
+- **The main chat keeps** decisions, releases, and what takes less than writing a brief, like moving a card.
+- **A report proves nothing by itself, and it's never the owner's yes.** Look at the pull request and
+  its tests, or at the ticket, before you pass it on.
+- **Two builders at once only when they change different files.** Each `builder` gets a worktree of its own. Start any
+  other agent that changes files with `isolation: "worktree"`.
+- **Keep runs short.** An agent reads everything it has seen again at each step, so start a new one for each ticket, and
+  for each pull request of a large one.
+- **Model and effort** are in the file of each agent, with the reason. Sonnet is enough for writing down and looking up,
+  because that gets checked later. Opus at `xhigh` is the most the owner has. When an agent seems to need that,
+  give it a smaller job or a better brief instead.
+- **If you are the agent,** do the work yourself. Everything in this file goes for you too, above all the rules
+  about music, rekordbox, Soulseek and releases.
+
 ## How the owner likes to work
 
 - **Commit, push and open pull requests without asking.** That goes for this repo, although
@@ -38,32 +81,22 @@ place that says how far it is.
   no folders of their PC, and nothing about other repos in there.
 - **`main` can become the next version at any time.** So merge only after the owner has
   tried what only they can try. GitHub runs the tests for each push to a pull request,
-  and builds the .exe only for a release. To try a branch, build it here with `build.bat`.
+  and builds the .exe only for a release.
 - **The owner decides when to release.** Never start a release without being asked. When
   they say so, look at what changed since the last version, choose patch, minor or major,
   and run `gh workflow run release.yml -f size="minor - new features"`. The commit titles
   on `main` become the list of changes, and a merged pull request is one commit with its
   title. Write both for somebody who uses the app.
 - **Tickets carry the work.** Anything bigger than a quick fix gets one, and it stays
-  up to date while the work goes on, its card on the board too. Use the `ticket` skill. For a new feature, use
-  `plan-feature` first.
+  up to date while the work goes on, its card on the board too. Use the `ticket` skill.
 - **Keep going.** When stuck on one thing, check that it really is stuck, then move on
   to the next and report it at the end. Don't stop for a choice that has a sensible
   default.
-- **One reads, another one builds.** Read the code, plan and check in the main session. Hand the
-  building to the `builder` agent, with a brief so exact that it hardly has to read anything.
-- **Keep runs short.** An agent reads everything it has seen again at each step, so a long run costs
-  far more than two short ones. The main session does the same, so start a new ticket in a new chat:
-  the tickets hold everything it needs.
 - **Simple beats complete.** There is one user. Few files, few dependencies, no settings
   page. Look for something that already exists before writing code.
 - **Think it through before building.** The owner wants to choose a folder and get an
-  answer. Write down every click a change would need and find a way to drop each one.
-- **A feature has to fit the whole app.** Plan how it works together with everything that is
-  there. Do it again when the plan changes, and once more after opening the pull request,
-  because others may have been merged since. The `plan-feature` and `ticket` skills say how.
-- **Somebody who has never seen it looks at it last.** After opening a pull request that changes
-  what the app does or shows, give it to the `fresh-eyes` agent and fix the gaps that it finds.
+  answer. Find a way to drop each click, and plan a change together with everything that is there. The
+  `refine` skill says how. Nothing gets built without it, apart from quick fixes.
 - **Clean and simple on the screen.** Plain words a DJ knows, no codec talk unless it
   helps to decide what to do with a track. `docs/design.md` says where new things go in the
   window and how they look. Read it before you plan, draw or build anything on the screen, and
@@ -120,9 +153,9 @@ files needs the owner's yes first.
 
 ## Things that bite
 
-- The owner uses `DJ Helper.exe`, which isn't in Git. Run `build.bat` after a change, or
-  they won't see it. It can't replace the .exe while the app is open: ask, don't close
-  their window.
+- The owner uses `DJ Helper.exe` in the main folder, which isn't in Git. `build.bat` makes it in the worktree of the
+  branch, and the main chat copies it over when there is something to try. That doesn't work while the app
+  is open: ask, don't close their window.
 - Many MP3s have old tags or damaged bits in them, and PyAV stops at those. Read audio
   through `_frames` in `check/realquality.py`, which skips them.
 - rekordbox's database is read through `library/rekordbox.py`, which works on a copy. `library/replace.py` opens
