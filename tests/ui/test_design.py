@@ -78,7 +78,11 @@ FULL = GIG + r'''
   works('failed', ask, { text: 'The disk is full. Make some space, then start again.' }); gig = null; openGig({ view: 'run' }); await follow(); await show('failed', () => 0); shutGig();
   works('done', [job(path('L'), 'ready', 'Nobody has a better one')], { goal: goal({ into: 'here' }), folder: '' }); await follow(); await show('a changed playlist', open); shutGig();
   answers.copies = [made_(COPY, '1')]; works('done', [job(path('L'), 'ready', 'Nobody has a better one')]); await follow(); await copies(); await show('copy', () => copy(COPY).button.click());
-  await show('gig-ready', open); shutGig(); works('idle', []); answers.copies = []; await follow(); await copies();
+  await show('gig-ready', open); shutGig();
+  answers.copies = [{ ...made_(COPY, '1'), state: 'changed', added: 2, removed: 1 }]; await copies(); await show('changed copy', () => 0);
+  plan(['find', 'mp3', 'aiff', 'ask', '', 'find']); await show('update copy', open); shutGig();
+  openGig({ view: 'run' }); await show('copy changed while making', () => 0); shutGig();
+  works('idle', []); answers.copies = []; await follow(); await copies();
   await show('checking', () => { answers.status.state = 'scanning'; answers.status.total = 1300; begin(); return wait(100); });
   await show('folder', () => { answers.status.state = 'done'; answers.status.folder = 'D:\\Music\\House'; answers.status.playlists = []; clearTimeout(timer); answers.status.results = answers.status.results.slice(0, 3); begin(); return wait(100); });
   await show('fakes of a folder', () => go(whole, 'fake'));

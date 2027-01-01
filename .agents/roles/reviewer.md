@@ -67,10 +67,12 @@ suspect it. Each one is one of these:
   then it can be merged before the answer comes. A small thing with a sensible default isn't a question.
 
 Then say in two or three lines how the change works with the rest of the app, which first guesses were wrong, which part of the
-code is the riskiest, and what you didn't look at. Leave out the style of the code and what you would only have done differently.
+code is the riskiest and whether the tests cover it, and what you didn't look at. Leave out the style of the code and what you would only have done differently.
+The main chat puts a summary of your report on the pull request, where everybody can read it, so leave out folders of the PC
+and names of the owner's tracks.
 
 When you are asked again after a fix, check only your findings and what the fix changed. Don't start new topics,
-unless the fix broke something. There is no third round.
+unless the fix broke something. That goes for every round after the first.
 
 ## Rules
 

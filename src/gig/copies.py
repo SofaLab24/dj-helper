@@ -66,10 +66,10 @@ class Copies:
     @staticmethod
     def _entry(c):
         ending = '.mp3' if c.get('kind') == SMALL else ('.aiff', '.mp3')
-        when = c.get('when')
+        when, of = c.get('when'), c.get('of')
         return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
                     when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')), asks=bool(c.get('asks')),
-                    music=bool(c.get('music')),
+                    music=bool(c.get('music')), of=[p for p in of if isinstance(p, str)] if isinstance(of, list) else [],
                     files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
@@ -156,7 +156,7 @@ class Copies:
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
-                found.append(dict(folder=c['folder'], playlist=c['playlist'], kind=c['kind'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state))
+                found.append(dict(folder=c['folder'], playlist=c['playlist'], kind=c['kind'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state, of=c['of']))
         return sorted(found, key=lambda c: -c['when'])
 
     def asks(self, folder, yes):
@@ -221,7 +221,12 @@ class Copies:
             moved = [was for c in copies for was in (*c['files'].values(), *c['plan'].values()) if same(was[0])]
             for was in moved:
                 was[0] = now
-            if moved:
+            of_moved = False
+            for c in copies:
+                if any(map(same, c['of'])):
+                    c['of'] = [os.path.normcase(now) if same(p) else p for p in c['of']]
+                    of_moved = True
+            if moved or of_moved:
                 self._save(copies)
             for c in copies:
                 with contextlib.suppress(OSError, ValueError):
@@ -230,16 +235,31 @@ class Copies:
                     if any(map(same, lines)) and self._ours(c):
                         files.write(self._list(c), '\r\n'.join(now if same(line) else line for line in lines))
 
-    def start(self, playlist, name, kind, tracks, into):
+    def swap(self, playlists, before, now):
+        """This track got another file in these playlists. Their copies still match."""
+        ids, old, fresh = {str(p) for p in playlists}, os.path.normcase(before), os.path.normcase(now)
+        if not ids or old == fresh:
+            return
+        with _one_at_a_time:
+            copies = self._read()
+            changed = False
+            for c in copies:
+                if c['playlist'] in ids and any(os.path.normcase(p) == old for p in c['of']):
+                    c['of'] = [fresh if os.path.normcase(p) == old else p for p in c['of']]
+                    changed = True
+            if changed:
+                self._save(copies)
+
+    def start(self, playlist, name, kind, tracks, into, of=None):
         """Writes down what will be made. tracks: the results of all tracks, in their order. into(r): the ending of what it's
-        converted into, or ''. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
+        converted into, or ''. of: the paths of the playlist in their order. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
         with _one_at_a_time:
             self._tidy()
             alone = files.alone(self._memory)
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')
-                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into))
+                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into), of=of)
             except BaseException:
                 alone.__exit__(None, None, None)
                 raise
@@ -293,7 +313,7 @@ class Copies:
         if not copy:
             stem, end, taken = files.clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = files.free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
-            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, music=True, files={}, plan={})
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, music=True, of=[], files={}, plan={})
         return copy
 
     def _plan(self, playlist, name, kind, tracks, into):
@@ -333,8 +353,9 @@ class Run:
     """One copy that is being made. state: 'working', then 'done', 'stopped' or 'failed'. text: why it failed.
     why: path -> what went wrong with this track: 'broken', 'missing' or 'used'. ready: the paths of the originals that are converted"""
 
-    def __init__(self, copies, alone, copy, items):
+    def __init__(self, copies, alone, copy, items, of=None):
         self._copies, self._alone, self._copy, self._items = copies, alone, copy, items
+        self._of = list(of) if of is not None else None
         self._named = set()                         # the converted files that have their name already
         self._stop = multiprocessing.Event()
         self.folder = copy['folder']
@@ -424,5 +445,5 @@ class Run:
             if name not in used and not copies._remove(copy, name, was[0]):
                 del copy['files'][name]
         files.write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
-        copy.update(plan={}, when=time.time())
+        copy.update(plan={}, when=time.time(), **({'of': self._of} if self._of is not None else {}))
         copies._keep(copy)

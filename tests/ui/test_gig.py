@@ -48,6 +48,9 @@ WORKING = GIG + r'''
   await begin_(); press('Stop', $('gig')); said.stopping = $('gigBody').textContent.includes('Stopping'); works('stopped', some); await wait(1200); said.stopped = [take(), box(), text('said')];
   await begin_(); works('failed', some, { text: 'The disk is full' }); await wait(1200); said.failed = box(); press('Try again'); await wait(); said.retry = box()[0]; $('gigClose').click(); await wait();
   await begin_(); $('gigClose').click(); await wait(); works('done', []); await wait(1200); said.toast = text('said');
+  answers.copies = [{ ...made_(COPY, '1'), state: 'changed', added: 1, removed: 0 }]; await begin_(); works('done', []); await wait(1200); said.changed_run = [box(), !$('gigBody').querySelector('.stamp'), $('gigBody').querySelector('.now.fresh')?.textContent];
+  plan(['find']); press('Start again'); await wait(); said.changed_again = box()[0]; $('gigClose').click(); await wait();
+  await begin_(); $('gigClose').click(); await wait(); works('done', []); await wait(1200); said.changed_toast = text('said'); answers.copies = [];
   works('working', [job(path('G'), 'ask', 'May be another', 'new', 'x')], { goal: { sound: 'upgrade' }, folder: '' }); await follow(); list('<i>Odd</i>').click(); answers.getting_ready.state = 'almost'; await wait(1200); said.elsewhere = text('said');
   const here_ = async () => { begun({}); works('done', [], { goal: goal({ into: 'here' }), folder: '' }); await follow(); };
   list('Friday').click(); await here_(); said.stays = [text('toGig')]; await open(); said.stays.push(box()[1].includes('Open rekordbox')); press('Start again'); await wait(); said.stays.push(box()[0]); $('gigClose').click(); await wait(); said.stays.push(text('toGig'));
@@ -105,7 +108,9 @@ class Gig(Page):
         self.says('working', ring=[['Friday (CDJ-2000)', '1of 4Finding a better oneC fakeStop'], '25 100', self.left('CDJ-2000')], rows=True)
 
     def test_it_goes_on_without_the_window(self):
-        self.says('working', away=['closed', '25%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready')
+        self.says('working', away=['closed', '25%', '', False], back=['Friday (CDJ-2000)', []], toast='Friday is gig-ready',
+                  changed_run=[['Friday (CDJ-2000)', 'The playlist changed: 1 newStart again1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stick'], True, 'The playlist changed: 1 newStart again'],
+                  changed_again='Get Friday gig-ready', changed_toast='Friday changed: 1 new')
 
     def test_a_gig_waits_for_rekordbox(self):
         self.says('working', rekordbox=[OPEN, ''], outside=OPEN + 'Stop')
@@ -151,6 +156,13 @@ COPIES = GIG + r'''
   type('search', 'odd'); said.search = [names(), text('more'), $('rows').querySelectorAll('i i, b').length]; type('search', '');
   $('head').children[2].querySelector('button').click(); said.sorted = names(); sort = ''; render();
   await open(); said.old = [box(), $('gigBody').querySelectorAll('.none').length, $('gigBody').querySelectorAll('.none b, .none i').length]; $('gigClose').click(); await wait(); take();
+  works('done', []); answers.copies[0] = { ...answers.copies[0], state: 'changed', added: 2, removed: 1 }; answers.changed = [{ old: '', new: true, rows: [answers.status.results[0]] }]; await follow(); answers.changed = [];
+  said.changed = [text('about'), $('about').querySelector('span')?.textContent, text('toGig')]; plan([]); take(); await open(); said.changed_click = [box()[0], take()];
+  said.update = [on()]; plan([], { player: 'CDJ-3000' }); answers.plan.copy = 'Friday (CDJ-3000)'; const s = $('gig').querySelector('select'); s.value = 'CDJ-3000'; s.dispatchEvent(new Event('change')); await wait(); said.update.push(on());
+  plan([], { sound: 'Lossless' }); answers.plan.copy = 'Friday (CDJ-2000 lossless)'; press('Lossless', $('gig')); await wait(); said.update.push(on());
+  plan([]); press('320+', $('gig')); await wait(); said.update.push(on()); take(); $('gigClose').click(); await wait();
+  answers.copies[0] = { ...answers.copies[0], state: 'changed', added: 0, removed: 0 }; await copies(); said.order = text('about');
+  answers.copies[0] = { ...answers.copies[0], state: '' }; answers.undo = [answers.status.results[0]]; await takeBack([all[0]]); said.undo_copy = [text('about'), text('toGig')]; answers.undo = []; take();
   works('almost', [job(all[0].path, 'ask', 'x', 'sound')]); await follow(); said.almost = text('toGig'); works('stopped', []);
   answers.copies.shift(); $('toss').click(); await wait(60); said.deleted = [take(), text('title'), text('said'), left()]; await wait(9000); said.long = !!text('said');
   answers.delete_copy = { used: ['a.mp3'], original: ['b.mp3', 'c.mp3'] }; copy('Old party (CDJ-3000)').button.click(); await wait(); answers.copies.pop(); $('toss').click(); await wait(60); said.stay = [text('title'), text('said')];
@@ -187,6 +199,15 @@ class Copies(Page):
 
     def test_an_old_copy(self):
         self.says('copies', almost='Almost', old=[['Friday (CDJ-2000)', 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stickG fakesounds like 128B fakesounds like 160'], 2, 0])
+
+    def test_a_changed_copy(self):
+        self.says('copies', changed=['3 tracks, 2 MB. The playlist changed: 2 new, 1 gone', 'The playlist changed: 2 new, 1 gone', 'Get gig-ready'],
+                  changed_click=['Get Friday gig-ready', [['plan', '1', dict(sound='320+', into='copy')]]],
+                  order='3 tracks, 2 MB. The playlist changed: another order',
+                  undo_copy=['3 tracks, 2 MB', 'Gig-ready'])
+
+    def test_a_copy_that_is_there_gets_updated(self):
+        self.says('copies', update=[['CDJ-2000', '320+', 'Update copy'], ['CDJ-3000', '320+', 'New copy'], ['CDJ-2000', 'Lossless', 'New copy'], ['CDJ-2000', '320+', 'Update copy']])
 
     def test_delete_a_copy(self):
         rest = 'If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'

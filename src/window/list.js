@@ -13,7 +13,9 @@ function ordered(list, tracks) {                 // without a heading that was c
 }
 
 function about(mine = tracksIn(at)) {
-  $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+  const text = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
+  const note = !scan && at.copy && at.tracks && copyDiff(at);
+  $('about').replaceChildren(...note ? [`${text}. `, el('span', '', note)] : [text]);
 }
 
 function render() {                              // the whole middle. paint() is for single rows

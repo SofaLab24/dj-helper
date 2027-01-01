@@ -148,15 +148,19 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
 7. **Reviewing:** when the pull request changes the app, start the `reviewer` agent. Give it only the number and
    the pictures, because what it can't see is what it should find. For each finding it says what to do:
    - **before merging:** send it back to the same builder. If that agent is gone, remove its worktree, and
-     tell a new builder to go on with that branch. If you or the builder don't agree, say why in the pull request
+     tell a new builder to go on with that branch
    - **ticket:** write one, or add it to the one that is there
    - **question for the owner:** ask it in the chat, with its sketches. It doesn't hold up the merge if the change
      works and is safe with either answer. Otherwise the pull request waits
 
-   After the fixes, send the update to the same reviewer to look once more. There is no third round: tell the user what
-   is left. Your own review is short: read the report, and look at the riskiest part of the changes
-   and at the tests yourself. Without a reviewer, read all the changes.
-8. **Merging:** when the tests are green and the review is fine, merge without waiting for the user:
+   After the fixes, send the update to the same reviewer to look once more, and go on like that, builder and reviewer in
+   turn, until it says **FITS**. Stop and tell the user what is left only when a finding needs their choice, or when the same
+   finding comes back without getting better. Your own review is short: read the report, and look at the riskiest part of
+   the changes and at the tests yourself. Without a reviewer, read all the changes.
+
+   After each round, put a short summary of it on the pull request, as the `pr-review-summary` skill says.
+8. **Merging:** when the tests are green, the reviewer said **FITS** and that summary is on the pull request (`gh pr view 120
+   --json reviews`), merge without waiting for the user:
    ```bash
    gh pr checks 120 --watch && gh pr merge 120 --squash
    bash $board 9 Status "In review"

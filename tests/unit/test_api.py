@@ -203,3 +203,33 @@ class WentWrong(unittest.TestCase):
         for e, text in ((OSError(28, 'No space left on device'), 'The disk is full'), (OSError(0, '', 'x', 5), 'into this folder'),
                         (OSError(0, '', 'C:/x.mp3', 2), 'gone: C:/x.mp3'), (OSError(5, 'Strange'), 'Nothing was changed: Strange')):
             self.assertIn(text, files.went_wrong(e))
+
+
+class CopyChanged(unittest.TestCase):
+    def copies(self, of, tracks, state='', playlist='1', playlists=None):
+        a = Api()
+        a._list.playlists = [dict(id='1', tracks=tracks)] if playlists is None else playlists
+        row = dict(folder='Friday (CDJ-2000)', playlist=playlist, kind='CDJ-2000', when=1, tracks=1, size=1, state=state, of=of)
+        with mock.patch.object(a, '_copies', return_value=mock.Mock(rows=lambda: [dict(row)])):
+            return a.copies()[0]
+
+    def test_when_a_playlist_changed(self):
+        for of, now, wanted in (
+            ([r'D:\A.mp3', r'D:\B.mp3'], [r'd:\a.mp3', r'D:\b.mp3'], ('', None, None)),
+            ([r'D:\A.mp3'], [r'D:\A.mp3', r'D:\B.mp3', r'D:\C.mp3'], ('changed', 2, 0)),
+            ([r'D:\A.mp3', r'D:\B.mp3'], [r'D:\A.mp3'], ('changed', 0, 1)),
+            ([r'D:\A.mp3', r'D:\B.mp3'], [r'D:\A.mp3', r'D:\C.mp3', r'D:\D.mp3'], ('changed', 2, 1)),
+            ([r'D:\A.mp3', r'D:\B.mp3'], [r'D:\B.mp3', r'D:\A.mp3'], ('changed', 0, 0)),
+            ([r'D:\A.mp3'], [r'D:\A.mp3', r'd:\a.mp3'], ('changed', 1, 0)),
+            ([r'D:\A.mp3', r'D:\A.mp3'], [r'D:\A.mp3'], ('changed', 0, 1)),
+            ([r'D:\A.mp3', r'D:\B.mp3', r'D:\A.mp3'], [r'D:\A.mp3', r'D:\A.mp3', r'D:\B.mp3'], ('changed', 0, 0)),
+        ):
+            c = self.copies(of, now)
+            self.assertEqual((c['state'], c.get('added'), c.get('removed')), wanted, (of, now))
+            self.assertNotIn('of', c)
+
+    def test_when_it_stays_as_it_is(self):
+        self.assertEqual(self.copies([], [r'D:\A.mp3'])['state'], '', 'old copy without of')
+        self.assertEqual(self.copies([r'D:\A.mp3'], [], playlist='9')['state'], '', 'playlist was deleted')
+        for state in ('working', 'unfinished'):
+            self.assertEqual(self.copies([r'D:\A.mp3'], [r'D:\B.mp3'], state=state)['state'], state, 'comes first')

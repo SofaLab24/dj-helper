@@ -1,0 +1,27 @@
+name: Something doesn't work
+description: The app does something wrong, or stops
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [When something doesn't work](https://github.com/SofaLab24/dj-helper/blob/main/docs/problems.md) may have the answer already.
+        Everybody can read this report. Leave out names of tracks and folders that you want to keep to yourself, and don't attach your rekordbox library.
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you clicked, what you saw, and what should have happened. A picture helps.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version of DJ Helper
+      description: It's in the name of the .exe that you downloaded.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version of rekordbox
+      description: Leave it empty if you only checked a folder.
+      placeholder: 7.2.19

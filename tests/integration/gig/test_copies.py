@@ -735,3 +735,52 @@ class InTheLibrary(Case):
             self.api.show_copy('Friday (MP3 320)')
             self.api.show_copy('..')
         opened.assert_called_once_with(f'explorer /select,"{self.folder("Friday (MP3 320).m3u8")}"')
+
+    def test_playlist_changed_since_the_copy(self):
+        self.look()
+        self.copy()
+        state = lambda: [(c['state'], c.get('added'), c.get('removed')) for c in self.api.copies()]
+        self.assertEqual(state(), [('', None, None)])
+        self.import_it()
+        self.db.execute("UPDATE djmdPlaylist SET Name = 'Friday Night' WHERE ID = '1'")
+        self.api = Api()
+        self.look()
+        self.assertEqual(state(), [('', None, None)], 'reopening, importing and renaming change nothing')
+
+        # reorder in rekordbox
+        self.db.execute("UPDATE djmdSongPlaylist SET TrackNo = 10 WHERE ID = '1-1'")
+        self.look()
+        self.assertEqual(state(), [('changed', 0, 0)])
+
+        # add a new track and remove one in rekordbox
+        d = self.wav('d.wav')
+        library.add(self.db, 'djmdContent', ID='13', FolderPath=d.replace('\\', '/'))
+        library.add(self.db, 'djmdSongPlaylist', ID='1-5', PlaylistID='1', ContentID='13', TrackNo=5)
+        self.db.execute("DELETE FROM djmdSongPlaylist WHERE ID = '1-1'")
+        self.look()
+        self.assertEqual(state(), [('changed', 1, 1)])
+
+        # Start again clears the notice and only converts the new track
+        converted = []
+        real = convert.one
+        with mock.patch.object(convert, 'one', lambda *job: (converted.append(os.path.basename(job[0])), real(*job))[1]):
+            self.copy()
+        self.assertEqual((state(), converted), ([('', None, None)], ['d.wav']))
+
+        # follow updates of when a file is moved
+        moved = self.wav('moved.wav')
+        self.api._copies().follow(d, moved)
+        self.db.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '13'", (moved.replace('\\', '/'),))
+        self.look()
+        self.assertEqual(state(), [('', None, None)])
+
+        # a copy from an older version without of, and one whose playlist was deleted, stay as they are
+        raw = files.read(self.memory)
+        raw['copies'][0].pop('of', None)
+        files.write(self.memory, json.dumps(raw))
+        self.assertEqual(state(), [('', None, None)], 'without of')
+        self.copy()
+        self.db.execute("DELETE FROM djmdSongPlaylist WHERE PlaylistID = '1'")
+        self.db.execute("DELETE FROM djmdPlaylist WHERE ID = '1'")
+        self.look()
+        self.assertEqual(state(), [('', None, None)], 'playlist deleted')

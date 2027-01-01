@@ -224,6 +224,69 @@ class Copy(Gig):
         self.assertEqual((s['state'], s['done'], self.names()), ('done', 3, ['Good.wav', 'Song.wav', 'Better.flac']))
         self.assertIn("can't be converted", self.row(self.fake)['text'])
 
+    def test_track_added_while_the_copy_is_being_made(self):
+        extra = self.somebody('extra', 'Extra.flac', 'flac')
+        real, added = convert.one, []
+
+        def one(*job):
+            if not added:
+                added.append(True)
+                self.api._put_in(extra, '1', self.music)
+            return real(*job)
+        with mock.patch.object(convert, 'one', one):
+            self.assertEqual(self.ready()['state'], 'done')
+        c = self.api.copies()[0]
+        self.assertEqual((c['state'], c['added'], c['removed']), ('changed', 1, 0))
+        self.converted.clear()
+        self.assertEqual(self.ready()['state'], 'done')
+        self.assertEqual(self.api.copies()[0]['state'], '')
+        self.assertEqual([os.path.basename(j[0]) for j in self.converted], ['Extra.flac'])
+
+    def test_upgrade_change_it_and_undo_keep_the_copy_ready(self):
+        self.ready(player='CDJ-3000')
+        self.assertEqual(self.api.copies()[0]['state'], '')
+        # Upgrade fake track in Friday
+        self.assertEqual(self.api.upgrade([self.fake], '1'), '')
+        self.assertEqual(self.api.getting_ready()['state'], 'done')
+        self.assertEqual(self.api.copies()[0]['state'], '', 'upgrade keeps copy gig-ready')
+        upgraded = self.api.changed(0)[-1]['rows'][-1]['path']
+        # Undo the upgrade
+        self.assertIsInstance(self.api.undo(upgraded, ['1']), list)
+        self.assertEqual(self.api.copies()[0]['state'], '', 'undo of upgrade keeps copy gig-ready')
+        # Change it on Friday (converts Song.wav and replaces Fake.flac)
+        self.assertEqual(self.ready(into='here')['state'], 'done')
+        self.assertEqual(self.api.copies()[0]['state'], '', 'Change it keeps copy gig-ready')
+        # Add a new track -> copy changes, Undo of Add -> copy is gig-ready again
+        extra = self.somebody('extra', 'Extra.flac', 'flac')
+        self.api._put_in(extra, '1', self.music)
+        c = self.api.copies()[0]
+        self.assertEqual((c['state'], c['added'], c['removed']), ('changed', 1, 0))
+        new_path = self.api.changed(0)[-1]['rows'][-1]['path']
+        self.assertIsInstance(self.api.undo(new_path, ['1']), list)
+        self.assertEqual(self.api.copies()[0]['state'], '', 'undo of Add brings copy back to gig-ready')
+
+    def test_swap_and_undo_when_playlist_already_has_both_files(self):
+        # Put both Fake.flac and Better.flac in Friday before making a copy
+        both = self.somebody('both', 'Already.flac', 'flac')
+        self.api._put_in(both, '1', self.music)
+        already = self.api.changed(0)[-1]['rows'][-1]['path']
+        self.ready(player='CDJ-3000')
+        before = f'Friday (CDJ-3000)'
+        self.assertEqual(self.api.copies()[0]['state'], '')
+        # Swap Fake.flac -> Already.flac: taken=False, so Fake.flac is removed (1 gone)
+        self.api._swap(self.fake, self.api._list.rows[already], 'Replaced')
+        c = next(c for c in self.api.copies() if c['folder'] == before)
+        self.assertEqual((c['state'], c['added'], c['removed']), ('changed', 0, 1))
+        # Make a second copy (MP3 320) after the swap, while Friday only has Already.flac
+        self.assertEqual(self.ready(sound='MP3 320')['state'], 'done')
+        after = 'Friday (MP3 320)'
+        self.assertEqual(next(c for c in self.api.copies() if c['folder'] == after)['state'], '')
+        # Undo the swap: Fake.flac returns alongside Already.flac
+        self.assertIsInstance(self.api.undo(already, ['1']), list)
+        by_folder = {c['folder']: (c['state'], c.get('added'), c.get('removed')) for c in self.api.copies()}
+        self.assertEqual(by_folder[before], ('', None, None), 'copy from before swap is gig-ready again')
+        self.assertEqual(by_folder[after], ('changed', 1, 0), 'copy from after swap sees 1 new and keeps Already.flac in of')
+
 
 class RealFinder(Gig):
     """With the real finder and the real converter, a pretend Soulseek and its clock."""
