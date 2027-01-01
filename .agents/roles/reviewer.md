@@ -72,7 +72,7 @@ The main chat puts a summary of your report on the pull request, where everybody
 and names of the owner's tracks.
 
 When you are asked again after a fix, check only your findings and what the fix changed. Don't start new topics,
-unless the fix broke something. There is no third round.
+unless the fix broke something. That goes for every round after the first.
 
 ## Rules
 
