@@ -257,7 +257,7 @@ class Api:
             was = original and (self._list.rows.get(original) or self._checked.result(original))
             r = self._list.rows.get(path) or was and q.state(was) != 'broken' and plan.turned(was, path) or self._checked.result(path)
             self._list.paths.add(path)
-            found.append({**{k: r[k] for k in q.result('', '')}, **about(path, r)})
+            found.append({**{k: r[k] for k in q.result('', '')}, **about(path, r), 'original': original or path})
         return found
 
     def show_copy(self, folder):

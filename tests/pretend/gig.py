@@ -401,8 +401,9 @@ class Pretend:
         self.of = of
         return self.copy
 
-    def asks(self, folder, some):
+    def asks(self, folder, some, left=None):
         """Written down for the next time."""
+        self.left = left
 
 
 class Waiting:
