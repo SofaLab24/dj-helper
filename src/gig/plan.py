@@ -11,7 +11,7 @@ from check import realquality as q
 from . import convert, copies
 
 SMALL, BETTER, WHOLE = copies.SMALL, '320+', 'Lossless'      # the sounds to choose from
-UPGRADE = 'upgrade'                         # in the place of a sound: bad tracks get a better one and an MP3 320 a lossless one, and only what is found is converted
+UPGRADE, SAME = 'upgrade', 'same'           # in the place of a sound: upgrade looks for better ones; same puts the best file you have into every playlist
 COPY, HERE, LOOSE = 'copy', 'here', 'loose'     # where it goes. loose: a better version only goes to the new files
 ENDINGS = {'mp3': '.mp3', 'aiff': '.aiff'}
 LENGTH = 6 * 60             # seconds, for a track when nobody knows how long it is
@@ -25,6 +25,8 @@ def what(r, goal, none=False, found=False):
     found: it came from Soulseek for this, so a playlist that has to be lossless gets it as an AIFF. What the owner has stays a WAV or FLAC.
     A found MP3 320 is all right too, for a track that is bad.
     -> 'find', 'ask', 'mp3', 'aiff', or '' when it goes along as it is"""
+    if goal['sound'] == SAME:
+        return 'aiff' if convert.into(r, False) == '.aiff' and not r.get('broken') else ''
     if goal['sound'] == UPGRADE:
         bad, small = q.state(r) in ('fake', 'low', 'broken'), q.state(r) == 'good' and q.bars(r) != '3'
         return 'find' if (bad or small and not found) and not none else ''
@@ -64,6 +66,11 @@ def goal(settings, playlist, changed=None):
 def upgrade(settings, library):
     """The goal of an upgrade. library: whether there are playlists to put it into"""
     return {**goal(settings, None), 'sound': UPGRADE, 'into': HERE if library else LOOSE}
+
+
+def same(settings):
+    """The goal of putting the best file of a track into every playlist."""
+    return {**goal(settings, None), 'sound': SAME, 'into': HERE}
 
 
 def kind(goal):

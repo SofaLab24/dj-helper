@@ -38,7 +38,7 @@ function icon(id, cls) {
 function button(cls, id, text, act) {            // with an icon and a word
   const b = el('button', cls);
   b.type = 'button';
-  if (id) b.append(icon(id, id === 'up' || id === 'check' ? 'yes' : id === 'play' ? 'play' : ''));
+  if (id) b.append(icon(id, ['up', 'check', 'same'].includes(id) ? 'yes' : id === 'play' ? 'play' : ''));
   b.append(text); b.onclick = e => { e.stopPropagation(); act(); };
   return b;
 }
@@ -89,10 +89,11 @@ function say(text, ms = 8000, undo) {            // for a moment. undo: what a b
 
 const alive = () => ['working', 'rekordbox', 'almost'].includes(run.state);
 const working = () => ['working', 'rekordbox'].includes(run.state);
-const gigging = () => !!run.goal?.sound && run.goal.sound !== 'upgrade';     // run is an upgrade or a gig
+const gigging = () => !!run.goal?.sound && !['upgrade', 'same'].includes(run.goal.sound);     // run is an upgrade, same-file or a gig
+const unifying = () => run.goal?.sound === 'same';
 const mine = p => gigging() && (p.copy ? run.folder === p.copy : run.playlist === p.id);        // whether it belongs to this place
 const settled = r => r.job?.state === 'ready';
-const asks = r => r.job?.ask === 'new';          // a better version that the owner has to decide about
+const asks = r => r.job?.ask === 'new' || r.job?.ask === 'same';          // a better version or cues that the owner has to decide about
 const busy = r => !!r.job && !settled(r) && !asks(r);
 const here = () => at === whole || at === acts || adding && at.folder ? null : at.holds;      // the playlists that Undo is about. null: all
 const canUndo = (r, places = here()) => (r.undo || []).some(lists => !places || lists.some(i => places.includes(i)));
@@ -111,7 +112,7 @@ function word(t) {                               // how far it is
   return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
 }
 function outcome(t) {                            // why there is no better one
-  return !t.text ? '' : /^You kept/.test(t.text) ? 'You kept the old one' : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
+  return !t.text ? '' : /^You kept/.test(t.text) ? t.text : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
 }
 const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
 

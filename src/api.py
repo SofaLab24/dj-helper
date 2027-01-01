@@ -7,6 +7,7 @@ import struct
 import subprocess
 import threading
 import time
+import uuid
 import zlib
 from concurrent.futures import ProcessPoolExecutor
 
@@ -184,7 +185,7 @@ class Api:
 
     def _ended(self, run, state, text):
         """A run comes to its end. The page doesn't know yet, so that everything is there when it asks. text: why it failed"""
-        if run.upgrades():
+        if run.upgrades() or run.same():
             self._write_down(*run.outcomes(state, text))
         elif state in ('done', 'failed') or state == 'stopped' and run.puts:       # stopped: only what is in the playlist already, for Undo all
             s = run.status()
@@ -265,14 +266,14 @@ class Api:
         """An upgrade leaves this track out because of that, or '' when it counts again."""
         with contextlib.suppress(OSError):
             self._memory().rest(path, why)
-        if self._gig and self._gig.upgrades():
+        if self._gig and (self._gig.upgrades() or self._gig.same()):
             self._gig.says(path, why)
 
     def _getting(self):
         """Why something else can't be started now, or ''"""
         if not self._gig or not self._gig.working():
             return ''
-        what = 'upgrading tracks' if self._gig.upgrades() else f'getting {self._gig.name} ready'
+        what = 'upgrading tracks' if self._gig.upgrades() else 'putting the same file everywhere' if self._gig.same() else f'getting {self._gig.name} ready'
         return f'DJ Helper is {what}. Wait until it is finished, or stop it'
 
     def choices(self):
@@ -341,7 +342,7 @@ class Api:
 
     def skip_soulseek(self):
         """While a gig waits for it. The rest gets done without it."""
-        if self._gig and not self._gig.upgrades():
+        if self._gig and not self._gig.upgrades() and not self._gig.same():
             self._gig.alone = True
 
     def answer(self, path, what, alone=False):
@@ -372,7 +373,7 @@ class Api:
             threading.Thread(target=gig.work, daemon=True).start()
         return dict(rows=rows, gig=bool(gig), login=login)
 
-    def upgrade(self, paths, place):
+    def upgrade(self, paths, place, also=None):
         """Finds better versions of these, or a lossless one of an MP3 320, and puts them into every playlist that has the old one. Outside of the library they only
         go to the new files. More of them can join while it works. place: the playlist where the button was, or None
         -> the same as get_ready()"""
@@ -387,14 +388,40 @@ class Api:
             there = lambda r: (new := self._memory().get(r['path'], 'found')) and (q.state(r) != 'good' or q.bars(self._checked.result(new)) == '3')
             if not all(map(there, tracks)) and not self._logged_in():
                 return 'login'
-            was = self._gig.join(tracks, place) if self._gig and self._gig.upgrades() else ''
+            was = self._gig.join(tracks, place, also) if self._gig and self._gig.upgrades() else ''
             if was in ('working', 'rekordbox'):
                 return ''
             if was != 'almost':
                 if why := self._getting():
                     return why
                 self._leave()
-                self._gig = Run(self, dict(id=place, name=''), tracks, goal)
+                self._gig = Run(self, dict(id=place, name=''), tracks, goal, also=also)
+        threading.Thread(target=self._gig.work, daemon=True).start()
+        return ''
+
+    def same_everywhere(self, tracks, place=None):
+        """Puts the best file of each track into every playlist that has one of its files. tracks: [[winner_path, [old_path, ...]], ...].
+        -> why it can't, as text, or ''"""
+        from gig.run import Run
+        while self._gig and self._gig.same() and self._gig.stopping():
+            time.sleep(.05)
+        with self._replacing:
+            if self._list.folder != LIBRARY or not self._list.library:
+                return ''
+            shown = {r['path']: r for r in self._list.results}
+            items = [(shown[win], [shown[p] for p in olds if p in shown and p != win]) for win, olds in tracks if win in shown]
+            items = [(win, olds) for win, olds in items if olds]
+            if not items:
+                return ''
+            goal = plan.same(settings.load())
+            was = self._gig.join(items, place) if self._gig and self._gig.same() else ''
+            if was in ('working', 'rekordbox'):
+                return ''
+            if was != 'almost':
+                if why := self._getting():
+                    return why
+                self._leave()
+                self._gig = Run(self, dict(id=place, name=''), items, goal)
         threading.Thread(target=self._gig.work, daemon=True).start()
         return ''
 
@@ -514,10 +541,13 @@ class Api:
             raise replace.Stop("Your rekordbox library isn't there anymore. Is its drive plugged in?")
         return path
 
+    def _cue_count(self, path):
+        from library import replace
+        return replace.cues(self._library(), path)
+
     def _cues(self, path):
         """What the owner should know about them, or ''. Stops when rekordbox is open."""
-        from library import replace
-        cues = replace.cues(self._library(), path)
+        cues = self._cue_count(path)
         return '' if not cues else 'Has 1 cue, and it stays with the old track' if cues == 1 else f'Has {cues} cues, and they stay with the old track'
 
     def _same(self, path, new):
@@ -534,25 +564,30 @@ class Api:
         -> the tracks that are different now, and those that are gone have away. Or why it can't, as text"""
         from library import replace
         with self._replacing:
-            if self._gig and not self._gig.upgrades() and (why := self._getting()):     # it may need this file
+            if self._gig and not self._gig.upgrades() and not self._gig.same() and (why := self._getting()):     # it may need this file
                 return why
             now = self._list
             r = next((r for r in now.results if r['path'] == path), None)
-            c = next((c for c in reversed(now.offered(path)) if playlists is None or set(c['lists']) & set(playlists)), None)
+            offered = now.offered(path)
+            c = next((c for c in reversed(offered) if playlists is None or set(c['lists']) & set(playlists)), None)
             if not r or not c:
-                return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not now.offered(path) else []
+                return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not offered else []
+            group = [x for x in reversed(offered) if x.get('group') == c['group']] if c.get('group') else [c]
+            rows = {}
             try:
-                rows = self._take_back(now, r, c, gig)
+                for x in group:
+                    for row in self._take_back(now, r, x, gig):
+                        rows[os.path.normcase(row['path'])] = row
+                    if self._gig:               # a gig that isn't over yet writes them down later
+                        left = activity.without(self._gig.puts, path, x['lists'])
+                        self._gig.gone = self._gig.gone or left != self._gig.puts
+                        self._gig.puts = left
+                    self._activity.gone(self._whose(), path, x['lists'])
             except (replace.Stop, replace.NotThere) as e:
                 return str(e) or "It isn't in your rekordbox library"
             except OSError as e:
                 return files.went_wrong(e)
-            if self._gig:                       # a gig that isn't over yet writes them down later
-                left = activity.without(self._gig.puts, path, c['lists'])
-                self._gig.gone = self._gig.gone or left != self._gig.puts
-                self._gig.puts = left
-            self._activity.gone(self._whose(), path, c['lists'])
-            return rows
+            return list(rows.values())
 
     # the old versions. Nothing else takes away music of the owner, so a file stays when anything about it isn't sure
 
@@ -561,7 +596,7 @@ class Api:
         -> new, old, size, cues, doubt and why. doubt: nobody knows if the new one is the same version. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
         from library import replace
         now, wanted, doubts = self._list, {}, {}
-        kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] == 'Converted'}
+        kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] in ('Converted', 'Same')}
         for r in list(now.results):
             ups = list(now.upgrades(r['path'])) if r.get('upgraded') else []
             doubt = next((c['doubt'] for c in ups if c.get('doubt')), '')      # also of one in between: the first one may be another version too then
@@ -642,11 +677,39 @@ class Api:
             return "Windows couldn't put it into the Recycle Bin"
         return ''
 
-    def _swap(self, old, fresh, how, doubt=''):
+    def _unify(self, winner, olds, target, place):
+        """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""
+        group, puts, current = uuid.uuid4().hex, [], target
+        swaps = ([winner] if not files.same(winner['path'], target['path']) else []) + list(olds)
+        worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r)))
+        was, now = q.bars(worst), q.bars(target)
+        try:
+            for old in swaps:
+                path = self._swap(old['path'], current, 'Same', group=group, puts=puts)
+                current = {**current, 'path': path}
+        finally:
+            if puts:
+                self._write_down(dict(what='same', name=stem(winner['path']), place=place, was='' if was == now else was, now=now, path=current['path'], puts=puts))
+
+    def _swap_and_add(self, old, better, playlist, doubt, place):
+        """Replaces old everywhere and adds the new file to playlist too, as one undoable press."""
+        group, puts = uuid.uuid4().hex, []
+        old_r = self._list.rows.get(old) or self._checked.result(old)
+        new = self._swap(old, better, 'Replaced', doubt, group=group, puts=puts)
+        try:
+            if not self._is_in(new, playlist):
+                self._put_in(new, playlist, None, group=group, puts=puts)
+        finally:
+            if puts:
+                self._write_down(dict(what='upgrade', name=stem(old), place=place, was=q.bars(old_r), now=q.bars(better), path=new, text=doubt, puts=puts))
+        return new
+
+    def _swap(self, old, fresh, how, doubt='', group='', puts=None):
         """Changes the library. fresh: the result for the new file. doubt: what the owner should know next to Undo -> where the new file is now"""
         from library import replace
         now = self._list
-        new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'))
+        playlists = {p['id'] for p in now.playlists if not p['folder']} if now.folder == LIBRARY else None
+        new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'), playlists)
         self._follow(fresh['path'], new)
         self._remember(old, new)
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
@@ -655,13 +718,15 @@ class Api:
         if how == 'Converted' and (why := self._memory().tried(old)):
             self._rest(new, why)
         put = [new, sorted({p for p, *_ in places})]
-        if self._gig and not self._gig.upgrades():
+        if puts is not None:
+            puts.append(put)
+        elif self._gig and not self._gig.upgrades() and not self._gig.same():
             self._gig.puts.append(put)
         elif self._gig and how == 'Replaced':
             self._write_down(dict(what='upgrade', name=stem(old), place=self._gig.place(old), was=q.bars(now.rows.get(old) or self._checked.result(old)),
                                   now=q.bars(fresh), path=new, text=doubt, puts=[put]))
         if self._list is now:                   # otherwise another check was started, and that sees it by itself
-            now.now_is(old, {**fresh, 'path': new}, added, places, how, doubt)
+            now.now_is(old, {**fresh, 'path': new}, added, places, how, doubt, group)
         return new
 
     def _folder_of(self, playlist):
@@ -692,16 +757,20 @@ class Api:
             raise replace.NotThere
         return playlist is None or playlist in r['lists']
 
-    def _put_in(self, path, playlist, folder):
+    def _put_in(self, path, playlist, folder, group='', puts=None):
         """A new track goes into the library. folder: like in replace.add()"""
         from library import replace
         now = self._list
         fresh = folder is None and now.rows.get(path) or self._checked.result(path)
         new, added, place = replace.add(self._library(), path, playlist, folder, settings.beside('Library copies'))
         self._follow(path, new)
-        self._write_down(dict(what='new', name=stem(new), place=playlist, now=q.bars(fresh), path=new, puts=[[new, [place[0]] if place else []]]))
+        put = [new, [place[0]] if place else []]
+        if puts is not None:
+            puts.append(put)
+        else:
+            self._write_down(dict(what='new', name=stem(new), place=playlist, now=q.bars(fresh), path=new, puts=[put]))
         if self._list is now:                   # like in _swap()
-            now.comes({**fresh, 'path': new}, place, added)
+            now.comes({**fresh, 'path': new}, place, added, group)
 
     def _follow(self, before, now):
         """A file of ours was moved. Everything that remembers it has to know."""
@@ -714,7 +783,7 @@ class Api:
                 self._memory().follow(before, now)
             if self._finder:
                 self._finder.follow(before, now)
-            if self._gig and not self._gig.upgrades():      # it may make its copy again
+            if self._gig and not self._gig.upgrades() and not self._gig.same():      # it may make its copy again
                 self._gig.follow(before, now)
 
     def _converted_before(self, old, player, ending):
@@ -737,17 +806,19 @@ class Api:
                                            settings.new_files(), settings.beside('Library copies'))
             self._follow(new, where)
             return now.goes(r, c, left)
-        kept = self._memory().kept(new)         # before the file moves
+        kept = self._memory().tried(new) if self._memory().kept(new) else ''        # before the file moves
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)
         rows = now.put_back(r, c, left)
-        if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
+        if (not r.get('lists') or c['how'] == 'Same') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
         if c.get('doubt'):                      # it was the wrong one, so nothing puts it in again by itself
             with contextlib.suppress(OSError):
                 self._memory().forget(old)
-        if c['how'] == 'Replaced' and not gig or c['how'] == 'Converted' and kept:      # otherwise the next upgrade puts the new one in again
-            self._rest(old, 'You kept the old one')
+        if c['how'] == 'Same':
+            self._rest(old, 'You kept both')
+        elif c['how'] == 'Replaced' and not gig or c['how'] == 'Converted' and kept:      # otherwise the next upgrade puts the new one in again
+            self._rest(old, kept if c['how'] == 'Converted' else 'You kept the old one')
         return self._with_tried(rows)
 
     def _remember(self, path, new):

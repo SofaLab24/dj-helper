@@ -141,8 +141,8 @@ class ChosenLibrary(unittest.TestCase):
             self.assertEqual(self.choose(self.other), "can't read")
         self.assertEqual(self.used(), dict(path=self.usual, chosen=False))
 
-    def gig(self, working, upgrades=False):
-        self.api._gig = mock.Mock(**{'working.return_value': working, 'upgrades.return_value': upgrades, 'status.return_value': dict(state='almost')})
+    def gig(self, working, upgrades=False, same=False):
+        self.api._gig = mock.Mock(**{'working.return_value': working, 'upgrades.return_value': upgrades, 'same.return_value': same, 'status.return_value': dict(state='almost')})
         self.api._gig.name = 'Friday'
 
     def look(self):

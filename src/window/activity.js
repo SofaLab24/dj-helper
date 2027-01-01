@@ -22,9 +22,10 @@ function live() {                                // what waits for an answer, an
   for (const s of finding.new || []) if (searching(s)) list.push(deed(`search ${s.text}`, { ...search(s), part: 'Now', word: s.state === 'waiting' ? 'Waiting' : s.files ? plural(s.files, 'file') : 'Searching', stop: () => endSearch(s.text) }));
   for (const v of coming()) list.push(deed(`new ${v.path}`, { part: 'Now', what: 'new', name: v.name, kind: into('New', v.adds?.playlist), word: onItsWay(v), text: v.adds?.text || v.text, stop: () => drop(v) }));
   if (alive() && !gigging()) for (const t of tracks) {
-    const ask = t.ask === 'new', r = known(t.path);
+    const ask = unifying() ? t.ask === 'same' : t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
-    list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
+    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : 'Same file everywhere', r, as_: t.as_, now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
+    else list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track
     const [r, twin] = paths.map(known), long = r && twin && [r, twin].map(x => length(x.seconds)), differ = long && title(r) !== title(twin);
@@ -42,15 +43,15 @@ function finished() {                             // what is finished, the newes
     return { when: s.asked, a: deed(`search ${s.text}`, { ...search(s), part: days(s.asked), state: n ? 'done' : 'failed', word: n ? plural(n, 'version') : '', text: n ? message(s) : none, again: n ? null : () => toSearch(s.text, true) }) };
   });
   const list = log.map(e => {
-    const r = known(e.path), lists = e.place && e.what !== 'upgrade' ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
+    const r = known(e.path), lists = e.place && !['upgrade', 'same'].includes(e.what) ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
     const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && c.kind === e.text && (!e.path || c.copy === e.path));
     for (const r of back) seen.add(r.path + lists);        // only the last one can be taken back
-    const again = !failed ? null : gig ? p && (() => choose(p, lines.find(c => c.copy === e.path)?.goal)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
-    return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
+    const again = !failed ? null : gig ? p && (() => choose(p, lines.find(c => c.copy === e.path)?.goal)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : e.what === 'same' ? null : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
+    return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : e.what === 'same' ? 'Same file everywhere' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
   }).concat(over).sort((a, b) => b.when - a.when).map(x => x.a);
   if (alive() && gigging()) for (const t of run.tracks) told.add(t.new);       // it's written down when the gig is over
   for (const r of all) if (!told.has(r.path) && canUndo(r, null)) {
-    const lists = r.undo.at(-1), what = { Added: 'New', Converted: 'Converted' }[r.became] || 'Upgrade';
+    const lists = r.undo.at(-1), what = { Added: 'New', Converted: 'Converted', Same: 'Same file everywhere' }[r.became] || 'Upgrade';
     list.push(deed(`before ${r.path}`, { part: 'Earlier', what: 'before', state: 'done', name: title(r), kind: lists.length === 1 ? into(what, lists[0]) : what, r, now: r.bars, back: [r], lists: null }));
   }
   return list;
@@ -83,7 +84,7 @@ function drawActs() {                            // only what is different. What
   for (const [id, a] of deeds) if (!doings.includes(a)) deeds.delete(id);
   $('about').textContent = [left && `${left} left`, ears && needs(ears)].filter(Boolean).join(', ') || 'Nothing is running';
   $('stopAll').hidden = !left; $('stopAll').disabled = stopping || quitting; $('stopAll').lastChild.data = stopping || quitting ? 'Stopping' : 'Stop all';
-  chips(); drawBin();
+  chips(); drawSame(); drawBin();
   const items = [...$('doings').querySelectorAll('.item')], top = e => e.getBoundingClientRect().top;
   const hold = items.find(e => e.matches(':hover')) || had?.box || box.scrollTop && items.find(e => top(e) >= top(box)), held = hold ? items.slice(items.indexOf(hold)).map(e => [e, top(e)]) : [];
   let part = '';
@@ -103,7 +104,7 @@ function drawActs() {                            // only what is different. What
 
 function ends(a) {                               // the last column: what it is, a text, and what is under the mouse
   if (a.back.some(r => r.doing)) return ['busy', 'Undoing', ''];
-  if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : [a.what === 'same' ? 'same' : 'ask', '', a.text];
+  if (a.part === 'Needs you') return a.what === 'gig' ? ['almost', needs(a.n), a.text] : [a.what === 'same' ? 'same' : a.what === 'same_run' ? 'ask_same' : 'ask', '', a.text];
   if (a.part === 'Now') return [a.stop && a.word !== 'Stopping' ? 'stop' : 'busy', a.word, a.text];
   if (a.word && a.what === 'search') return ['found', a.word, a.text];
   if (a.state === 'failed') return [a.back.length ? 'half' : a.again ? 'again' : 'word', a.text, a.text];      // half: a gig that ended too early
@@ -129,12 +130,18 @@ function paintDeed(a) {
   const b = (id, word, act) => button('pill', id, word, act), why = () => group('word', el('span', 'sm cut', text));
   const play = () => { const p = player(a.new, a.name); p.className = 'pill play'; p.title = 'Play new'; p.setAttribute('aria-label', `Play new: ${a.name}`); return p; };
   const all_ = () => b('back', 'Undo all', () => takeBack(undoable(a), a.lists, true));
-  const use = what => () => answer(a.r || { path: a.id.slice(3) }, what);
+  const use = what => () => answer(a.r || { path: a.id.slice(a.id.indexOf(' ') + 1) }, what);
   put(a, last, { busy: () => [progress(text)], stop: () => { const g = progress(text); g.append(b('stop', 'Stop', () => a.stop())); return [g]; }, almost: () => [group('', el('span', 'sm', text), b('', 'Almost', () => a.open()))],
-    ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], same: () => [group('', b('', 'Same track', () => sameTrack(a.pair, 'same')), b('', 'Another track', () => sameTrack(a.pair, 'other')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
+    ask: () => [group('', play(), b('', 'Use new', use('use')), b('', 'Keep old', use('keep')))], ask_same: () => [group('', b('', `${a.as_} everywhere`, use('use')), b('', 'Keep both', use('keep')))], same: () => [group('', b('', 'Same track', () => sameTrack(a.pair, 'same')), b('', 'Another track', () => sameTrack(a.pair, 'other')))], word: () => [why()], again: () => [why(), group('shy again', b('again', 'Try again', () => a.again()))],
     undo: () => [group('', ...text ? [el('span', 'sm', text)] : [], b('back', 'Undo', () => takeBack(a.back, a.lists)))], all: () => [group('', all_())], half: () => [why(), group('shy again', ...a.again ? [b('again', 'Try again', () => a.again())] : [], all_())], ready: () => [group('', b('check', 'Gig-ready', () => a.open()))], found: () => [group('', b('search', text, () => a.open()))] }[what]?.() || [], more);
 }
 
+function drawSame() {                            // the button for all tracks whose playlists use different files
+  const list = sameTodo(), b = $('same');
+  b.hidden = !list.length; b.disabled = working() || undoing; b.onclick = () => sameEverywhere(list, null);
+  b.title = `Put the best file of ${plural(list.length, 'track')} into every playlist that has it`;
+  b.replaceChildren(icon('same', 'yes'), `Same file everywhere ${list.length}`);
+}
 function drawBin() {                             // the button for all old versions
   const them = [...new Set(all.map(oldOf))].filter(o => o && !o.why), old = them.filter(o => !o.cues && !o.doubt), cues = them.filter(o => o.cues).length, doubts = them.length - old.length - cues, size = space(old.reduce((sum, o) => sum + o.size, 0)), b = $('bin');
   b.hidden = !old.length; b.disabled = undoing; b.onclick = () => discard(old);

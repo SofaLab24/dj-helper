@@ -16,7 +16,7 @@ SHOWN = 'when', 'what', 'state', 'name', 'place', 'was', 'now', 'path', 'text', 
 def _fine(e):
     """Whether add() can have written this. The file may be damaged."""
     with contextlib.suppress(KeyError, TypeError, ValueError):
-        return (e['what'] in ('upgrade', 'new', 'gig') and e['state'] in ('done', 'failed') and type(e['when']) in (int, float) and 0 <= e['when'] < 1e11
+        return (e['what'] in ('upgrade', 'new', 'gig', 'same') and e['state'] in ('done', 'failed') and type(e['when']) in (int, float) and 0 <= e['when'] < 1e11
                 and (e['place'] is None or isinstance(e['place'], str)) and all(isinstance(e[k], str) for k in TEXTS)
                 and all(isinstance(p, str) and isinstance(lists, list) for p, lists in e['puts']))
     return False

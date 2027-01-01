@@ -346,8 +346,8 @@ def _only(db, stay, new):
         raise _Different('places')
 
 
-def _exchange(db, old, new):
-    """new, an ID, gets the places that the old IDs have in all playlists.
+def _exchange(db, old, new, playlists=None):
+    """new, an ID, gets the places that the old IDs have in these playlists, or in all of them when it's None.
     -> the places for _give_back(): playlist, number, which old ID it was, and False when new was in that playlist already"""
     stay, added, places = _places(db), [], []
     already = {p for p, track, deleted in stay.values() if track == new and not deleted}
@@ -355,6 +355,8 @@ def _exchange(db, old, new):
     for place, playlist, was, number in db.execute(
             f"SELECT ID, PlaylistID, ContentID, TrackNo FROM djmdSongPlaylist WHERE ContentID IN ({', '.join('?' * len(old))})"
             ' AND rb_local_deleted = 0 ORDER BY TrackNo DESC', old).fetchall():
+        if playlists is not None and playlist not in playlists:
+            continue
         db.execute('DELETE FROM djmdSongPlaylist WHERE ID = ?', (place,))
         del stay[place]
         if playlist in already:
@@ -466,15 +468,15 @@ def _changed(library, copies, path, new=False):
     _covered[library] = _looks(library)
 
 
-def put(library, old, new, copies):
-    """The new file goes into the folder of the old one, and takes its places in all playlists.
+def put(library, old, new, copies, playlists=None):
+    """The new file goes into the folder of the old one, and takes its places in these playlists, or in all of them.
     copies: a folder for copies of the library. -> where the new file is now, whether it was added to the collection, because it may
     have been there already, and its places for take_back()"""
     with _changed(library, copies, old) as (db, tracks, move):
         there, folder = _find(db, new), os.path.dirname(old)
         if not there:                               # otherwise the file stays, because rekordbox knows where it is
             new = move(new, folder) if os.path.isdir(folder) else new
-        places = _exchange(db, tracks, there[0] if there else _add(db, _from_old(db, tracks[0]), new))
+        places = _exchange(db, tracks, there[0] if there else _add(db, _from_old(db, tracks[0]), new), playlists)
     return new, not there, places
 
 
