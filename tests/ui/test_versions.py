@@ -95,28 +95,28 @@ class Rows(Page):
 
     def test_the_worst_file_that_is_used_there(self):
         """A - Loose is a fake too, but in no playlist. All tracks still counts its size."""
-        every, upgrade = 'A Under, B Twice, C Maybe, D Maybe, E Other, Z First', 'Upgrade 2'
+        every, upgrade = 'A Under, B Twice, C Maybe, D Maybe, E Other, Z First', 'Upgrade 0'
         self.says('rows', all=[[every, 'All 6', '6 tracks, 17 MB', upgrade], ['1', '1', '1', ''], chips('All 6', 'Fake 1', 'Below 320 1', '320 4')], fake='A Under', lossless='')
         self.says('rows', folder=[every, 'All 6', '6 tracks, 15 MB', upgrade], new=['A Under (Extended Mix), C Maybe, E Other', 'All 3', '3 tracks, 6 MB', 'Upgrade 0'])
 
     def test_two_in_one_playlist_are_one_row_in_the_place_of_the_first(self):
-        self.says('rows', friday=['Z First, B Twice, A Under, D Maybe', 'All 4', '4 tracks, 9 MB', 'Upgrade 2'], sorted='A Under, B Twice, D Maybe, Z First')
+        self.says('rows', friday=['Z First, B Twice, A Under, D Maybe', 'All 4', '4 tracks, 9 MB', 'Upgrade 0'], sorted='A Under, B Twice, D Maybe, Z First')
 
     def test_the_search_finds_every_name_of_the_track(self):
         self.says('rows', search='B Twice')
 
     def test_upgrade_takes_the_file_of_the_row(self):
-        self.says('rows', upgrade=[['upgrade', [p_[3], p_[2]], '1']])
+        self.says('rows', upgrade=[])
 
     def test_a_new_file_keeps_the_row(self):
         """After that, All tracks shows it or the other good one, but only one of them."""
-        self.says('after', upgraded=[['A - New good Undo'], True, 'A - New', ['', '', 'All 6']], asked=['A - New good Undo'], later=['A - Under (Extended Mix) good '], undone=[['A - Under fake Upgrade'], ['1', '1', 'All 6']])
+        self.says('after', upgraded=[['A - New good AIFF everywhere'], True, 'A - New', ['', '', 'All 6']], asked=['A - New good AIFF everywhere'], later=['A - Under (Extended Mix) good AIFF everywhere'], undone=[['A - Under fake AIFF everywhere'], ['1', '1', 'All 6']])
 
     def test_a_new_file_that_may_be_another_version_stays_apart(self):
         self.says('after', doubt=2)
 
     def test_after_good_the_row_is_about_what_is_worse_now(self):
-        self.says('after', good=[['A - Under (Extended Mix) low Upgrade'], 'A - Under (Extended Mix)', ['', '', 'All 6']])
+        self.says('after', good=[['A - Under (Extended Mix) low MP3 320 everywhere'], 'A - Under (Extended Mix)', ['', '', 'All 6']])
 
     def test_a_question_is_in_activity_and_changes_nothing_in_the_list(self):
         two = ' | Same track | Another track'

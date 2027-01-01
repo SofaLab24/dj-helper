@@ -171,7 +171,7 @@ class Versions:
         cues: how many there are, by the path without capitals. working: whether there is more in a moment"""
         now = self._api._list
         if now.folder != LIBRARY or not now.library or now.state != 'done':
-            return dict(tracks=[], asks=[], files=[], cues={}, working=False)
+            return dict(tracks=[], asks=[], said=[], files=[], cues={}, working=False)
         with self._lock:
             working = self._busy is now         # asked first, or it could end in between and nobody would look again
             found, made, maybe, fresh, named_, others = self._files(now)
@@ -190,6 +190,8 @@ class Versions:
         return dict(tracks=[[found[k]['path'] for k in keys] for keys in {id(t): t for t in tracks.values()}.values() if len(keys) > 1],
                     asks=[dict(pair='|'.join(two), paths=[found[k]['path'] for k in shows], same=heard[frozenset(two)][0] == 'same')
                           for two, shows in unsure(tracks, doubts, no, set(map(_key, listed)))],
+                    said=[dict(pair='|'.join(sorted(two)), paths=[found[k]['path'] for k in sorted(two)], what=who)
+                          for two, (_, who) in heard.items() if who in ('same', 'other') and two <= found.keys()],
                     files=[{**{k: f['r'][k] for k in ('path', 'claims', 'kbps')}, **about(f['path'], f['r']), 'copy': f['copy']}
                            for f in found.values() if f['r'] and f['path'] not in listed],
                     cues=self._count(now.library, working), working=working)

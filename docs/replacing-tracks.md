@@ -29,7 +29,7 @@ Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made 
 
 ![Activity: an upgrade and two files of a track have a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
-- **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
+- **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For [putting the same file everywhere](#same-file-everywhere), it asks when a file that would leave a playlist has more cues than the winner: press **AIFF everywhere** (or **MP3 320 everywhere**) or **Keep both**. For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
 - **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
 - After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
 - The question of an upgrade or a gig waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already. A question about two files stays until you answer it, also after you close the app.
@@ -58,6 +58,18 @@ Files belong together when DJ Helper made one from the other, or when they have 
 
 It only compares five places of 10 seconds, so a clean version with the same name and length can end up here too. With a folder instead of the rekordbox library, each file stands alone.
 
+### Same file everywhere
+
+When your playlists use different files of the same track (for example, a FLAC in two playlists and an MP3 in a third), one press puts the best one into all of them.
+
+1. Put the mouse on the track and press **AIFF everywhere** in its row, or on the right. There it takes the place of **Upgrade**.
+2. Or open [Activity](#activity) and press **Same file everywhere 7** next to the chips to do all of them at once. That button is only there while playlists use different files.
+3. Close rekordbox if the bar at the top asks for it. When it's done, open rekordbox, select any newly converted tracks and choose **Analyze Track**.
+
+The good lossless file wins. If it's a FLAC or WAV, DJ Helper converts it to an AIFF first (leaving the original untouched). Without a good lossless file, the good MP3 320 wins and the button says **MP3 320 everywhere**. Between equal files, one with more cues wins, then the one in more playlists. Without a good file, there is no button and the track stays one for **Upgrade**.
+
+If a playlist already had two files of the track, it ends up with the winner once. Imported copies for a gig stay as they are. When a file that would leave a playlist has more cues than the winner, DJ Helper asks first (**AIFF everywhere** or **Keep both**), and the other tracks go on meanwhile. After **Keep both** or **Undo**, **Same file everywhere** leaves that track out, also after closing the app, while the button in its row still works. **Undo** in the row, on the right or in **Activity** takes the whole press back in one click.
+
 ### Same track or another track
 
 When DJ Helper isn't sure about two files, it asks in [Activity](#activity), under **Needs you**. Click the question to play both, then press **Same track** or **Another track**. It asks when
@@ -65,7 +77,7 @@ When DJ Helper isn't sure about two files, it asks in [Activity](#activity), und
 - the name and the length fit, but the sound doesn't match. Files shorter than about half a minute always end up here, because they can't be compared
 - they sound the same and are equally long, but one has a longer name, like "(Clean)".
 
-Until you answer, each of them has its own row. Your answer counts more than the sound. DJ Helper remembers it until one of the files changes, and **Undo** at the bottom takes it back. Nothing changes in rekordbox or in your files.
+Until you answer, each of them has its own row. Your answer counts more than the sound. DJ Helper remembers it until one of the files changes. You can take it back with **Undo** at the bottom right after answering, or anytime on the right side of either track. Nothing changes in rekordbox or in your files.
 
 ## When it asks you
 

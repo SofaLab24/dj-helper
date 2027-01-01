@@ -21,7 +21,7 @@ function about(mine = tracksIn(at)) {
 function render() {                              // the whole middle. paint() is for single rows
   const typed = $('search').value.trim(), named = finder(typed), tracks = tracksIn(at), mine = [...tracks.keys()], shows = at === acts && !adding;
   $('chips').hidden = adding; $('list').hidden = adding || shows; $('acts').hidden = !shows;
-  $('search').parentNode.hidden = $('up').hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
+  $('search').parentNode.hidden = $('up').hidden = shows; $('same').hidden = $('bin').hidden = $('stopAll').hidden = true;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
   $('toNew').hidden = adding || shows || !!scan || folder !== LIBRARY || !!at.copy; gigButton(); $('halt').hidden = $('line').hidden = !scan || shows;
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
@@ -36,7 +36,7 @@ function render() {                              // the whole middle. paint() is
   const had = cur?.box?.contains(document.activeElement);
   if (rows.includes(own)) cur = own;             // it may be another file of the track
   fill($('rows'), rows.map(r => r.box ??= item(r)));
-  for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
+  for (const r of rows) if (r.undo?.length || r.said || doubtful(r) || sameInfo(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
@@ -66,7 +66,8 @@ function chips(mine = at === acts ? doings : [...tracksIn(at).keys()]) {      //
 const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad, so it only counts when you look at those
 const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '' }; };       // like after an upgrade, also when it was on another day or in a gig
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
-const todo = () => rows.filter(r => wanted()(r) && !busy(r) && !asks(r) && !rests(r));
+const keptBoth = r => settled(r) && /^You kept/.test(r.job.text);           // what the owner kept, not a failed search
+const todo = () => rows.filter(r => wanted()(r) && !sameInfo(r) && !busy(r) && !asks(r) && !rests(r));
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
   const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(tracksIn(at).size).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
@@ -131,25 +132,27 @@ function pressable(r) {                          // a click opens it on the righ
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const [what, text, more] = lastOf(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
-  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), folder === LIBRARY]);
+  const [what, text, more] = lastOf(r), same = sameInfo(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), r.job?.ask || '', r.job?.as_ || '', same?.label || '', folder === LIBRARY]);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);
   c[1].replaceChildren(doubt ? mark('unsure', r.job.text) : mark(r.state, r.state === 'unsure' && r.reason || MARKS[r.state]));
   c[4].replaceChildren(...r.bars ? [bars(r.bars)] : []);
   c[6].textContent = r.kbps || ''; c[6].classList.toggle('fake', r.state === 'fake');
-  put(r, last, { ask: () => [group('', button('pill', '', 'Use new', () => answer(r, 'use')), button('pill', '', 'Keep old', () => answer(r, 'keep')))],
+  put(r, last, { ask: () => [group('', button('pill', '', r.job.ask === 'same' ? `${r.job.as_} everywhere` : 'Use new', () => answer(r, 'use')), button('pill', '', r.job.ask === 'same' ? 'Keep both' : 'Keep old', () => answer(r, 'keep')))],
     sound: () => [group('shy', button('pill', 'check', 'Good', () => answer(r, 'good')), button('pill', 'x', 'Fake', () => answer(r, 'fake')))],
     busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
-    word: () => [group('word', el('span', '', text)), group('shy again', upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
+    same: () => [group('shy', sameBtn(r, same))],
+    word: () => [group('word', el('span', '', text)), group('shy again', same ? sameBtn(r, same) : upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
 }
 function lastOf(r) {                             // what the last column shows: its kind, a text, and what is under the mouse
   if (r.doing) return ['busy', r.doing, ''];
   if (asks(r)) return ['ask', '', r.job.text];
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r)) return ['sound', '', ''];
-  const why = settled(r) && outcome(r.job);
+  const why = settled(r) && outcome(r.job), same = sameInfo(r);
+  if (same) return [keptBoth(r) ? 'word' : 'same', keptBoth(r) ? why : '', keptBoth(r) ? r.job.text : ''];
   if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (why) return ['word', why, r.job.text];
@@ -157,6 +160,11 @@ function lastOf(r) {                             // what the last column shows: 
 }
 const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };
 const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
+const sameBtn = (r, s, cls = 'pill') => {
+  const b = button(cls, 'same', s.label, () => sameEverywhere([s]));
+  b.title = `Put the best file (${s.label.replace(/ everywhere$/, '')}) into every playlist that has this track`;
+  return b;
+};
 const upgrader = (r, cls = 'pill') => {           // the bars say that this one gets lossless
   const b = button(cls, ...UP(), () => upgrade([r]));
   if (small(r)) { const gets = bars('3'); gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true); b.append(gets); b.title = `Find it lossless. Your ${format(r.name)} stays on the disk`; }

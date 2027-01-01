@@ -96,9 +96,9 @@ class Adding:
                     return False
                 if not e['old']:
                     self._api._put_in(file, e['playlist'], e['folder'])
-                elif not self._api._is_in(e['old'], e['playlist']):      # then the upgrade reaches this playlist too, also when it asks something
-                    self._api._put_in(e['old'], e['playlist'], None)
-            return bool(e['old'] and self._api.upgrade([e['old']], e['playlist']))      # a text when something else was started just now
+                    return False
+                also = e['playlist'] if e['playlist'] is not None and not self._api._is_in(e['old'], e['playlist']) else None
+            return bool(self._api.upgrade([e['old']], e['playlist'], {e['old']: also} if also else None))      # a text when something else was started just now
         except replace.Stop as why:
             if replace.is_closed():                 # otherwise it was opened just now
                 self._failed(e, file, str(why))

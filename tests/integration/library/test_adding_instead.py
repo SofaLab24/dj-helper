@@ -79,15 +79,14 @@ class Swapping(Instead):
         self.right()
 
     def test_one_from_another_playlist_and_back(self):
-        """First Undo brings the old one back everywhere, also here, and the second one takes it out."""
+        """One Undo brings the old one back into its playlists and takes the new one out of this playlist."""
         self.swap(self.small, '3')
         new = os.path.join(self.music, 'Kolm.aiff')
         self.assertEqual(self.orders(), [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac', 'Kolm.aiff'], ['Song.wav', 'Fake.flac', 'Kolm.aiff'], ['Good.wav', 'Song.wav', 'Kolm.aiff']])
+        self.assertEqual([(e['what'], e['path']) for e in self.api.activity()], [('upgrade', new)])
         self.right()
+        self.reopened()
         self.api.undo(new, ['3'])
-        self.assertEqual(self.orders(), [*self.before()[:2], ['Good.wav', 'Song.wav', 'Small.mp3']])
-        self.assertEqual([(e['what'], e['path']) for e in self.api.activity()], [('new', self.small)])
-        self.api.undo(self.small, ['3'])
         self.assertEqual((self.orders(), self.api.activity()), (self.before(), []))
         self.right()
 
@@ -136,12 +135,12 @@ class Asking(Instead):
         self.swap(self.small, '3')
         new = os.path.join(self.music, 'Kolm.aiff')
         self.assertEqual((self.waits(), [self.order(p)[-1] for p in '123']), ({}, ['Kolm.aiff'] * 3))
-        self.assertEqual([(e['what'], e['text']) for e in self.api.activity()], [('upgrade', run.OTHER), ('new', '')])
+        self.assertEqual([(e['what'], e['text']) for e in self.api.activity()], [('upgrade', run.OTHER)])
         self.assertEqual([self.api._memory().get(self.small, how) for how in ('chosen', 'same')], [new, None])
         self.reopened()
         self.assertEqual(self.api._list.rows[new]['doubt'], run.OTHER)
         self.api.undo(new, ['3'])
-        self.assertEqual((self.orders()[:2], self.api._list.rows[self.small]['doubt']), (self.before()[:2], ''))
+        self.assertEqual((self.orders(), self.api._list.rows[self.small]['doubt']), (self.before(), ''))
 
     def test_the_same_sound(self):
         self.swap(self.small)
@@ -210,6 +209,13 @@ class Asking(Instead):
         self.assertIn('Has 2 cues', self.row(self.small)['text'])
         self.api.answer(self.small, 'use')
         self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac', 'Kolm.aiff'])
+
+    def test_cues_keep_old_leaves_nothing_in_the_other_playlist(self):
+        self.cues('Small.mp3', 2)
+        self.swap(self.small, '3')
+        self.assertEqual((self.waits(), self.orders()), ({'Small.mp3': 'new'}, self.before()))
+        self.api.answer(self.small, 'keep')
+        self.assertEqual((self.orders(), self.api.activity()), (self.before(), []))
 
 
 class Later(Instead):
