@@ -115,8 +115,10 @@ function over(left, added) {
     return login(refused);
   }
   if (unifying()) {
-    const tracks = run.tracks || [], done = tracks.filter(t => t.state === 'ready' && !t.text).length, conv = tracks.length && tracks.every(t => !t.olds?.length);
-    const text = [done && (conv ? `${plural(done, 'track')} converted to AIFF. In rekordbox, select ${done === 1 ? 'it' : 'them'} and choose Analyze Track.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`), ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
+    const tracks = run.tracks || [], finished = tracks.filter(t => t.state === 'ready' && !t.text), done = finished.length;
+    const allAiff = done && finished.every(t => t.do === 'aiff'), anyAiff = finished.some(t => t.do === 'aiff');
+    const analyze = anyAiff ? ` In rekordbox, select ${done === 1 ? 'it' : allAiff ? 'them' : 'the new ones'} and choose Analyze Track.` : '';
+    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
     if (done || ears) say(text.filter(Boolean).join(' '));
     return;
   }

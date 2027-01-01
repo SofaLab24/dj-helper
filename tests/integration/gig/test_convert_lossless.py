@@ -68,6 +68,19 @@ class ConvertLossless(Gig):
         self.assertEqual(self.api._memory().tried(self.wav), '', 'WAV kept state cleared when converted again')
         self.right()
 
+    def test_multi_file_unify_after_solo_convert_undo_clears_kept(self):
+        """Finding 4: multi-file _unify after an earlier solo Convert + Undo does not leak 'You kept the old one' onto the new AIFF."""
+        self.run_convert([[self.flac, []]])
+        aiff = os.path.join(self.music, 'Kolm - Ninth Floor.aiff')
+        self.api.undo(aiff, None)
+        self.assertEqual(self.api._memory().tried(self.flac), run.KEPT)
+        mp3 = self.add('Kolm - Ninth Floor.mp3', 'libmp3lame', '2', kbps=320)
+        self.api.library()
+        self.run_convert([[self.flac, [mp3]]])
+        self.assertEqual(self.api._memory().tried(aiff), '', 'multi-file AIFF does not inherit You kept the old one')
+        self.assertEqual(self.api._memory().tried(self.flac), '')
+        self.right()
+
     def test_cues_asks_before_converting_and_other_tracks_go_on(self):
         """A WAV with cues asks AIFF everywhere / Keep both while the FLAC converts; Keep both remembers it, Use proceeds."""
         self.cues('Tin Parade - Overpass.wav', 3)

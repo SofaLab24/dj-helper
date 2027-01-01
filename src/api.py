@@ -704,7 +704,7 @@ class Api:
         swaps = ([(winner, 'Converted')] if not files.same(winner['path'], target['path']) else []) + [(old, 'Same') for old in olds]
         worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r))) if olds else winner
         was, now = q.bars(worst), q.bars(target)
-        if not olds:
+        if not files.same(winner['path'], target['path']):
             self._rest(winner['path'], '')
         try:
             for old, how in swaps:

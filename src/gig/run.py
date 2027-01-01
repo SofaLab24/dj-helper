@@ -185,7 +185,7 @@ class Run:
         return self._goal['sound'] == plan.SAME
 
     def converts(self):
-        return self.same() and all(not t.olds for t in self._all())
+        return self.same() and any(not t.olds for t in self._all())
 
     def _single(self):
         return self._goal['sound'] in (plan.UPGRADE, plan.SAME)

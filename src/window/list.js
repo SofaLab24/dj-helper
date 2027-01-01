@@ -36,7 +36,7 @@ function render() {                              // the whole middle. paint() is
   const had = cur?.box?.contains(document.activeElement);
   if (rows.includes(own)) cur = own;             // it may be another file of the track
   fill($('rows'), rows.map(r => r.box ??= item(r)));
-  for (const r of rows) if (r.undo?.length || r.said || doubtful(r) || sameInfo(r)) paint(r);      // their buttons depend on the list
+  for (const r of rows) if (r.undo?.length || r.said || doubtful(r) || sameInfo(r) || toAiff(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
@@ -73,7 +73,7 @@ const todo = () => rows.filter(r => {
   if (!wanted()(r) || busy(r) || asks(r) || rests(r)) return false;
   const s = sameInfo(r);
   if (!converting()) return !s;
-  return !s || ![s.winner, ...s.olds].some(f => busy(f) || asks(f)) && !s.olds.every(keptBoth);
+  return !s || toAiff(s.winner) && ![s.winner, ...s.olds].some(f => busy(f) || asks(f)) && !s.olds.every(keptBoth);
 });
 $('up').onclick = () => converting() ? convertTracks(todo()) : upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
@@ -153,7 +153,7 @@ function pressable(r) {                          // a click opens it on the righ
 
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
-  const [what, text, more] = lastOf(r), same = sameInfo(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
+  const [what, text, more] = lastOf(r), same = sameInfo(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo', 'convert'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
   const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), r.job?.ask || '', r.job?.as_ || '', same?.label || '', toAiff(r) && (cues[r.path.toLowerCase()] || 0), folder === LIBRARY]);
   if (shows === r.shows) return;
   r.shows = shows;
@@ -200,7 +200,7 @@ const upgrader = (r, cls = 'pill') => {           // the bars say that this one 
   if (small(r)) { const gets = bars('3'); gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true); b.append(gets); b.title = `Find it lossless. Your ${format(r.name)} stays on the disk`; }
   return b;
 };
-const undoer = r => group(r.kept ? '' : 'shy', button('pill', 'back', 'Undo', () => takeBack([r])));      // it's there for good, so it only stands out where it's new
+const undoer = r => group(r.kept ? '' : 'shy undo', button('pill', 'back', 'Undo', () => takeBack([r])));      // it's there for good, so it only stands out where it's new
 function put(r, last, nodes, more) {             // the focus stays in the row when its button goes away
   const focus = last.contains(document.activeElement);
   last.replaceChildren(...nodes); last.title = more || '';
