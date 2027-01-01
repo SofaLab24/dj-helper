@@ -97,8 +97,13 @@ class Copy(Gig):
         self.assertEqual(self.waits(), {'Fake.flac': 'new'}, 'not an answer to that')
         self.assertEqual(self.api.answer(self.fake, 'use'), dict(rows=[], gig=True, login=False))
         self.assertEqual((self.api.getting_ready()['state'], self.names()), ('done', ['Good.wav', 'Song.aiff', 'Better.aiff']))
+
+    def test_use_new_is_still_known_after_closing_the_app(self):
+        self.other = True
+        self.ready()
+        self.api.answer(self.fake, 'use')
         self.reopened()
-        self.assertEqual((self.ready()['state'], len(self.compared)), ('done', 1), 'the answer is still known')
+        self.assertEqual((self.ready()['state'], self.waits(), self.names()), ('done', {}, ['Good.wav', 'Song.aiff', 'Better.aiff']))
 
     def test_keep_the_old_one(self):
         self.other = True

@@ -49,7 +49,9 @@ After **Change it**, the button above the list stays on **Gig-ready** until you 
 
 Tracks that nobody has better go along as they are, and are listed below the steps. If your player can't play one of them, it gets converted anyway. With **Lossless**, a good MP3 that nobody has lossless stays an MP3, and a bad one becomes an MP3 320 if somebody has that. It says so next to the track. A track whose file is gone and that nobody has isn't in a copy.
 
-Tracks where you pressed **Keep old**, or **Undo** after an upgrade, go along as they are too, even if they're fakes. They are in the same list with "You kept the old one". If you want a better one after all, press **Upgrade** in the row of the track, in your playlist and not in the copy. Then get the playlist ready again.
+Tracks where you pressed **Keep old**, or **Undo** after an upgrade, go along as they are too, even if they're fakes. They are in the same list with "You kept the old one". If you want a better one after all, press **Upgrade** in the row of the track, in your playlist and not in the copy. Then get the playlist ready again. A lossless track that is fine doesn't have that button.
+
+If the list says "It can't be converted, so it goes along as it is", the track may not play on your player.
 
 Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, and anything above 48 kHz comes down to 44.1 or 48 kHz. Title, artist, album, genre, year, label, key, BPM, comment and cover come along. Cues don't, because a converted track is new for rekordbox. It also gets a new beat grid.
 
