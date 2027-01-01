@@ -24,7 +24,7 @@ function live() {                                // what waits for an answer, an
   if (alive() && !gigging()) for (const t of tracks) {
     const ask = unifying() ? t.ask === 'same' : t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
-    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : 'Same file everywhere', r, as_: t.as_, now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
+    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : 'Same file everywhere', r, as_: t.as_, was: t.was || '', now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
     else list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track
@@ -82,7 +82,8 @@ function drawActs() {                            // only what is different. What
   const now = live(), left = count(now, 'Now'), ears = count(now, 'Needs you'), box = $('acts'), had = box.contains(document.activeElement) && cur, i = acted.indexOf(cur);
   doings = [...now, ...finished()]; acted = doings.filter(ACTS[chip][1]);
   for (const [id, a] of deeds) if (!doings.includes(a)) deeds.delete(id);
-  $('about').textContent = [left && `${left} left`, ears && needs(ears)].filter(Boolean).join(', ') || 'Nothing is running';
+  const listen = now.some(a => a.part === 'Needs you' && a.what !== 'same_run');
+  $('about').textContent = [left && `${left} left`, ears && (listen ? needs(ears) : `${ears} need${ears === 1 ? 's' : ''} you`)].filter(Boolean).join(', ') || 'Nothing is running';
   $('stopAll').hidden = !left; $('stopAll').disabled = stopping || quitting; $('stopAll').lastChild.data = stopping || quitting ? 'Stopping' : 'Stop all';
   chips(); drawSame(); drawBin();
   const items = [...$('doings').querySelectorAll('.item')], top = e => e.getBoundingClientRect().top;

@@ -36,9 +36,11 @@ function info() {
   }
   if (act.childElementCount) parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
+  const inEvery = new Set(every.map(f => f.path.toLowerCase()));
   for (const s of mySaid) {
-    const other = s.paths.find(p => p.toLowerCase() !== r.path.toLowerCase()) || s.paths[0], named = title({ name: other.split(/[\\/]/).at(-1) });
-    parts.push(p(s.what === 'same' && every.length === 2 && named === title(r) ? 'You said these are the same track.' : `You said it's ${s.what === 'same' ? 'the same track' : 'not the same track'} as ${named}.`));
+    const outside = s.paths.find(p => !inEvery.has(p.toLowerCase()));
+    const other = outside || s.paths.find(p => p.toLowerCase() !== r.path.toLowerCase()) || s.paths[0], named = title({ name: other.split(/[\\/]/).at(-1) });
+    parts.push(p(s.what === 'same' && !outside && named === title(r) ? 'You said these are the same track.' : `You said it's ${s.what === 'same' ? 'the same track' : 'not the same track'} as ${named}.`));
     parts.push(button('pill below', 'back', 'Undo', () => sameTrack(s.pair, '')));
   }
   if (doubted(r)) parts.push(p(`${doubted(r)}.`));
@@ -81,7 +83,7 @@ function sameTodo() {                            // the tracks for "Same file ev
     if (seen.has(id)) continue;
     seen.add(id);
     const s = sameInfo(r);
-    if (!s || [s.winner, ...s.olds].some(f => busy(f) || asks(f)) || s.olds.every(f => rests(f))) continue;
+    if (!s || [s.winner, ...s.olds].some(f => busy(f) || asks(f)) || s.olds.every(f => keptBoth(f))) continue;
     found.push(s);
   }
   return found;

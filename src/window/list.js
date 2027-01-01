@@ -66,6 +66,7 @@ function chips(mine = at === acts ? doings : [...tracksIn(at).keys()]) {      //
 const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad, so it only counts when you look at those
 const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '' }; };       // like after an upgrade, also when it was on another day or in a gig
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
+const keptBoth = r => settled(r) && /^You kept/.test(r.job.text);           // what the owner kept, not a failed search
 const todo = () => rows.filter(r => wanted()(r) && !sameInfo(r) && !busy(r) && !asks(r) && !rests(r));
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
@@ -151,7 +152,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r)) return ['sound', '', ''];
   const why = settled(r) && outcome(r.job), same = sameInfo(r);
-  if (same) return [why ? 'word' : 'same', why || '', why ? r.job.text : ''];
+  if (same) return [keptBoth(r) ? 'word' : 'same', keptBoth(r) ? why : '', keptBoth(r) ? r.job.text : ''];
   if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (why) return ['word', why, r.job.text];

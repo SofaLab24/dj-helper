@@ -54,7 +54,8 @@ FULL = GIG + r'''
   await show('same file everywhere in list', () => row('L').box.click()); shut();
   await show('mp3 320 everywhere in list', () => row('B').box.click()); shut();
   answers.activity = log_; await upgrades('working'); answers.finding.new = typed_; await follow(); await show('activity', async () => { go(acts); await wait(); }); answers.versions = { ...answers.versions, asks: [{ pair: 'a|b', paths: [all[0].path, all[1].path], same: true }] }; await askVersions(); await show('two files that may be the same track', async () => { acted.find(a => a.what === 'same').box.click(); await wait(); }); shut(); answers.versions = { ...answers.versions, asks: [] }; await askVersions();
-  works('almost', [{ path: path('G'), place: '1', do: '', state: 'ask', text: 'The MP3 has 3 cues', ask: 'same', new: '', olds: [path('L')], as_: 'AIFF' }], { goal: { sound: 'same' }, folder: '' }); await follow(); await show('same file asks cues', () => 0);
+  works('almost', [{ path: path('Oru - Copper'), place: '1', do: '', state: 'ask', text: 'The fake MP3 has 3 cues', ask: 'same', new: '', olds: [path('B')], as_: 'MP3 320', was: '1' }], { goal: { sound: 'same' }, folder: '' }); await follow(); await show('same file asks cues in activity', () => 0);
+  await show('same file asks cues in list', () => go(whole)); go(acts);
   await show('activity is stopping', () => { stopping = true; bar(); }); stopping = false;
   works('almost', ask); await follow(); await show('a question of a gig', () => 0);
   works('idle', []); answers.finding.new = []; versions.clear(); await follow(); await show('old versions', async () => { go(whole); go(acts); await wait(); });

@@ -117,7 +117,7 @@ const ready = v => !!v.new, isOwn = v => ready(v) && v.new.toLowerCase() === v.o
 
 const flawed = r => ['fake', 'low'].includes(r.state), held = r => !!r.doing || busy(r) || asks(r);        // held: something is done with it, or it has a question
 const settledIn = v => !!v.own && inPlace(v.own) && !flawed(v.own);
-const heard = v => v.own ? asks(v.own) ? v.own.job.new : v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
+const heard = v => v.own ? asks(v.own) && v.own.job.new ? v.own.job.new : v.own.verdict !== 'MISSING' && v.own.path : ready(v) && v.new;       // what Space plays
 const addable = v => !v.active && (!v.own || !held(v.own) && (!inPlace(v.own) || flawed(v.own) && swaps(v).length > 0));        // whether Enter adds it
 const mp3 = path => /\.mp3$/i.test(path), has = v => !ready(v) ? '' : mp3(v.new) ? 'MP3 320' : 'AIFF';
 function swaps(v) {                              // you have it, and people have it better: what can take its place
@@ -135,7 +135,8 @@ function ending(v) {                             // the last column: a word or h
   const failed = !v.state || v.state === 'found' && v.new ? '' : v.state === 'found' ? 'File is gone' : v.state === 'only fakes' ? 'Only fakes' : /arrive/.test(v.text) ? 'Nobody sent it' : /play/.test(v.text) ? "Won't play" : 'Not good enough';
   if (r?.doing) return ['busy', r.doing, '', ''];
   if (v.active) return ['busy', onItsWay(v), 'stop', v.adds?.text || v.text];
-  if (r && asks(r)) return ['word', '', 'use,keep', r.job.text];
+  if (r && r.job?.ask === 'new') return ['word', '', 'use,keep', r.job.text];
+  if (r && r.job?.ask === 'same') return ['word', 'Waiting', '', r.job.text];
   if (r && busy(r)) return ['busy', word(r.job), '', r.job.text];
   if (r && inPlace(r) && !swap) return ['word', doubted(r) ? r.doubt : place, canUndo(r) ? 'undo' : '', doubted(r) ? `${full || place}. ${doubted(r)}` : full];
   if (lost(v)) return ['word', 'Not added', ways(v), v.adds.text];

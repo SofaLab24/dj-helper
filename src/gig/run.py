@@ -232,9 +232,14 @@ class Run:
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         kind: what it's for. login: only a new login helps. place: the playlist where the button was"""
         tracks = [t for t in self._all() if t.do or t.olds or t.text]
+        def same_extra(t):
+            now_bars = '3' if q.bars(t.r) == '3' else '2'
+            worst = min(t.olds, key=lambda o: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(o))) if t.olds else t.r
+            was = q.bars(worst)
+            return dict(olds=[o['path'] for o in t.olds], as_='AIFF' if now_bars == '3' else 'MP3 320', was='' if was == now_bars else was)
         rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '',
-                     **(dict(olds=[o['path'] for o in t.olds], as_='AIFF' if q.bars(t.r) == '3' else 'MP3 320') if self.same() else {})) for t in tracks]
+                     **(same_extra(t) if self.same() else {})) for t in tracks]
         return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder,
                     kind=plan.kind(self._goal) if self.folder else '', login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
@@ -711,22 +716,29 @@ class Run:
         """-> whether the owner has to decide first, because the cues stay with the old track"""
         r, do = self._do(t)
         if self.same():
+            def count(path):
+                try:
+                    return self._api._cue_count(path)
+                except replace.NotThere:
+                    return 0
             try:
                 if do in plan.ENDINGS:
                     made = self._made(t)
-                    try:
-                        win = self._api._cue_count(made['path']) if made else 0
-                    except replace.NotThere:
-                        win = 0
-                    leaving = [t.r, *t.olds]
+                    win, leaving = count(made['path']) if made else 0, [t.r, *t.olds]
                 else:
-                    win, leaving = self._api._cue_count(t.r['path']), list(t.olds)
-                losing = [(f, n) for f in leaving if (n := self._api._cue_count(f['path'])) > win]
-            except (replace.Stop, replace.NotThere):
+                    win, leaving = count(t.r['path']), list(t.olds)
+                losing = [(f, n) for f in leaving if (n := count(f['path'])) > win]
+            except replace.Stop:
                 return False
             if losing:
                 fmt = lambda p: os.path.splitext(p)[1].lstrip('.').upper()
-                t.cues = ', '.join(f"{'The' if i == 0 else 'the'} {fmt(f['path'])} has {n} {'cue' if n == 1 else 'cues'}" for i, (f, n) in enumerate(losing))
+                win_fmt = 'AIFF' if do == 'aiff' else fmt(t.r['path'])
+                def label(f):
+                    ext = fmt(f['path'])
+                    if ext != win_fmt:
+                        return ext
+                    return f'fake {ext}' if q.state(f) == 'fake' else f'old {ext}'
+                t.cues = ', '.join(f"{'The' if i == 0 else 'the'} {label(f)} has {n} {'cue' if n == 1 else 'cues'}" for i, (f, n) in enumerate(losing))
                 if t.cues != t.agreed:
                     t.ask, t.state, t.text = 'same', 'ask', t.cues
             return bool(t.ask)

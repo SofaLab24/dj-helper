@@ -38,7 +38,21 @@ class SameEverywhere(Gig):
         self.assertEqual(self.api.activity(), [])
         self.assertFalse(os.path.isfile(aiff), 'AIFF moved back to Music\\DJ Helper')
         self.assertEqual(self.api._memory().tried(self.mp3), run.KEPT_BOTH)
+        self.assertEqual(self.api._memory().tried(self.flac), '', 'converted winner is not marked You kept both')
         self.right()
+
+    def test_grouped_undo_after_removing_new_file_from_one_playlist_in_rekordbox(self):
+        """Finding 1: if the new file was removed from some playlists in rekordbox, Undo still finishes all changes in the group."""
+        self.run_same([[self.flac, [self.mp3]]])
+        aiff = os.path.join(self.music, 'Selma - Undertow.aiff')
+        self.change("DELETE FROM djmdSongPlaylist WHERE PlaylistID IN ('1', '2') AND ContentID IN (SELECT ID FROM djmdContent WHERE FileNameL = 'Selma - Undertow.aiff')")
+        self.reopened()
+        rows = self.api.undo(aiff, None)
+        self.assertIsInstance(rows, list)
+        self.assertEqual(self.order('3')[-1], 'Selma - Undertow.mp3')
+        self.assertEqual(self.api._list.changes.get(aiff, []), [])
+        self.assertEqual(self.api.activity(), [])
+        self.assertFalse(os.path.isfile(aiff))
 
     def test_existing_aiff_moves_nothing_and_closes_gap_when_playlist_has_both(self):
         """Winner is already AIFF in 1 and 2; MP3 is in 2 and 3 -> 2 has AIFF once, 3 has AIFF, Undo restores both."""
@@ -112,6 +126,42 @@ class SameEverywhere(Gig):
         self.api.library()
         self.run_same([[aiff, [mp3]]])
         self.assertEqual((self.waits(), self.order('3')[-1]), ({}, 'Oru - Ferry.aiff'))
+
+    def test_missing_file_in_leaving_still_checks_cues_of_earlier_files(self):
+        """Finding 2: a later file missing from rekordbox doesn't skip cues checks for earlier files."""
+        aiff = self.add('Oru - Ferry.aiff', 'pcm_s16be', '1')
+        mp3 = self.add('Oru - Ferry.mp3', 'libmp3lame', '2', kbps=320)
+        wav = self.add('Oru - Ferry.wav', 'pcm_s16le', '3')
+        self.cues('Oru - Ferry.mp3', 3)
+        self.api.library()
+        self.change("DELETE FROM djmdContent WHERE ID = 'Oru - Ferry.wav'")
+        self.run_same([[aiff, [mp3, wav]]])
+        self.assertEqual(self.waits(), {'Oru - Ferry.aiff': 'same'})
+        self.assertEqual(self.row(aiff)['text'], 'The MP3 has 3 cues')
+
+    def test_found_for_while_same_file_everywhere_asks(self):
+        """Finding 3: Find new tracks says it waits for Same file everywhere, not an empty gig name."""
+        aiff = self.add('Oru - Ferry.aiff', 'pcm_s16be', '1')
+        mp3 = self.add('Oru - Ferry.mp3', 'libmp3lame', '3', kbps=320)
+        self.cues('Oru - Ferry.mp3', 3)
+        self.api.library()
+        self.run_same([[aiff, [mp3]]])
+        self.assertEqual(self.api._found_for(self.fake, aiff), 'Waits until Same file everywhere is finished')
+
+    def test_cues_qualifies_leaving_file_when_format_matches_winner(self):
+        """Finding 5: when winner and loser are both MP3, prompt says 'The fake MP3' or 'The old MP3', and status includes was."""
+        good = self.add('Oru - Ferry.mp3', 'libmp3lame', '1', kbps=320)
+        bad = self.add('Oru - Ferry (Old).mp3', 'libmp3lame', '2', kbps=128)
+        self.cues('Oru - Ferry (Old).mp3', 3)
+        self.api.library()
+        self.api._list.rows[bad].update(verdict='FAKE', level=128, state='fake', bars='1')
+        self.run_same([[good, [bad]]])
+        self.assertEqual(self.row(good)['text'], 'The fake MP3 has 3 cues')
+        self.assertEqual(self.row(good)['was'], '1')
+        self.api.answer(good, 'keep')
+        self.api._list.rows[bad].update(verdict='OK', level=320, state='good', bars='2')
+        self.run_same([[good, [bad]]])
+        self.assertEqual(self.row(good)['text'], 'The old MP3 has 3 cues')
 
     def test_undo_of_converted_passes_you_kept_both_to_original(self):
         """#130: when the converted track was marked 'You kept both', Undo passes that exact text to the original."""

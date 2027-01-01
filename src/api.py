@@ -595,8 +595,8 @@ class Api:
             group = [x for x in reversed(offered) if x.get('group') == c['group']] if c.get('group') else [c]
             rows = {}
             try:
-                for x in group:
-                    for row in self._take_back(now, r, x, gig):
+                for i, x in enumerate(group):
+                    for row in self._take_back(now, r, x, gig, last=i == len(group) - 1):
                         rows[os.path.normcase(row['path'])] = row
                     if self._gig:               # a gig that isn't over yet writes them down later
                         left = activity.without(self._gig.puts, path, x['lists'])
@@ -700,12 +700,12 @@ class Api:
     def _unify(self, winner, olds, target, place):
         """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""
         group, puts, current = uuid.uuid4().hex, [], target
-        swaps = ([winner] if not files.same(winner['path'], target['path']) else []) + list(olds)
+        swaps = ([(winner, 'Converted')] if not files.same(winner['path'], target['path']) else []) + [(old, 'Same') for old in olds]
         worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r)))
         was, now = q.bars(worst), q.bars(target)
         try:
-            for old in swaps:
-                path = self._swap(old['path'], current, 'Same', group=group, puts=puts)
+            for old, how in swaps:
+                path = self._swap(old['path'], current, how, group=group, puts=puts)
                 current = {**current, 'path': path}
         finally:
             if puts:
@@ -767,7 +767,7 @@ class Api:
         if self._list.folder != LIBRARY:
             return 'Waits until you open your rekordbox library again'
         if self._gig and not self._gig.upgrades() and (self._gig.working() or self._gig.state == 'almost'):
-            return f'Waits until {self._gig.name} is ready for the gig'
+            return 'Waits until Same file everywhere is finished' if self._gig.same() else f'Waits until {self._gig.name} is ready for the gig'
         return ''
 
     def _is_in(self, path, playlist):
@@ -823,18 +823,18 @@ class Api:
                 if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False):
                     return r
 
-    def _take_back(self, now, r, c, gig):
+    def _take_back(self, now, r, c, gig, last=True):
         from library import replace
         new, old = r['path'], c['old']
         if c['how'] == 'Added':
             stays = any(not other['lists'] for other in now.changes[new] if other is not c)     # it was also added to the collection alone
-            where, left = replace.take_out(self._library(), new, next(iter(c['places']), None), now.can_leave(new) and not stays,
+            where, left = replace.take_out(self._library(), new, next(iter(c['places']), None), last and now.can_leave(new) and not stays,
                                            settings.new_files(), settings.beside('Library copies'))
             self._follow(new, where)
             return now.goes(r, c, left)
         kept = self._memory().tried(new) if self._memory().kept(new) else ''        # before the file moves
         still = [p for p, _, _, taken in c['places'] if taken and ('lists' not in r or p in r['lists'])]
-        where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
+        where, left = replace.take_back(self._library(), new, c['places'], last and now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._swapped(still, new, old)
         self._follow(new, where)
         rows = now.put_back(r, c, left)
