@@ -14,7 +14,7 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
    - **320+** wants 320 or better. Lossless tracks stay lossless, and become AIFF if the player can't play them. A lossless download always becomes an AIFF.
    - **Lossless** looks for a lossless version of every MP3 and every fake. If nobody has one, a bad track becomes an MP3 320, and a good one stays as it is. If it finds a FLAC or WAV, it turns that into an AIFF, which sounds exactly the same. Your own FLACs and WAVs stay as they are if the player can play them. The playlist gets about four times larger, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 3. **Playlist** is where the result goes:
-   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`, or `Friday (CDJ-2000 lossless)` for **Lossless**. Friday stays as it is.
+   - **New copy** makes a second playlist, like `Friday (CDJ-2000)`, or `Friday (CDJ-2000 lossless)` for **Lossless**. Friday stays as it is. When that copy is already there, it says **Update copy**, and **Start** brings the copy up to date.
    - **Change it** changes Friday itself. A better or converted version goes into every playlist that has the old track, so a track is the same file everywhere. When other playlists change too, it says how many below **Change it**, and which ones under the mouse. With **MP3 320** you can't press it, because that is always a copy.
 4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 

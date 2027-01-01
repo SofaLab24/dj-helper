@@ -74,6 +74,7 @@ FULL = GIG + r'''
   answers.copies = [made_(COPY, '1')]; works('done', [job(path('L'), 'ready', 'Nobody has a better one')]); await follow(); await copies(); await show('copy', () => copy(COPY).button.click());
   await show('gig-ready', open); shutGig();
   answers.copies = [{ ...made_(COPY, '1'), state: 'changed', added: 2, removed: 1 }]; await copies(); await show('changed copy', () => 0);
+  plan(['find', 'mp3', 'aiff', 'ask', '', 'find']); await show('update copy', open); shutGig();
   openGig({ view: 'run' }); await show('copy changed while making', () => 0); shutGig();
   works('idle', []); answers.copies = []; await follow(); await copies();
   await show('checking', () => { answers.status.state = 'scanning'; answers.status.total = 1300; begin(); return wait(100); });

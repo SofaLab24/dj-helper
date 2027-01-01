@@ -157,7 +157,10 @@ COPIES = GIG + r'''
   $('head').children[2].querySelector('button').click(); said.sorted = names(); sort = ''; render();
   await open(); said.old = [box(), $('gigBody').querySelectorAll('.none').length, $('gigBody').querySelectorAll('.none b, .none i').length]; $('gigClose').click(); await wait(); take();
   works('done', []); answers.copies[0] = { ...answers.copies[0], state: 'changed', added: 2, removed: 1 }; answers.changed = [{ old: '', new: true, rows: [answers.status.results[0]] }]; await follow(); answers.changed = [];
-  said.changed = [text('about'), $('about').querySelector('span')?.textContent, text('toGig')]; plan([]); take(); await open(); said.changed_click = [box()[0], take()]; $('gigClose').click(); await wait();
+  said.changed = [text('about'), $('about').querySelector('span')?.textContent, text('toGig')]; plan([]); take(); await open(); said.changed_click = [box()[0], take()];
+  said.update = [on()]; plan([], { player: 'CDJ-3000' }); answers.plan.copy = 'Friday (CDJ-3000)'; const s = $('gig').querySelector('select'); s.value = 'CDJ-3000'; s.dispatchEvent(new Event('change')); await wait(); said.update.push(on());
+  plan([], { sound: 'Lossless' }); answers.plan.copy = 'Friday (CDJ-2000 lossless)'; press('Lossless', $('gig')); await wait(); said.update.push(on());
+  plan([]); press('320+', $('gig')); await wait(); said.update.push(on()); take(); $('gigClose').click(); await wait();
   answers.copies[0] = { ...answers.copies[0], state: 'changed', added: 0, removed: 0 }; await copies(); said.order = text('about');
   answers.copies[0] = { ...answers.copies[0], state: '' }; answers.undo = [answers.status.results[0]]; await takeBack([all[0]]); said.undo_copy = [text('about'), text('toGig')]; answers.undo = []; take();
   works('almost', [job(all[0].path, 'ask', 'x', 'sound')]); await follow(); said.almost = text('toGig'); works('stopped', []);
@@ -202,6 +205,9 @@ class Copies(Page):
                   changed_click=['Get Friday gig-ready', [['plan', '1', dict(sound='320+', into='copy')]]],
                   order='3 tracks, 2 MB. The playlist changed: another order',
                   undo_copy=['3 tracks, 2 MB', 'Gig-ready'])
+
+    def test_a_copy_that_is_there_gets_updated(self):
+        self.says('copies', update=[['CDJ-2000', '320+', 'Update copy'], ['CDJ-3000', '320+', 'New copy'], ['CDJ-2000', 'Lossless', 'New copy'], ['CDJ-2000', '320+', 'Update copy']])
 
     def test_delete_a_copy(self):
         rest = 'If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
