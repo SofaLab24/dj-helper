@@ -244,17 +244,48 @@ class Later(Instead):
         self.assertEqual(self.order('2'), ['Song.wav', 'Fake.flac', 'Kolm.aiff'])
 
     def test_the_app_closes_while_rekordbox_is_open(self):
-        """Then Upgrade in the list takes the file, without a search and a login."""
+        """After reopening, it replaces the old track in every playlist and adds to this one, without a search or login."""
         self.running.add('rekordbox.exe')
         self.press(self.small, '3')
         self.arrives()
         self.waits_for(replace.OPEN)
-        self.api._adding.stop()
+        self.api._adding.stop(forget=False)
         self.running.discard('rekordbox.exe')
-        self.reopened()
         self.login = None
-        self.assertEqual(self.api.upgrade([self.small], '1'), '')
-        self.assertEqual((self.finder.asked, self.order('2')), ([], ['Song.wav', 'Fake.flac', 'Kolm.aiff']))
+        self.reopened()
+        self.over()
+        self.assertEqual((self.api._finder, self.finder.asked, self.order('2'), self.order('3')[-1]),
+                         (None, [], ['Song.wav', 'Fake.flac', 'Kolm.aiff'], 'Kolm.aiff'))
+        self.right()
+
+    def test_the_app_closes_with_cues(self):
+        """After reopening, a track with cues still asks Use new / Keep old."""
+        self.cues('Small.mp3', 2)
+        self.running.add('rekordbox.exe')
+        self.press(self.small, '3')
+        self.arrives()
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        self.running.discard('rekordbox.exe')
+        self.login = None
+        self.reopened()
+        self.over()
+        self.assertEqual((self.api._finder, self.waits(), self.orders()), (None, {'Small.mp3': 'new'}, self.before()))
+        self.api.answer(self.small, 'use')
+        self.assertEqual(self.order('3')[-1], 'Kolm.aiff')
+
+    def test_waited_for_a_gig_and_app_closed(self):
+        """A track that waited for a gig goes in once the app opens again and rekordbox is closed."""
+        self.api._gig = run.Run(self.api, dict(id='1', name='Friday'), [], goal())
+        self.api._gig.state = 'working'
+        self.press(self.small, '3')
+        self.arrives()
+        self.waits_for('Waits until Friday is ready for the gig')
+        self.api._adding.stop(forget=False)
+        self.login = None
+        self.reopened()
+        self.over()
+        self.assertEqual((self.api._finder, self.order('2')[-1], self.order('3')[-1]), (None, 'Kolm.aiff', 'Kolm.aiff'))
 
     def test_something_else_starts_just_before(self):
         real, busy = self.api.upgrade, ['DJ Helper is getting Friday ready', '']

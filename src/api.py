@@ -130,6 +130,7 @@ class Api:
                         now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
                     now.library = path
                 now.recall()
+                self._adding.recall(now.library)
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
             now.left_out = [p for p, ids in tracks.items() if not ids and os.path.normcase(new.get(os.path.normcase(p), '')) in here]
@@ -214,7 +215,7 @@ class Api:
 
     def _known(self, path):
         return bool(path) and (path in self._list.paths or bool(self._gig) and any(t['new'] == path for t in self._gig.status()['tracks'])
-                               or bool(self._finder) and any(v['new'] == path for v in self._versions()))
+                               or bool(self._finder) and any(v['new'] == path for v in self._versions()) or self._adding.knows(path))
 
     def play(self, path):
         if self._known(path):
@@ -523,23 +524,25 @@ class Api:
         there = version['new'] and version['into'] == into or small is None and (have or version['new'])
         if not there and self.download([path], bool(small)):
             return 'login'
-        self._adding.add(path, playlist, have, into)
+        self._adding.add(path, playlist, have, into, version)
         return ''
 
     def finding(self):
         """The searches by hand, their downloads, and what is on its way into a playlist: adds is like in Adding.status(), or None.
         state: like in soulseek/, or 'rekordbox' while something waits until that is closed"""
-        if not self._finder:                    # nothing was looked for yet
+        adds = self._adding.status()
+        if not self._finder and not adds:       # nothing was looked for yet, and nothing waits
             return dict(state='idle', new=[])
-        adds, s = self._adding.status(), self._finder.status()
+        s = self._finder.status() if self._finder else dict(state='idle', text='', new=[])
         for v in self._new_tracks(s):
             v['adds'] = adds.get(v['path'])
+        waiting = [{**v, 'adds': adds.get(v['path'])} for v in self._adding.versions()]
         state, text, states = s['state'], s['text'], {a['state'] for a in adds.values()}
         if 'rekordbox' in states:
             state, text = 'rekordbox', next(a['text'] for a in adds.values() if a['state'] == 'rekordbox')
         elif states and state in ('idle', 'done', 'stopped'):
             state, text = ('working', '') if states != {'failed'} else ('problem', next(a['text'] for a in adds.values()))
-        return dict(state=state, text=text, new=s['new'])
+        return dict(state=state, text=text, new=s['new'], waiting=waiting)
 
     def _new_tracks(self, status):
         """The versions of all searches by hand. A file that was moved or deleted by somebody else is gone from its row.
@@ -809,6 +812,7 @@ class Api:
                 self._memory().follow(before, now)
             if self._finder:
                 self._finder.follow(before, now)
+            self._adding.follow(before, now)
             if self._gig and not self._gig.upgrades() and not self._gig.same():      # it may make its copy again
                 self._gig.follow(before, now)
 

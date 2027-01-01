@@ -50,7 +50,7 @@ if __name__ == '__main__':
         time.sleep(.1)
     app._leave()            # an upgrade that was stopped may have asked something
     app._checked.save()     # when the window was closed in the middle of a check
-    app._adding.stop()
+    app._adding.stop(forget=False)
     with app._replacing:    # a file that is being replaced gets finished first
         pass
     if app._finder:

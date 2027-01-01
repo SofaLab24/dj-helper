@@ -68,8 +68,9 @@ class Adding(Case):
 
     def looks(self):
         """It has looked at everything once more."""
-        seen = self.finder.status.call_count
-        self.until(lambda: self.finder.status.call_count > seen + 2)
+        seen, real = [0], self.api._adding._goes_on
+        with mock.patch.object(self.api._adding, '_goes_on', lambda e: (seen.__setitem__(0, seen[0] + 1), real(e))[1]):
+            self.until(lambda: seen[0] > 2)
 
     def put_in(self, name='Kolm', playlist='1'):
         """-> its row in the list"""
@@ -542,3 +543,162 @@ class TakingBackLater(Adding):
                 files.write(memory, json.dumps({path: [w]}))
                 self.opened()
                 self.assertEqual((self.api._list.error, self.row()['became'], self.row()['undo'], self.api.undo(path, None)), ('', '', [], []))
+
+
+class SurvivesRestart(Adding):
+    """A track that waited for rekordbox goes in after the app is closed and opened again."""
+
+    def reopen(self, clean=True):
+        if clean:
+            self.api._adding.stop(forget=False)
+        else:
+            with self.api._adding._lock:
+                self.api._adding._all = {}
+        self.api = Api()
+        self.addCleanup(self.api._adding.stop)
+        self.api.library()
+
+    def waits(self, name='Kolm', playlist='1', have=''):
+        if not self.api._finder:
+            self.api._soulseek()
+        self.running.add('rekordbox.exe')
+        path = have or self.arrives(name)
+        self.add(name, playlist, have)
+        self.until(lambda: self.states().get(name) == 'rekordbox')
+        return path
+
+    def test_clean_close_and_crash(self):
+        for clean in (True, False):
+            with self.subTest(clean=clean):
+                name = 'Kolm' if clean else 'Naktis'
+                path = self.waits(name)
+                self.reopen(clean=clean)
+                self.until(lambda: self.states().get(name) == 'rekordbox')
+                s = self.api.finding()
+                self.assertEqual((self.api._finder, s['state'], s['text'], [v['path'] for v in s['waiting']], self.api._known(path)),
+                                 (None, 'rekordbox', replace.OPEN, [name], True))
+                self.running.discard('rekordbox.exe')
+                self.over()
+                self.assertEqual((self.api._finder, self.order('1')[-1], files.load(settings.beside('waiting.json'))), (None, name + '.wav', {}))
+                self.assertTrue(self.api.undo(os.path.join(self.music, name + '.wav'), ['1'])[0]['away'])
+                self.right()
+
+    def test_collection_only_and_existing_track(self):
+        self.waits('Kolm', playlist=None)
+        self.waits('Naktis', playlist='2', have=self.good)
+        self.reopen()
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual((self.api._finder, self.row('Kolm')['lists'], self.order('2')[-1], files.load(settings.beside('waiting.json'))),
+                         (None, [], 'Good.wav', {}))
+        self.right()
+
+    def test_stop_and_log_out_forget_it(self):
+        self.waits('Kolm')
+        self.waits('Naktis')
+        self.api.stop_finding(['Kolm'])
+        self.reopen()
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual(self.order('1')[3:], ['Naktis.wav'])
+
+        self.waits('Kolm')
+        self.api.stop_finding()
+        self.reopen()
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual(self.order('1')[3:], ['Naktis.wav'])
+
+        self.waits('Kolm')
+        with mock.patch.object(soulseek, 'forget_login'):
+            self.api.log_out()
+        self.reopen()
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual(self.order('1')[3:], ['Naktis.wav'])
+
+    def test_playlist_gone_or_file_gone_or_changed(self):
+        for case in ('gone', 'changed', 'playlist'):
+            with self.subTest(case=case):
+                path = self.waits('Kolm')
+                self.api._adding.stop(forget=False)
+                if case == 'playlist':
+                    self.change("DELETE FROM djmdPlaylist WHERE ID = '1'")
+                elif case == 'gone':
+                    os.remove(path)
+                else:
+                    write(path, 16, seconds=3, seed=99)
+                self.running.discard('rekordbox.exe')
+                self.reopen()
+                self.over()
+                failed = [e for e in self.api.activity() if e['state'] == 'failed']
+                self.assertEqual((len(failed), files.load(settings.beside('waiting.json'))), (1, {}))
+                self.reopen()
+                self.over()
+                self.assertEqual(len([e for e in self.api.activity() if e['state'] == 'failed']), 1, 'only written down once')
+                files.write(settings.beside('activity.json'), '{}')
+
+    def test_another_library_waits_for_its_own(self):
+        self.waits('Kolm')
+        other = os.path.join(self.tmp, 'other.db')
+        with open(self.library, 'rb') as src, open(other, 'wb') as dst:
+            dst.write(src.read())
+        self.running.discard('rekordbox.exe')
+        self.api._adding.stop(forget=False)
+        with mock.patch.object(settings, 'load', lambda: dict(library=other)):
+            self.reopen(clean=False)
+            self.over()
+            self.assertEqual((self.states(), bool(files.load(settings.beside('waiting.json')))), ({}, True))
+        self.reopen(clean=False)
+        self.over()
+        self.assertEqual((self.order('1')[3:], files.load(settings.beside('waiting.json'))), (['Kolm.wav'], {}))
+
+    def test_already_in_playlist_and_second_window(self):
+        self.waits('Kolm')
+        saved = files.load(settings.beside('waiting.json'))
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual(self.order('1')[3:], ['Kolm.wav'])
+        # Simulate crash after replace.add before waiting.json was cleared (file kept at same path for collection-only)
+        path = self.waits('Naktis', playlist=None)
+        saved = files.load(settings.beside('waiting.json'))
+        self.running.discard('rekordbox.exe')
+        self.over()
+        files.write(settings.beside('waiting.json'), json.dumps(saved))
+        self.reopen()
+        self.over()
+        self.assertEqual(([e for e in self.api.activity() if e['state'] == 'failed'], files.load(settings.beside('waiting.json'))), ([], {}))
+
+        # Second window: both load the same entry while rekordbox is open, only one adds it
+        self.waits('Naktis', playlist='2')
+        second = Api()
+        self.addCleanup(second._adding.stop)
+        second.library()
+        self.until(lambda: second._adding.status().get('Naktis', {}).get('state') == 'rekordbox')
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.until(lambda: second._adding._thread is None)
+        self.assertEqual((self.order('2').count('Naktis.wav'), [e for e in self.api.activity() if e['state'] == 'failed']), (1, []))
+
+    def test_never_moves_file_outside_new_files_and_ignores_damaged(self):
+        outside = write(os.path.join(self.tmp, 'Outside.wav'), 16, seconds=2, seed=7)
+        self.waits('Kolm')
+        saved = files.load(settings.beside('waiting.json'))
+        key, entry = next(iter(saved.items()))
+        entry.update(file=outside, stamp=files.stamp(outside), folder=self.music)
+        saved['bad'] = dict(path='Bad', library=5)
+        files.write(settings.beside('waiting.json'), json.dumps(saved))
+        self.running.discard('rekordbox.exe')
+        self.reopen()
+        self.over()
+        self.assertEqual((os.path.isfile(outside), os.path.exists(os.path.join(self.music, 'Outside.wav')), self.order('1')[-1]),
+                         (True, False, 'Outside.wav'))
+
+    def test_later_search_without_file_keeps_waiting_file(self):
+        self.waits('Kolm')
+        self.reopen()
+        self.api._soulseek()
+        self.version('Kolm').update(state='', new='')
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual(self.order('1')[-1], 'Kolm.wav')

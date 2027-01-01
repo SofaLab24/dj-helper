@@ -25,7 +25,7 @@ HELP = GIG + r'''
   const up = (tracks, state = 'working', more) => works(state, tracks.map(t => ({ place: '1', ...t })), { goal: { sound: 'upgrade' }, folder: '', ...more }), F = 'D:\\DJ\\f.aiff', asks_ = name => job(path(name), 'ask', 'May be another version', 'new', F);
   const fresh = (name, state, text = '', adds = 'coming', to = '2') => ({ path: 'new: ' + name, name, seconds: 200, kind: 'WAV', kbps: 1411, people: 3, whole: 3, small: 0, into: 'aiff', state, text, new: '', adds: adds && { playlist: to, state: adds, text: '' } });
   const seeks = (text, state, more) => ({ text, state, when: 0, asked: Date.now() / 1000, wait: 0, worse: 0, kinds: [], files: 0, people: 0, more: 0, versions: [], ...more });
-  const finds = (...list) => { answers.finding = { state: list.length ? 'working' : 'done', text: '', new: list.length ? [seeks('x', 'done', { versions: list })] : [] }; };
+  const finds = (...list) => { answers.finding = { state: list.length ? 'working' : 'done', text: '', new: list.length ? [seeks('x', 'done', { versions: list })] : [], waiting: [] }; };
   const deed_ = name => doings.find(a => a.name.startsWith(name)), box_ = name => deed_(name).box, end = name => box_(name).lastChild.textContent, cells = name => [...box_(name).children].map(c => c.textContent);
   const lines = () => { const found = {}; let part; for (const e of $('doings').children) if (e.matches('.part')) found[part = e.textContent] = []; else found[part].push(e.firstChild.textContent); return found; };
   const bars_ = name => [...box_(name).children[2].querySelectorAll('.bars')].map(e => e.className.trim()), left_ = () => [$('toActs').lastChild.textContent, $('toActs').lastChild.className, shown($('toActs').querySelector('.spin'))];
@@ -111,6 +111,9 @@ MORE = HELP + r'''
   let slow; const api_ = window.pywebview.api, rest = answers.activity; window.pywebview.api = new Proxy({}, { get: (_, name) => name === 'activity' ? () => new Promise(done => slow = done) : api_[name] });
   askActs(); const first = slow; askActs(); slow(rest.slice(0, 1)); await wait(); first(rest); await wait(); said.late = log.length; window.pywebview.api = api_;
   works('working', []); await follow(); focusOn(deed_('Friday')); key('Enter'); await wait(); said.enter = $('gig').open;
+  works('idle', []); answers.finding = { state: 'rekordbox', text: OPEN, new: [], waiting: [fresh('Oru - Night Ferry', 'found', '', 'rekordbox', '1')] }; await follow(); take();
+  said.waited = [left_(), text('banner'), lines().Now, cells('Oru').slice(1)];
+  press('Stop', box_('Oru')); await wait(); said.waitedStop = take();
 '''
 SEARCH = HELP + r'''
   const v = name => ({ ...fresh(name, '', '', ''), path: 'new: ' + name }), find_ = (...list) => { answers.finding = { state: 'working', text: '', new: list }; };
@@ -241,6 +244,9 @@ class Activity(Page):
 
     def test_more_about_a_run(self):
         self.says('more', mp3='bars b1 bars b2', busy=['Searching', 'Nobody has a better one'], stopping=['Stopping', True], same=0, over=['', '1 needs your ears.'], enter=True)
+
+    def test_a_waiting_track_after_restart(self):
+        self.says('more', waited=[['1 left', 'busy', True], OPEN + 'Stop', ['Oru - Night Ferry'], ['New, Friday', '', 'WaitingStop']], waitedStop=[['stop_finding', ['new: Oru - Night Ferry']]])
 
     def test_a_new_track_asks_again_and_a_late_answer_does_not_count(self):
         self.says('more', news=1, late=1)
