@@ -182,7 +182,7 @@ REASONS_LEFT = [
     dict(path=r'D:\Music\G fake.mp3', new='', text='You kept the old one', mark='fake'),
     dict(path=r'D:\Music\E <i>odd</i>.mp3', new='', text='You kept the old one', mark='good'),
     dict(path=r'D:\Music\Old.flac', new=r'D:\DJ\Spare.mp3', text='Nobody has it lossless, so this is an MP3 320', mark='good'),
-    dict(path=r'D:\Music\Gone.mp3', new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
+    dict(path=r'D:\Music\E good.mp3', new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
     dict(path=r'D:\Music\C fake.mp3', new='', text='You kept the old one', mark='fake'),
 ]
 REASONS_TRACKS = [
@@ -233,14 +233,14 @@ class Copies(Page):
             ['st fake', 'G fake', 'You kept the old one'],
             ['st good', 'E <i>odd</i>', 'You kept the old one'],
             ['st good', 'Old', 'Nobody has it lossless, so this is an MP3 320'],
-            ['st broken', 'Gone', "Your file is gone, so it isn't in the copy"],
+            ['st broken', 'E good', "Your file is gone, so it isn't in the copy"],
             ['st broken', 'C fake', 'the file is gone'],
             ['st broken', 'B fake', 'the file is gone'],
         ], safe=0, reloaded=[
             ['G fake', 'You kept the old one'],
             ['E <i>odd</i>', 'You kept the old one'],
             ['Old', 'Nobody has it lossless, so this is an MP3 320'],
-            ['Gone', "Your file is gone, so it isn't in the copy"],
+            ['E good', "Your file is gone, so it isn't in the copy"],
             ['C fake', 'You kept the old one'],
         ])
 

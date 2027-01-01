@@ -61,7 +61,7 @@ function* undoable({ paths, lists }) {           // one after the other, because
 async function lastPage(c) {
   if (mine(c) && run.state === 'done') return openGig({ view: 'run' });
   await load(c);
-  openGig({ view: 'old', c });
+  if (at === acts && lines.includes(c)) openGig({ view: 'old', c });
 }
 const count = (list, part) => list.filter(a => a.part === part).reduce((sum, a) => sum + a.n, 0);
 

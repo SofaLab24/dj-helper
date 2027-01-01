@@ -62,7 +62,7 @@ class MakingIt(Direct):
 
     def test_saved_reasons_for_a_copy(self):
         kept, nobody, mp3, missing, unsure = (self.fake('Kept.mp3'), self.fake('Nobody.mp3'), self.track('Good.mp3'),
-                                              self.track('Gone.mp3', verdict=q.MISSING), self.track('Unsure.flac', 'FLAC lossless', verdict=q.CHECK, level=160))
+                                              self.track('Gone.wav', 'WAV lossless', bits=16), self.track('Unsure.flac', 'FLAC lossless', verdict=q.CHECK, level=160))
         self.api.memory.rest(kept['path'], 'You kept the old one')
         self.api.memory.rest(mp3['path'], 'You kept the old one')
         spare = self.track('Spare.mp3')

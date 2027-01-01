@@ -101,7 +101,7 @@ function oldLeft(c) {                            // the saved reasons first, the
     if (a) seen.add(a);
     seen.add(b);
     if (r?.verdict === 'MISSING') return ['broken', called(t.path), 'the file is gone'];
-    const state = known(t.new)?.state || (!t.new && known(t.path)?.state) || t.mark || (t.new ? 'good' : '');
+    const state = r?.state || t.mark || (t.new ? 'good' : '');
     return [state, called(t.path), t.text];
   });
   for (const r of c.tracks || []) {
