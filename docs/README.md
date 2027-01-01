@@ -21,4 +21,14 @@ It never changes your own music files, and only deletes [old versions](replacing
 - [What the players play](wont-play.md): the files each CDJ and XDJ takes
 - [When something doesn't work](problems.md)
 
+## What leaves your PC
+
+DJ Helper collects nothing about you, and doesn't look for updates. It only goes online for Soulseek, when you log in or look for a better version or a new track. It disconnects when it's done, or five minutes after your last search for a new track.
+
+- **Soulseek** gets your Soulseek name and password, and what you search for. The password isn't encrypted on the way, so take one that you use nowhere else.
+- **Other people on Soulseek** can see your searches, your Soulseek name and your IP address.
+- **The folder you share**, if you chose one, can be seen and downloaded by others while DJ Helper is connected. Nothing else on your PC is shared.
+
+Your rekordbox library and the results of the checks stay on your PC.
+
 Working on the app itself? See [For developers](development.md).

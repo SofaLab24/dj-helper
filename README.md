@@ -14,12 +14,14 @@ It never changes your own music files, and only deletes [old versions](docs/repl
 1. Download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest) and open it. If Windows says it protected your PC, click **More info > Run anyway**.
 2. It checks your rekordbox library by itself. The first time takes about half a minute. For tracks that aren't in rekordbox, you can check a folder instead.
 
-You need Windows 11, and rekordbox 6 or 7 for the playlists.
+You need Windows 11, and rekordbox 6 or 7 for the playlists. Better versions and new tracks come from Soulseek. That needs a [free account](docs/replacing-tracks.md#the-first-time), which you can make in the app. [What leaves your PC](docs/README.md#what-leaves-your-pc) says who sees what.
 
 **[Read the guide](docs/README.md)** to learn what the marks mean, which files your player plays, and how to get your first playlist ready.
 
+Something went wrong? [When something doesn't work](docs/problems.md) has the usual problems, and says where to report a new one.
+
 ## Work on it
 
-[For developers](docs/development.md) says how to run, test and release it. What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).
+[How to help](CONTRIBUTING.md) says what to do with an idea or a fix, and [For developers](docs/development.md) how to run, test and release the app. What's planned is in the [issues](https://github.com/SofaLab24/dj-helper/issues).
 
 DJ Helper is under the [GPL-3.0](LICENSE). You may use, change and share it, but a changed version that you share has to be under the same license. Every release comes with the licenses of the parts inside it.
