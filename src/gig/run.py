@@ -530,7 +530,7 @@ class Run:
         into = {os.path.normcase(r['path']): plan.ENDINGS.get(do, '') for _, r, do in tracks}
         try:
             run = self._api._copies().start(self._id, self.name, plan.kind(self._goal), [r for _, r, _ in tracks],
-                                            lambda r: into[os.path.normcase(r['path'])])
+                                            lambda r: into[os.path.normcase(r['path'])], self._order)
         except copies.Problem as e:
             raise _Failed(str(e)) from e
         for t, _, do in tracks:

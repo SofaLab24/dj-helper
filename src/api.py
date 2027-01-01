@@ -42,6 +42,16 @@ def stem(path):
     return os.path.splitext(os.path.basename(path))[0]
 
 
+def _diff(before, now):
+    """How a playlist changed since a copy was made, without capitals. A track in it twice counts twice.
+    -> (added, removed, changed)"""
+    a, b = [os.path.normcase(p) for p in before], [os.path.normcase(p) for p in now]
+    if a == b:
+        return 0, 0, False
+    was, is_now = collections.Counter(a), collections.Counter(b)
+    return sum((is_now - was).values()), sum((was - is_now).values()), True
+
+
 def apart(work, *args):
     """In another process, because a damaged file can crash the one that reads it."""
     with ProcessPoolExecutor(1) as pool:
@@ -227,7 +237,17 @@ class Api:
         return p, rows
 
     def copies(self):
-        return [{**c, 'goal': plan.choices(c['kind'])} for c in self._copies().rows()]
+        playlists = {p['id']: p['tracks'] for p in self._list.playlists}
+        found = []
+        for c in self._copies().rows():
+            of = c.pop('of', [])
+            more = dict(goal=plan.choices(c['kind']))
+            if not c['state'] and of and c['playlist'] in playlists:
+                added, removed, diff = _diff(of, playlists[c['playlist']])
+                if diff:
+                    more.update(state='changed', added=added, removed=removed)
+            found.append({**c, **more})
+        return found
 
     def copy_tracks(self, folder):
         """The tracks of a copy in their order, like the results in status(). Only reads a file that nobody knows yet."""
@@ -648,6 +668,7 @@ class Api:
         now = self._list
         new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'))
         self._follow(fresh['path'], new)
+        self._swapped([p for p, *_ in places], old, new)
         self._remember(old, new)
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
             self._checked.say(new, said)
@@ -703,6 +724,11 @@ class Api:
         if self._list is now:                   # like in _swap()
             now.comes({**fresh, 'path': new}, place, added)
 
+    def _swapped(self, playlists, before, now):
+        """Another file took the place of this track in these playlists, so their copies still match."""
+        with contextlib.suppress(OSError):
+            self._copies().swap(playlists, before, now)
+
     def _follow(self, before, now):
         """A file of ours was moved. Everything that remembers it has to know."""
         if now != before:
@@ -738,7 +764,9 @@ class Api:
             self._follow(new, where)
             return now.goes(r, c, left)
         kept = self._memory().kept(new)         # before the file moves
+        still = [p for p, *_ in c['places'] if 'lists' not in r or p in r['lists']]
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
+        self._swapped(still, new, old)
         self._follow(new, where)
         rows = now.put_back(r, c, left)
         if not r.get('lists') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:

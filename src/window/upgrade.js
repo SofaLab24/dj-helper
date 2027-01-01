@@ -49,17 +49,18 @@ async function stop() {
 const looking = () => ['connecting', 'working', 'pausing', 'rekordbox'].includes(finding.state);
 async function follow() {                        // what happened since the last time. Every second while there is work. The new tracks come first, because one of them can turn into an upgrade
   const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
-  const found = await pywebview.api.finding(), now = await pywebview.api.getting_ready(), copies = was && !['working', 'rekordbox'].includes(now.state) && await pywebview.api.copies(), news = scan ? [] : await pywebview.api.changed(seen);
+  const found = await pywebview.api.finding(), now = await pywebview.api.getting_ready(), news = scan ? [] : await pywebview.api.changed(seen);
+  const copies_ = (was && !['working', 'rekordbox'].includes(now.state) || news.length) && await pywebview.api.copies();
   if (turn !== follow.turn || list !== all) return;       // a newer answer is on its way
   const before = finding, going = live();
-  run = now; finding = found; made = copies || made;
+  run = now; finding = found; made = copies_ || made;
   if (!working()) stopping = false;
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
   for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
   const left = all.filter(busy);
-  lay(); if (attach() || news.length || copies) askVersions();
+  lay(); if (attach() || news.length || copies_) askVersions();
   stock(); drawGig(); pulse();
   const goes = live();
   if (at === acts && (news.length || going.some(a => !goes.includes(a)))) askActs(); else drawActs();
@@ -137,6 +138,8 @@ async function takeBack(tracks, lists = here(), ...gig) {   // one by one, until
   } finally { undoing = false; }
   if (n) past = true;
   if (n && versions.size) finding = await pywebview.api.finding();       // the file of a new track is somewhere else now
+  if (all !== list) return;
+  if (n) await copies();
   if (all !== list) return;
   stock(); bar(); gigButton(); askOlds(); askVersions();
   if (at === acts) askActs();
