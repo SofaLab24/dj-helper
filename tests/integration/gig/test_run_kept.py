@@ -100,8 +100,19 @@ class Kept(Gig):
         self.goes_along('here')
         self.goes_along('copy')
 
+    def test_nobody_has_a_better_one_of_what_was_made_from_it(self):
+        """That is only about the AIFF, so after its Undo the FLAC is still one that the owner kept."""
+        self.undo_it()
+        self.ready('2', into='here')
+        aiff, self.finder.files = os.path.join(self.music, 'Fake.aiff'), {}
+        self.assertEqual(self.api.upgrade([aiff], '2'), '')
+        self.assertEqual(self.row(aiff)['text'], 'Nobody has a better one')
+        self.api.undo(aiff, None)
+        self.goes_along('here')
+        self.goes_along('copy')
+
     def test_one_that_can_not_be_converted(self):
-        """The gig looked for another file because of that, and Undo took it out again."""
+        """The gig looked for another file because of that, and Undo took it out again. It may not play, so the last page says why."""
         self.somebody('Song.wav', 'Whole.wav', 'pcm_s16le')
         real = convert.one
         with mock.patch.object(convert, 'one', lambda source, *more: 'broken' if source == self.song else real(source, *more)):
@@ -114,7 +125,8 @@ class Kept(Gig):
                 self.finder.asked.clear()
                 s = self.ready('2', player=NEW, into=into)
                 there = self.order('2') if into == 'here' else self.names(of=s['folder'])
-                self.assertEqual((s['state'], there[0], self.finder.asked, self.row(self.song)['text']), ('done', 'Song.wav', [], KEPT))
+                self.assertEqual((s['state'], there[0], self.finder.asked, self.row(self.song)['text']),
+                                 ('done', 'Song.wav', [], "It can't be converted, so it goes along as it is"))
 
     def test_cues_are_asked_about_with_the_reason(self):
         """That is another question: not about a better one, but because it has to be converted."""

@@ -564,11 +564,10 @@ class Run:
     def _broke(self, t):
         """Only another file helps, if there is one."""
         t.broken, t.state = True, 'waiting'
+        if not t.new and not t.none and self._api._memory().kept(t.path):
+            t.none = KEPT
         if t.new or t.none:
             t.state, t.text = 'ready', "It can't be converted, so it goes along as it is"
-        elif self._api._memory().kept(t.path):
-            t.state, t.none = 'ready', KEPT
-            t.text = KEPT
 
     # ------------------------------------------------ into the playlist itself
 

@@ -729,7 +729,7 @@ class Api:
                                            settings.new_files(), settings.beside('Library copies'))
             self._follow(new, where)
             return now.goes(r, c, left)
-        why = self._memory().tried(new)         # before the file moves
+        kept = self._memory().kept(new)         # before the file moves
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._follow(new, where)
         rows = now.put_back(r, c, left)
@@ -738,10 +738,8 @@ class Api:
         if c.get('doubt'):                      # it was the wrong one, so nothing puts it in again by itself
             with contextlib.suppress(OSError):
                 self._memory().forget(old)
-        if c['how'] == 'Replaced' and not gig:  # otherwise the next upgrade puts the new one in again
+        if c['how'] == 'Replaced' and not gig or c['how'] == 'Converted' and kept:      # otherwise the next upgrade puts the new one in again
             self._rest(old, 'You kept the old one')
-        if c['how'] == 'Converted' and why:     # it sounds the same, like in _swap()
-            self._rest(old, why)
         return self._with_tried(rows)
 
     def _remember(self, path, new):
