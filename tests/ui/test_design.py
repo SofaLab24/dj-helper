@@ -24,7 +24,7 @@ FULL = GIG + r'''
   const every_old = answers.old_versions, typed_ = answers.finding.new, log_ = answers.activity; answers.activity = [];
   const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
   const worded = b => (b.id === 'toActs' ? 'Activity' : b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
-    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^(Upgrade|Download) \d+$/, '$1').replace(/^Same file everywhere \d+$/, 'Same file everywhere 7').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^(Upgrade|Download|Convert) \d+$/, '$1').replace(/^Same file everywhere \d+$/, 'Same file everywhere 7').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
   const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > (next.querySelector('.pill')?.getBoundingClientRect() || words(next)).left; };      // a heading of a column only has to end before the next one
@@ -44,6 +44,7 @@ FULL = GIG + r'''
   for (const k of ['fake', 'unsure', 'low', 'broken', 'mp3', 'whole']) await show(k, () => go(at, k));
   await show('search', () => { go(at); type('search', 'friday'); }); type('search', '');
   await show('fake on the right', () => row('B').box.click());
+  await show('lossless on the right', () => row('G').box.click());
   await show('not sure on the right', () => row('D').box.click());
   await show('answered', async () => { answers.answer = { rows: [{ path: path('D'), said: 'good', state: 'good', bars: '2' }] }; await answer(row('D'), 'good'); });
   answers.answer = { rows: [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }] }; await answer(row('D'), ''); answers.answer = { rows: [] };

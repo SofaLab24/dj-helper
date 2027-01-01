@@ -48,7 +48,7 @@ A good MP3 320 is fine for most gigs. Lossless can make a difference on a big sy
 - Many tracks were only ever sold as MP3, so nobody has them lossless.
 - Your cues don't come along, because every better version is new for rekordbox. In a new copy you set them again. In your own playlists, the app asks you about each track that has cues.
 
-The FLACs and WAVs it downloads become AIFFs, whatever player you have. The app doesn't keep the FLAC or WAV.
+The FLACs and WAVs it downloads become AIFFs, whatever player you have. The app doesn't keep the FLAC or WAV. If you already have good WAVs or FLACs in your playlists and want them as AIFFs, you can [convert them with one press](replacing-tracks.md#turn-your-wavs-and-flacs-into-aiff).
 
 Saving an MP3 as WAV or AIFF doesn't make it better. The file gets larger, sounds the same and looks like a fake, so DJ Helper never does that.
 

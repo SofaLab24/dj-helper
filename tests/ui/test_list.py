@@ -142,7 +142,8 @@ FIT = r'''
   said.button = [text('up'), kinds()]; said.lines = middle.filter((y, i) => !i || Math.abs(y - middle[i - 1]) > 10).length;
   said.overlap = spots.flatMap((a, i) => spots.slice(i + 1).filter(b => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]));
   said.cut = parts.filter((e, i) => e.scrollWidth > e.clientWidth || spots[i][0] < left || spots[i][2] > right).map(e => e.textContent);
-  const first = places(); said.moved = Object.keys(CHIPS).filter(k => { go(at, k); return places() !== first; }); go(at); type('search', 'nothing like it'); said.gone = [text('up'), places() === first]; type('search', '');
+  const first = places(), line_ = () => JSON.stringify([at_($('up'))[1], at_($('up'))[3], at_(find_)[2]]), rowEdge = line_();
+  said.moved = Object.keys(CHIPS).filter(k => { go(at, k); return k === 'whole' ? line_() !== rowEdge : places() !== first; }); go(at); type('search', 'nothing like it'); said.gone = [text('up'), places() === first]; type('search', '');
   const long = playlists[3].button, numbers = [...long.querySelectorAll('b')]; said.name = [long.querySelector('.cut').textContent, long.querySelector('.cut').scrollWidth > long.querySelector('.cut').clientWidth, long.querySelectorAll('.cut *').length];
   said.numbers = [numbers.map(b => b.textContent), numbers.every(b => b.scrollWidth <= b.clientWidth && at_(b)[2] <= at_(long)[2] - 8), new Set([...$('lists').querySelectorAll('.pl')].map(b => [...b.querySelectorAll('b')].filter(shown).at(-1)).filter(Boolean).map(b => at_(b)[2])).size];
 '''
@@ -176,7 +177,7 @@ class Chips(Page):
         self.assertEqual((every, sum(rest)), (9, 9))
 
     def test_the_button_is_about_the_tracks_that_you_see(self):
-        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': 'Upgrade 0', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': 'Upgrade 1', 'Lossless': 'Upgrade 0'},
+        self.says('chips', button={'All': 'Upgrade 5', 'Fake': 'Upgrade 3', 'Not sure': 'Upgrade 0', 'Below 320': 'Upgrade 1', 'Broken': 'Upgrade 1', '320': 'Upgrade 1', 'Lossless': 'Convert 0'},
                   tip=['Find 320 or better for 5 tracks. They take the place of the old ones. At least 1 minute. You can stop it in Activity', 'bars bup', 'true'],
                   typed=['Upgrade 1', 'Find 320 or better for 1 track. It takes the place of the old one'], nothing=['Upgrade 0', False])
 

@@ -293,7 +293,7 @@ class Api:
         """Why something else can't be started now, or ''"""
         if not self._gig or not self._gig.working():
             return ''
-        what = 'upgrading tracks' if self._gig.upgrades() else 'putting the same file everywhere' if self._gig.same() else f'getting {self._gig.name} ready'
+        what = 'upgrading tracks' if self._gig.upgrades() else ('converting tracks' if self._gig.converts() else 'putting the same file everywhere') if self._gig.same() else f'getting {self._gig.name} ready'
         return f'DJ Helper is {what}. Wait until it is finished, or stop it'
 
     def choices(self):
@@ -430,7 +430,7 @@ class Api:
                 return ''
             shown = {r['path']: r for r in self._list.results}
             items = [(shown[win], [shown[p] for p in olds if p in shown and p != win]) for win, olds in tracks if win in shown]
-            items = [(win, olds) for win, olds in items if olds]
+            items = [(win, olds) for win, olds in items if olds or win.get('lists') and q.state(win) == 'good' and q.bars(win) == '3' and convert.into(win, False) == '.aiff']
             if not items:
                 return ''
             goal = plan.same(settings.load())
@@ -593,10 +593,11 @@ class Api:
             if not r or not c:
                 return 'The old file is gone. If it is in the Recycle Bin, restore it there first' if r and r['undo'] and not offered else []
             group = [x for x in reversed(offered) if x.get('group') == c['group']] if c.get('group') else [c]
+            solo_convert = bool(c.get('group')) and not any(x['how'] == 'Same' for x in group)
             rows = {}
             try:
                 for i, x in enumerate(group):
-                    for row in self._take_back(now, r, x, gig, last=i == len(group) - 1):
+                    for row in self._take_back(now, r, x, gig, last=i == len(group) - 1, solo_convert=solo_convert):
                         rows[os.path.normcase(row['path'])] = row
                     if self._gig:               # a gig that isn't over yet writes them down later
                         left = activity.without(self._gig.puts, path, x['lists'])
@@ -701,15 +702,17 @@ class Api:
         """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""
         group, puts, current = uuid.uuid4().hex, [], target
         swaps = ([(winner, 'Converted')] if not files.same(winner['path'], target['path']) else []) + [(old, 'Same') for old in olds]
-        worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r)))
+        worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r))) if olds else winner
         was, now = q.bars(worst), q.bars(target)
+        if not olds:
+            self._rest(winner['path'], '')
         try:
             for old, how in swaps:
                 path = self._swap(old['path'], current, how, group=group, puts=puts)
                 current = {**current, 'path': path}
         finally:
             if puts:
-                self._write_down(dict(what='same', name=stem(winner['path']), place=place, was='' if was == now else was, now=now, path=current['path'], puts=puts))
+                self._write_down(dict(what='same' if olds else 'convert', name=stem(winner['path']), place=place, was='' if was == now else was, now=now, path=current['path'], puts=puts))
 
     def _swap_and_add(self, old, better, playlist, doubt, place):
         """Replaces old everywhere and adds the new file to playlist too, as one undoable press."""
@@ -767,7 +770,7 @@ class Api:
         if self._list.folder != LIBRARY:
             return 'Waits until you open your rekordbox library again'
         if self._gig and not self._gig.upgrades() and (self._gig.working() or self._gig.state == 'almost'):
-            return 'Waits until Same file everywhere is finished' if self._gig.same() else f'Waits until {self._gig.name} is ready for the gig'
+            return ('Waits until converting is finished' if self._gig.converts() else 'Waits until Same file everywhere is finished') if self._gig.same() else f'Waits until {self._gig.name} is ready for the gig'
         return ''
 
     def _is_in(self, path, playlist):
@@ -823,7 +826,7 @@ class Api:
                 if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False):
                     return r
 
-    def _take_back(self, now, r, c, gig, last=True):
+    def _take_back(self, now, r, c, gig, last=True, solo_convert=False):
         from library import replace
         new, old = r['path'], c['old']
         if c['how'] == 'Added':
@@ -845,8 +848,8 @@ class Api:
                 self._memory().forget(old)
         if c['how'] == 'Same':
             self._rest(old, 'You kept both')
-        elif c['how'] == 'Replaced' and not gig or c['how'] == 'Converted' and kept:      # otherwise the next upgrade puts the new one in again
-            self._rest(old, kept if c['how'] == 'Converted' else 'You kept the old one')
+        elif c['how'] == 'Replaced' and not gig or c['how'] == 'Converted' and (kept or solo_convert and not gig):      # otherwise the next upgrade or convert puts the new one in again
+            self._rest(old, kept if c['how'] == 'Converted' and kept else 'You kept the old one')
         return self._with_tried(rows)
 
     def _remember(self, path, new):

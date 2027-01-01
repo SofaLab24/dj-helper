@@ -41,7 +41,7 @@ function render() {                              // the whole middle. paint() is
   $('empty').hidden = !!rows.length || !!scan;
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
   $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
-  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'unsure', 'low', 'mp3'].includes(chip));
+  $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'unsure', 'low', 'mp3', 'whole'].includes(chip));
   settleCur(); if (had && cur && !cur.box.contains(document.activeElement)) focusOn(cur);
   info();
 }
@@ -63,14 +63,35 @@ function chips(mine = at === acts ? doings : [...tracksIn(at).keys()]) {      //
   if (focus) $('kinds').querySelector(`[data-chip=${focus}]`)?.focus();
 }
 
-const wanted = () => chip === 'mp3' ? small : can;       // an MP3 320 isn't bad, so it only counts when you look at those
+const converting = () => chip === 'whole' && folder === LIBRARY;
+const wanted = () => converting() ? toAiff : chip === 'mp3' ? small : can;       // an MP3 320 or lossless file isn't bad, so it only counts under its own chip
 const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '' }; };       // like after an upgrade, also when it was on another day or in a gig
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
 const keptBoth = r => settled(r) && /^You kept/.test(r.job.text);           // what the owner kept, not a failed search
-const todo = () => rows.filter(r => wanted()(r) && !sameInfo(r) && !busy(r) && !asks(r) && !rests(r));
-$('up').onclick = () => upgrade(todo());
+const convertItem = r => sameInfo(r) || { winner: r, olds: [] };
+const todo = () => rows.filter(r => {
+  if (!wanted()(r) || busy(r) || asks(r) || rests(r)) return false;
+  const s = sameInfo(r);
+  if (!converting()) return !s;
+  return !s || ![s.winner, ...s.olds].some(f => busy(f) || asks(f)) && !s.olds.every(keptBoth);
+});
+$('up').onclick = () => converting() ? convertTracks(todo()) : upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
-  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(tracksIn(at).size).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
+  const list = todo(), n = list.length, conv = converting(), none = !n && rows.some(r => wanted()(r) && rests(r)), digits = String(tracksIn(at).size).length, b = $('up');
+  if (conv) {
+    const items = list.map(convertItem), need = bytes(items.filter(s => toAiff(s.winner)).map(s => ({ path: s.winner.path, size: aiffSize(s.winner) })));
+    const cued = items.filter(s => [...toAiff(s.winner) ? [s.winner] : [], ...s.olds].some(f => cues[f.path.toLowerCase()])).length;
+    const shows = JSON.stringify(['convert', n, none, digits, need, cued]);
+    if (shows === offer.shows) return;
+    offer.shows = shows;
+    if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
+    const count = el('span', '', n); count.style.minWidth = `${digits}ch`;
+    b.replaceChildren(icon('swap'), 'Convert ', count); b.disabled = !n;
+    b.title = none ? 'You kept the old one' : !n ? 'Nothing to convert here' : [`Turn ${plural(n, 'track')} into AIFF`, need && `Needs about ${space(need)} until you delete the old ${n === 1 ? 'one' : 'ones'}`,
+      cued && `${plural(cued, 'track')} ${cued === 1 ? 'has' : 'have'} cues`, `rekordbox has to analyze ${n === 1 ? 'it' : 'them'} again`].filter(Boolean).join('. ');
+    return;
+  }
+  const whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), shows = JSON.stringify([n, none, sign, digits, whole_, more]);
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
@@ -133,7 +154,7 @@ function pressable(r) {                          // a click opens it on the righ
 function paint(r) {                              // only what is different, so nothing jumps
   if (!r.box) return;
   const [what, text, more] = lastOf(r), same = sameInfo(r), kind = r.kept && r.said && r.said !== r.kept.said && ['can', 'undo'].includes(what) ? '' : what;     // no new button where Good or Fake was just pressed
-  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), r.job?.ask || '', r.job?.as_ || '', same?.label || '', folder === LIBRARY]);
+  const shows = JSON.stringify([kind, text, more, r.state, r.bars, asks(r), r.job?.ask || '', r.job?.as_ || '', same?.label || '', toAiff(r) && (cues[r.path.toLowerCase()] || 0), folder === LIBRARY]);
   if (shows === r.shows) return;
   r.shows = shows;
   const c = r.box.children, last = c[7], doubt = asks(r);
@@ -143,8 +164,8 @@ function paint(r) {                              // only what is different, so n
   put(r, last, { ask: () => [group('', button('pill', '', r.job.ask === 'same' ? `${r.job.as_} everywhere` : 'Use new', () => answer(r, 'use')), button('pill', '', r.job.ask === 'same' ? 'Keep both' : 'Keep old', () => answer(r, 'keep')))],
     sound: () => [group('shy', button('pill', 'check', 'Good', () => answer(r, 'good')), button('pill', 'x', 'Fake', () => answer(r, 'fake')))],
     busy: () => [progress(text)], undo: () => [undoer(r)], here: () => [group('', button('pill', 'folder', 'Show the file', () => pywebview.api.reveal(text)))],
-    same: () => [group('shy', sameBtn(r, same))],
-    word: () => [group('word', el('span', '', text)), group('shy again', same ? sameBtn(r, same) : upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
+    same: () => [group('shy', sameBtn(r, same))], convert: () => [group('shy', converter(r))],
+    word: () => [group('word', el('span', '', text)), group('shy again', same ? sameBtn(r, same) : toAiff(r) ? converter(r) : upgrader(r))], can: () => [group('shy', upgrader(r))] }[kind]?.() || [], more);
 }
 function lastOf(r) {                             // what the last column shows: its kind, a text, and what is under the mouse
   if (r.doing) return ['busy', r.doing, ''];
@@ -153,16 +174,25 @@ function lastOf(r) {                             // what the last column shows: 
   if (doubtful(r)) return ['sound', '', ''];
   const why = settled(r) && outcome(r.job), same = sameInfo(r);
   if (same) return [keptBoth(r) ? 'word' : 'same', keptBoth(r) ? why : '', keptBoth(r) ? r.job.text : ''];
-  if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320 it's about lossless ones. Undo is on the right too
+  if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3')) && !(toAiff(r) && (why || chip === 'whole'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320/Lossless it's about those. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];
   if (why) return ['word', why, r.job.text];
-  return [can(r) || small(r) ? 'can' : '', '', ''];
+  return [toAiff(r) ? 'convert' : can(r) || small(r) ? 'can' : '', '', ''];
 }
 const group = (cls, ...nodes) => { const g = el('span', cls); g.append(...nodes); return g; };
 const progress = (text, cls = '') => group(cls, el('span', 'spin'), text);
 const sameBtn = (r, s, cls = 'pill') => {
   const b = button(cls, 'same', s.label, () => sameEverywhere([s]));
   b.title = `Put the best file (${s.label.replace(/ everywhere$/, '')}) into every playlist that has this track`;
+  return b;
+};
+function convertNote(r, right = false) {
+  const need = aiffSize(r), n = cues[r.path.toLowerCase()] || 0;
+  return [right ? 'Sounds the same' : 'Turn into AIFF', need && `Needs about ${space(need)} until you delete the old one`, n && `Has ${plural(n, 'cue')}`, 'rekordbox has to analyze it again'].filter(Boolean).join('. ') + (right ? '.' : '');
+}
+const converter = (r, cls = 'pill', text = 'Convert') => {
+  const b = button(cls, 'swap', text, () => convertTracks([r]));
+  if (cls === 'pill') b.title = convertNote(r);
   return b;
 };
 const upgrader = (r, cls = 'pill') => {           // the bars say that this one gets lossless

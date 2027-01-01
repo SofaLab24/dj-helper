@@ -153,7 +153,7 @@ and not open in another program, the new one is there and good enough, and the d
 another version, only the button of that one track takes the old one. When one of these isn't sure, the file stays. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
-**Upgrade**, **Use new**, **Undo**, **AIFF everywhere**, **MP3 320 everywhere**, **Same file everywhere**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
+**Upgrade**, **Use new**, **Undo**, **Convert**, **AIFF everywhere**, **MP3 320 everywhere**, **Same file everywhere**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. Nothing else
 writes to rekordbox's folder (`%APPDATA%\Pioneer`). Any other feature that would change
 files needs the owner's yes first.
 
