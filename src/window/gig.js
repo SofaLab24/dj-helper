@@ -7,6 +7,7 @@ const known = path => all.find(r => r.path === path);
 
 const changed = p => mine(p) && !p.copy && run.state === 'done' && run.goal.into === 'here' && !past;       // its last steps are still to do
 const copyOf = () => run.folder && made.find(c => c.folder === run.folder);
+const hasCopy = plan => !!(plan && made.some(c => c.folder === plan.copy));      // Start updates that copy
 const gigShare = () => Math.floor((run.done || 0) / (run.total || 1) * 100);      // like the ring
 function gigButton() {                           // what it says depends on the last run
   const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? gigShare() : null;
@@ -79,7 +80,7 @@ function gigOver() {
 
 function drawGig(anew) {                         // only when something is different, and the focus stays
   if (!gig) return;
-  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'run' && run, gig.view === 'run' && copyDiff(copyOf()), stopping, gig.c?.copy]);
+  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'set' && hasCopy(gig.plan), gig.view === 'run' && run, gig.view === 'run' && copyDiff(copyOf()), stopping, gig.c?.copy]);
   if (shows === gig.shows && !anew) return;
   gig.shows = shows;
   if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
@@ -112,7 +113,7 @@ function drawSettings() {
   go.disabled = !plan?.tracks.length || !!starts;
   const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
   return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),
-    tile('Playlist', node('div', '', opt(tree('new'), 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here', goal?.sound === 'MP3 320' ? 'MP3 320 is always a copy' : '')), result)), what, wrong, go];
+    tile('Playlist', node('div', '', opt(tree('new'), hasCopy(plan) ? 'Update copy' : 'New copy', 'into', 'copy'), opt(tree('chg'), 'Change it', 'into', 'here', goal?.sound === 'MP3 320' ? 'MP3 320 is always a copy' : '')), result)), what, wrong, go];
 }
 
 const redo = () => { const p = from(run); gig = null; choose(p); };
