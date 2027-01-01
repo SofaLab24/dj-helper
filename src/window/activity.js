@@ -28,8 +28,8 @@ function live() {                                // what waits for an answer, an
   }
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track
     const [r, twin] = paths.map(known), long = r && twin && [r, twin].map(x => length(x.seconds));
-    if (long) list.push(deed(`same ${pair}`, { part: 'Needs you', what: 'same', name: title(r), pair, r, twin, kind: same ? `Same as ${title(twin)}?` : `2 versions, ${long[0] === long[1] ? `both ${long[0]}` : and(long)}`,
-      text: same ? `It sounds the same as ${title(twin)}. Is it the same track?` : "The name is the same, but the sound isn't for sure. Listen to both." }));
+    if (long) list.push(deed(`same ${pair}`, { part: 'Needs you', what: 'same', name: same ? `${title(r)} or ${title(twin)}` : title(r), pair, r, twin, tells: same ? title : x => length(x.seconds), kind: `2 versions, ${long[0] === long[1] ? `both ${long[0]}` : and(long)}`,
+      text: same ? 'They sound the same, but the names are different.' : 'The name fits, but the sound may be different. Listen to both.' }));
   }
   return list.sort((a, b) => (b.part === 'Needs you') - (a.part === 'Needs you'));
 }

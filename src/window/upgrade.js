@@ -178,7 +178,7 @@ async function discard(them, cues = false, doubt = false) {      // cues: also w
 
 function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list, and without r it goes to the end
   const was = r && seenAs(r), i = rows.indexOf(r), shown = i >= 0, others = [], stays = cur?.box?.contains(document.activeElement) || cur === r && $('draw').contains(document.activeElement) && fresh[0].away;
-  const keep = was && { ...was, kept: null }, track = r && !r.doubt && kin.get(r.path.toLowerCase());
+  const keep = was && { ...was, kept: null }, track = r && kin.get(r.path.toLowerCase());
   for (const f of track ? fresh : []) if (!f.doubt && !kin.has(f.path.toLowerCase())) { track.push(f.path); kin.set(f.path.toLowerCase(), track); }      // askVersions() asks for sure, but the row stays one until then
   for (const f of fresh) {
     let x = all.find(x => x.path === f.path);

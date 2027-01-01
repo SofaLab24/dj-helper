@@ -40,7 +40,8 @@ loose = [{k: v for k, v in dict(track('B fake.mp3', FAKE, level=160, size=3 * MB
 several = [track('Z - First.mp3', lists='1', size=MB), track('B - Twice (Original Mix).wav', claims='WAV lossless', kbps=1411, lists='1', size=5 * MB), track('A - Under.mp3', FAKE, level=128, lists='1', size=MB), track('B - Twice.mp3', claims='MP3 192', level=192, kbps=192, lists='1', size=MB),
            track('A - Under (Extended Mix).flac', claims='FLAC lossless', kbps=1012, lists='2', size=4 * MB), track('A - Loose.mp3', FAKE, level=160, size=2 * MB), track('C - Maybe.mp3', lists='2', size=MB, seconds=226), track('D - Maybe.mp3', lists='1', size=MB, seconds=228), track('E - Other.mp3', lists='2', size=MB)]
 p_ = [r['path'] for r in several]
-same = dict(tracks=[[p_[4], p_[2], p_[5]], [p_[1], p_[3]]], asks=[dict(pair='c|d', paths=[p_[6], p_[7]], same=False), dict(pair='c|e', paths=[p_[6], p_[8]], same=True)], files=[], cues={}, working=False)
+old_ = dict(track('E - Before.mp3', size=MB), copy='')
+same = dict(tracks=[[p_[4], p_[2], p_[5]], [p_[1], p_[3]], [p_[8], old_['path']]], asks=[dict(pair='c|d', paths=[p_[6], p_[7]], same=False), dict(pair='c|e', paths=[p_[6], p_[8]], same=True)], files=[old_], cues={}, working=False)
 ROWS = r"""
   const seen_ = () => rows.map(r => title(r).replace(/ - /, ' ')).join(', '), sees = () => [seen_(), kinds()[0], text('about').replace(/^.*?(\d+ track)/, '$1'), $('up').textContent.trim()], left = () => ['All tracks', 'Gigs', 'Friday', 'New'].map(beside);
   const SAME = answers.versions, first = { ...SAME, tracks: [], asks: [], working: false };
@@ -62,20 +63,23 @@ AFTER = r"""
   askVersions = ask_; answers.versions = { ...answers.versions, tracks: [[...answers.versions.tracks[0], 'D:\\Music\\A - New.wav'], answers.versions.tracks[1]] }; await askVersions(); said.asked = now(); go(whole); said.later = now();
   answers.undo = [{ ...known('D:\\Music\\A - New.wav'), box: null, kept: null, homes: null, away: true, lists: [] }, { ...KEPT, back: true }]; list('Friday').click(); await takeBack([row('A - New')]); go(whole); said.undone = [now(), numbers__()];
   const good = row('A - Under.mp3'), loose = row('A - Under ('); loose.state = 'low'; paint(loose); answers.answer = { rows: [{ path: A, said: 'good', state: 'good', bars: '2' }], gig: false, login: false }; good.box.click(); await answer(good, 'good'); await wait(); said.good = [now(), title(cur), numbers__()];
+  askVersions = async () => {}; await change(loose.path, 'A - Maybe.wav', { doubt: 'May be another version' }); said.doubt = now().length;
 """
 ASKS = r"""
-  const line = () => acted.map(a => [a.name, a.kind, ...[...a.box.lastChild.querySelectorAll('button')].map(b => b.textContent)].join(' | ')), left = () => $('toActs').children[3].textContent;
+  const ALL = answers.versions, line = () => acted.map(a => [a.name, a.kind, ...[...a.box.lastChild.querySelectorAll('button')].map(b => b.textContent)].join(' | ')), left = () => $('toActs').children[3].textContent;
   said.marks = [row('C').box.children[1].firstChild.className, beside('New'), kinds()]; said.left = left(); $('toActs').click(); await wait(); said.asks = [line(), text('about'), kinds()];
-  acted[0].box.click(); await wait(); said.right = [text('draw').includes("The name is the same, but the sound isn't for sure"), lines_(), [...$('draw').querySelectorAll('.big')].map(b => b.textContent)]; played(1); said.plays = take();
-  answers.versions = { ...answers.versions, asks: answers.versions.asks.slice(1) }; press('Same track', $('draw')); said.gone = [acted.length, left(), document.activeElement === acted[0].box]; await wait(); said.answer = [take(), text('said'), line().length];
-  press('Undo', $('said')); await wait(); said.undo = [take(), text('said')]; press('Another track', acted[0].box); await wait(); said.other = [take(), text('said')];
+  acted[0].box.click(); await wait(); said.right = [text('draw').includes("The name fits, but the sound may be different"), lines_(), [...$('draw').querySelectorAll('.big')].map(b => b.textContent)]; played(1); said.plays = take();
+  acted[1].box.click(); await wait(); said.names = lines_().map(t => t.split(' | ')[2]); acted[0].box.click(); await wait(); answers.versions = { ...answers.versions, asks: answers.versions.asks.slice(1) }; [...$('draw').querySelectorAll('.big')][0].focus(); press('Same track', $('draw')); said.gone = [acted.length, left(), document.activeElement === acted[0].box]; await wait(); said.answer = [take(), text('said'), line().length];
+  answers.versions = ALL; press('Undo', $('said')); await wait(); said.undo = [take(), text('said'), acted.length, left()]; answers.versions = { ...ALL, asks: ALL.asks.slice(1) }; press('Another track', acted[1].box); await wait(); said.other = [take(), text('said')];
   answers.same_track = 'The disk is full'; press('Same track', acted[0].box); await wait(); said.full = [text('said'), acted.length];
 """
 
 
 class Rows(Page):
     """One row for each track. The questions are about two files that may be the same track."""
-    _more = dict(status=checked(several, playlists(several, ('0', 'Gigs', 0, '12'), ('1', 'Friday', 1, ''), ('2', 'New', 1, ''))), versions=same, same_track='')
+    _lists = playlists(several, ('0', 'Gigs', 0, '12'), ('1', 'Friday', 1, ''), ('2', 'New', 1, ''))
+    _lists[1]['tracks'] = [p_[i] for i in (0, 3, 2, 1, 7)]      # the check found the WAV of B first, and the playlist has the MP3 first
+    _more = dict(status=checked(several, _lists), versions=same, same_track='')
     pages = dict(rows=(ROWS, _more), after=('await wait(); const KEPT = structuredClone(answers.status.results[2]);' + AFTER, _more), asks=(ASKS, _more))
 
     def test_the_rows_come_together_when_the_sound_was_compared(self):
@@ -101,19 +105,22 @@ class Rows(Page):
         """After that, All tracks shows it or the other good one, but only one of them."""
         self.says('after', upgraded=[['A - New good Undo'], True, 'A - New', ['', '', 'All 6']], asked=['A - New good Undo'], later=['A - Under (Extended Mix) good '], undone=[['A - Under fake Upgrade'], ['1', '1', 'All 6']])
 
+    def test_a_new_file_that_may_be_another_version_stays_apart(self):
+        self.says('after', doubt=2)
+
     def test_after_good_the_row_is_about_what_is_worse_now(self):
         self.says('after', good=[['A - Under (Extended Mix) low Upgrade'], 'A - Under (Extended Mix)', ['', '', 'All 6']])
 
     def test_a_question_is_in_activity_and_changes_nothing_in_the_list(self):
         two = ' | Same track | Another track'
         self.says('asks', marks=['st good', '', chips('All 6', 'Fake 1', 'Below 320 1', '320 4')], left='2 need you',
-                  asks=[['C - Maybe | 2 versions, 3:46 and 3:48' + two, 'C - Maybe | Same as E - Other?' + two], '2 need your ears', did('All 2', 'Needs you 2')])
+                  asks=[['C - Maybe | 2 versions, 3:46 and 3:48' + two, 'C - Maybe or E - Other | 2 versions, 3:46 and 3:20' + two], '2 need your ears', did('All 2', 'Needs you 2')])
 
     def test_both_files_are_on_the_right(self):
-        self.says('asks', right=[True, ['2 | MP3 320, 1 MB | Gigs / New', '2 | MP3 320, 1 MB | Gigs / Friday'], ['Same track', 'Another track']], plays=[['play', p_[7]]])
+        self.says('asks', right=[True, ['2 | MP3 320, 1 MB | 3:46. Gigs / New', '2 | MP3 320, 1 MB | 3:48. Gigs / Friday'], ['Same track', 'Another track']], plays=[['play', p_[7]]], names=['C - Maybe. Gigs / New', 'E - Other. Gigs / New', 'E - Before. In no playlist'])
 
     def test_the_answers(self):
-        self.says('asks', gone=[1, '1 needs you', True], answer=[[['same_track', 'c|d', 'same']], "You said it's the same track.Undo", 1], undo=[[['same_track', 'c|d', '']], ''],
+        self.says('asks', gone=[1, '1 needs you', True], answer=[[['same_track', 'c|d', 'same']], "You said it's the same track.Undo", 1], undo=[[['same_track', 'c|d', '']], '', 2, '2 need you'],
                   other=[[['same_track', 'c|e', 'other']], "You said it's another track.Undo"], full=['The disk is full', 1])
 
 

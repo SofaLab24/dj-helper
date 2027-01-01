@@ -6,7 +6,7 @@ You need Windows 11. For the playlists you also need rekordbox 6 or 7 on the sam
 
 1. Download the .exe from the [newest release](https://github.com/SofaLab24/dj-helper/releases/latest) and open it. There is nothing to install. If Windows says it protected your PC, click **More info > Run anyway**.
 2. The app checks your rekordbox library by itself. The first time, about 1300 tracks take half a minute on a fast PC. You can press **Stop** and still see what was checked so far.
-3. Click a playlist on the left. The red number is how many fakes are in it. An orange one counts the tracks that the app isn't sure about.
+3. Click a playlist on the left. The red number is how many fakes are in it. An orange one counts the tracks that the app isn't sure about. A track that you have as several files only counts once, and it's a fake as long as a playlist there uses the fake.
 4. Look at the marks in front of the tracks. A green check is good, a red x is a fake. [Fakes and quality](quality.md) explains the others.
 5. Press **Get gig-ready**. Choose your player, the sound, and **New copy**, which leaves the playlist as it is. Then press **Start**.
 6. The first time, it asks for a [Soulseek login](replacing-tracks.md#the-first-time) if a track needs a better version.
@@ -26,9 +26,13 @@ The check only reads your tracks, so rekordbox can stay open. The app remembers 
 
 Up and Down go through the tracks, Enter opens the details and Space plays the track. The app is light or dark, like Windows.
 
+## Why rekordbox counts more tracks
+
+rekordbox counts files. DJ Helper counts tracks, so one that you have as a FLAC and as an MP3 is one row and counts once. Right after the check there can be more rows, because the app still has to compare the sound. [All files of a track](replacing-tracks.md#all-files-of-a-track) says which files belong together.
+
 ## How much space a playlist takes
 
-The size is under the name of the playlist. In a folder or in **All tracks**, a track that is in several playlists only counts once, like on a USB stick. **Get gig-ready** shows the size before and after.
+The size is under the name of the playlist. In a folder or in **All tracks**, a file that is in several playlists only counts once, like on a USB stick. All files of a track count, because each of them takes space. **Get gig-ready** shows the size before and after.
 
 The sizes are counted like in Windows Explorer, so you can compare them with the free space on your stick. They only cover the music files. When you export, rekordbox adds about 0.3 MB per track for waveforms and beat grids. That's about 300 MB for 1000 tracks.
 

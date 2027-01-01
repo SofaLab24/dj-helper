@@ -5,7 +5,7 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), twin = at === acts && cur.twin, every = filesOf(r, twin), fresh = freshOf(r), shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, before, undoing, every.map(f => lineOf(f, fresh))]);
+  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
   if (shows === info.shows) return;
   const same = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
   info.shows = shows; info.path = r.path;
@@ -28,7 +28,7 @@ function info() {
   if (!every.includes(r) && placeOf(r)) parts.push(p(placeOf(r).replace(/^(?!In )/, 'In ')));       // its file is gone
   if (every.length) {
     const list = el('div', 'files');
-    list.setAttribute('role', 'list'); list.append(...every.map(f => fileLine(f, every.length > 1 && f.path === r.path, fresh)));
+    list.setAttribute('role', 'list'); list.append(...every.map(f => fileLine(f, every.length > 1 && f.path === r.path, fresh, twin && tells)));
     parts.push(el('h3', '', 'Versions'), list);
   }
   if (act.childElementCount) parts.push(act);
@@ -87,12 +87,12 @@ function placeOf(f) {
   if (typeof f.copy === 'string' && f.copy) return `Copy ${f.copy}`;
   return f.folder || (folder === LIBRARY && f.copy !== true ? 'In no playlist' : '');
 }
-function lineOf(f, fresh) {                      // what it is, how big, where it is, and its cues. fresh: the path of a better one that waits for the answer
+function lineOf(f, fresh, tells) {               // what it is, how big, where it is, and its cues. tells: how to tell the two of a question apart. fresh: the path of a better one that waits for the answer
   const n = cues[f.path.toLowerCase()], bad = { fake: ' fake', broken: ' broken' }[f.state];
-  return [f.path, f.bars, format(f.name) + (bad || (f.kbps && !lossless(f) ? ` ${f.kbps}` : '')), f.size ? space(f.size) : '', [f.path === fresh && !f.lists?.length ? 'The new one' : placeOf(f), n && plural(n, 'cue')].filter(Boolean).join('. ')];
+  return [f.path, f.bars, format(f.name) + (bad || (f.kbps && !lossless(f) ? ` ${f.kbps}` : '')), f.size ? space(f.size) : '', [tells && f.seconds && tells(f), f.path === fresh && !f.lists?.length ? 'The new one' : placeOf(f), n && plural(n, 'cue')].filter(Boolean).join('. ')];
 }
-function fileLine(f, on, fresh) {                // on: it's the one that the row in the list is about
-  const [path, worth, text, size, where] = lineOf(f, fresh), box = el('div', on ? 'file on' : 'file'), what = el('div', 'kind');
+function fileLine(f, on, fresh, tells) {         // on: it's the one that the row in the list is about
+  const [path, worth, text, size, where] = lineOf(f, fresh, tells), box = el('div', on ? 'file on' : 'file'), what = el('div', 'kind');
   what.append(el('b', '', text), el('span', 'sm', size)); box.setAttribute('role', 'listitem'); box.title = path;
   box.append(player(path, path), worth ? bars(worth) : el('span'), what, el('p', 'sm', where));
   return box;

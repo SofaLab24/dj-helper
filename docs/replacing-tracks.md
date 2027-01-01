@@ -27,9 +27,9 @@ Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made 
 
 **Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, searches, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how much is left. When only your answers are missing, it says how many need you.
 
-![Activity: one upgrade has a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
+![Activity: an upgrade and two files of a track have a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
-- **Needs you** is at the top. Play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse.
+- **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
 - **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
 - After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
 - A question waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already.
@@ -48,13 +48,24 @@ You can change the folder or log out in **Settings > Soulseek**. **Log out** als
 
 ## All files of a track
 
-Click a track. **Versions** on the right lists every file that you have of it, the best one first: the format, the size, its playlists and how many cues it has. You can play each of them. Under it are also old files that you upgraded and files that belong to a [copy for a gig](copies.md). The one with the darker background is the one you clicked. When an upgrade asks you something, the new file is at the top.
+When you have a track as several files, the list shows it once. In a playlist, the row is about the file that is in there. In **All tracks** and in a folder of playlists, it's the worst one that a playlist there uses, so a fake never hides behind a good file. **Upgrade** and the other buttons in the row are about that file too.
+
+Click the track. **Versions** on the right lists every file that you have of it, the best one first: the format, the size, its playlists and how many cues it has. You can play each of them. Under it are also old files that you upgraded and files that belong to a [copy for a gig](copies.md). The one with the darker background is the one that the row is about. When an upgrade asks you something, the new file is at the top.
 
 ![The right side of a fake MP3. Versions lists an AIFF that is in no playlist, and the fake with its playlists and 3 cues](pictures/track.png)
 
 Files belong together when DJ Helper made one from the other, or when they have the same artist and title, are at most 3 seconds apart and sound the same. It compares the sound by itself after the check. That takes a second or two for each pair, and you can use the list meanwhile. During an upgrade or a gig it waits until that's over. Afterwards it remembers the result, until one of the files changes.
 
-It only compares five places of 10 seconds, so a clean version with the same name and length can end up here too. Files shorter than about half a minute can't be compared. With a folder instead of the rekordbox library, each file stands alone.
+It only compares five places of 10 seconds, so a clean version with the same name and length can end up here too. With a folder instead of the rekordbox library, each file stands alone.
+
+### Same track or another track
+
+When DJ Helper isn't sure about two files, it asks in [Activity](#activity), under **Needs you**. Click the question to play both, then press **Same track** or **Another track**. It asks when
+
+- the name and the length fit, but the sound doesn't match. Files shorter than about half a minute always end up here, because they can't be compared
+- they sound the same and are equally long, but one has a longer name, like "(Clean)".
+
+Until you answer, each of them has its own row. Your answer counts more than the sound. DJ Helper remembers it until one of the files changes, and **Undo** at the bottom takes it back. Nothing changes in rekordbox or in your files.
 
 ## When it asks you
 
