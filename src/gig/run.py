@@ -558,8 +558,10 @@ class Run:
             elif t.text == LEFT:                    # it's back
                 t.text = t.none
         self._making = None
+        left = [dict(path=t.path, new=t.new['path'] if t.new else '', text=t.text, mark=q.state(self._do(t)[0]))
+                for t in self._all() if t.text and not t.ask]
         with contextlib.suppress(OSError):          # so that it doesn't look ready after the app was closed
-            self._api._copies().asks(self.folder, self._again or any(t.ask for t in self._all()))
+            self._api._copies().asks(self.folder, self._again or any(t.ask for t in self._all()), left)
 
     def _broke(self, t):
         """Only another file helps, if there is one."""

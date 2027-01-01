@@ -60,6 +60,24 @@ class MakingIt(Direct):
         self.assertEqual((r.status()['folder'], r.status()['login']), (f'Friday ({CDJ})', False), 'from the start')
         self.assertEqual(self.begin(self.wav(), into='here').status()['folder'], '')
 
+    def test_saved_reasons_for_a_copy(self):
+        kept, nobody, mp3, missing, unsure = (self.fake('Kept.mp3'), self.fake('Nobody.mp3'), self.track('Good.mp3'),
+                                              self.track('Gone.mp3', verdict=q.MISSING), self.track('Unsure.flac', 'FLAC lossless', verdict=q.CHECK, level=160))
+        self.api.memory.rest(kept['path'], 'You kept the old one')
+        self.api.memory.rest(mp3['path'], 'You kept the old one')
+        spare = self.track('Spare.mp3')
+        self.found(nobody, spare)
+        self.api.over()
+        self.api.copy.why = {missing['path']: 'missing'}
+        r = self.begin(kept, nobody, mp3, missing, unsure, sound='Lossless')
+        r.work()
+        self.assertEqual(self.api.left, [
+            dict(path=kept['path'], new='', text='You kept the old one', mark='fake'),
+            dict(path=nobody['path'], new=spare['path'], text="Nobody has it lossless, so it's an MP3 320 now", mark='good'),
+            dict(path=mp3['path'], new='', text='You kept the old one', mark='good'),
+            dict(path=missing['path'], new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
+        ], 'in the order of the run, without open questions')
+
 
 class Answers(Direct):
     CUES = 'Has 2 cues, and they stay with the old track'

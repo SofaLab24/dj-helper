@@ -22,8 +22,9 @@ function gigButton() {                           // what it says depends on the 
 $('toGig').onclick = async () => {
   if (changed(at) || mine(at) && (alive() || at.copy && !at.state && run.state === 'done')) return openGig({ view: 'run' });
   if (!at.copy || at.state) return choose(at.copy ? from(at) : at, at.goal);
-  if (!at.tracks) await load(at);
-  if (at.copy) openGig({ view: 'old', c: at });
+  const c = at;
+  await load(c);
+  if (at === c && at.copy) openGig({ view: 'old', c });
 };
 function openGig(what) {
   gig = { asked: new Set(), ...what };
@@ -86,13 +87,29 @@ function drawGig(anew) {                         // only when something is diffe
   if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
   const box = $('gigBody'), focus = box.contains(document.activeElement) && document.activeElement, top = box.querySelector('.many')?.scrollTop || 0;
   const words = b => b.getAttribute('aria-label') || b.firstChild?.textContent || b.textContent;      // of Start without the minutes
-  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', gig.c.tracks.filter(r => ['fake', 'low', 'broken'].includes(r.state) && (r.bars !== '2' || r.said)).map(r => [r.state, title(r), sounds(r)])) : drawRun();
+  const which = focus && words(focus), [heading, ...nodes] = gig.view === 'set' ? drawSettings() : gig.view === 'old' ? drawReady(gig.c.copy, 'copy', oldLeft(gig.c)) : drawRun();
   $('gigTitle').textContent = heading; box.replaceChildren(...nodes);
   if (box.querySelector('.many')) box.querySelector('.many').scrollTop = top;
   if (focus) ([...box.querySelectorAll('button, select')].find(b => !b.disabled && words(b) === which) || $('gigClose')).focus({ preventScroll: true });
 }
 const node = (tag, cls, ...nodes) => { const e = el(tag, cls); e.append(...nodes); return e; };
 const sounds = r => r.verdict === 'MISSING' ? 'the file is gone' : r.state === 'broken' ? "can't be read" : r.stops ? `stops at ${length(r.stops)}` : r.said === 'fake' ? "you said it's fake" : `sounds like ${r.level}`;
+function oldLeft(c) {                            // the saved reasons first, then anything else that looks bad or went missing since
+  const by = new Map((c.tracks || []).map(r => [(r.original || r.path).toLowerCase(), r])), seen = new Set();
+  const rows = (c.left || []).map(t => {
+    const a = t.new && t.new.toLowerCase(), b = t.path.toLowerCase(), r = (a && by.get(a)) || by.get(b);
+    if (a) seen.add(a);
+    seen.add(b);
+    if (r?.verdict === 'MISSING') return ['broken', called(t.path), 'the file is gone'];
+    const state = known(t.new)?.state || (!t.new && known(t.path)?.state) || t.mark || (t.new ? 'good' : '');
+    return [state, called(t.path), t.text];
+  });
+  for (const r of c.tracks || []) {
+    if (seen.has((r.original || r.path).toLowerCase())) continue;
+    if (['fake', 'low', 'broken'].includes(r.state) && (r.bars !== '2' || r.said)) rows.push([r.state, title(r), sounds(r)]);
+  }
+  return rows;
+}
 
 function drawSettings() {
   const { p, plan, none, why, starts } = gig, goal = plan?.goal, tile = (name, inside, under) => node('div', 'tile', el('span', 'sm caps', name), inside, under);

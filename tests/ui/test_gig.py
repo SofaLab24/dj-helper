@@ -177,9 +177,37 @@ FOLDERS = [('Friday (CDJ-2000)', 'CDJ-2000', '1'), ('Friday (CDJ-2000 lossless)'
            ('Friday (MP3 320)', 'MP3 320', '1'), ('Party (MP3 320)', 'MP3 320', '1'), ('Odd (CDJ-2000) (2)', 'CDJ-2000', '2')]
 
 
+# saved reasons in Gig-ready after a restart, including missing files and reloading copy_tracks
+REASONS_LEFT = [
+    dict(path=r'D:\Music\G fake.mp3', new='', text='You kept the old one', mark='fake'),
+    dict(path=r'D:\Music\E <i>odd</i>.mp3', new='', text='You kept the old one', mark='good'),
+    dict(path=r'D:\Music\Old.flac', new=r'D:\DJ\Spare.mp3', text='Nobody has it lossless, so this is an MP3 320', mark='good'),
+    dict(path=r'D:\Music\Gone.mp3', new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
+    dict(path=r'D:\Music\C fake.mp3', new='', text='You kept the old one', mark='fake'),
+]
+REASONS_TRACKS = [
+    {**{k: v for k, v in track('G fake.aiff', verdict=FAKE, claims='AIFF lossless', level=128).items() if k not in ('lists', 'undo')}, 'original': r'D:\Music\G fake.mp3'},
+    {**{k: v for k, v in track('E <i>odd</i>.mp3').items() if k not in ('lists', 'undo')}, 'original': r'D:\Music\E <i>odd</i>.mp3'},
+    {**{k: v for k, v in track('Spare.mp3').items() if k not in ('lists', 'undo')}, 'path': r'D:\DJ\Spare.mp3', 'original': r'D:\DJ\Spare.mp3'},
+    {**{k: v for k, v in track('C fake.mp3', verdict='MISSING').items() if k not in ('lists', 'undo')}, 'original': r'D:\Music\C fake.mp3'},
+    {**{k: v for k, v in track('B fake.mp3', verdict='MISSING').items() if k not in ('lists', 'undo')}, 'original': r'D:\Music\B fake.mp3'},
+]
+REASONS = GIG + r'''
+  await wait(); copy(COPY).button.click(); await wait();
+  await open();
+  said.rows = [...$('gigBody').querySelectorAll('.none')].map(n => [n.firstChild.className, n.children[1].textContent, n.children[2].textContent]);
+  said.safe = $('gigBody').querySelectorAll('.none b, .none i').length;
+  $('gigClose').click(); await wait();
+  answers.copy_tracks = answers.copy_tracks.slice(0, 2);
+  await open();
+  said.reloaded = [...$('gigBody').querySelectorAll('.none')].map(n => [n.children[1].textContent, n.children[2].textContent]);
+'''
+
+
 class Copies(Page):
     pages = dict(copies=(COPIES, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)),
-                 called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f, kind=k, playlist=p) for f, k, p in FOLDERS])))
+                 called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f, kind=k, playlist=p) for f, k, p in FOLDERS])),
+                 reasons=(REASONS, dict(status=checked(some, gigs), copies=[dict(made[0], left=REASONS_LEFT)], copy_tracks=REASONS_TRACKS)))
 
     def test_a_copy_only_says_what_it_is_for(self):
         names = ['CDJ-2000', 'CDJ-2000 lossless', 'CDJ-3000', 'Friday (MP3 320)', 'Party (MP3 320)', 'CDJ-2000']
@@ -199,6 +227,22 @@ class Copies(Page):
 
     def test_an_old_copy(self):
         self.says('copies', almost='Almost', old=[['Friday (CDJ-2000)', 'Gig-ready1Open rekordbox2File > Import > Import PlaylistShow the file3export to your stickG fakesounds like 128B fakesounds like 160'], 2, 0])
+
+    def test_saved_reasons(self):
+        self.says('reasons', rows=[
+            ['st fake', 'G fake', 'You kept the old one'],
+            ['st good', 'E <i>odd</i>', 'You kept the old one'],
+            ['st good', 'Old', 'Nobody has it lossless, so this is an MP3 320'],
+            ['st broken', 'Gone', "Your file is gone, so it isn't in the copy"],
+            ['st broken', 'C fake', 'the file is gone'],
+            ['st broken', 'B fake', 'the file is gone'],
+        ], safe=0, reloaded=[
+            ['G fake', 'You kept the old one'],
+            ['E <i>odd</i>', 'You kept the old one'],
+            ['Old', 'Nobody has it lossless, so this is an MP3 320'],
+            ['Gone', "Your file is gone, so it isn't in the copy"],
+            ['C fake', 'You kept the old one'],
+        ])
 
     def test_a_changed_copy(self):
         self.says('copies', changed=['3 tracks, 2 MB. The playlist changed: 2 new, 1 gone', 'The playlist changed: 2 new, 1 gone', 'Get gig-ready'],
