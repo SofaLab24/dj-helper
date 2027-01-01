@@ -74,3 +74,11 @@ An account can only be logged in once at a time. Close the other program, like S
 Close the app and delete `%APPDATA%\DJ Helper\settings.json`. It holds what you chose for each playlist in **Get gig-ready**, the folder you share, and the library if you chose one by hand.
 
 `soulseek.json` next to it holds what was searched for and found. Leave it there, because it also remembers how long to wait. `replaced.json` holds which tracks you upgraded. Without it, the old ones show up again. `undo.json` holds what **Undo** needs to put them back, so leave it there. `activity.json` holds what the app did in the last week, and what you can still undo. You can delete it, and **Undo** still works. `answers.json` holds what your last searches for new tracks found, and you can delete it. `checked.json` holds the results of the checks. If you delete it while the app is closed, the next check looks at every track again. `said.json` holds which tracks you called good or fake. You can delete it, and then the app asks you again. `versions.json` holds which files sound the same. You can delete it, and then the app compares them again. `copies.json` holds which files belong to your [copies](copies.md). Leave it there: without it, DJ Helper can't delete them, and copies that you imported show up as playlists. `gig.json` holds which files were found or converted for which track, so that nothing is made twice. It also holds which tracks **Upgrade** leaves out, because nobody had better or you kept yours. You can delete it.
+
+## Something else is wrong
+
+[Report it on GitHub](https://github.com/SofaLab24/dj-helper/issues/new?template=problem.yml). You need a free account there. Say what you clicked, what happened, and what should have happened.
+
+Everybody can read the report. Cover the names of tracks and folders in a picture if you want to keep them to yourself, and don't attach your rekordbox library or anything from `%APPDATA%\DJ Helper`.
+
+If it's a security problem, [report it privately](../SECURITY.md).

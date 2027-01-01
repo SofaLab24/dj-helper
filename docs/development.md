@@ -69,7 +69,8 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
   - `run.py` - runs them side by side, `mistakes.py` tries how good they are, and `__init__.py` keeps them away from your real files
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - for the parts of the .exe that others made. `ffmpeg.sh` builds an FFmpeg with only the audio parts, which goes into [our PyAV](#a-new-version-of-pyav). `licenses.py` lists the licenses of everything inside the .exe
-- `.github/workflows/` - runs the tests when the code changes, and builds the releases and our PyAV
+- `.github/` - `workflows/` runs the tests and builds the releases and our PyAV, `ISSUE_TEMPLATE/problem.yml` is the form for problem reports, and `dependabot.yml` checks for updates to Python packages and GitHub Actions
+- `CONTRIBUTING.md` and `SECURITY.md` - how to help, and how to report a security problem privately
 - `AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/` and `.gemini/` - instructions, roles and skills for coding agents
 
 ## The tests
@@ -103,7 +104,7 @@ To find files that stop in the middle, it jumps to 5 seconds before the end that
 
 ## Making a change
 
-Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own `feature/` branch and gets to `main` through a pull request with green tests. The page of this guide that it changes is part of the same pull request.
+See [How to help](../CONTRIBUTING.md) first if you want to send a pull request. Every [issue](https://github.com/SofaLab24/dj-helper/issues) is built on its own `feature/` branch and gets to `main` through a pull request with green tests. The page of this guide that it changes is part of the same pull request.
 
 What to change for what:
 
