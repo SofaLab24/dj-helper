@@ -58,20 +58,26 @@ the agents. For each thing in the message:
   tests yourself before you merge, and read the ticket before you pass it on.
 - **The `reviewer` judges each pull request that changes the app,** above all how it works with everything else in there. The
   main chat starts it, because a builder shouldn't choose who judges its work. Step 7 in the `ticket` skill says how.
-- **Two builders at once only when they change different files.** Each `builder` gets a git worktree of its own. Start any
-  other agent that changes files in its own worktree too.
+- **How to start an agent:**
+  1. If your session has a personal routing skill or an external orchestrator (like Orca), follow it to pick the provider,
+     model and workspace, and point the worker at the matching file in `.agents/roles/`.
+  2. Otherwise use your tool's native subagents (`.claude/agents/` in Claude Code, `.agents/agents/` in Antigravity).
+  3. If your tool has no subagents, read the matching file in `.agents/roles/` and follow it directly.
+- **Two builders at once only when they change different files.** Every `builder` (and any other agent that changes files)
+  gets a git worktree of its own: Claude's `builder` sets `isolation: worktree`, Antigravity passes `Workspace: "branch"`,
+  and an orchestrator like Orca creates a child worktree (`--worktree new-child`).
 - **Keep runs short.** An agent reads everything it has seen again at each step, so start a new one for each ticket, and
   for each pull request of a large one.
-- **Model tiers and effort:** each role lives in `.agents/roles/`, and tool-specific wrappers (`.claude/agents/` for Claude
-  Code, `.agents/agents/` for Antigravity) map them to native models and tools. Use a fast, cheaper tier (like Sonnet or
-  Gemini Helium / `flash`) for writing Backlog tickets and lookups, because those get checked later. Use a balanced frontier
-  tier (like Opus at medium or Gemini Neon / `pro`) for `refiner` and `builder`, where tests catch most mistakes. Use the
-  strongest reasoning tier for `reviewer` (like Opus at high or Gemini Neon at high/xhigh), or a different model family than
-  who built it when the setup allows mixing providers. When an agent seems to need maximum effort just to finish, give it a
-  smaller job or a better brief instead.
-- **Skills and roles:** the skills (`ticket`, `refine`, `humanizer`) live in `.claude/skills/`, and `.agents/skills.json`
-  registers them for Antigravity. If your tool doesn't load custom subagents from `.claude/agents/` or `.agents/agents/`,
-  read the matching file in `.agents/roles/` and follow it yourself.
+- **Model tiers and effort:** the roles live in `.agents/roles/`, and tool-specific wrappers (`.claude/agents/`,
+  `.agents/agents/`) map them to native models and tools.
+  - **Backlog notes and lookups:** fast, cheaper tier, because those get checked later.
+  - **`refiner` and `builder`:** balanced frontier tier at medium effort, because tests and `mistakes.py` catch most mistakes.
+  - **`reviewer`:** strongest practical frontier tier (high effort, without burning maximum effort on routine checks).
+    Capability comes first: never drop to a weaker model just to switch providers. When two equally strong frontier models
+    from different families are available, prefer the other family than who built the pull request.
+  When an agent seems to need maximum effort just to finish, give it a smaller job or a better brief instead.
+- **Skills:** `ticket`, `refine` and `humanizer` live in `.claude/skills/`, and `.agents/skills.json` registers them for
+  Antigravity.
 - **If you are the agent,** do the work yourself. Everything in this file goes for you too, above all the rules
   about music, rekordbox, Soulseek and releases.
 

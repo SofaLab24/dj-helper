@@ -165,8 +165,8 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
    tests run again after the push. With nothing to try, the card goes to Done instead. With more pull requests to come,
    it stays in In progress.
 
-   Then run `git pull` in the main folder, because new agents get their rules from there, and remove the worktree with
-   `git worktree remove`. If the app changed, run `build.bat` in the main folder, so that the user tries exactly what is
+   Then run `git pull` in the main folder, because new agents get their rules from there, and remove the worktree
+   (with `git worktree remove`, or through your orchestrator if it created the worktree). If the app changed, run `build.bat` in the main folder, so that the user tries exactly what is
    in `main`, with everything that was merged. If the app is open, ask, and don't close it.
 9. **The user tries it:** tell them what to click and what should happen. Tick the box with what they saw. When they
    say that it works, move the card to Done, which closes the ticket. A failed test puts it back to In progress, with
