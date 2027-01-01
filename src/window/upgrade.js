@@ -74,7 +74,7 @@ async function follow() {                        // what happened since the last
   stock(); drawGig(); pulse();
   const goes = live();
   if (at === acts && (news.length || going.some(a => !goes.includes(a)))) askActs(); else drawActs();
-  const fresh = joined.size && ![...versions.values()].some(v => v.active && v.adds) ? [...joined.values()] : [];      // when the last one is in
+  const fresh = joined.size && !coming().some(v => v.adds) ? [...joined.values()] : [];      // when the last one is in
   if (fresh.length) joined.clear();
   if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
   if ((was || tally) && !working()) { askOlds(); over(left, fresh); tally = 0; }
@@ -130,7 +130,7 @@ function banner() {                              // what the owner has to do, or
   const [line, b] = $('banner').children;
   $('banner').hidden = !text || !works && text === closed; $('banner').classList.toggle('warn', (ofRun ? run : finding).state === 'rekordbox');
   if (line.textContent !== text) line.textContent = text;
-  b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends; b.hidden = adding && works && !its;      // there is one above the versions
+  b.textContent = !works ? 'Close' : ends ? 'Stopping' : 'Stop'; b.disabled = works && ends; b.hidden = adding && works && !its && [...versions.values()].some(v => v.active);      // there is one above the versions
   b.onclick = !works ? () => { closed = text; banner(); } : its ? stop : () => quit();
 }
 

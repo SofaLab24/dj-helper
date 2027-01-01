@@ -287,6 +287,85 @@ class Later(Instead):
         self.over()
         self.assertEqual((self.api._finder, self.order('2')[-1], self.order('3')[-1]), (None, 'Kolm.aiff', 'Kolm.aiff'))
 
+    def test_old_track_removed_from_collection_only_fails_cleanly(self):
+        """Finding 5: playlist=None still checks that the old track is in the library."""
+        self.running.add('rekordbox.exe')
+        self.press(self.small, None)
+        self.arrives()
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        self.change("DELETE FROM djmdContent WHERE ID = 'Small.mp3'", "DELETE FROM djmdSongPlaylist WHERE ContentID = 'Small.mp3'")
+        self.running.discard('rekordbox.exe')
+        self.login = None
+        self.reopened()
+        self.over()
+        failed = [e for e in self.api.activity() if e['state'] == 'failed']
+        self.assertEqual((self.api._finder, len(failed), failed[0]['text']), (None, 1, "It isn't in your rekordbox library"))
+
+    def test_old_track_marked_good_with_mp3_does_not_loop_or_search(self):
+        """Finding 5: a waiting MP3 320 for a fake later marked good fails cleanly without looping or starting Soulseek."""
+        self.running.add('rekordbox.exe')
+        with mock.patch.dict(self.api._list.rows[self.fake], level=128):
+            self.press(self.fake, '1', small=True)
+            self.arrives('Kolm.mp3', 'libmp3lame', kbps=320)
+            self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        self.api._checked.say(self.fake, 'good')
+        self.running.discard('rekordbox.exe')
+        self.login = None
+        self.reopened()
+        self.over()
+        failed = [e for e in self.api.activity() if e['state'] == 'failed']
+        self.assertEqual((self.api._finder, self.finder.asked, len(failed)), (None, [], 1))
+
+    def test_upgrade_returning_login_fails_instead_of_looping(self):
+        """Finding 5: if upgrade() returns 'login', _goes_on() fails cleanly instead of spinning forever."""
+        self.running.add('rekordbox.exe')
+        self.press(self.small, '3')
+        self.arrives()
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        self.running.discard('rekordbox.exe')
+        self.reopened()
+        with mock.patch.object(self.api, 'upgrade', return_value='login'):
+            self.over()
+        failed = [e for e in self.api.activity() if e['state'] == 'failed']
+        self.assertEqual((len(failed), failed[0]['text']), (1, 'Log in to Soulseek first'))
+
+    def test_old_track_playlist_deleted_and_file_outside_new_files(self):
+        """Finding 3 & 5: deleted playlist or tampered file outside new_files() fails cleanly for e['old']."""
+        outside = os.path.join(self.tmp, 'Outside.aiff')
+        write(outside, 'pcm_s16be', NOISE)
+        self.running.add('rekordbox.exe')
+        self.press(self.small, '3')
+        self.arrives()
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        import json
+        import files as files_
+        saved = files_.load(settings.beside('waiting.json'))
+        next(iter(saved.values())).update(file=outside, stamp=files_.stamp(outside))
+        files_.write(settings.beside('waiting.json'), json.dumps(saved))
+        self.running.discard('rekordbox.exe')
+        self.login = None
+        self.reopened()
+        self.over()
+        failed = [e for e in self.api.activity() if e['state'] == 'failed']
+        self.assertEqual((os.path.isfile(outside), len(failed), failed[0]['text']), (True, 1, "The file isn't in DJ Helper's folder anymore"))
+
+        self.api._soulseek()
+        self.running.add('rekordbox.exe')
+        self.press(self.small, '3')
+        self.waits_for(replace.OPEN)
+        self.api._adding.stop(forget=False)
+        self.change("DELETE FROM djmdPlaylist WHERE ID = '3'")
+        self.running.discard('rekordbox.exe')
+        self.login = None
+        self.reopened()
+        self.over()
+        failed = [e for e in self.api.activity() if e['state'] == 'failed']
+        self.assertIn('playlist is not in your rekordbox library', failed[0]['text'])
+
     def test_something_else_starts_just_before(self):
         real, busy = self.api.upgrade, ['DJ Helper is getting Friday ready', '']
         with mock.patch.object(self.api, 'upgrade', lambda *args: busy.pop(0) or real(*args)):

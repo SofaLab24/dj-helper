@@ -632,7 +632,9 @@ class SurvivesRestart(Adding):
                 self.reopen()
                 self.over()
                 failed = [e for e in self.api.activity() if e['state'] == 'failed']
+                want = dict(gone="isn't there anymore", changed='changed since you added it', playlist='playlist is not in your rekordbox library')[case]
                 self.assertEqual((len(failed), files.load(settings.beside('waiting.json'))), (1, {}))
+                self.assertIn(want, failed[0]['text'])
                 self.reopen()
                 self.over()
                 self.assertEqual(len([e for e in self.api.activity() if e['state'] == 'failed']), 1, 'only written down once')
@@ -702,3 +704,70 @@ class SurvivesRestart(Adding):
         self.running.discard('rekordbox.exe')
         self.over()
         self.assertEqual(self.order('1')[-1], 'Kolm.wav')
+
+    def test_stop_during_persist_does_not_leave_entry(self):
+        """Finding 1: stop() racing with _persist() never leaves a stopped entry in waiting.json."""
+        self.running.add('rekordbox.exe')
+        self.arrives('Kolm')
+        in_save, go_on, real_save = threading.Event(), threading.Event(), self.api._adding._save
+
+        def slow_save(*entries):
+            in_save.set()
+            go_on.wait(10)
+            return real_save(*entries)
+
+        with mock.patch.object(self.api._adding, '_save', slow_save):
+            t = threading.Thread(target=lambda: self.add('Kolm', '1'))
+            t.start()
+            self.assertTrue(in_save.wait(10))
+            stopper = threading.Thread(target=self.api.stop_finding)
+            stopper.start()
+            time.sleep(.05)
+            go_on.set()
+            t.join(10)
+            stopper.join(10)
+        self.assertEqual((self.states(), files.load(settings.beside('waiting.json'))), ({}, {}))
+
+    def test_second_window_no_false_failure_when_file_moves(self):
+        """Finding 2: Window 1 moves the fresh file to the playlist folder; Window 2 must not log a failure."""
+        self.waits('Kolm', playlist='1')
+        second = Api()
+        self.addCleanup(second._adding.stop)
+        second.library()
+        self.until(lambda: second._adding.status().get('Kolm', {}).get('state') == 'rekordbox')
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.until(lambda: second._adding._thread is None)
+        self.assertEqual((self.order('1').count('Kolm.wav'), [e for e in self.api.activity() if e['state'] == 'failed'],
+                          [e for e in second.activity() if e['state'] == 'failed']), (1, [], []))
+
+    def test_waits_while_scan_is_running_failed_or_stopped(self):
+        """Finding 3: failed or stopped scans keep the track waiting until a clean scan finishes."""
+        self.waits('Kolm')
+        self.api._adding.stop(forget=False)
+        self.running.discard('rekordbox.exe')
+        for problem in ('error', 'stopped'):
+            with self.subTest(problem=problem):
+                self.reopen(clean=False)
+                if problem == 'error':
+                    self.api._list.error = 'Read failed'
+                else:
+                    self.api._list.stop.set()
+                self.looks()
+                self.assertEqual((self.states(), bool(files.load(settings.beside('waiting.json')))), (dict(Kolm='waiting'), True))
+                self.api._adding.stop(forget=False)
+        self.reopen(clean=False)
+        self.over()
+        self.assertEqual((self.order('1')[-1], files.load(settings.beside('waiting.json'))), ('Kolm.wav', {}))
+
+    def test_follow_refreshes_stamp_on_cross_drive_move(self):
+        """Finding 4: cross-drive move changes mtime_ns; follow() refreshes stamp so it does not fail."""
+        path = self.waits('Kolm')
+        moved = os.path.join(self.home, 'Kolm-moved.wav')
+        os.replace(path, moved)
+        st = os.stat(moved)
+        os.utime(moved, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+        self.api._follow(path, moved)
+        self.running.discard('rekordbox.exe')
+        self.over()
+        self.assertEqual((self.order('1')[-1], [e for e in self.api.activity() if e['state'] == 'failed']), ('Kolm-moved.wav', []))

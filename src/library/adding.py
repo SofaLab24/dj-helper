@@ -8,6 +8,7 @@ import time
 
 import files
 import settings
+from check import realquality as q
 from tracks import LIBRARY
 
 from . import replace
@@ -43,6 +44,7 @@ class Adding:
     def __init__(self, api):
         self._api, self._all, self._thread = api, {}, None      # (version, playlist) -> what is known about it
         self._lock = threading.Lock()               # held while something is added or stopped, and while it looks if anything is left
+        self._file_lock = threading.Lock()          # serializes waiting.json writes between _persist(), _forget() and follow()
         self._ask = 0                               # when to ask for rekordbox again
 
     def add(self, path, playlist, have='', into='', version=None):
@@ -60,11 +62,12 @@ class Adding:
                 file = new['have'] or (there and version.get('new')) or ''
                 if file:
                     self._prepare(new, file, version)
-            if not self._thread or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._work, daemon=True)
-                self._thread.start()
         if kept is new and new['file']:
             self._persist(new)
+        with self._lock:
+            if self._all and (not self._thread or not self._thread.is_alive()):
+                self._thread = threading.Thread(target=self._work, daemon=True)
+                self._thread.start()
 
     def recall(self, library):
         """Loads waiting tracks of this library from before the app was closed. Damaged entries count as not there."""
@@ -94,21 +97,24 @@ class Adding:
 
     def follow(self, before, now):
         """A file of ours moved. Update every waiting entry that points to it."""
-        changed = []
-        with self._lock:
-            for e in self._all.values():
-                hit = False
-                for k in ('file', 'have', 'old'):
-                    if e.get(k) and files.same(e[k], before):
-                        e[k] = now
+        with self._file_lock:
+            changed = []
+            with self._lock:
+                for e in self._all.values():
+                    hit = False
+                    for k in ('file', 'have', 'old'):
+                        if e.get(k) and files.same(e[k], before):
+                            e[k] = now
+                            if k == 'file':
+                                e['stamp'] = files.stamp(now)
+                            hit = True
+                    if e.get('version') and e['version'].get('new') and files.same(e['version']['new'], before):
+                        e['version'] = {**e['version'], 'new': now}
                         hit = True
-                if e.get('version') and e['version'].get('new') and files.same(e['version']['new'], before):
-                    e['version'] = {**e['version'], 'new': now}
-                    hit = True
-                if hit and e.get('kept'):
-                    changed.append(self._pack(e))
-        if changed:
-            self._save(*changed)
+                    if hit and e.get('kept'):
+                        changed.append(self._pack(e))
+            if changed:
+                self._save(*changed)
 
     def status(self):
         """-> path of the version: playlist, state and text. state: 'coming' while it's downloaded, 'waiting' for a check, another
@@ -166,9 +172,16 @@ class Adding:
                     return False
                 self._prepare(e, file, version)
             self._persist(e)
-        if self._api._list.state != 'scanning' and files.stamp(file) != e['stamp']:
-            with self._api._replacing:
+        if self._not_ready():
+            self._now(e, 'waiting')
+            return True
+        if files.stamp(file) != e['stamp']:
+            with self._api._replacing, files.alone(settings.beside('waiting.lock'), 10):
                 if self._dropped(e):
+                    return False
+                if self._not_ready():
+                    return True
+                if e.get('kept') and not self._still_kept(e):   # another window already put it in or stopped it
                     return False
                 file = e['file']
                 if (now := files.stamp(file)) != e['stamp']:
@@ -179,8 +192,10 @@ class Adding:
                 with self._api._replacing:
                     if self._dropped(e):
                         return False
+                    if self._not_ready():
+                        return True
                     file = e['file']
-                    if not _ours(file) and not any(files.same(p, file) for p in self._api._list.rows):
+                    if not _ours(file) and not any(files.same(c['old'], e['old']) for c in self._api._list.changes.get(file, [])):
                         self._failed(e, file, "The file isn't in DJ Helper's folder anymore")
                         return True
             if why := self._api._found_for(e['old'], file):
@@ -193,10 +208,12 @@ class Adding:
         try:
             if not e['have']:
                 self._api._checked.result(file)     # takes a moment, and nobody has to wait for that
-            with self._api._replacing:
+            with self._api._replacing, files.alone(settings.beside('waiting.lock'), 10) as sole:
+                if not sole:
+                    return True
                 if self._dropped(e):
                     return False
-                if self._api._list.state == 'scanning':         # it has just read the playlists
+                if self._not_ready():
                     return True
                 if e.get('kept') and not self._still_kept(e):   # another window already put it in or stopped it
                     return False
@@ -219,24 +236,50 @@ class Adding:
                     self._api._put_in(file, e['playlist'], folder)
                     self._forget(e)
                     return False
-                also = e['playlist'] if e['playlist'] is not None and not self._api._is_in(e['old'], e['playlist']) else None
-            if not self._api.upgrade([e['old']], e['playlist'], {e['old']: also} if also else None):      # a text when something else was started just now
+                if not _ours(file):
+                    self._failed(e, file, "The file isn't in DJ Helper's folder anymore")
+                    return True
+                in_playlist = self._api._is_in(e['old'], e['playlist'])
+                old_row = next(r for r in self._api._list.results if r['path'] == e['old'])
+                found = self._api._memory().get(e['old'], 'found')
+                if not found or not files.same(found, file):
+                    self._failed(e, file, "DJ Helper couldn't save the track to upgrade")
+                    return True
+                if q.state(old_row) == 'good' and q.bars(self._api._checked.result(file)) != '3':
+                    self._failed(e, file, "This file doesn't make the track better")
+                    return True
+                also = e['playlist'] if e['playlist'] is not None and not in_playlist else None
+            why = self._api.upgrade([e['old']], e['playlist'], {e['old']: also} if also else None)      # a text when something else was started just now
+            if not why:
                 self._forget(e)
                 return False
+            if why == 'login':
+                self._failed(e, file, 'Log in to Soulseek first')
+                return True
+            self._now(e, 'waiting', why)
             return True
         except replace.Stop as why:
             if replace.is_closed():                 # otherwise it was opened just now
                 self._failed(e, file, str(why))
         except replace.NotThere as why:
+            if e.get('kept') and not self._still_kept(e):
+                return False
             if str(why) == 'It is in this playlist already':
                 self._forget(e)
                 return False
             self._failed(e, file, str(why) or "It isn't in your rekordbox library")
         except OSError as why:
+            if e.get('kept') and not self._still_kept(e):
+                return False
             self._failed(e, file, files.went_wrong(why))
         except Exception as why:                    # like a file that can't be read. The others still go in
             self._failed(e, file, f'Nothing was changed: {why}')
         return True
+
+    def _not_ready(self):
+        """Whether the current library check is still running, failed, or was stopped."""
+        now = self._api._list
+        return now.state == 'scanning' or bool(now.error) or now.stop.is_set()
 
     def _already_in(self, file, playlist):
         if self._api._list.folder != LIBRARY:
@@ -251,13 +294,14 @@ class Adding:
                         else dict(path=e['path'], name=os.path.splitext(os.path.basename(file))[0], state='found', text='', new=file, into=e['into']))
 
     def _persist(self, e):
-        with self._lock:
-            if self._all.get((e['path'], e['playlist'])) is not e:
-                return
-            packed = self._pack(e)
-        if self._save(packed):
+        with self._file_lock:
             with self._lock:
-                e['kept'] = True
+                if self._all.get((e['path'], e['playlist'])) is not e:
+                    return
+                packed = self._pack(e)
+            if self._save(packed):
+                with self._lock:
+                    e['kept'] = True
 
     @staticmethod
     def _key(e):
@@ -278,12 +322,15 @@ class Adding:
         return self._key(e) in files.load(settings.beside('waiting.json'))
 
     def _forget(self, *entries):
-        keys = [self._key(e) for e in entries if e.get('kept')]
-        if keys:
-            with contextlib.suppress(OSError):
-                files.save(settings.beside('waiting.json'), **{k: None for k in keys})
-            for e in entries:
-                e['kept'] = False
+        with self._file_lock:
+            with self._lock:
+                keys = [self._key(e) for e in entries if e.get('kept')]
+            if keys:
+                with contextlib.suppress(OSError):
+                    files.save(settings.beside('waiting.json'), **{k: None for k in keys})
+                with self._lock:
+                    for e in entries:
+                        e['kept'] = False
 
     def _failed(self, e, file, why):
         self._forget(e)

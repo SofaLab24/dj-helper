@@ -113,7 +113,13 @@ MORE = HELP + r'''
   works('working', []); await follow(); focusOn(deed_('Friday')); key('Enter'); await wait(); said.enter = $('gig').open;
   works('idle', []); answers.finding = { state: 'rekordbox', text: OPEN, new: [], waiting: [fresh('Oru - Night Ferry', 'found', '', 'rekordbox', '1')] }; await follow(); take();
   said.waited = [left_(), text('banner'), lines().Now, cells('Oru').slice(1)];
+  toNew(''); said.bannerStop = shown($('banner').querySelector('button')); back(); await enter();
   press('Stop', box_('Oru')); await wait(); said.waitedStop = take();
+  const twoW = [fresh('Oru', 'found', '', 'waiting', '1'), fresh('Naktis', 'found', '', 'waiting', '1')];
+  say(''); answers.finding = { state: 'working', text: '', new: [], waiting: twoW }; await follow();
+  answers.changed = [...answers.changed, { old: '', new: true, rows: [{ ...e, path: 'o.aiff', name: 'o.aiff' }] }]; answers.finding = { state: 'working', text: '', new: [], waiting: [twoW[1]] }; await follow(); const mid = text('said');
+  answers.changed = [...answers.changed, { old: '', new: true, rows: [{ ...e, path: 'n.aiff', name: 'n.aiff' }] }]; answers.finding = { state: 'idle', text: '', new: [], waiting: [] }; await follow();
+  said.twoWaited = [mid, text('said')];
 '''
 SEARCH = HELP + r'''
   const v = name => ({ ...fresh(name, '', '', ''), path: 'new: ' + name }), find_ = (...list) => { answers.finding = { state: 'working', text: '', new: list }; };
@@ -246,7 +252,8 @@ class Activity(Page):
         self.says('more', mp3='bars b1 bars b2', busy=['Searching', 'Nobody has a better one'], stopping=['Stopping', True], same=0, over=['', '1 needs your ears.'], enter=True)
 
     def test_a_waiting_track_after_restart(self):
-        self.says('more', waited=[['1 left', 'busy', True], OPEN + 'Stop', ['Oru - Night Ferry'], ['New, Friday', '', 'WaitingStop']], waitedStop=[['stop_finding', ['new: Oru - Night Ferry']]])
+        self.says('more', waited=[['1 left', 'busy', True], OPEN + 'Stop', ['Oru - Night Ferry'], ['New, Friday', '', 'WaitingStop']], bannerStop=True,
+                  waitedStop=[['stop_finding', ['new: Oru - Night Ferry']]], twoWaited=['', '2 tracks added. In rekordbox, select them and choose Analyze Track.'])
 
     def test_a_new_track_asks_again_and_a_late_answer_does_not_count(self):
         self.says('more', news=1, late=1)

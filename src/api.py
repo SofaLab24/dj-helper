@@ -130,8 +130,8 @@ class Api:
                         now.changes, now.added, self._gig = {}, set(), None     # they belong to the other one
                     now.library = path
                 now.recall()
-                self._adding.recall(now.library)
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
+                self._adding.recall(now.library)
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
             now.left_out = [p for p, ids in tracks.items() if not ids and os.path.normcase(new.get(os.path.normcase(p), '')) in here]
             return {p: dict(lists=ids) for p, ids in tracks.items() if p not in now.left_out}, playlists
