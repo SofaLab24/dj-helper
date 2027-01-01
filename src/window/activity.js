@@ -14,7 +14,10 @@ function deed(id, more) {
 }
 
 const search = s => ({ what: 'search', name: s.text, kind: into('Search', sought.get(s.text)), text: message(s), open: folder === LIBRARY ? () => toSearch(s.text) : null });
-const coming = () => [...new Set((finding.new || []).flatMap(s => s.versions))].filter(v => v.active);      // the new tracks that are on their way
+const coming = () => {                           // the new tracks that are on their way, also those that waited before the app was closed
+  const shown = [...new Set((finding.new || []).flatMap(s => s.versions))], seen = new Set(shown.map(v => v.path));
+  return [...shown.filter(v => v.active), ...(finding.waiting || []).filter(v => !seen.has(v.path) && v.adds?.state !== 'failed')];
+};
 function live() {                                // what waits for an answer, and then what is running
   const tracks = run.tracks || [], list = [], ears = run.state === 'almost', todo = tracks.filter(t => ears ? t.ask : t.state !== 'ready' && !t.ask);
   if (alive() && gigging()) list.push(deed('gig', { part: ears ? 'Needs you' : 'Now', what: 'gig', name: run.name, kind: run.folder ? `Gig, copy for ${run.kind}` : 'Gig', n: todo.length || 1,
