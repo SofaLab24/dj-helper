@@ -15,11 +15,13 @@ function info() {
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
   sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
   const there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
+  const showConvert = !twin && !doubt && kind !== 'busy' && !doubtful(r) && !same && (kind === 'convert' || (kind === 'word' || kind === 'undo') && toAiff(r));
   if (twin) act.append(button('big caps', '', 'Same track', () => sameTrack(cur.pair, 'same')), button('big caps', '', 'Another track', () => sameTrack(cur.pair, 'other')));
   else if (doubt) act.append(button('big caps go', '', r.job.ask === 'same' ? `${r.job.as_} everywhere` : 'Use new', () => answer(r, 'use')), button('big caps', '', r.job.ask === 'same' ? 'Keep both' : 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
   else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
   else if (same && (kind === 'same' || kind === 'word')) act.append(sameBtn(r, same, 'big caps go'));
+  else if (showConvert) act.append(converter(r, 'big caps', 'Convert to AIFF'));
   else if (kind === 'can' || kind === 'word' || kind === 'undo' && small(r)) act.append(upgrader(r, small(r) ? 'big caps' : 'big caps go'));
   const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
   if (r.bars) parts.push(picture(r, sameTrack_));
@@ -35,6 +37,7 @@ function info() {
     parts.push(el('h3', '', 'Versions'), list);
   }
   if (act.childElementCount) parts.push(act);
+  if (showConvert) parts.push(p(convertNote(r, true)));
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
   const inEvery = new Set(every.map(f => f.path.toLowerCase()));
   for (const s of mySaid) {
@@ -94,7 +97,7 @@ async function askVersions() {
   if (scan || folder !== LIBRARY) return;
   const found = await pywebview.api.versions();
   if (list !== all || turn !== askVersions.turn) return;
-  const snapshot = () => JSON.stringify([grouped(all).map(files => files.map(r => r.path)), sameTodo().map(s => [s.winner.path, s.label])]);
+  const snapshot = () => JSON.stringify([grouped(all).map(files => files.map(r => r.path)), sameTodo().map(s => [s.winner.path, s.label]), cues]);
   const was = snapshot();
   kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
   numbers(); pulse();
