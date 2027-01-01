@@ -266,7 +266,7 @@ class Versions(Gig):
 
     def test_a_folder(self):
         self.api.scan(self.music)
-        self.assertEqual(self.api.versions(), dict(tracks=[], asks=[], files=[], cues={}, working=False))
+        self.assertEqual(self.api.versions(), dict(tracks=[], asks=[], said=[], files=[], cues={}, working=False))
 
 
 if __name__ == '__main__':

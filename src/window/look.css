@@ -116,7 +116,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .big-field input { font-size: 20px; }
 
 .list { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; scrollbar-width: thin; }
-.r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 212px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
+.r { display: grid; grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 244px; gap: 14px; align-items: center; height: 41px; padding: 0 12px; border-radius: 6px;
      content-visibility: auto; contain-intrinsic-size: auto 41px; scroll-margin-top: 34px; font-size: 14px; }
 .add .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 52px 178px; }
 .add .both-ends > :nth-child(8) { display: none; }      /* the words and Undo need the place of the people */
@@ -151,7 +151,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .item:is(:hover, :focus-visible, :has(:focus-visible)) .word:not(:only-child) { visibility: hidden; }
 /* activity: scrolled by activity.js, so that nothing moves away from under the mouse */
 .acts { overflow-anchor: none; }
-.acts .r { grid-template-columns: minmax(0, 1fr) 180px 78px 230px; }
+.acts .r { grid-template-columns: minmax(0, 1fr) 180px 78px 244px; }
 .part { height: 42px; padding: 15px 12px 0; font-size: 16px; line-height: 20px; }
 .then { display: flex; }
 .before { display: flex; align-items: center; gap: 7px; margin-right: 7px; color: var(--grey); }
@@ -162,7 +162,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .asked { display: flex; align-items: center; gap: 12px; min-height: 27px; }
 .lead h2 { font-size: 20px; line-height: 1.2; }
 .lead p { margin-top: 3px; color: var(--grey); font-size: 14px; }
-@container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 236px; } }
+@container (min-width: 1000px) { .r { grid-template-columns: 20px 20px minmax(0, 1fr) 46px 52px 50px 62px 244px; } }
 @container (max-width: 1099px) {          /* the chips, the button and the search in one line, down to the smallest window */
   #chips { gap: 2px; padding: 0 16px 8px 14px; }
   .chip { gap: 4px; padding-inline: 5px; }

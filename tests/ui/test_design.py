@@ -24,13 +24,13 @@ FULL = GIG + r'''
   const every_old = answers.old_versions, typed_ = answers.finding.new, log_ = answers.activity; answers.activity = [];
   const NAMES = '#lists .pl, #title, .lead h2, #more', most = list => Math.max(0, ...list);
   const worded = b => (b.id === 'toActs' ? 'Activity' : b.matches('.start') ? b.firstChild.textContent : b.querySelector(':scope > b') ? b.lastChild.textContent : b.matches('.set, .pl, .big, .pill, .chip, .more, .opt, .head button') && b.textContent.trim() || b.title)
-    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^(Upgrade|Download) \d+$/, '$1').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
+    .replace(/“.*”/, '"..."').replace(/ than .*/, '').replace(/^Soulseek: .*/, 'Soulseek').replace(/, [\d.]+ [KMG]B$/, '').replace(/^\d+%$/, '45%').replace(/^(Upgrade|Download) \d+$/, '$1').replace(/^Same file everywhere \d+$/, 'Same file everywhere 7').replace(/^Delete \d+ old versions$/, 'Delete 2 old versions').replace(/^\d+ versions?$/, '5 versions').replace(b.matches('.chip') ? /^[?!]?(.*) \d+$/ : /^$/, '$1');
   const words = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const cut = e => { const b = e.getBoundingClientRect(), cell = e.closest('.head > *'), next = cell?.nextElementSibling, box = e.closest('dialog, #draw, #panel, aside, #banner, main, body').getBoundingClientRect();
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > (next.querySelector('.pill')?.getBoundingClientRect() || words(next)).left; };      // a heading of a column only has to end before the next one
   const look = name => {
     const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
-    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|Another track|^GoodFake$|(AIFF|MP3 320|Your MP3)$/.test(e.textContent);
+    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|Keep both|Another track|^GoodFake$|(AIFF|MP3 320|Your MP3)$/.test(e.textContent);
     said.seen[name] = { header: count(document.querySelector('.top')), chips: count($('chips').querySelector('#kinds')), row: most(ends.filter(e => !question(e)).map(count)), asks: most(ends.filter(question).map(e => count(e) - e.querySelectorAll('.pill.play').length)),
       sizes: [...new Set([...document.querySelectorAll('body *')].filter(e => shown(e) && (e.matches('input, select') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))).map(e => parseFloat(getComputedStyle(e).fontSize)))],
       words: [...new Set(buttons.map(worded))],
@@ -48,11 +48,18 @@ FULL = GIG + r'''
   await show('answered', async () => { answers.answer = { rows: [{ path: path('D'), said: 'good', state: 'good', bars: '2' }] }; await answer(row('D'), 'good'); });
   answers.answer = { rows: [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }] }; await answer(row('D'), ''); answers.answer = { rows: [] };
   await show('upgraded on the right', () => row('U').box.click()); shut();
+  row('U').many = true; await show('many old ones on the right', () => row('U').box.click()); shut(); row('U').many = false;
   await show('upgraded with cues on the right', () => row('V').box.click()); shut();
+  answers.versions = { ...answers.versions, tracks: [[path('G'), path('L')], [path('Oru - Copper'), path('B')]] }; await askVersions();
+  await show('same file everywhere in list', () => row('L').box.click()); shut();
+  await show('mp3 320 everywhere in list', () => row('B').box.click()); shut();
   answers.activity = log_; await upgrades('working'); answers.finding.new = typed_; await follow(); await show('activity', async () => { go(acts); await wait(); }); answers.versions = { ...answers.versions, asks: [{ pair: 'a|b', paths: [all[0].path, all[1].path], same: true }] }; await askVersions(); await show('two files that may be the same track', async () => { acted.find(a => a.what === 'same').box.click(); await wait(); }); shut(); answers.versions = { ...answers.versions, asks: [] }; await askVersions();
+  works('almost', [{ path: path('Oru - Copper'), place: '1', do: '', state: 'ask', text: 'The fake MP3 has 3 cues', ask: 'same', new: '', olds: [path('B')], as_: 'MP3 320', was: '1' }], { goal: { sound: 'same' }, folder: '' }); await follow(); await show('same file asks cues in activity', () => 0);
+  await show('same file asks cues in list', () => go(whole)); go(acts);
   await show('activity is stopping', () => { stopping = true; bar(); }); stopping = false;
   works('almost', ask); await follow(); await show('a question of a gig', () => 0);
   works('idle', []); answers.finding.new = []; versions.clear(); await follow(); await show('old versions', async () => { go(whole); go(acts); await wait(); });
+  answers.versions = { ...answers.versions, tracks: [] }; await askVersions();
   answers.old_versions = every_old.slice(0, 1); await show('one old version', async () => { go(whole); go(acts); await wait(); }); answers.old_versions = every_old; answers.finding.new = typed_; await follow(); go(whole); list('Friday').click();
   await show('settings', () => $('settings').click()); settings(false);
   await show('upgrade', () => upgrades('working'));

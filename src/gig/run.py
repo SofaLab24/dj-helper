@@ -25,7 +25,7 @@ GONE = 'The converted file is gone. Start again to make it once more'
 OTHER = 'May be another version'
 LEFT = "Your file is gone, so it isn't in the copy"
 SKIPPED, LOGIN = 'Not searched, because you pressed Skip', 'Log in to Soulseek to look for a better one'
-KEPT, WEEK = 'You kept the old one', 7 * 86400     # what nobody had is worth another search after a week
+KEPT, KEPT_BOTH, WEEK = 'You kept the old one', 'You kept both', 7 * 86400     # what nobody had is worth another search after a week
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
 
@@ -124,16 +124,17 @@ class _Failed(Exception):
 
 
 class _Track:
-    def __init__(self, r, do, place):
+    def __init__(self, r, do, place, olds=(), also=None):
         self.place = place          # the playlist where the button was
         self.path, self.r, self.do = r['path'], dict(r), do     # r: the file that is in the playlist now. do: what the plan said.
                                     # A copy, so that an answer in the list doesn't change what is just being done
+        self.olds, self.also = [dict(x) for x in olds], also    # olds: the other files replaced by this winner. also: playlist to add to
         self.new, self.sure = None, False       # the result for a better version, and whether it may be used
         self.none = ''              # why there is no better version
         self.doubt = ''             # the owner chose it, but it may be another recording
         self.broken = False         # the file that goes along can't be converted
-        self.ask = ''               # what the owner has to decide: 'sound' or 'new'
-        self.kept = self.told = False           # whether the owner kept the old one, and whether outcomes() had it
+        self.ask = ''               # what the owner has to decide: 'sound', 'new' or 'same'
+        self.kept = self.told = self.done = False       # whether the owner kept the old one, whether outcomes() had it, and whether Same finished
         self.cues = self.agreed = ''        # what the owner should know about them, and what was agreed to
         self.state, self.text = 'waiting', ''
         if do == 'ask':
@@ -146,15 +147,18 @@ class Run:
     'done', 'stopped' or 'failed'. api: the Api of api.py, which has the library, the finder and the copies.
     alone: this time without Soulseek"""
 
-    def __init__(self, api, playlist, tracks, goal, alone=False):
+    def __init__(self, api, playlist, tracks, goal, alone=False, also=None):
         self.alone = alone
         self._api, self._id, self._goal, self.name = api, playlist['id'], goal, playlist['name']
-        self._order, self._tracks = [os.path.normcase(r['path']) for r in tracks], {}
-        for r in tracks:
-            self._tracks.setdefault(os.path.normcase(r['path']), _Track(r, plan.what(r, goal), self._id))
+        self._order, self._tracks = [], {}
+        for item in tracks:
+            r, olds = item if self.same() else (item, ())
+            key = os.path.normcase(r['path'])
+            self._order.append(key)
+            self._tracks.setdefault(key, _Track(r, plan.what(r, goal), self._id, olds, (also or {}).get(r['path'])))
         for t in self._all():
             if t.do == 'find' and not self.upgrades() and api._memory().kept(t.path):
-                t.none = t.text = KEPT              # do stays, so that the last page lists it
+                t.none = t.text = api._memory().tried(t.path)       # do stays, so that the last page lists it
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
         self.puts = []                              # what a gig put into the library, like in activity.without()
@@ -177,14 +181,23 @@ class Run:
     def upgrades(self):
         return self._goal['sound'] == plan.UPGRADE
 
-    def join(self, tracks, place=None):
-        """More of them for an upgrade. -> the state it was in: after 'almost' somebody has to start work() again, and when it was
+    def same(self):
+        return self._goal['sound'] == plan.SAME
+
+    def _single(self):
+        return self._goal['sound'] in (plan.UPGRADE, plan.SAME)
+
+    def join(self, tracks, place=None, also=None):
+        """More of them for an upgrade or Same file everywhere. -> the state it was in: after 'almost' somebody has to start work() again, and when it was
         over, nothing joined"""
         with self._lock:
             was = self.state
             if self.working() or was == 'almost':
                 had = self._tracks if self.working() else {key: t for key, t in self._tracks.items() if t.ask}
-                more = {os.path.normcase(r['path']): _Track(r, 'find', place) for r in tracks}
+                more = {}
+                for item in tracks:
+                    r, olds = item if self.same() else (item, ())
+                    more[os.path.normcase(r['path'])] = _Track(r, plan.what(r, self._goal) if self.same() else 'find', place, olds, (also or {}).get(r['path']))
                 self._tracks = {**had, **{key: t for key, t in more.items() if key not in had or had[key].state == 'ready'}}
                 self.state, self._again = 'working' if was == 'almost' else was, True
             return was
@@ -195,7 +208,7 @@ class Run:
         return t.place if t else self._id
 
     def outcomes(self, state, text):
-        """For Activity: the tracks of an upgrade that are finished since the last time, each of them once. Those that went into the library
+        """For Activity: the tracks of an upgrade or Same file everywhere that are finished since the last time, each of them once. Those that went into the library
         were written down right then. state, text: how the run ends"""
         found = []
         for t in self._all():
@@ -204,8 +217,8 @@ class Run:
             t.told, ready = True, t.state == 'ready'
             loose = ready and self._goal['into'] == plan.LOOSE and t.new
             why = '' if loose else t.none or (t.text if ready else text)
-            if not t.kept and t.r['path'] == t.path and (loose or why):
-                found.append(dict(what='upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
+            if not t.kept and not t.done and t.r['path'] == t.path and (loose or why):
+                found.append(dict(what='same' if self.same() else 'upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
                                   was=q.bars(t.r), now=q.bars(t.new) if loose else '', path='' if loose else t.path, text=why))
         return found
 
@@ -218,9 +231,15 @@ class Run:
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         kind: what it's for. login: only a new login helps. place: the playlist where the button was"""
-        tracks = [t for t in self._all() if t.do or t.text]
+        tracks = [t for t in self._all() if t.do or t.olds or t.text]
+        def same_extra(t):
+            now_bars = '3' if q.bars(t.r) == '3' else '2'
+            worst = min(t.olds, key=lambda o: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(o))) if t.olds else t.r
+            was = q.bars(worst)
+            return dict(olds=[o['path'] for o in t.olds], as_='AIFF' if now_bars == '3' else 'MP3 320', was='' if was == now_bars else was)
         rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
-                     new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '') for t in tracks]
+                     new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '',
+                     **(same_extra(t) if self.same() else {})) for t in tracks]
         return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder,
                     kind=plan.kind(self._goal) if self.folder else '', login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
@@ -230,8 +249,8 @@ class Run:
         return t.state == 'ready' or bool(making and self._do(t)[0]['path'] in making.ready)
 
     def stop(self):
-        """What an upgrade asked can still be answered after this."""
-        self._end(None if self.upgrades() else ('stopped', ''))
+        """What an upgrade or Same file everywhere asked can still be answered after this."""
+        self._end(None if self._single() else ('stopped', ''))
 
     def leave(self):
         """Something else starts, or the app closes: nobody can answer anymore."""
@@ -248,12 +267,18 @@ class Run:
                 self._api._ended(self, *almost)
                 self.state = 'stopped'
 
+    def _track(self, path):
+        key = os.path.normcase(path or '')
+        if key in self._tracks:
+            return self._tracks[key]
+        return next((t for t in self._all() if any(os.path.normcase(o['path']) == key for o in t.olds)), None)
+
     def asks(self, path, answer):
-        t = self._tracks.get(os.path.normcase(path or ''))
+        t = self._track(path)
         return bool(t and t.ask) and self.state in ('working', 'rekordbox', 'almost') and answer in (('good', 'fake') if t.ask == 'sound' else ('use', 'keep'))
 
     def works_on(self, path):
-        t = self._tracks.get(os.path.normcase(path or ''))
+        t = self._track(path)
         return bool(t) and t.state != 'ready' and t.ask != 'sound' and self.working()
 
     def heard(self, path):
@@ -290,9 +315,26 @@ class Run:
 
     def answer(self, path, answer, alone=False):
         """alone: from now on without Soulseek. -> whether work() has to be started again for it"""
-        t = self._tracks[os.path.normcase(path)]
+        t = self._track(path)
         if alone and not self.alone:
-            self.alone, self._skipped = True, os.path.normcase(path)
+            self.alone, self._skipped = True, os.path.normcase(t.path)
+        if t.ask == 'same':
+            if answer == 'keep':
+                for o in t.olds:
+                    self._rest_path(o['path'], KEPT_BOTH)
+                t.state = 'ready'
+            else:
+                t.sure, t.agreed = True, t.cues
+                for o in t.olds:
+                    self._rest_path(o['path'], '')
+            t.kept = answer == 'keep'
+            with self._lock:
+                t.ask, t.text = '', KEPT_BOTH if answer == 'keep' else ''
+                t.state = 'ready' if t.state == 'ready' else 'waiting'
+                goes_on, self._again = self.state == 'almost', True
+                if goes_on:
+                    self.state = 'working'
+            return goes_on
         if answer == 'keep' and t.new:
             self._rest(t, KEPT)
         if answer == 'use':
@@ -318,7 +360,7 @@ class Run:
 
     def says(self, path, why):
         """The reason of a finished track is another one now, or '' when it counts again."""
-        t = self._tracks.get(os.path.normcase(path))
+        t = self._track(path)
         if t and t.state == 'ready':
             t.text = why
 
@@ -347,8 +389,11 @@ class Run:
             self._api._memory().keep(old, how, new)
 
     def _rest(self, t, why):
+        self._rest_path(t.path, why)
+
+    def _rest_path(self, path, why):
         with contextlib.suppress(OSError):          # then it only counts until the app is closed
-            self._api._memory().rest(t.path, why)
+            self._api._memory().rest(path, why)
 
     def work(self):
         """Takes as long as it takes. What needs no answer gets finished, and answers that come meanwhile count."""
@@ -361,7 +406,7 @@ class Run:
                 with self._lock:
                     if not self._stop.is_set() and (self._again or self._missing()):    # one that couldn't be converted has to be found
                         continue
-                    if self._stop.is_set() and self.upgrades() and any(t.ask for t in self._all()):     # only what it asked is left
+                    if self._stop.is_set() and self._single() and any(t.ask for t in self._all()):     # only what it asked is left
                         self._stop.clear()
                         self._tracks = {key: t for key, t in self._tracks.items() if t.ask or t.state == 'ready'}
                     state = 'stopped' if self._stop.is_set() else 'almost' if any(t.ask for t in self._all()) else 'done'
@@ -564,8 +609,11 @@ class Run:
     def _broke(self, t):
         """Only another file helps, if there is one."""
         t.broken, t.state = True, 'waiting'
+        if self.same():
+            t.state, t.text = 'ready', "It can't be converted"
+            return
         if not t.new and not t.none and self._api._memory().kept(t.path):
-            t.none = KEPT
+            t.none = self._api._memory().tried(t.path)
         if t.new or t.none:
             t.state, t.text = 'ready', "It can't be converted, so it goes along as it is"
 
@@ -589,7 +637,7 @@ class Run:
     def _settle(self):
         """Where there is nothing to do, or nothing that can be done."""
         for t in self._all():
-            if t.state != 'ready' and not t.ask and (not t.new or self._goal['into'] == plan.LOOSE) and not self._do(t)[1]:
+            if t.state != 'ready' and not t.ask and not t.olds and (not t.new or self._goal['into'] == plan.LOOSE) and not self._do(t)[1]:
                 t.state = 'ready'
 
     def _soon(self):
@@ -667,6 +715,33 @@ class Run:
     def _cues(self, t):
         """-> whether the owner has to decide first, because the cues stay with the old track"""
         r, do = self._do(t)
+        if self.same():
+            def count(path):
+                try:
+                    return self._api._cue_count(path)
+                except replace.NotThere:
+                    return 0
+            try:
+                if do in plan.ENDINGS:
+                    made = self._made(t)
+                    win, leaving = count(made['path']) if made else 0, [t.r, *t.olds]
+                else:
+                    win, leaving = count(t.r['path']), list(t.olds)
+                losing = [(f, n) for f in leaving if (n := count(f['path'])) > win]
+            except replace.Stop:
+                return False
+            if losing:
+                fmt = lambda p: os.path.splitext(p)[1].lstrip('.').upper()
+                win_fmt = 'AIFF' if do == 'aiff' else fmt(t.r['path'])
+                def label(f):
+                    ext = fmt(f['path'])
+                    if ext != win_fmt:
+                        return ext
+                    return f'fake {ext}' if q.state(f) == 'fake' else f'old {ext}'
+                t.cues = ', '.join(f"{'The' if i == 0 else 'the'} {label(f)} has {n} {'cue' if n == 1 else 'cues'}" for i, (f, n) in enumerate(losing))
+                if t.cues != t.agreed:
+                    t.ask, t.state, t.text = 'same', 'ask', t.cues
+            return bool(t.ask)
         if r is t.new or do in plan.ENDINGS:
             try:
                 t.cues = self._api._cues(t.r['path'])
@@ -684,13 +759,25 @@ class Run:
     def _put(self, t):
         if not self._counts(t) or self._cues(t):
             return
+        if self.same():
+            target = t.r
+            if self._do(t)[1] in plan.ENDINGS:
+                if not (target := self._made(t)):
+                    t.state, t.text = 'ready', GONE
+                    return
+            self._api._unify(t.r, t.olds, target, t.place)
+            t.r, t.done, t.state, t.text = target, True, 'ready', ''
+            return
         if t.new:                                   # into every playlist that has the old one
             better = t.new
             if self._whole:                         # as AIFF right away, so that one Undo is enough
                 if self._do(t)[1] in plan.ENDINGS and not (better := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
-            new = self._api._swap(t.r['path'], better, 'Replaced', t.doubt)
+            if t.also:
+                new = self._api._swap_and_add(t.r['path'], better, t.also, t.doubt, t.place)
+            else:
+                new = self._api._swap(t.r['path'], better, 'Replaced', t.doubt)
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # into every playlist too, or the track would be there twice

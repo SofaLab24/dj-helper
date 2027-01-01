@@ -19,11 +19,11 @@ def _texts(x):
 def _fine(c):
     """Whether this can be a change that now_is() or comes() wrote down. The file may be damaged."""
     with contextlib.suppress(KeyError, TypeError, ValueError):
-        if not isinstance(c['library'], str) or not _texts(c['lists']) or not isinstance(c['added'], bool):
+        if not isinstance(c['library'], str) or not _texts(c['lists']) or not isinstance(c['added'], bool) or 'group' in c and not isinstance(c['group'], str):
             return False
         if c['how'] == 'Added':
             return (c['old'], c['stamp'], c['lost']) == ('', None, []) and len(c['places']) < 2 and all(isinstance(p, str) and type(n) is int for p, n in c['places'])
-        return (os.path.isabs(c['old']) and '\0' not in c['old'] and c['old'].lower().endswith(q.AUDIO) and c['how'] in ('Replaced', 'Converted')
+        return (os.path.isabs(c['old']) and '\0' not in c['old'] and c['old'].lower().endswith(q.AUDIO) and c['how'] in ('Replaced', 'Converted', 'Same')
                 and (c['stamp'] is None or [type(n) for n in c['stamp']] == [int, int])
                 and all(isinstance(p, str) and type(n) is int and isinstance(was, str) and isinstance(taken, bool) for p, n, was, taken in c['places'])
                 and all(files.same(path, c['old']) and _texts(lists) for path, lists in c['lost']))
@@ -114,8 +114,8 @@ class Tracks:
             r.update(state=q.state(r), bars=q.bars(r))
         return [{k: r[k] for k in ('path', 'said', 'state', 'bars')} for r in rows]
 
-    def now_is(self, old, fresh, added, places, how, doubt=''):
-        """After a change. fresh: the result for the new file. how: 'Replaced' or 'Converted'. doubt: like in Api._swap()"""
+    def now_is(self, old, fresh, added, places, how, doubt='', group=''):
+        """After a change. fresh: the result for the new file. how: 'Replaced', 'Converted' or 'Same'. doubt: like in Api._swap()"""
         new, results = fresh['path'], self.results
         self.paths.add(new)
         if added:
@@ -123,7 +123,7 @@ class Tracks:
         lists, same = {p for p, *_ in places}, [r for r in results if files.same(r['path'], old)]
         there = next((r for r in results if files.same(r['path'], new)), None)
         c = dict(library=self.library, old=old, stamp=files.stamp(old), how=how, lists=sorted(lists), places=[list(p) for p in places],
-                 lost=[[old, sorted(lists)]], added=new in self.added, **({'doubt': doubt} if doubt else {}))
+                 lost=[[old, sorted(lists)]], added=new in self.added, **({'doubt': doubt} if doubt else {}), **({'group': group} if group else {}))
         if not same:                            # the check was stopped before it came to this one
             self._change(new, c)
             return
@@ -145,20 +145,21 @@ class Tracks:
             tracks[:] = [there['path'] if files.same(t, old) else t for t in tracks if taken or not files.same(t, old)]
         self._change(there['path'], {**c, 'lost': lost})
         self._can_undo(there)
-        self.news.append(dict(old=old, rows=[*(r if r in results else {**r, 'away': True} for r in same), there]))
+        self.news.append(dict(old=old, new=added, rows=[*(r if r in results else {**r, 'away': True} for r in same), there]))
 
     def _change(self, new, c):
         self.changes.setdefault(new, []).append(c)
         self._write(new)
 
-    def comes(self, fresh, place, added):
+    def comes(self, fresh, place, added, group=''):
         """After a track was put in that takes the place of no other one. fresh: the result for its file. place: the playlist and the number
         in it, or None when it only went into the collection. added: whether it wasn't in the collection before"""
         new, lists = fresh['path'], {place[0]} if place else set()
         self.paths.add(new)
         if added:
             self.added.add(new)
-        c = dict(library=self.library, old='', stamp=None, how='Added', lists=sorted(lists), places=[list(place)] if place else [], lost=[], added=new in self.added)
+        c = dict(library=self.library, old='', stamp=None, how='Added', lists=sorted(lists), places=[list(place)] if place else [], lost=[], added=new in self.added,
+                 **({'group': group} if group else {}))
         if self.folder != LIBRARY:                  # the next check of the library shows it, and then Undo is there too
             self._change(new, c)
             return
@@ -261,6 +262,11 @@ class Tracks:
         be taken back.
         The path of the old one is '' when there is nothing to play."""
         changes = self.offered(r['path'])
-        was = changes and next((self.rows[path] for path, _ in changes[-1]['lost'] if path in self.rows), None)
-        r.update(became=changes[-1]['how'] if changes else '', doubt=str(changes[-1].get('doubt', '')) if changes else '', upgraded=any(self.upgrades(r['path'])), undo=[c['lists'] for c in changes],
+        last = changes[-1] if changes else None
+        group = [c for c in changes if last.get('group') and c.get('group') == last['group']] if last else []
+        lead = next((c for c in reversed(group) if c['how'] != 'Added'), last)
+        olds = {os.path.normcase(c['old']) for c in (group or ([last] if last else [])) if c['old']}
+        was = lead and next((self.rows[path] for path, _ in lead['lost'] if path in self.rows), None)
+        r.update(became=lead['how'] if lead else '', doubt=str(lead.get('doubt', '')) if lead else '', upgraded=any(self.upgrades(r['path'])),
+                 undo=[c['lists'] for c in changes], many=len(olds) > 1,
                  was=dict(name=was['name'], state=was['state'], path=was['path'] if files.stamp(was['path']) else '') if was else None)

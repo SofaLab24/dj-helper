@@ -5,21 +5,24 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
+  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r);
+  const mySaid = !twin && !r.copy ? toldPairs.filter(s => s.paths.some(p => every.some(f => f.path.toLowerCase() === p.toLowerCase()))) : [];
+  const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, mySaid, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
   if (shows === info.shows) return;
-  const same = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
+  const sameTrack_ = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
   info.shows = shows; info.path = r.path;
   const close = el('button', 'x'), head = el('h2', '', title(r)), line = el('div', 'say'), sentence = el('span');
   close.append(icon('x')); close.title = 'Close'; close.setAttribute('aria-label', 'Close'); close.onclick = shut;
   sentence.append(...verdict(r)); line.append(mark(r.state), sentence);
   const there = r.verdict !== 'MISSING', doubt = asks(r), act = el('div', 'two'), loose = kind === 'here';
   if (twin) act.append(button('big caps', '', 'Same track', () => sameTrack(cur.pair, 'same')), button('big caps', '', 'Another track', () => sameTrack(cur.pair, 'other')));
-  else if (doubt) act.append(button('big caps go', '', 'Use new', () => answer(r, 'use')), button('big caps', '', 'Keep old', () => answer(r, 'keep')));
+  else if (doubt) act.append(button('big caps go', '', r.job.ask === 'same' ? `${r.job.as_} everywhere` : 'Use new', () => answer(r, 'use')), button('big caps', '', r.job.ask === 'same' ? 'Keep both' : 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
   else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
+  else if (same && (kind === 'same' || kind === 'word')) act.append(sameBtn(r, same, 'big caps go'));
   else if (kind === 'can' || kind === 'word' || kind === 'undo' && small(r)) act.append(upgrader(r, small(r) ? 'big caps' : 'big caps go'));
   const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
-  if (r.bars) parts.push(picture(r, same));
+  if (r.bars) parts.push(picture(r, sameTrack_));
   const facts = [r.bits && `${r.bits}-bit`, r.rate && `${r.rate / 1000} kHz`, r.date && `Added ${day.format(r.date * 1000)}`].filter(Boolean);
   if (facts.length && there) { const f = el('div', 'facts'); f.append(...facts.map(text => el('span', '', text))); parts.push(f); }
   if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
@@ -33,9 +36,16 @@ function info() {
   }
   if (act.childElementCount) parts.push(act);
   if (r.said && !r.copy && kind !== 'busy') parts.push(button('pill below', 'back', 'Undo', () => answer(r, '')));
+  const inEvery = new Set(every.map(f => f.path.toLowerCase()));
+  for (const s of mySaid) {
+    const outside = s.paths.find(p => !inEvery.has(p.toLowerCase()));
+    const other = outside || s.paths.find(p => p.toLowerCase() !== r.path.toLowerCase()) || s.paths[0], named = title({ name: other.split(/[\\/]/).at(-1) });
+    parts.push(p(s.what === 'same' && !outside && named === title(r) ? 'You said these are the same track.' : `You said it's ${s.what === 'same' ? 'the same track' : 'not the same track'} as ${named}.`));
+    parts.push(button('pill below', 'back', 'Undo', () => sameTrack(s.pair, '')));
+  }
   if (doubted(r)) parts.push(p(`${doubted(r)}.`));
-  if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
-  if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
+  if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : r.many ? 'Undo, put the old ones back' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
+  if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', 'same', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
   else if (before) {
@@ -45,23 +55,50 @@ function info() {
     b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
-  if (!same) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
+  if (!sameTrack_) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
   if (focus !== false) ([...box.querySelectorAll('button')].find(b => label(b) === focus) || close).focus({ preventScroll: true });
 }
 
 // all files of the track, the best one first. library/versions.py says which ones belong together
 
-let kin = new Map(), others = new Map(), cues = {}, doubles = [];      // doubles: the pairs that only the owner can decide about. path -> the paths of all files of its track, and what the app knows about files that aren't in the list. All without capitals
+let kin = new Map(), others = new Map(), cues = {}, doubles = [], toldPairs = [];      // doubles: the pairs that only the owner can decide about. toldPairs: what the owner answered. path -> the paths of all files of its track, and what the app knows about files that aren't in the list. All without capitals
+const fileRank = f => [f.bars === '3' ? 1 : 0, cues[f.path.toLowerCase()] || 0, f.lists?.length || 0, /^(AIFF|AIF|MP3)$/i.test(format(f.name)) ? 1 : 0];
+const betterFile = (a, b) => { const x = fileRank(a), y = fileRank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+function sameInfo(r) {                           // when playlists use different files of this track, which one wins
+  if (folder !== LIBRARY || r.copy) return null;
+  const paths = kin.get(r.path.toLowerCase());
+  if (!paths || paths.length < 2) return null;
+  const used = paths.map(p => all.find(x => x.path.toLowerCase() === p.toLowerCase())).filter(f => f && f.lists?.length && f.verdict !== 'MISSING');
+  if (used.length < 2) return null;
+  const good = used.filter(f => f.state === 'good');
+  if (!good.length) return null;
+  const winner = good.reduce((a, b) => betterFile(b, a) > 0 ? b : a);
+  return { winner, olds: used.filter(f => f !== winner), label: winner.bars === '3' ? 'AIFF everywhere' : 'MP3 320 everywhere' };
+}
+function sameTodo() {                            // the tracks for "Same file everywhere" in Activity
+  if (folder !== LIBRARY || scan) return [];
+  const seen = new Set(), found = [];
+  for (const r of all) {
+    const id = trackOf(r);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const s = sameInfo(r);
+    if (!s || [s.winner, ...s.olds].some(f => busy(f) || asks(f)) || s.olds.every(f => keptBoth(f))) continue;
+    found.push(s);
+  }
+  return found;
+}
 async function askVersions() {
   const list = all, turn = askVersions.turn = (askVersions.turn || 0) + 1;
   clearTimeout(askVersions.t);
   if (scan || folder !== LIBRARY) return;
   const found = await pywebview.api.versions();
   if (list !== all || turn !== askVersions.turn) return;
-  const was = grouped(all).map(files => files.map(r => r.path)).join('|');
-  kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); cues = found.cues; doubles = found.asks;
+  const snapshot = () => JSON.stringify([grouped(all).map(files => files.map(r => r.path)), sameTodo().map(s => [s.winner.path, s.label])]);
+  const was = snapshot();
+  kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
   numbers(); pulse();
-  if (at === acts || !adding && was !== grouped(all).map(files => files.map(r => r.path)).join('|')) render(); else info();
+  if (at === acts || !adding && was !== snapshot()) render(); else info();
   if (found.working && !working()) askVersions.t = setTimeout(askVersions, 2000);      // while an upgrade or a gig works, nothing is compared. follow() asks again after that
 }
 async function sameTrack(pair, what) {           // the owner's answer: 'same', 'other', or '' to take it back

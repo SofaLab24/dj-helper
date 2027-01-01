@@ -17,6 +17,16 @@ async function upgrade(tracks, place = at.id ?? null) {
   if (!was) begun();
   await follow();
 }
+async function sameEverywhere(list, place = at.id ?? null) {
+  if (!list.length) return;
+  const was = working();
+  for (const s of list) for (const f of [s.winner, ...s.olds]) { f.job = { state: 'waiting', text: '' }; paint(f); }
+  bar(); info();
+  const why = await pywebview.api.same_everywhere(list.map(s => [s.winner.path, s.olds.map(o => o.path)]), place);
+  if (why) { for (const s of list) for (const f of [s.winner, ...s.olds]) { f.job = null; paint(f); } bar(); info(); return say(why); }
+  if (!was) begun({ goal: { sound: 'same' } });
+  await follow();
+}
 function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
   const r = { path }, now = await pywebview.api.answer(path, what, alone), fresh = now.rows;
@@ -71,7 +81,8 @@ async function follow() {                        // what happened since the last
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
 function attach() {                              // gives each track what the run says about it. -> whether something is asked now, or not anymore
-  const jobs = new Map((!gigging() && run.tracks || []).map(t => [t.path, t])), done = !alive();
+  const jobs = new Map(), done = !alive();
+  if (!gigging()) for (const t of run.tracks || []) { jobs.set(t.path, t); for (const p of t.olds || []) jobs.set(p, t); }
   let other = false;
   for (const r of all) {
     const t = jobs.get(r.path), had = asks(r);
@@ -97,10 +108,16 @@ async function recall() {                        // a gig also finds out what no
 }
 function over(left, added) {
   if (gigging()) { recall(); return gigOver(); }
-  const asking = all.filter(asks), ears = asking.length, there = at === acts || adding && asking.every(r => shelved.some(v => v.own === r));      // there: you see the question already
+  const asking = all.filter(asks), ears = new Set(asking.map(r => r.job)).size, there = at === acts || adding && asking.every(r => shelved.some(v => v.own === r));      // there: you see the question already
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));
     return login(refused);
+  }
+  if (unifying()) {
+    const done = (run.tracks || []).filter(t => t.state === 'ready' && !t.text).length;
+    const text = [done && `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
+    if (done || ears) say(text.filter(Boolean).join(' '));
+    return;
   }
   const text = [went(tally, added), ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
   if (tally || added.length || ears) say(text.filter(Boolean).join(' '));
