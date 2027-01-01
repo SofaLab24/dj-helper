@@ -30,7 +30,7 @@ FULL = GIG + r'''
     return b.left < box.left - 1 || b.right > box.right + 1 || (cell ? [] : [e, ...e.querySelectorAll('*')]).some(x => !x.closest('svg') && x.clientWidth && x.scrollWidth > x.clientWidth + 1) || !!next?.textContent && words(cell).right > (next.querySelector('.pill')?.getBoundingClientRect() || words(next)).left; };      // a heading of a column only has to end before the next one
   const look = name => {
     const top = document.querySelector('dialog[open]') || document, buttons = [...top.querySelectorAll('button')].filter(b => shown(b) && !b.matches('#lists *')), ends = [...document.querySelectorAll('.item .last')];
-    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|^GoodFake$|(AIFF|MP3 320|Your MP3)$/.test(e.textContent);
+    const count = e => [...e.querySelectorAll('button')].filter(shown).length, question = e => /Keep old|Another track|^GoodFake$|(AIFF|MP3 320|Your MP3)$/.test(e.textContent);
     said.seen[name] = { header: count(document.querySelector('.top')), chips: count($('chips').querySelector('#kinds')), row: most(ends.filter(e => !question(e)).map(count)), asks: most(ends.filter(question).map(e => count(e) - e.querySelectorAll('.pill.play').length)),
       sizes: [...new Set([...document.querySelectorAll('body *')].filter(e => shown(e) && (e.matches('input, select') || [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()))).map(e => parseFloat(getComputedStyle(e).fontSize)))],
       words: [...new Set(buttons.map(worded))],
@@ -49,7 +49,8 @@ FULL = GIG + r'''
   answers.answer = { rows: [{ path: path('D'), said: '', state: 'unsure', bars: 'q1' }] }; await answer(row('D'), ''); answers.answer = { rows: [] };
   await show('upgraded on the right', () => row('U').box.click()); shut();
   await show('upgraded with cues on the right', () => row('V').box.click()); shut();
-  answers.activity = log_; await upgrades('working'); answers.finding.new = typed_; await follow(); await show('activity', async () => { go(acts); await wait(); }); await show('activity is stopping', () => { stopping = true; bar(); }); stopping = false;
+  answers.activity = log_; await upgrades('working'); answers.finding.new = typed_; await follow(); await show('activity', async () => { go(acts); await wait(); }); answers.versions = { ...answers.versions, asks: [{ pair: 'a|b', paths: [all[0].path, all[1].path], same: true }] }; await askVersions(); await show('two files that may be the same track', async () => { acted.find(a => a.what === 'same').box.click(); await wait(); }); shut(); answers.versions = { ...answers.versions, asks: [] }; await askVersions();
+  await show('activity is stopping', () => { stopping = true; bar(); }); stopping = false;
   works('almost', ask); await follow(); await show('a question of a gig', () => 0);
   works('idle', []); answers.finding.new = []; versions.clear(); await follow(); await show('old versions', async () => { go(whole); go(acts); await wait(); });
   answers.old_versions = every_old.slice(0, 1); await show('one old version', async () => { go(whole); go(acts); await wait(); }); answers.old_versions = every_old; answers.finding.new = typed_; await follow(); go(whole); list('Friday').click();

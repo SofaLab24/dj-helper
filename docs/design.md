@@ -11,7 +11,7 @@ Read this before you change the window or plan a feature that shows up in it. It
 | Left | **Where you look:** all tracks, a playlist, a folder, or a copy right under its playlist, which only says what it's for, like **CDJ-2000**. Two copies of a playlist for the same thing show their whole name. A red number counts the fakes, and an orange one the tracks that aren't sure. Under the mouse it says so in words. A long name is cut off, but never the numbers. **Activity** shows a wheel and how many tracks are left, or how many need you. **Settings** has what you need once |
 | Header | **What you can do with this playlist:** **Find new tracks** and **Get gig-ready** |
 | Above the list | **Which tracks you see:** one chip for each kind of track, and the search. A track is in exactly one of them, and one with a question is **Not sure**. Between them is **Upgrade 12**, for the bad ones that you see. Under **320** it's for all of those, and its bars are three green ones, because an MP3 320 only gets better by being lossless. Under **All** they don't count, because they aren't bad. A chip changes its number and nothing else. The chip that is on has a line below it and no fill, because only buttons are filled. How long the upgrade takes at least is under the mouse. All of them are always there, also with a 0, so that the bar is the same in every playlist. **Upgrade 0** can't be pressed |
-| List | **The tracks,** or the versions that people have while you look for new ones. At the end of a row is what you can do with that track, or what is happening to it |
+| List | **The tracks,** one row for each, also when there are several files of it. The row is about the file in the playlist, or about the worst one that a playlist there uses. Or the versions that people have while you look for new ones. At the end of a row is what you can do with that track, or what is happening to it |
 | Right | **One track:** everything about the one you clicked. It lies over the list. **Versions** has a line for each file of the track, the best one first, with a play button, the size, the playlists and the cues. The file that the row in the list is about has a darker background. While an upgrade asks, and after **Download** in a folder, **The new one** is the first line, and yours is below it. When the file of the row is gone, its playlists stand above **Versions** |
 | Activity | **What the app does and did:** in the middle, like a playlist. First what needs you, then what is running, then what is finished, by day. **Stop all** is in the header, and the button for the old versions is next to the chips |
 | Bar at the top | **What you have to do,** like closing rekordbox, or why it waits. Most of the time it isn't there |
@@ -95,6 +95,7 @@ A button says what happens, in words that a DJ knows. The same thing has the sam
 | **Delete 2 old versions**, **Delete the old version** | in **Activity**: the fakes and the tracks below 320 that the new ones replaced go to the Recycle Bin. How many and how big is in it, or under the mouse when there is less room. "the" is left out then too. One with cues, or whose new one may be another version, only has the button on the right |
 | **Undo**, **Undo all**, **Undo, put the old one back**, **Undo, take it out again** | the old track goes back into its playlists, and a new one leaves its playlist. **Undo all** is in **Activity**, for a gig with **Change it**. **Undo** also takes back what you said about a track, and a gig that asked about it asks again |
 | **Use new**, **Keep old** | take the new one, or stay with yours |
+| **Same track**, **Another track** | your answer in **Activity** when two files may be the same track. It isn't about good or fake, so the track isn't **Not sure** because of it |
 | **Good**, **Fake** | your answer when the app isn't sure, in the list and for a gig |
 | **No, it's good** | the app calls it a fake, and you know better. Only on the right |
 | **Play**, **Play new**, **Old**, **New** | listen to it. **Play new** is in **Activity**, and the short ones are for the window of the gig |
@@ -123,6 +124,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 
 ## How it behaves
 
+- When the app finds out that two files are the same track, their rows become one. What was open or had the keyboard stays on that track, also when it doesn't fit the chip anymore. It leaves when you go to another list or chip.
 - Closing something never stops the work. Only **Stop** does, and closing the app.
 - There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old version goes to the Recycle Bin, and can be restored there.
 - A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip and in **Activity** it always shows, apart from **Try again**.

@@ -6,18 +6,18 @@ const KEYS = { mark: r => ['broken', 'fake', 'unsure', 'low', 'good'].indexOf(r.
   format: r => format(r.name), rate: r => r.kbps, name: () => 0 };
 const byName = (a, b) => letters.compare(seenAs(a).name.trim(), seenAs(b).name.trim());
 
-function ordered(tracks) {                       // without a heading that was clicked: like in rekordbox
-  const n = at.order && !at.folder ? r => at.order.get(seenAs(r).path) ?? 1e9 : () => 0, key = KEYS[sort];
-  return tracks.sort(key ? (a, b) => (KEYS[sort](seenAs(a)) - KEYS[sort](seenAs(b)) || (sort === 'format' ? letters.compare(key(seenAs(a)), key(seenAs(b))) : sort === 'name' ? byName(a, b) : 0)) * dir || byName(a, b)
+function ordered(list, tracks) {                 // without a heading that was clicked: like in rekordbox. tracks: from tracksIn(), the first file says where the row is
+  const n = at.order && !at.folder ? r => spot(tracks.get(r)[0], at) : () => 0, key = KEYS[sort];
+  return list.sort(key ? (a, b) => (KEYS[sort](seenAs(a)) - KEYS[sort](seenAs(b)) || (sort === 'format' ? letters.compare(key(seenAs(a)), key(seenAs(b))) : sort === 'name' ? byName(a, b) : 0)) * dir || byName(a, b)
     : (a, b) => n(a) - n(b) || byName(a, b));
 }
 
-function about(mine = inside(at)) {
+function about(mine = tracksIn(at)) {
   $('about').textContent = scan ? (scan.total ? `${all.length} of ${scan.total} tracks checked` : 'Looking for tracks') : at.copy && !at.tracks ? '' : weigh(mine) + (at === whole && / of /.test(checked) ? `. ${checked}` : '');
 }
 
 function render() {                              // the whole middle. paint() is for single rows
-  const typed = $('search').value.trim(), named = finder(typed), mine = inside(at), shows = at === acts && !adding;
+  const typed = $('search').value.trim(), named = finder(typed), tracks = tracksIn(at), mine = [...tracks.keys()], shows = at === acts && !adding;
   $('chips').hidden = adding; $('list').hidden = adding || shows; $('acts').hidden = !shows;
   $('search').parentNode.hidden = $('up').hidden = shows; $('bin').hidden = $('stopAll').hidden = true;
   for (const id of ['ask', 'shelf', 'done']) $(id).hidden = !adding;
@@ -25,10 +25,14 @@ function render() {                              // the whole middle. paint() is
   $('title').textContent = at.name || ''; $('title').title = at.full || '';
   banner();
   if (shows) { rows = []; return drawActs(); }
-  about(mine);
+  about(tracks);
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
-  rows = ordered(mine.filter(r => (r.kept || CHIPS[chip][1](r)) && (!typed || named(r.text ??= plain(`${r.folder || ''} ${r.name}`)))));
+  const own = cur && mine.find(r => trackOf(r) === trackOf(cur));
+  if (own && !CHIPS[chip][1](own)) own.kept ??= { ...own };     // what is open or has the keyboard stays, also when its row is about a worse file now
+  rows = ordered(mine.filter(r => (r.kept || CHIPS[chip][1](r)) && (!typed || tracks.get(r).some(f => named(f.text ??= plain(`${f.folder || ''} ${f.name}`))))), tracks);
+  const had = cur?.box?.contains(document.activeElement);
+  if (rows.includes(own)) cur = own;             // it may be another file of the track
   fill($('rows'), rows.map(r => r.box ??= item(r)));
   for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();
@@ -36,10 +40,11 @@ function render() {                              // the whole middle. paint() is
   $('empty').textContent = typed ? `No track called “${typed}”` : mine.length ? 'Nothing here' : !at.copy ? 'No tracks here' : at.tracks ? 'Not ready yet' : '';
   $('more').hidden = !typed || folder !== LIBRARY || !!at.copy; $('more').lastChild.textContent = `Find “${typed}” as a new track`; $('more').title = typed;
   $('head').hidden = !rows.length; $('list').classList.toggle('always', ['fake', 'unsure', 'low', 'mp3'].includes(chip));
-  settleCur(); info();
+  settleCur(); if (had && cur && !cur.box.contains(document.activeElement)) focusOn(cur);
+  info();
 }
 
-function chips(mine = at === acts ? doings : inside(at)) {      // each with its number. All of them are always there, so that nothing moves
+function chips(mine = at === acts ? doings : [...tracksIn(at).keys()]) {      // each with its number. All of them are always there, so that nothing moves
   const focus = document.activeElement?.dataset?.chip, signs = { low: () => bars('1'), mp3: () => bars('2'), whole: () => bars('3'), all: () => '' };
   const list = Object.entries(at === acts ? ACTS : CHIPS).map(([k, [text, fits]]) => [k, text, k === 'all' ? mine.length : ['ask', 'run'].includes(k) ? mine.filter(fits).reduce((sum, a) => sum + a.n, 0) : mine.filter(fits).length]);
   const shows = JSON.stringify([list, chip, at === acts]);
@@ -62,7 +67,7 @@ const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // w
 const todo = () => rows.filter(r => wanted()(r) && !busy(r) && !asks(r) && !rests(r));
 $('up').onclick = () => upgrade(todo());
 function offer() {                               // the button for all of these. It's always there, and can't be pressed when there are none
-  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(inside(at).length).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
+  const list = todo(), n = list.length, none = !n && rows.some(r => wanted()(r) && rests(r)), whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), digits = String(tracksIn(at).size).length, shows = JSON.stringify([n, none, sign, digits, whole_, more]), b = $('up');
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();

@@ -1,5 +1,5 @@
 """Which files are the same track: what the app made or found for another one, and what has the same name, length and sound.
-versions.json remembers what the sound said, so that the same two files are only compared once."""
+versions.json remembers what the sound and the owner said, so that the same two files are only compared and asked about once."""
 import contextlib
 import itertools
 import os
@@ -38,19 +38,51 @@ def alike(rows):
     return [(a, b) for keys in names.values() for a, b in itertools.combinations(keys, 2) if abs(rows[a]['seconds'] - rows[b]['seconds']) <= APART]
 
 
-def together(same, other):
-    """same, other: pairs. -> {key: all keys of its track}. A file belongs to a track when it's the same as one of its files, and other than none"""
+def near(rows):
+    """The pairs that have another name, but may be the same track all the same, like with "(Clean)" behind it"""
+    names, found = sorted((r['seconds'], key, named(r)) for key, r in rows.items() if r['seconds'] and named(r)), []
+    for i, (seconds, a, one) in enumerate(names):
+        for later, b, two in itertools.islice(names, i + 1, None):
+            if later - seconds > 1:
+                break
+            if one != two and len(one & two) >= .75 * min(len(one), len(two)):
+                found.append((a, b))
+    return found
+
+
+def _apart(x, y, other):
+    return any(frozenset((a, b)) in other for a in x for b in y)
+
+
+def together(same, other, yes=(), no=frozenset()):
+    """same, other: pairs. yes, no: those where the owner said so, which counts more. -> {key: all keys of its track}. A file belongs to a track
+    when it's the same as one of its files, and other than none"""
     tracks = {}
-    for a, b in same:
-        x, y = tracks.setdefault(a, {a}), tracks.setdefault(b, {b})
-        if x is not y and not any(frozenset((c, d)) in other for c in x for d in y):
-            x |= y
-            tracks.update(dict.fromkeys(y, x))
+    for pairs, against in ((same, other | no), (yes, no)):
+        for a, b in pairs:
+            x, y = tracks.setdefault(a, {a}), tracks.setdefault(b, {b})
+            if x is not y and not _apart(x, y, against):
+                x |= y
+                tracks.update(dict.fromkeys(y, x))
     return tracks
 
 
+def unsure(tracks, pairs, no, listed):
+    """What to ask the owner, once for every two tracks. tracks, no: like in together(). pairs: those that nobody is sure about. listed: the keys of the files
+    in the list, because the answer changes nothing for the others. -> the pair, and the file in the list that each of the two stands for"""
+    asked = set()
+    for two in pairs:
+        a, b = sorted(two)
+        x, y = tracks.get(a, {a}), tracks.get(b, {b})
+        both = frozenset((frozenset(x), frozenset(y)))
+        shows = [next((k for k in (key, *sorted(track)) if k in listed), None) for key, track in ((a, x), (b, y))]
+        if x is not y and None not in shows and both not in asked and not _apart(x, y, no):
+            asked.add(both)
+            yield (a, b), shows
+
+
 class Versions:
-    """In versions.json, two paths have: their stamps, 'same' or 'other', and who said so, which is always 'sound'."""
+    """In versions.json, two paths have: their stamps, what the sound said, which is 'same' or 'other', and what the owner said. Before that, it's 'sound'."""
 
     def __init__(self, api):
         self._api, self._lock = api, threading.Lock()
@@ -60,13 +92,19 @@ class Versions:
         self._cues = None, {}                   # the stamps of the library, and what is in it
 
     def _heard(self):
-        """-> {two keys: 'same' or 'other'}, without files that have changed since"""
+        """-> {two keys: what the sound said, and the owner}, without files that have changed since"""
         found = {}
         for pair, e in files.load(settings.beside('versions.json')).items():
             two = pair.split('|')
-            if len(two) == 2 and isinstance(e, list) and len(e) == 4 and e[2] in ('same', 'other') and None not in e[:2] and [files.stamp(p) for p in two] == e[:2]:
-                found[frozenset(two)] = e[2]
+            if len(two) == 2 and isinstance(e, list) and len(e) == 4 and e[2] in ('same', 'other') and e[3] in ('same', 'other', 'sound') and None not in e[:2] and [files.stamp(p) for p in two] == e[:2]:
+                found[frozenset(two)] = e[2], e[3]
         return found
+
+    def say(self, pair, what):
+        """The owner's answer. pair: from shown(). what: 'same', 'other', or '' to take it back"""
+        if frozenset(pair.split('|')) in self._heard():         # otherwise one of them changed, and is compared again
+            path = settings.beside('versions.json')
+            files.save(path, **{pair: [*files.load(path)[pair][:3], what or 'sound']})
 
     def follow(self, before, now):
         """This file was moved, and is still the same."""
@@ -84,8 +122,9 @@ class Versions:
 
     def _files(self, now):
         """-> every file that is there, by its key: path, r and copy. r is None when nobody has read it yet, and copy is the folder of the copy
-        that it belongs to. Then the pairs that are the same for sure, and those that have to be compared"""
-        found, made, maybe = {}, [], []
+        that it belongs to. Then the pairs that are the same for sure, those that are when they sound the same, and those of them that count until somebody has listened. And
+        those that the owner is asked about: when they sound different, and when they sound the same"""
+        found, made, maybe, fresh = {}, [], [], set()
 
         def there(path, copy='', source=None):
             key = _key(path)
@@ -104,6 +143,8 @@ class Versions:
             for c in changes:
                 if c['old'] and (a := there(c['old'])) and (b := there(new)):
                     (made if c['how'] == 'Converted' and files.stamp(c['old']) == c['stamp'] else maybe).append((a, b))
+                    if not c.get('doubt'):      # or the list would have two rows as long as an upgrade works
+                        fresh.add(frozenset((a, b)))
         memory, replaced, todo = self._api._memory(), files.load(settings.beside('replaced.json')), list(found)
         while todo:                             # what was found for a track may have been converted after that
             key = todo.pop()
@@ -111,38 +152,44 @@ class Versions:
             for how in ('.aiff', '.mp3', 'found', ''):
                 new, sure = memory.get(f['path'], how) if how else replaced.get(key), how in plan.ENDINGS.values()
                 if isinstance(new, str) and new and _key(new) != key:
-                    fresh = _key(new) not in found
+                    unseen = _key(new) not in found
                     if b := there(new, source=f['r'] if sure else None):
                         (made if sure else maybe).append((key, b))
-                        todo += [b] if fresh else []
+                        todo += [b] if unseen else []
         for path, original, copy in self._api._copies().converted():
             if (a := _key(original)) in found and (b := there(path, copy, found[a]['r'])):
                 found[b]['copy'] = copy
                 made.append((a, b))
         sure, results = set(map(frozenset, made)), {b for _, b in made}         # what it was made from is compared, and that's enough
-        maybe += alike({k: f['r'] for k, f in found.items() if f['r'] and k not in results})
-        return found, made, [two for two in dict.fromkeys(map(frozenset, maybe)) if two not in sure]
+        rows = {k: f['r'] for k, f in found.items() if f['r'] and k not in results}
+        named_, others = ([two for two in map(frozenset, pairs) if two not in sure] for pairs in (alike(rows), near(rows)))
+        return found, made, [two for two in dict.fromkeys([*map(frozenset, maybe), *named_]) if two not in sure], fresh, named_, others
 
     def shown(self):
         """For the page. Starts to compare what wasn't compared yet, but not while a gig or an upgrade needs the files. Then it's asked again after that.
-        -> tracks: the paths of each track that has several files. files: what there is to know about those that aren't in the list.
+        -> tracks: the paths of each track that has several files. asks: the pairs that only the owner can decide about, the paths to show for them, and whether they sound the same. files: what there is to know about those that aren't in the list.
         cues: how many there are, by the path without capitals. working: whether there is more in a moment"""
         now = self._api._list
         if now.folder != LIBRARY or not now.library or now.state != 'done':
-            return dict(tracks=[], files=[], cues={}, working=False)
+            return dict(tracks=[], asks=[], files=[], cues={}, working=False)
         with self._lock:
             working = self._busy is now         # asked first, or it could end in between and nobody would look again
-            found, made, maybe = self._files(now)
+            found, made, maybe, fresh, named_, others = self._files(now)
             heard = self._heard()
-            if not working and not now.stop.is_set() and self._left(found, maybe, heard):
+            if not working and not now.stop.is_set() and self._left(found, [*maybe, *others], heard):
                 working = True
                 if not self._api._getting():
                     self._busy = now
                     threading.Thread(target=self._work, args=(now,), daemon=True).start()
         now.paths.update(f['path'] for f in found.values())
-        tracks = together([*made, *(two for two in maybe if heard.get(two) == 'same')], {two for two, what in heard.items() if what == 'other'})
+        sounds = lambda two: heard[two][0] if two in heard else 'same' if two in fresh else ''
+        yes, no = ({two for two, (_, said) in heard.items() if said == what and two <= found.keys()} for what in ('same', 'other'))
+        tracks = together([*made, *(two for two in maybe if sounds(two) == 'same')], {two for two, (sound, _) in heard.items() if sound == 'other'}, yes, no)
+        doubts = [two for pairs, sound in ((named_, 'other'), (others, 'same')) for two in pairs if heard.get(two) == (sound, 'sound')]
         listed = {r['path'] for r in now.results}
         return dict(tracks=[[found[k]['path'] for k in keys] for keys in {id(t): t for t in tracks.values()}.values() if len(keys) > 1],
+                    asks=[dict(pair='|'.join(two), paths=[found[k]['path'] for k in shows], same=heard[frozenset(two)][0] == 'same')
+                          for two, shows in unsure(tracks, doubts, no, set(map(_key, listed)))],
                     files=[{**{k: f['r'][k] for k in ('path', 'claims', 'kbps')}, **about(f['path'], f['r']), 'copy': f['copy']}
                            for f in found.values() if f['r'] and f['path'] not in listed],
                     cues=self._count(now.library, working), working=working)
@@ -166,8 +213,8 @@ class Versions:
     def _work(self, now):
         try:
             while True:                         # once more at the end, because the list may be different by now
-                found, _, maybe = self._files(now)
-                left = self._left(found, maybe, self._heard())
+                found, _, maybe, _, _, others = self._files(now)
+                left = self._left(found, [*maybe, *others], self._heard())
                 if not left:
                     return
                 for what in left:               # with a short break, for whoever waits to move a file
