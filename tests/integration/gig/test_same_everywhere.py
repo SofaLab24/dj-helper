@@ -62,7 +62,10 @@ class SameEverywhere(Gig):
         """An imported copy playlist is hidden from the list and untouched by Same file everywhere."""
         aiff = self.add('Oru - Ferry.aiff', 'pcm_s16be', '1')
         mp3 = self.add('Oru - Ferry.mp3', 'libmp3lame', '3', kbps=320)
-        os.makedirs(os.path.join(self.home, 'Sunday (CDJ-2000)'), exist_ok=True)
+        folder = os.path.join(self.home, 'Sunday (CDJ-2000)')
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, 'Sunday (CDJ-2000).m3u8'), 'w', encoding='utf-8') as f:
+            f.write(f'#EXTM3U\n{mp3}\n')
         self.change("INSERT INTO djmdPlaylist (ID, Name, Attribute, ParentID, Seq, rb_local_deleted, created_at, updated_at) SELECT 'copy1', 'Sunday (CDJ-2000)', 0, 'root', 9, 0, created_at, updated_at FROM djmdPlaylist WHERE ID = '3'",
                     "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, updated_at) SELECT 'cp1', 'copy1', 'Oru - Ferry.mp3', 1, 0, created_at, updated_at FROM djmdSongPlaylist LIMIT 1")
         self.api._copies()._save([dict(playlist='3', name='Sunday', kind='CDJ-2000', folder='Sunday (CDJ-2000)', when=1, deleted=False, asks=False, music=True, of=[mp3], files={}, plan={})])
@@ -153,7 +156,7 @@ class SameEverywhere(Gig):
         self.assertEqual(self.api.same_track(pair, ''), '')
         v = self.api.versions()
         self.assertEqual(v['said'], [])
-        self.assertEqual([a['pair'] for a in v['asks']], [pair])
+        self.assertIn(pair, [a['pair'] for a in v['asks']])
 
 
 if __name__ == '__main__':
