@@ -70,7 +70,7 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
 - `docs/` - this guide, and `pictures.py`, which draws its pictures
 - `vendor/` - for the parts of the .exe that others made. `ffmpeg.sh` builds an FFmpeg with only the audio parts, which goes into [our PyAV](#a-new-version-of-pyav). `licenses.py` lists the licenses of everything inside the .exe
 - `.github/workflows/` - runs the tests when the code changes, and builds the releases and our PyAV
-- `CLAUDE.md` and `.claude/` - instructions for Claude
+- `AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/` and `.gemini/` - instructions, roles and skills for coding agents
 
 ## The tests
 
