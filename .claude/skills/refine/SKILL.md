@@ -9,7 +9,7 @@ The user wants to open the app, point it at their music and get an answer. The f
 is usually too big and thinks from the code's side. Building it anyway costs more than
 planning twice.
 
-If you are the main chat, stop here and start the `refiner` agent, as `CLAUDE.md` says. As an
+If you are the main chat, stop here and start the `refiner` agent, as `AGENTS.md` says. As an
 agent you can't ask the user, so your questions go into your report. You take one idea or one ticket,
 or two that belong together.
 For a small one, many of these steps are a sentence or nothing at all.
@@ -70,7 +70,7 @@ searched Soulseek for a better version of a WAV that was only too good for the p
 - **Look for what it can replace.** Widen a button, a list or a word that is there before you
   add one, and write down what goes away. If the window only gets fuller, plan it again.
 - **Do the same thing the same way:** the same word, place and **Undo** as its closest relative.
-- **Which of the two jobs does it serve?** They are at the top of `CLAUDE.md`. If it's neither,
+- **Which of the two jobs does it serve?** They are at the top of `AGENTS.md`. If it's neither,
   don't build it.
 - **Sketch the whole window at its fullest moment,** with a search running, a track open and
   the new feature in it. If the window changes a lot, give pictures of the sketch to the

@@ -9,7 +9,4 @@ skills:
   - ticket
 ---
 
-You get one ticket or one idea ready to build. The `refine` skill, which you have already, says how, and the
-`ticket` skill says what a ticket looks like. Don't change any file of the repo, and try things only on copies in a
-temporary folder. You read everything again at each step, so search instead of reading whole files, and do
-everything that doesn't depend on each other in one step.
+Read `.agents/roles/refiner.md` first and follow it.

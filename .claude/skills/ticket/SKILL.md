@@ -42,7 +42,7 @@ Every open ticket has both. The user can change them on the board, so never set 
 | Priority | Means | | Size | Means |
 |---|---|---|---|---|
 | **P0** | Before everything else. Only one | | **XS**, **S** | Part of an evening |
-| **P1** | Makes one of the two jobs in `CLAUDE.md` better for every gig | | **M** | One pull request |
+| **P1** | Makes one of the two jobs in `AGENTS.md` better for every gig | | **M** | One pull request |
 | **P2** | Good to have, or for later | | **L**, **XL** | Several pull requests |
 
 ## Kinds
@@ -147,13 +147,13 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
    "What you do", and the end. Name the folder in your report. Don't start the `reviewer` yourself.
 7. **Reviewing:** when the pull request changes the app, start the `reviewer` agent. Give it only the number and
    the pictures, because what it can't see is what it should find. For each finding it says what to do:
-   - **before merging:** send it to the builder with `SendMessage`. If that agent is gone, remove its worktree, and
+   - **before merging:** send it back to the same builder. If that agent is gone, remove its worktree, and
      tell a new builder to go on with that branch. If you or the builder don't agree, say why in the pull request
    - **ticket:** write one, or add it to the one that is there
    - **question for the owner:** ask it in the chat, with its sketches. It doesn't hold up the merge if the change
      works and is safe with either answer. Otherwise the pull request waits
 
-   After the fixes, the same reviewer looks once more, with `SendMessage`. There is no third round: tell the user what
+   After the fixes, send the update to the same reviewer to look once more. There is no third round: tell the user what
    is left. Your own review is short: read the report, and look at the riskiest part of the changes
    and at the tests yourself. Without a reviewer, read all the changes.
 8. **Merging:** when the tests are green and the review is fine, merge without waiting for the user:
