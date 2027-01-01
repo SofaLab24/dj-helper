@@ -6,6 +6,7 @@ const called = path => title({ name: path.split('\\').at(-1) });
 const known = path => all.find(r => r.path === path);
 
 const changed = p => mine(p) && !p.copy && run.state === 'done' && run.goal.into === 'here' && !past;       // its last steps are still to do
+const copyOf = () => run.folder && made.find(c => c.folder === run.folder);
 const gigShare = () => Math.floor((run.done || 0) / (run.total || 1) * 100);      // like the ring
 function gigButton() {                           // what it says depends on the last run
   const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? gigShare() : null;
@@ -18,7 +19,7 @@ function gigButton() {                           // what it says depends on the 
   b.className = `big caps ${what[0]}`; b.replaceChildren(share != null ? el('span', 'spin') : what[0] === 'warn' ? '' : icon(what[0] === 'ready' ? 'check' : 'deck'), what[1]);
 }
 $('toGig').onclick = async () => {
-  if (changed(at) || mine(at) && (alive() || at.copy && run.state === 'done')) return openGig({ view: 'run' });
+  if (changed(at) || mine(at) && (alive() || at.copy && !at.state && run.state === 'done')) return openGig({ view: 'run' });
   if (!at.copy || at.state) return choose(at.copy ? from(at) : at, at.goal);
   if (!at.tracks) await load(at);
   if (at.copy) openGig({ view: 'old', c: at });
@@ -71,13 +72,14 @@ function gigOver() {
   if (at.copy && at.copy === run.folder) load(at);
   const open = gig?.view === 'run';
   if (run.login) { const p = from(run), { goal, folder, kind, tracks } = run, plan = { goal, copy: folder, kind, tracks }; refused = run.text; again = () => p && start(p, plan); return login(refused, p && (() => start(p, plan, true))); }
+  const diff = copyDiff(copyOf());
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
-  else if (!open && run.state !== 'failed') say(run.state === 'done' ? `${run.name} is gig-ready` : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
+  else if (!open && run.state !== 'failed') say(run.state === 'done' ? (diff ? diff.replace('The playlist', () => run.name) : `${run.name} is gig-ready`) : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
 }
 
 function drawGig(anew) {                         // only when something is different, and the focus stays
   if (!gig) return;
-  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'run' && run, stopping, gig.c?.copy]);
+  const shows = JSON.stringify([gig.view, gig.plan, gig.none, gig.why, gig.starts, gig.view === 'run' && run, gig.view === 'run' && copyDiff(copyOf()), stopping, gig.c?.copy]);
   if (shows === gig.shows && !anew) return;
   gig.shows = shows;
   if (run.state === 'almost') for (const t of run.tracks) if (t.ask) gig.asked.add(t.path);
@@ -121,7 +123,7 @@ function drawRun() {
     return [name, el('p', 'wrong', run.text), ...from(run) ? [node('div', 'two', button('big caps go', 'again', 'Try again', redo))] : []];
   }
   if (run.state === 'almost' || working() && gig.asked.size && asked.some(t => t.ask)) return [name, el('span', 'stamp ears caps', 'Almost'), ...news, node('div', 'many', ...asked.map(question))];
-  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.new)?.state || (t.new ? 'good' : known(t.path)?.state), called(t.path), t.text]));
+  if (run.state === 'done') return drawReady(run.folder, run.goal.into, run.tracks.filter(t => t.text).map(t => [known(t.new)?.state || (t.new ? 'good' : known(t.path)?.state), called(t.path), t.text]), copyDiff(copyOf()));
   const now = ['converting', 'checking', 'downloading', 'looking'].map(state => run.tracks?.find(t => t.state === state)).find(Boolean), over = run.tracks?.length && run.tracks.every(t => portion(t) >= .95);
   const ring = el('div', 'ring'), circle = colour => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries({ cx: 75, cy: 75, r: 68, stroke: `var(--${colour})`, pathLength: 100 })) c.setAttribute(k, v); return c; };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), part = circle('go');
@@ -148,10 +150,11 @@ function question(t) {                           // what only the owner can deci
     : [...there ? [listen('Old', t.path)] : [], listen('New', t.new), use, act('', 'Keep old', 'keep')]]);
   return row;
 }
-function drawReady(copy, into, left) {           // the stamp, what is left to do in rekordbox, and the tracks that aren't as good as the others
-  const step = (n, ...nodes) => node('div', '', el('b', '', n), node('span', '', ...nodes)), first = button('big caps go', '', '', () => pywebview.api.open_rekordbox());
+function drawReady(copy, into, left, diff = '') {           // the stamp (or why it changed), what is left to do in rekordbox, and the tracks that aren't as good as the others
+  const step = (n, ...nodes) => node('div', '', el('b', '', n), node('span', '', ...nodes)), first = button(`big caps${diff ? '' : ' go'}`, '', '', () => pywebview.api.open_rekordbox());
   first.append(el('b', '', 1), 'Open rekordbox');
-  return [copy || run.name, el('span', 'stamp caps', 'Gig-ready'), node('div', 'steps', choice.rekordbox ? first : step(1, 'Open rekordbox'),
+  const top = diff ? node('div', 'now fresh', el('span', '', diff), ...from(run) ? [button('big caps go', 'again', 'Start again', redo)] : []) : el('span', 'stamp caps', 'Gig-ready');
+  return [copy || run.name, top, node('div', 'steps', choice.rekordbox ? first : step(1, 'Open rekordbox'),
     into === 'copy' ? step(2, 'File > Import > Import Playlist', button('pill', 'folder', 'Show the file', () => pywebview.api.show_copy(copy))) : step(2, 'select the new tracks, analyze'), step(3, 'export to your stick')),
     ...into === 'here' && from(run) ? [node('div', 'two', button('pill', 'again', 'Start again', redo))] : [],
     ...left.length ? [node('div', 'many', ...left.map(([state, name, text]) => { const line = el('span', 'cut', name), why = el('span', 'sm cut', text); line.title = name; why.title = text; return node('div', 'none', state ? mark(state) : '', line, why); }))] : []];

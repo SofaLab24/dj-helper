@@ -47,6 +47,7 @@ class MakingIt(Direct):
         self.api.over()
         self.begin(old).work()
         self.assertEqual(self.api.plans, [{'New.mp3': ''}])
+        self.assertEqual(self.api.of, [os.path.normcase(old['path'])], 'the path in the playlist, not the found file')
 
     def test_the_copy_can_not_be_made(self):
         self.api.before_copy = mock.Mock(side_effect=copies.Problem('There is a folder with this name'))

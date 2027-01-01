@@ -395,9 +395,10 @@ class Pretend:
     def called(self, _, name, kind):
         return f'{name} ({kind})'
 
-    def start(self, playlist, name, kind, tracks, into):
+    def start(self, playlist, name, kind, tracks, into, of=None):
         self.before_copy()
         self.plans.append({os.path.basename(r['path']): into(r) for r in tracks})
+        self.of = of
         return self.copy
 
     def asks(self, folder, some):

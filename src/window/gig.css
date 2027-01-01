@@ -42,6 +42,7 @@
 .ring small { display: block; color: var(--grey); font-size: 16px; font-weight: 400; text-transform: none; }
 .now { padding: 10px 14px; border-radius: 8px; background: var(--bg); }
 .now.warn { background: var(--warn); color: var(--ink); font-weight: 600; }
+.now.fresh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 18px 0 24px; }
 .stamp { align-self: center; margin: 18px 0 24px; padding: 9px 18px 6px; border: 5px solid; border-radius: 8px; color: var(--good); font-size: 40px; line-height: 1; transform: rotate(-3deg); }
 .stamp.ears { color: var(--ear); }
 .steps { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; }
