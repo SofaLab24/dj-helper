@@ -287,6 +287,47 @@ class Copy(Gig):
         self.assertEqual(by_folder[before], ('', None, None), 'copy from before swap is gig-ready again')
         self.assertEqual(by_folder[after], ('changed', 1, 0), 'copy from after swap sees 1 new and keeps Already.flac in of')
 
+    def test_copy_remembers_reasons_after_restart_and_reset(self):
+        mp3 = self.add('Good320.mp3', 'libmp3lame', '1', kbps=320)
+        self.finder.files.clear()
+        self.api.library()
+        # Keep Good320.mp3 and skip Soulseek for Fake.flac and gone.mp3 in a Lossless copy
+        self.api._memory().rest(mp3, 'You kept the old one')
+        self.assertEqual(self.api.get_ready('1', goal(sound='Lossless'), alone=True), '')
+        self.assertEqual(self.api.getting_ready()['state'], 'done')
+        expected = [
+            dict(path=self.gone, new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
+            dict(path=self.fake, new='', text='Not searched, because you pressed Skip', mark='fake'),
+            dict(path=mp3, new='', text='You kept the old one', mark='good'),
+        ]
+        # Reopen app: reasons are still there, and copy_tracks reports original for converted and unconverted tracks
+        self.reopened()
+        c = self.api.copies()[0]
+        self.assertEqual(c['left'], expected)
+        tracks = self.api.copy_tracks(c['folder'])
+        by_name = {os.path.basename(t['path']): t['original'] for t in tracks}
+        self.assertEqual(by_name['Good.wav'], self.good)
+        self.assertEqual(by_name['Song.aiff'], self.song)
+        self.assertEqual(by_name['Fake.aiff'], self.fake)
+
+        # Another gig leaves the first copy's reasons untouched
+        self.ready('3')
+        self.assertEqual(next(x['left'] for x in self.api.copies() if x['folder'] == c['folder']), expected)
+
+        # Stopping the next Start for the same copy preserves the old reasons
+        work = copies.Run.work
+        with mock.patch.object(copies.Run, 'work', lambda run: (run.stop(), work(run))):
+            self.assertEqual(self.api.get_ready('1', goal(sound='Lossless'), alone=False), '')
+        self.assertEqual(next(x['left'] for x in self.api.copies() if x['folder'] == c['folder']), expected)
+
+        # Finishing the next Start replaces old reasons with only the new ones
+        self.somebody('Fake.flac', 'Better.flac', 'flac')
+        self.assertEqual(self.ready(sound='Lossless')['state'], 'done')
+        self.assertEqual(next(x['left'] for x in self.api.copies() if x['folder'] == c['folder']), [
+            dict(path=self.gone, new='', text="Your file is gone, so it isn't in the copy", mark='broken'),
+            dict(path=mp3, new='', text='You kept the old one', mark='good'),
+        ])
+
 
 class RealFinder(Gig):
     """With the real finder and the real converter, a pretend Soulseek and its clock."""

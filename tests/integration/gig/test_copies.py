@@ -574,6 +574,38 @@ class Several(Case):
             self.copies.asks(self.names[1], yes)
             self.assertEqual({r['folder']: r['state'] for r in self.copies.rows()}, dict(zip(self.names, ('', state, ''))))
 
+    def test_saved_reasons_follow_and_reset(self):
+        a = self.names[0]
+        one = dict(path=self.path('a.wav'), new=self.path('b.wav'), text='You kept the old one', mark='fake')
+        self.copies.asks(a, False, [one])
+        self.assertEqual(next(r['left'] for r in self.copies.rows() if r['folder'] == a), [one])
+        with mock.patch.object(files, 'write') as write:
+            self.copies.asks(a, False, [one])
+        write.assert_not_called()
+
+        # damaged entries in copies.json are skipped, valid ones stay
+        raw = files.read(self.memory)
+        entry = next(c for c in raw['copies'] if c['folder'] == a)
+        entry['left'] = [one, 'bad', dict(path='', new='', text='x', mark='fake'), dict(path='x', new=1, text='y', mark='fake')]
+        files.write(self.memory, json.dumps(raw))
+        self.assertEqual(next(r['left'] for r in self.copies.rows() if r['folder'] == a), [one])
+
+        # follow updates both path and new in left
+        moved_a, moved_b = self.path('a2.wav'), self.path('b2.wav')
+        self.copies.follow(self.path('a.wav'), moved_a)
+        self.copies.follow(self.path('b.wav'), moved_b)
+        self.assertEqual(next(r['left'] for r in self.copies.rows() if r['folder'] == a),
+                         [dict(path=moved_a, new=moved_b, text='You kept the old one', mark='fake')])
+
+        # a stopped run keeps the old reasons; a finished run clears them
+        run = self.copies.start('a', 'a', copies.SMALL, [q.analyze(self.wav('a.wav'))], lambda r: '.mp3')
+        run.stop()
+        run.work()
+        self.assertEqual(next(r['left'] for r in self.copies.rows() if r['folder'] == a),
+                         [dict(path=moved_a, new=moved_b, text='You kept the old one', mark='fake')])
+        self.make(self.wav('a.wav'), name='a', playlist='a')
+        self.assertEqual(next(r['left'] for r in self.copies.rows() if r['folder'] == a), [])
+
     def test_rekordbox_forgot_a_deleted_one(self):
         a, b, c = self.names
         for n in (a, b):

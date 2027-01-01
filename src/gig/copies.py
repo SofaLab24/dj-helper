@@ -33,6 +33,13 @@ def _files(found, ending):
             if _fine(name) and name.endswith(ending) and isinstance(was, list) and len(was) == 3 and isinstance(was[0], str)}
 
 
+def _left(found):
+    """What the memory says about tracks that went along with a reason, without damaged entries."""
+    return [dict(path=x['path'], new=x['new'], text=x['text'], mark=x['mark'])
+            for x in (found if isinstance(found, list) else ())
+            if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ('path', 'new', 'text', 'mark')) and x['path'] and x['text']]
+
+
 _one_at_a_time = threading.RLock()                  # changes of the memory
 
 
@@ -70,7 +77,7 @@ class Copies:
         return dict(playlist=str(c.get('playlist')), name=str(c.get('name')), kind=str(c.get('kind')), folder=c['folder'],
                     when=when if isinstance(when, (int, float)) else 0, deleted=bool(c.get('deleted')), asks=bool(c.get('asks')),
                     music=bool(c.get('music')), of=[p for p in of if isinstance(p, str)] if isinstance(of, list) else [],
-                    files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
+                    left=_left(c.get('left')), files=_files(c.get('files'), ending), plan=_files(c.get('plan'), ending))
 
     def _save(self, copies):
         files.write(self._memory, json.dumps(dict(copies=copies)))
@@ -156,15 +163,17 @@ class Copies:
             if not c['deleted'] and self._ours(c):
                 sizes = [s[0] for s in (files.stamp(os.path.join(self._folder(c), name)) for name in c['files']) if s]
                 state = 'working' if c['plan'] else 'unfinished' if c['asks'] or not os.path.isfile(self._list(c)) else ''
-                found.append(dict(folder=c['folder'], playlist=c['playlist'], kind=c['kind'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state, of=c['of']))
+                found.append(dict(folder=c['folder'], playlist=c['playlist'], kind=c['kind'], when=c['when'], tracks=len(sizes), size=sum(sizes), state=state, of=c['of'], left=c['left']))
         return sorted(found, key=lambda c: -c['when'])
 
-    def asks(self, folder, yes):
-        """Writes down whether tracks in it still wait for the owner."""
+    def asks(self, folder, yes, left=None):
+        """Writes down whether tracks in it still wait for the owner, and which ones went along with a reason."""
         with _one_at_a_time:
             copy = next((c for c in self._seen() if c['folder'] == folder), None)
-            if copy and copy['asks'] != yes:
-                self._keep({**copy, 'asks': yes})
+            if copy:
+                clean = copy['left'] if left is None else _left(left)
+                if copy['asks'] != yes or copy['left'] != clean:
+                    self._keep({**copy, 'asks': yes, 'left': clean})
 
     def place(self, folder):
         """-> what to show in the Explorer: the playlist file, or the folder when there is none"""
@@ -226,6 +235,11 @@ class Copies:
                 if any(map(same, c['of'])):
                     c['of'] = [os.path.normcase(now) if same(p) else p for p in c['of']]
                     of_moved = True
+                for item in c['left']:
+                    for key in ('path', 'new'):
+                        if item[key] and same(item[key]):
+                            item[key] = now
+                            of_moved = True
             if moved or of_moved:
                 self._save(copies)
             for c in copies:
@@ -313,7 +327,7 @@ class Copies:
         if not copy:
             stem, end, taken = files.clean(name, 60) or 'Playlist', f' ({kind})', {c['folder'].lower() for c in copies}
             folder = files.free(stem, end, lambda n: n.lower() in taken or os.path.lexists(os.path.join(self._home, n)))
-            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, music=True, of=[], files={}, plan={})
+            copy = dict(playlist=playlist, name=name, kind=kind, folder=folder, when=0, deleted=False, asks=False, music=True, of=[], left=[], files={}, plan={})
         return copy
 
     def _plan(self, playlist, name, kind, tracks, into):
@@ -445,5 +459,5 @@ class Run:
             if name not in used and not copies._remove(copy, name, was[0]):
                 del copy['files'][name]
         files.write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
-        copy.update(plan={}, when=time.time(), **({'of': self._of} if self._of is not None else {}))
+        copy.update(plan={}, when=time.time(), left=[], **({'of': self._of} if self._of is not None else {}))
         copies._keep(copy)

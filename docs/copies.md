@@ -57,7 +57,7 @@ Converted tracks play on every CDJ and XDJ. As AIFF, 24-bit tracks stay 24-bit, 
 
 ## The copy
 
-The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. The whole name is under the mouse. Click it to see its tracks. **Gig-ready** shows the last steps again. It's also in [Activity](replacing-tracks.md#activity). A copy keeps its name when you give the playlist another one in rekordbox, and **Start** still updates that copy.
+The copy is on the left, under its playlist, and only says what it's for, like `CDJ-2000`. The whole name is under the mouse. Click it to see its tracks. **Gig-ready** shows the last steps again, together with the reasons why any track isn't as good as the others. It's also in [Activity](replacing-tracks.md#activity). A copy keeps its name when you give the playlist another one in rekordbox, and **Start** still updates that copy.
 
 When you add tracks to the playlist, take some out or change their order after making the copy, the line below the copy's name says so and **Gig-ready** becomes **Get gig-ready** again. Press it and **Start** to update the copy. Only the new tracks get converted. If you imported the copy into rekordbox before, delete that old playlist in rekordbox before you import the updated one again.
 
