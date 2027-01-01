@@ -27,6 +27,7 @@ async function sameEverywhere(list, place = at.id ?? null) {
   if (!was) begun({ goal: { sound: 'same' } });
   await follow();
 }
+const convertTracks = (tracks, place = at.id ?? null) => sameEverywhere(tracks.map(convertItem), place);
 function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
   const r = { path }, now = await pywebview.api.answer(path, what, alone), fresh = now.rows;
@@ -114,8 +115,10 @@ function over(left, added) {
     return login(refused);
   }
   if (unifying()) {
-    const done = (run.tracks || []).filter(t => t.state === 'ready' && !t.text).length;
-    const text = [done && `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
+    const tracks = run.tracks || [], finished = tracks.filter(t => t.state === 'ready' && !t.text), done = finished.length;
+    const allAiff = done && finished.every(t => t.do === 'aiff'), anyAiff = finished.some(t => t.do === 'aiff');
+    const analyze = anyAiff ? ` In rekordbox, select ${done === 1 ? 'it' : allAiff ? 'them' : 'the new ones'} and choose Analyze Track.` : '';
+    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
     if (done || ears) say(text.filter(Boolean).join(' '));
     return;
   }

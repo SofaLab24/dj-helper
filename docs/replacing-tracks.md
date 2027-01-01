@@ -23,6 +23,18 @@ You can also choose the version yourself: [search for the track](new-tracks.md#a
 
 Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made from your lossless file doesn't count, because **Undo** gets that one back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 
+## Turn your WAVs and FLACs into AIFF
+
+Good WAV, FLAC and Apple Lossless files aren't bad, so they stay under **Lossless** with a green check. If you want them as AIFFs that play on every CDJ and XDJ, press **Lossless** above the list, then **Convert 3** for all of them or **Convert** in one row. On the right side the button says **Convert to AIFF**. An AIFF that some players refuse (like a 96 kHz or 32-bit one) counts too; normal AIFFs stay untouched. With a folder instead of your rekordbox library, **Convert** isn't there.
+
+1. Press **Lossless** above the list, then **Convert 3** (or **Convert** in one row).
+2. Close rekordbox if the bar at the top asks for it.
+3. Open rekordbox, select the new tracks and choose **Analyze Track**.
+
+The AIFF takes the place in every playlist, and other files of the same track leave them too, like **AIFF everywhere**. Before you press, the tooltip (and the text below **Convert to AIFF** on the right) shows how much space it needs until you delete the old files, how many tracks have cues, and that rekordbox has to analyze them again. An AIFF is as large as a WAV and up to twice as large as a FLAC. Files above 48 kHz become 44.1 or 48 kHz, and 32-bit ones become 24-bit.
+
+Your WAV or FLAC is only read, stays on the disk, and is never deleted by DJ Helper. When a track has cues, DJ Helper asks **AIFF everywhere** or **Keep both** first while the other tracks go on. If there isn't enough space on the disk, it says so and changes nothing. A file that can't be converted stays where it is, and its row says why. **Undo** brings the old file back; after that, **Convert 3** leaves that track out while **Convert** in its row still works.
+
 ## Activity
 
 **Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, searches, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how much is left. When only your answers are missing, it says how many need you.

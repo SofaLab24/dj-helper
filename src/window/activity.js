@@ -27,7 +27,7 @@ function live() {                                // what waits for an answer, an
   if (alive() && !gigging()) for (const t of tracks) {
     const ask = unifying() ? t.ask === 'same' : t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
-    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : 'Same file everywhere', r, as_: t.as_, was: t.was || '', now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
+    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : t.olds?.length ? 'Same file everywhere' : 'Convert to AIFF', r, as_: t.as_, was: t.was || '', now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
     else list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track
@@ -46,11 +46,11 @@ function finished() {                             // what is finished, the newes
     return { when: s.asked, a: deed(`search ${s.text}`, { ...search(s), part: days(s.asked), state: n ? 'done' : 'failed', word: n ? plural(n, 'version') : '', text: n ? message(s) : none, again: n ? null : () => toSearch(s.text, true) }) };
   });
   const list = log.map(e => {
-    const r = known(e.path), lists = e.place && !['upgrade', 'same'].includes(e.what) ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
+    const r = known(e.path), lists = e.place && !['upgrade', 'same', 'convert'].includes(e.what) ? [e.place] : null, p = playlist(e.place), gig = e.what === 'gig', failed = e.state === 'failed';      // a better one went into every playlist
     const back = failed && !gig ? [] : (gig ? e.paths.map(known) : [r]).filter(r => r && canUndo(r, lists) && !seen.has(r.path + lists)), c = gig && !failed && e.into === 'copy' && lines.find(c => c.playlist === e.place && !c.state && c.kind === e.text && (!e.path || c.copy === e.path));
     for (const r of back) seen.add(r.path + lists);        // only the last one can be taken back
-    const again = !failed ? null : gig ? p && (() => choose(p, lines.find(c => c.copy === e.path)?.goal)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : e.what === 'same' ? null : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
-    return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : e.what === 'same' ? 'Same file everywhere' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
+    const again = !failed ? null : gig ? p && (() => choose(p, lines.find(c => c.copy === e.path)?.goal)) : e.what === 'new' ? folder === LIBRARY && (() => { go(p || whole); toNew(e.name); }) : e.what === 'same' ? null : e.what === 'convert' ? r && toAiff(r) && !busy(r) && !asks(r) && (() => convertTracks([r], e.place)) : r && (can(r) || small(r)) && !busy(r) && !asks(r) && (() => upgrade([r], e.place));
+    return { when: e.when, a: deed(e.id, { ...e, part: days(e.when), r, back, lists, again, kind: gig ? failed && !e.paths.length ? 'Gig' : e.into === 'copy' ? `Gig, copy for ${e.text}` : 'Gig, changed' : e.what === 'convert' ? (failed ? 'Convert to AIFF' : 'Converted to AIFF') : e.what === 'same' ? 'Same file everywhere' : into(e.what === 'new' ? 'New' : 'Upgrade', e.place), open: c && (() => lastPage(c)) }) };
   }).concat(over).sort((a, b) => b.when - a.when).map(x => x.a);
   if (alive() && gigging()) for (const t of run.tracks) told.add(t.new);       // it's written down when the gig is over
   for (const r of all) if (!told.has(r.path) && canUndo(r, null)) {

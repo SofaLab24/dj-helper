@@ -147,7 +147,7 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; posit
 .last { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .last > * { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .last .shy { opacity: 0; }
-.item:hover .shy, .item:focus-visible .shy, .shy:focus-within, .always .shy:not(.again) { opacity: 1; }
+.item:hover .shy, .item:focus-visible .shy, .shy:focus-within, .always .shy:not(.again, .undo) { opacity: 1; }
 .item:is(:hover, :focus-visible, :has(:focus-visible)) .word:not(:only-child) { visibility: hidden; }
 /* activity: scrolled by activity.js, so that nothing moves away from under the mouse */
 .acts { overflow-anchor: none; }

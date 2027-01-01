@@ -184,6 +184,9 @@ class Run:
     def same(self):
         return self._goal['sound'] == plan.SAME
 
+    def converts(self):
+        return self.same() and any(not t.olds for t in self._all())
+
     def _single(self):
         return self._goal['sound'] in (plan.UPGRADE, plan.SAME)
 
@@ -218,7 +221,7 @@ class Run:
             loose = ready and self._goal['into'] == plan.LOOSE and t.new
             why = '' if loose else t.none or (t.text if ready else text)
             if not t.kept and not t.done and t.r['path'] == t.path and (loose or why):
-                found.append(dict(what='same' if self.same() else 'upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
+                found.append(dict(what=('same' if t.olds else 'convert') if self.same() else 'upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
                                   was=q.bars(t.r), now=q.bars(t.new) if loose else '', path='' if loose else t.path, text=why))
         return found
 
@@ -319,17 +322,18 @@ class Run:
         if alone and not self.alone:
             self.alone, self._skipped = True, os.path.normcase(t.path)
         if t.ask == 'same':
+            kept_text = KEPT_BOTH if t.olds else KEPT
             if answer == 'keep':
-                for o in t.olds:
-                    self._rest_path(o['path'], KEPT_BOTH)
+                for o in t.olds or [t.r]:
+                    self._rest_path(o['path'], kept_text)
                 t.state = 'ready'
             else:
                 t.sure, t.agreed = True, t.cues
-                for o in t.olds:
+                for o in t.olds or [t.r]:
                     self._rest_path(o['path'], '')
             t.kept = answer == 'keep'
             with self._lock:
-                t.ask, t.text = '', KEPT_BOTH if answer == 'keep' else ''
+                t.ask, t.text = '', kept_text if answer == 'keep' else ''
                 t.state = 'ready' if t.state == 'ready' else 'waiting'
                 goes_on, self._again = self.state == 'almost', True
                 if goes_on:
@@ -756,7 +760,7 @@ class Run:
     def _made(self, t):
         """-> the result for the converted file that goes along, or None"""
         r, do = self._do(t)
-        return self._api._converted_before(r['path'], self._goal['player'], plan.ENDINGS[do]) if do in plan.ENDINGS else None
+        return self._api._converted_before(r['path'], '' if self.same() else self._goal['player'], plan.ENDINGS[do]) if do in plan.ENDINGS else None
 
     def _put(self, t):
         if not self._counts(t) or self._cues(t):

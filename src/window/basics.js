@@ -107,6 +107,9 @@ const upgraded = r => r.upgraded && canUndo(r);
 const doubtful = r => r.state === 'unsure' && !r.copy;         // only the owner can say what it is
 const can = r => !r.copy && ['fake', 'low', 'broken'].includes(r.state) && !!r.search;
 const small = r => !r.copy && r.state === 'good' && r.bars === '2' && !!r.search && !(r.became === 'Converted' && r.was?.state === 'good');       // it's fine, and there may be a lossless one. What a gig made small on purpose has one: Undo
+const toAiff = r => folder === LIBRARY && !r.copy && r.state === 'good' && r.bars === '3' && !!r.lists?.length && lossless(r) && (!r.claims.startsWith('AIF') || !!r.problems?.length);      // good WAV, FLAC, Apple Lossless or refused AIFF in a playlist
+const rateFor = rate => rate === 44100 || rate === 48000 ? rate : rate && rate % 8000 === 0 ? 48000 : 44100;
+const aiffSize = r => Math.trunc((r.seconds || 0) * rateFor(r.rate) * Math.min(2, r.channels || 2) * (r.bits > 16 ? 3 : 2));
 const UP = () => folder === LIBRARY ? ['up', 'Upgrade'] : ['down', 'Download'];     // in a folder there is no playlist to put it into
 const kindOf = r => asks(r) ? 'unsure' : r.state !== 'good' ? r.state : r.bars === '3' ? 'whole' : 'mp3';     // each track is of one kind: its chip, and its number on the left
 const CHIPS = { all: ['All', () => true] };
@@ -117,7 +120,7 @@ function word(t) {                               // how far it is
   return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
 }
 function outcome(t) {                            // why there is no better one
-  return !t.text ? '' : /^You kept/.test(t.text) ? t.text : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
+  return !t.text ? '' : /^You kept/.test(t.text) ? t.text : /^It can't be converted/.test(t.text) ? "It can't be converted" : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
 }
 const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
 
