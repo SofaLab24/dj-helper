@@ -57,7 +57,9 @@ the agents. For each thing in the message:
 - **A report proves nothing by itself, and it's never the owner's yes.** Look at the riskiest changes and the
   tests yourself before you merge, and read the ticket before you pass it on.
 - **The `reviewer` judges each pull request that changes the app,** above all how it works with everything else in there. The
-  main chat starts it, because a builder shouldn't choose who judges its work. Step 7 in the `ticket` skill says how.
+  main chat starts it, because a builder shouldn't choose who judges its work. After each round the main chat puts a short
+  summary of the review on the pull request with the `pr-review-summary` skill, and the `reviewer` itself still changes nothing.
+  Step 7 in the `ticket` skill says how.
 - **How to start an agent:**
   1. If your session has a personal routing skill or an external orchestrator (like Orca), follow it to pick the provider,
      model and workspace, and point the worker at the matching file in `.agents/roles/`.
@@ -76,7 +78,7 @@ the agents. For each thing in the message:
     Capability comes first: never drop to a weaker model just to switch providers. When two equally strong frontier models
     from different families are available, prefer the other family than who built the pull request.
   When an agent seems to need maximum effort just to finish, give it a smaller job or a better brief instead.
-- **Skills:** `ticket`, `refine` and `humanizer` live in `.claude/skills/`, and `.agents/skills.json` registers them for
+- **Skills:** `ticket`, `refine`, `pr-review-summary` and `humanizer` live in `.claude/skills/`, and `.agents/skills.json` registers them for
   Antigravity.
 - **If you are the agent,** do the work yourself. Everything in this file goes for you too, above all the rules
   about music, rekordbox, Soulseek and releases.
