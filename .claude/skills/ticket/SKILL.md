@@ -148,7 +148,7 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
 7. **Reviewing:** when the pull request changes the app, start the `reviewer` agent. Give it only the number and
    the pictures, because what it can't see is what it should find. For each finding it says what to do:
    - **before merging:** send it back to the same builder. If that agent is gone, remove its worktree, and
-     tell a new builder to go on with that branch. If you or the builder don't agree, say why in the pull request
+     tell a new builder to go on with that branch
    - **ticket:** write one, or add it to the one that is there
    - **question for the owner:** ask it in the chat, with its sketches. It doesn't hold up the merge if the change
      works and is safe with either answer. Otherwise the pull request waits
@@ -156,7 +156,39 @@ The `builder` agent does steps 1 to 6 and ends at the open pull request with gre
    After the fixes, send the update to the same reviewer to look once more. There is no third round: tell the user what
    is left. Your own review is short: read the report, and look at the riskiest part of the changes
    and at the tests yourself. Without a reviewer, read all the changes.
-8. **Merging:** when the tests are green and the review is fine, merge without waiting for the user:
+
+   After each round, put a short summary of the review on the pull request, so that it stays there after the merge.
+   The `reviewer` only reads, so you post it:
+   ```bash
+   gh pr review 120 --comment --body-file review.md
+   ```
+   Never use `--approve` or `--request-changes`: GitHub refuses them on your own pull request. A posted review can only be
+   edited or hidden, not deleted, so check it first. Run it through the `humanizer` skill, and make sure there are no folders
+   of the PC in it (above all the temporary one with the pictures), no names of the owner's tracks, no link to the board, and
+   nothing starting with `@` outside backticks. Only pull requests that the `reviewer` looked at get a summary. Round 1 goes
+   up after its first look, and a short round 2 after it checked the fixes. When round 1 finds nothing, it is the only one.
+
+   Round 1 says what was checked and what happens with each finding: sent back to fix, a ticket `#n`, a question for the
+   owner, or why you or the builder don't agree. Leave out **Window** when the window didn't change:
+   ```markdown
+   **Review (round 1): Gaps**
+   - App & QA: Checked against Get gig-ready, Undo and copies. One gap with Undo.
+   - Code & tests: Riskiest part is src/gig/run.py around kept. No test for pressing Undo twice.
+   - Window: Looked at the pictures first. The green button still says "Get gig-ready" when a copy exists.
+   - Not checked: playlists with more than 1,000 tracks.
+
+   Findings:
+   - Before merging: pressing Undo twice drops the answer for a kept track (src/gig/run.py). Sent back to fix.
+   - Ticket: call the button "Update copy" when a copy exists, #140.
+   - Disagreed, not changed: a helper in copies.py was flagged, but it only runs inside the lock that is there.
+   ```
+   Round 2 only says what was checked again:
+   ```markdown
+   **Review (round 2): Fits**
+   Checked the fix in src/gig/run.py and its new test. Pressing Undo twice keeps the answer, and nothing new turned up.
+   ```
+8. **Merging:** when the tests are green, the review is fine and its summary is on the pull request (`gh pr view 120
+   --json reviews`), merge without waiting for the user:
    ```bash
    gh pr checks 120 --watch && gh pr merge 120 --squash
    bash $board 9 Status "In review"

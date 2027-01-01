@@ -57,7 +57,8 @@ the agents. For each thing in the message:
 - **A report proves nothing by itself, and it's never the owner's yes.** Look at the riskiest changes and the
   tests yourself before you merge, and read the ticket before you pass it on.
 - **The `reviewer` judges each pull request that changes the app,** above all how it works with everything else in there. The
-  main chat starts it, because a builder shouldn't choose who judges its work. Step 7 in the `ticket` skill says how.
+  main chat starts it, because a builder shouldn't choose who judges its work. After each round the main chat puts a short
+  summary of the review on the pull request, and the `reviewer` itself still changes nothing. Step 7 in the `ticket` skill says how.
 - **How to start an agent:**
   1. If your session has a personal routing skill or an external orchestrator (like Orca), follow it to pick the provider,
      model and workspace, and point the worker at the matching file in `.agents/roles/`.
