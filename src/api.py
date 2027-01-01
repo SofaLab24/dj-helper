@@ -668,7 +668,7 @@ class Api:
         now = self._list
         new, added, places = replace.put(self._library(), old, fresh['path'], settings.beside('Library copies'))
         self._follow(fresh['path'], new)
-        self._swapped([p for p, *_ in places], old, new)
+        self._swapped([p for p, _, _, taken in places if taken], old, new)
         self._remember(old, new)
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
             self._checked.say(new, said)
@@ -764,7 +764,7 @@ class Api:
             self._follow(new, where)
             return now.goes(r, c, left)
         kept = self._memory().kept(new)         # before the file moves
-        still = [p for p, *_ in c['places'] if 'lists' not in r or p in r['lists']]
+        still = [p for p, _, _, taken in c['places'] if taken and ('lists' not in r or p in r['lists'])]
         where, left = replace.take_back(self._library(), new, c['places'], now.can_leave(new), settings.new_files(), settings.beside('Library copies'))
         self._swapped(still, new, old)
         self._follow(new, where)

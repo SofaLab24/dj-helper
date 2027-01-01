@@ -265,6 +265,28 @@ class Copy(Gig):
         self.assertIsInstance(self.api.undo(new_path, ['1']), list)
         self.assertEqual(self.api.copies()[0]['state'], '', 'undo of Add brings copy back to gig-ready')
 
+    def test_swap_and_undo_when_playlist_already_has_both_files(self):
+        # Put both Fake.flac and Better.flac in Friday before making a copy
+        both = self.somebody('both', 'Already.flac', 'flac')
+        self.api._put_in(both, '1', self.music)
+        already = self.api.changed(0)[-1]['rows'][-1]['path']
+        self.ready(player='CDJ-3000')
+        before = f'Friday (CDJ-3000)'
+        self.assertEqual(self.api.copies()[0]['state'], '')
+        # Swap Fake.flac -> Already.flac: taken=False, so Fake.flac is removed (1 gone)
+        self.api._swap(self.fake, self.api._list.rows[already], 'Replaced')
+        c = next(c for c in self.api.copies() if c['folder'] == before)
+        self.assertEqual((c['state'], c['added'], c['removed']), ('changed', 0, 1))
+        # Make a second copy (MP3 320) after the swap, while Friday only has Already.flac
+        self.assertEqual(self.ready(sound='MP3 320')['state'], 'done')
+        after = 'Friday (MP3 320)'
+        self.assertEqual(next(c for c in self.api.copies() if c['folder'] == after)['state'], '')
+        # Undo the swap: Fake.flac returns alongside Already.flac
+        self.assertIsInstance(self.api.undo(already, ['1']), list)
+        by_folder = {c['folder']: (c['state'], c.get('added'), c.get('removed')) for c in self.api.copies()}
+        self.assertEqual(by_folder[before], ('', None, None), 'copy from before swap is gig-ready again')
+        self.assertEqual(by_folder[after], ('changed', 1, 0), 'copy from after swap sees 1 new and keeps Already.flac in of')
+
 
 class RealFinder(Gig):
     """With the real finder and the real converter, a pretend Soulseek and its clock."""
