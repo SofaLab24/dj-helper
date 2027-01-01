@@ -27,8 +27,9 @@ function live() {                                // what waits for an answer, an
     list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track
-    const [r, twin] = paths.map(known), long = r && twin && [r, twin].map(x => length(x.seconds));
-    if (long) list.push(deed(`same ${pair}`, { part: 'Needs you', what: 'same', name: same ? `${title(r)} or ${title(twin)}` : title(r), pair, r, twin, tells: same ? title : x => length(x.seconds), kind: `2 versions, ${long[0] === long[1] ? `both ${long[0]}` : and(long)}`,
+    const [r, twin] = paths.map(known), long = r && twin && [r, twin].map(x => length(x.seconds)), differ = long && title(r) !== title(twin);
+    const artist = long && /^.+? - /.exec(title(r))?.[0], rest = x => artist && title(x).startsWith(artist) ? title(x).slice(artist.length) : title(x);      // where the names differ is at the end, so that must not be cut off
+    if (long) list.push(deed(`same ${pair}`, { part: 'Needs you', what: 'same', name: differ ? `${title(r)} or ${rest(twin)}` : title(r), pair, r, twin, tells: x => [differ && rest(x), length(x.seconds)].filter(Boolean).join(', '), kind: `2 versions, ${long[0] === long[1] ? `both ${long[0]}` : and(long)}`,
       text: same ? 'They sound the same, but the names are different.' : 'The name fits, but the sound may be different. Listen to both.' }));
   }
   return list.sort((a, b) => (b.part === 'Needs you') - (a.part === 'Needs you'));

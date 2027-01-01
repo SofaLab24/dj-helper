@@ -124,7 +124,7 @@ While you look for new tracks, these words at the end of a row say how it is. Th
 
 ## How it behaves
 
-- When the app finds out that two files are the same track, their rows become one. What was open or had the keyboard stays on that track.
+- When the app finds out that two files are the same track, their rows become one. What was open or had the keyboard stays on that track, also when it doesn't fit the chip anymore. It leaves when you go to another list or chip.
 - Closing something never stops the work. Only **Stop** does, and closing the app.
 - There is **Undo** instead of a question. **Delete this copy** has none, because the copy can be made again. An old version goes to the Recycle Bin, and can be restored there.
 - A button that isn't the next step for a track only shows under the mouse, like **Undo** and **Upgrade**. Under its own chip and in **Activity** it always shows, apart from **Try again**.

@@ -28,9 +28,11 @@ function render() {                              // the whole middle. paint() is
   about(tracks);
   $('line').firstChild.style.width = scan?.total ? all.length / scan.total * 100 + '%' : 0;
   if (adding) return shelve(true);
+  const own = cur && mine.find(r => trackOf(r) === trackOf(cur));
+  if (own && !CHIPS[chip][1](own)) own.kept ??= { ...own };     // what is open or has the keyboard stays, also when its row is about a worse file now
   rows = ordered(mine.filter(r => (r.kept || CHIPS[chip][1](r)) && (!typed || tracks.get(r).some(f => named(f.text ??= plain(`${f.folder || ''} ${f.name}`))))), tracks);
   const had = cur?.box?.contains(document.activeElement);
-  if (cur && !rows.includes(cur)) cur = rows.find(r => trackOf(r) === trackOf(cur)) || cur;      // the row is about another file of the track now
+  if (rows.includes(own)) cur = own;             // it may be another file of the track
   fill($('rows'), rows.map(r => r.box ??= item(r)));
   for (const r of rows) if (r.undo?.length || r.said || doubtful(r)) paint(r);      // their buttons depend on the list
   chips(mine); bar();

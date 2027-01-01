@@ -89,7 +89,7 @@ function placeOf(f) {
 }
 function lineOf(f, fresh, tells) {               // what it is, how big, where it is, and its cues. tells: how to tell the two of a question apart. fresh: the path of a better one that waits for the answer
   const n = cues[f.path.toLowerCase()], bad = { fake: ' fake', broken: ' broken' }[f.state];
-  return [f.path, f.bars, format(f.name) + (bad || (f.kbps && !lossless(f) ? ` ${f.kbps}` : '')), f.size ? space(f.size) : '', [tells && f.seconds && tells(f), f.path === fresh && !f.lists?.length ? 'The new one' : placeOf(f), n && plural(n, 'cue')].filter(Boolean).join('. ')];
+  return [f.path, f.bars, format(f.name) + (bad || (f.kbps && !lossless(f) ? ` ${f.kbps}` : '')), f.size ? space(f.size) : '', [tells && tells(f), f.path === fresh && !f.lists?.length ? 'The new one' : placeOf(f), n && plural(n, 'cue')].filter(Boolean).join('. ')];
 }
 function fileLine(f, on, fresh, tells) {         // on: it's the one that the row in the list is about
   const [path, worth, text, size, where] = lineOf(f, fresh, tells), box = el('div', on ? 'file on' : 'file'), what = el('div', 'kind');
