@@ -1,6 +1,7 @@
 """python -m unittest - a playlist gets ready for a gig with a track where the owner kept the old one. Saturday has Song.wav and Fake.flac."""
 import os
 import unittest
+from unittest import mock
 
 import settings
 from gig import convert
@@ -84,6 +85,36 @@ class Kept(Gig):
         s = self.ready('2', into='here')
         self.assertEqual((s['state'], self.finder.asked, self.order('2')), ('done', [], ['Song.aiff', 'Fake.aiff']))
         self.assertEqual(self.row(os.path.join(self.music, 'Fake.aiff'))['text'], KEPT)
+
+    def test_undo_twice(self):
+        """The FLAC became an AIFF, and that was upgraded. The first Undo keeps the AIFF, and the second one brings back the FLAC."""
+        aiff, self.finder.files = os.path.join(self.music, 'Fake.aiff'), {}
+        self.ready('2', into='here')
+        self.somebody('Fake.aiff', 'Best.aiff', 'pcm_s16be')
+        self.assertEqual(self.api.upgrade([aiff], '2'), '')
+        self.assertEqual(self.order('2'), ['Song.aiff', 'Best.aiff'])
+        self.api.undo(os.path.join(self.music, 'Best.aiff'), None)
+        self.assertEqual(self.order('2'), ['Song.aiff', 'Fake.aiff'])
+        self.api.undo(aiff, None)
+        self.assertEqual(self.order('2'), ['Song.aiff', 'Fake.flac'])
+        self.goes_along('here')
+        self.goes_along('copy')
+
+    def test_one_that_can_not_be_converted(self):
+        """The gig looked for another file because of that, and Undo took it out again."""
+        self.somebody('Song.wav', 'Whole.wav', 'pcm_s16le')
+        real = convert.one
+        with mock.patch.object(convert, 'one', lambda source, *more: 'broken' if source == self.song else real(source, *more)):
+            self.ready('2', player=NEW, into='here')
+            whole = os.path.join(self.music, 'Whole.wav')
+            self.assertIn('Whole.wav', self.order('2'))
+            self.api.undo(whole, None)
+            for into in ('here', 'copy'):
+                self.reopened()
+                self.finder.asked.clear()
+                s = self.ready('2', player=NEW, into=into)
+                there = self.order('2') if into == 'here' else self.names(of=s['folder'])
+                self.assertEqual((s['state'], there[0], self.finder.asked, self.row(self.song)['text']), ('done', 'Song.wav', [], KEPT))
 
     def test_cues_are_asked_about_with_the_reason(self):
         """That is another question: not about a better one, but because it has to be converted."""

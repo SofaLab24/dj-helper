@@ -566,6 +566,9 @@ class Run:
         t.broken, t.state = True, 'waiting'
         if t.new or t.none:
             t.state, t.text = 'ready', "It can't be converted, so it goes along as it is"
+        elif self._api._memory().kept(t.path):
+            t.state, t.none = 'ready', KEPT
+            t.text = KEPT
 
     # ------------------------------------------------ into the playlist itself
 
