@@ -154,7 +154,7 @@ class OneByOne(Direct):
 
     def test_it_goes_in(self):
         self.assertEqual(self.go(), [('working', '', ['Old.mp3'])])
-        self.assertEqual(self.r._stop.waits, [.5])
+        self.assertEqual(self.r._wake.waits, [.5])
 
     def test_one_that_was_downloaded_as_a_new_track_meanwhile(self):
         """It takes that one, doesn't wait until everything is looked for, and leaves alone what is found after that."""

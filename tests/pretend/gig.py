@@ -167,6 +167,7 @@ class Finder:
     def __init__(self, home):
         self.home, self.files, self.asked, self.tracks, self.state, self.text = home, {}, [], [], 'idle', ''
         self.small, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
+        self.dropped = []                           # the tracks that were stopped alone
 
     def start(self, wanted, limit, folder, share, refuse, small):
         self.small, self.state = small, 'working'
@@ -197,8 +198,12 @@ class Finder:
         return dict(state=self.state, text=self.text, better=self.state == 'working', new=[],
                     done=sum(t['state'] in ('found', 'only fakes', 'not found') for t in self.tracks), total=len(self.tracks), tracks=[dict(t) for t in self.tracks])
 
-    def stop_better(self):
-        self.state, self.stops = 'done', self.stops + 1
+    def stop_better(self, path=None):
+        if path:
+            self.dropped.append(os.path.basename(path))
+            self.tracks = [t for t in self.tracks if t['path'] != path]
+        else:
+            self.state, self.stops = 'done', self.stops + 1
 
     def look(self, *_):
         """New tracks."""
@@ -365,8 +370,8 @@ class Pretend:
     def status(self):
         return dict(self.search, total=len(self.wanted), tracks=[dict(self.found[p], path=p) for p in self.wanted])
 
-    def stop_better(self):
-        self.done.append(('stop the search',))
+    def stop_better(self, path=None):
+        self.done.append(('stop the search', *([os.path.basename(path)] if path else [])))
 
     def over(self, state='done', text='', done=None):
         """The search has ended. done: with how many tracks, all of them when nobody says it"""
@@ -410,16 +415,13 @@ class Pretend:
 
 
 class Waiting:
-    """In place of the event that stops a Run. Nobody really waits, and each time the next one of steps happens."""
+    """In place of the event that wakes a Run. Nobody really waits, and each time the next one of steps happens."""
 
     def __init__(self, *steps):
-        self.steps, self.waits, self.stopped = list(steps), [], False
-
-    def is_set(self):
-        return self.stopped
+        self.steps, self.waits = list(steps), []
 
     def set(self):
-        self.stopped = True
+        """Something changed."""
 
     def wait(self, seconds):
         self.waits.append(seconds)
@@ -463,7 +465,7 @@ class Direct(unittest.TestCase):
     def begin(self, *tracks, steps=(), **more):
         """A gig. steps: what happens each time that it waits"""
         r = run.Run(self.api, dict(id='1', name='Friday'), tracks, goal(**more))
-        r._stop = Waiting(*steps)
+        r._wake = Waiting(*steps)
         return r
 
     def upgrade(self, *tracks, **more):

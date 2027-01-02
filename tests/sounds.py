@@ -95,7 +95,7 @@ class Threads(ThreadPoolExecutor):
     """In place of processes, which take a second to start."""
 
     def __init__(self, workers, initializer, initargs):
-        convert._stop = initargs[0]
+        convert._stop, convert._off, convert._place = initargs
         super().__init__(workers)
 
 

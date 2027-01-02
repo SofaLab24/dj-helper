@@ -57,6 +57,8 @@ async function stop() {
   await follow();
 }
 
+async function stopTrack(path) { await pywebview.api.stop_track(path); await follow(); await recall(); }       // the others go on
+
 const looking = () => ['connecting', 'working', 'pausing', 'rekordbox'].includes(finding.state);
 async function follow() {                        // what happened since the last time. Every second while there is work. The new tracks come first, because one of them can turn into an upgrade
   const turn = follow.turn = (follow.turn || 0) + 1, list = all, was = working();
@@ -101,14 +103,16 @@ function went(upgraded, added) {                 // unknown: the files of the up
   const n = Math.min(upgraded, unknown.size) + added.filter(Boolean).length, one = n === 1, them = n < upgraded + added.length ? `the new one${one ? '' : 's'}` : one ? 'it' : 'them';
   return what && `${what}.${n ? ` In rekordbox, select ${them} and choose Analyze Track.` : ''}`;
 }
-async function recall() {                        // a gig also finds out what nobody has, and asks
+async function recall(anew = false) {            // why a track is left out, for those that say nothing now. anew: for all, because a gig also finds out what nobody has, and asks
   const list = all, why = await pywebview.api.tried();
   if (list !== all) return;
-  for (const r of all) if (!busy(r) && !asks(r)) { if (rests(r)) r.job = null; leave(r, why[r.path]); paint(r); }
+  for (const r of all) if (anew ? !busy(r) && !asks(r) : !r.job) { if (rests(r)) r.job = null; leave(r, why[r.path]); paint(r); }
+  pulse(); drawActs();                           // it may remind of cues again
   if (!adding) { bar(); info(); }
 }
 function over(left, added) {
-  if (gigging()) { recall(); return gigOver(); }
+  recall(gigging());
+  if (gigging()) return gigOver();
   const asking = all.filter(asks), ears = new Set(asking.map(r => r.job)).size, there = at === acts || adding && asking.every(r => shelved.some(v => v.own === r));      // there: you see the question already
   if (run.login) {
     refused = run.text; again = () => upgrade(left.filter(r => all.includes(r)));

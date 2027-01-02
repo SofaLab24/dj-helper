@@ -2,10 +2,11 @@
 import contextlib
 import ctypes
 import errno
+import multiprocessing
 import os
 import re
 import shutil
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from ctypes import wintypes
 
@@ -19,6 +20,7 @@ import files
 from check import facts, players
 from check import realquality as q
 
+LOOK = .2                   # seconds until it looks again if one of several isn't wanted anymore
 SPARE = 20 * 2 ** 20        # bytes that stay free on the disk
 WRONG = 'TLEN', 'MLLT', 'TSIZ', 'TFLT', 'TSSE', 'ASPI', 'SEEK', 'AENC'      # tags about the old file, not about the track
 TAGS = dict(title=id3.TIT2, artist=id3.TPE1, album=id3.TALB, album_artist=id3.TPE2, genre=id3.TCON, track=id3.TRCK, disc=id3.TPOS,
@@ -36,12 +38,12 @@ class NoSpace(Exception):
 
 # ---------------------------------------------------------------- one track, in a process of its own
 
-_stop = None
+_stop, _off, _place = None, (), {}        # _off: for each file whether it isn't wanted anymore, at its _place
 
 
-def _begin(stop):
-    global _stop
-    _stop = stop
+def _begin(stop, off=(), place=None):
+    global _stop, _off, _place
+    _stop, _off, _place = stop, off, place or {}
     _kernel.SetPriorityClass(_kernel.GetCurrentProcess(), 0x4000)       # below normal, so DJ software comes first
 
 
@@ -72,7 +74,7 @@ def _sound(source, target, small):
             def frames():
                 nonlocal seconds
                 for frame in q._frames(i, s):
-                    if _stop and _stop.is_set():
+                    if _stop and _stop.is_set() or target in _place and _off[_place[target]]:
                         raise InterruptedError
                     seconds += frame.samples / frame.sample_rate
                     yield frame
@@ -143,19 +145,29 @@ def one(source, target, small):
         return 'stopped' if isinstance(e, InterruptedError) else 'full' if full else 'broken'
 
 
-def several(jobs, stop, heard):
+def several(jobs, stop, heard, dropped=None):
     """jobs: {name: what one() wants}. heard(name, what it says) comes as soon as one is finished. Those that were still in the
-    middle after stop, or when the disk is full, aren't heard of."""
+    middle after stop, or when the disk is full, aren't heard of. dropped(name): true when only this one isn't wanted anymore. Then it ends with 'stopped'"""
     left = dict(jobs)
+    off, place = (multiprocessing.RawArray('b', len(jobs)), {job[1] + '.part': i for i, job in enumerate(jobs.values())}) if dropped and jobs else ((), {})
+
+    def tell():
+        for i, name in enumerate(jobs if dropped else ()):
+            off[i] = dropped(name)
 
     def run(names, workers):
-        with ProcessPoolExecutor(workers, initializer=_begin, initargs=(stop,)) as pool:
-            for f in as_completed(asked := {pool.submit(one, *jobs[n]): n for n in names}):
-                why = f.result()
-                del left[asked[f]]
-                heard(asked[f], why)
-                if stop.is_set() or why == 'full':
-                    return pool.shutdown(cancel_futures=True)
+        tell()                                      # some may be stopped before it begins
+        with ProcessPoolExecutor(workers, initializer=_begin, initargs=(stop, off, place)) as pool:
+            waits = asked = {pool.submit(one, *jobs[n]): n for n in names}
+            while waits:
+                done, waits = wait(waits, LOOK if dropped else None, FIRST_COMPLETED)
+                tell()
+                for f in [f for f in asked if f in done]:      # in the order they were asked for
+                    why = f.result()
+                    del left[asked[f]]
+                    heard(asked[f], why)
+                    if stop.is_set() or why == 'full':
+                        return pool.shutdown(cancel_futures=True)
     try:
         if jobs:
             run(jobs, min(q.WORKERS, len(jobs)))
@@ -169,9 +181,9 @@ def several(jobs, stop, heard):
                 heard(name, 'broken')
 
 
-def many(sources, home, stop, heard):
+def many(sources, home, stop, heard, dropped=None):
     """Single tracks, side by side, directly in home. sources: {path: whether it becomes an MP3 320, otherwise an AIFF}.
-    heard(path, the new file, what went wrong) comes as soon as one is ready"""
+    heard(path, the new file, what went wrong) comes as soon as one is ready. dropped(path): like in several()"""
     os.makedirs(home, exist_ok=True)
     taken, jobs = {n.lower() for n in os.listdir(home)}, {}
     for path, small in sources.items():
@@ -186,7 +198,7 @@ def many(sources, home, stop, heard):
             del left[path]
         heard(path, new, why)
     try:
-        several(jobs, stop, named)
+        several(jobs, stop, named, dropped)
     finally:
         for new in left.values():                   # what this has just made, and nobody else has seen
             with contextlib.suppress(OSError):

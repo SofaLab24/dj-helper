@@ -420,6 +420,12 @@ class Api:
         if self._gig:
             self._gig.stop()
 
+    def stop_track(self, path):
+        """Only this track of an upgrade, or of Same file everywhere. One that is just going into the library gets finished."""
+        with self._replacing:
+            if self._gig:
+                self._gig.drop(path)
+
     def _leave(self):
         """Something else starts, or the app closes. What waits for an answer is written down, so that it doesn't just disappear."""
         if self._gig:

@@ -118,7 +118,7 @@ for (const [kind, text] of Object.entries({ fake: 'Fake', unsure: 'Not sure', lo
 
 function word(t) {                               // how far it is
   if (t.state === 'downloading') return /(\d+%)/.exec(t.text)?.[1] || 'Waiting';
-  return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
+  return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting', stopping: 'Stopping' }[t.state] || 'Waiting';
 }
 function outcome(t) {                            // why there is no better one
   return !t.text ? '' : /^You kept both/.test(t.text) ? 'You kept both' : /^You kept/.test(t.text) ? t.text : /^It can't be converted/.test(t.text) ? "It can't be converted" : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';

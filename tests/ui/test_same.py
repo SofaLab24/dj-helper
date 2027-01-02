@@ -99,6 +99,9 @@ BOTH = r"""
   acted[0].box.click(); await wait();
   said.readyRight = [text('draw').includes('The AIFF has 3 cues now.'), [...btn($('draw'))].filter(t => /every|both/.test(t))]; shut();
   go(playlists[1]); await wait(); said.readyRow = end('Wren'); go(acts); await wait();
+  const everywhere = (state, ...tracks) => { answers.getting_ready = { state, text: '', playlist: null, name: '', goal: { sound: 'same', into: 'here' }, folder: '', kind: '', login: false, done: 0, total: 1, tracks }; };
+  everywhere('rekordbox', { path: paths[2], place: null, do: '', state: 'waiting', text: '', ask: '', new: '', olds: paths.slice(0, 2), target: '', as_: 'AIFF', was: '2' }); await follow(); said.stopped = [$('toActs').lastChild.textContent];
+  answers.tried = { [paths[0]]: answers.status.results[0].tried, [paths[1]]: answers.status.results[1].tried }; everywhere('done'); press('Stop', acted[0].box); await wait(); said.stopped.push($('toActs').lastChild.textContent, text('about'), acted[0].part); answers.getting_ready = { state: 'idle' }; take();
   press('AIFF everywhere', acted[0].box); await wait(); said.use = take();
   run = { state: 'idle' }; for (const r of all.filter(r => r.name.startsWith('Wren'))) { r.job = null; leave(r, r.tried); } await back();
   press('Keep both', acted[0].box); await wait();
@@ -140,6 +143,9 @@ class SameUI(Page):
                   ready=['Needs you', 'Wren - Dusk', 'The AIFF has 3 cues now', '2', '3', ['AIFF everywhere', 'Keep both'], '1 needs you', 'Same file everywhere 1', True],
                   readyRight=[True, ['AIFF everywhere', 'Keep both']], readyRow=['AIFF everywhere', '', ['AIFF everywhere']],
                   use=[['same_everywhere', [[w[2], [w[0], w[1]]]], None]])
+
+    def test_it_still_reminds_after_stop(self):
+        self.says('both', stopped=['1 left', '1 needs you', '1 needs you', 'Needs you'])
 
     def test_undo_from_another_playlist_of_the_track(self):
         self.says('both', elsewhere=[['Undo, take it out again'], [['undo', w[2], ['2']]], []])

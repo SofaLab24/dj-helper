@@ -15,7 +15,7 @@ The bars in the button show what you get: 320 or better, or lossless when you lo
 
 When you have a better file of a track already, **Upgrade** takes that one and searches nothing. So it's done in a few seconds and needs no login. [Your own better file](#your-own-better-file) says which one it takes.
 
-You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
+You can upgrade more tracks while it works. In [Activity](#activity), **Stop** ends one track and **Stop all** ends everything. **Upgrade** goes on later.
 
 ## Your own better file
 
@@ -56,7 +56,7 @@ Your WAV or FLAC is only read, and stays on the disk until you [delete the old v
 ![Activity: an upgrade and two files of a track have a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
 - **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For [putting the same file everywhere](#same-file-everywhere), it asks when a file that would leave a playlist has more cues than the winner: press **AIFF everywhere** (or **MP3 320 everywhere**) or **Keep both**. After **Keep both**, it also [tells you when the new file has the cues](#keep-both-until-the-cues-are-set). For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
-- **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
+- **Now** is what is running. **Stop** in a row ends only that one, and the others go on. A track that you stop stays in its playlists as it was, and you can press its button there again. If a better version was downloaded already, the next **Upgrade** uses it. **Stop all** ends everything. It keeps what is finished, and an upgrade can still get your answer.
 - After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
 - The question of an upgrade or a gig waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already. A question about two files stays until you answer it, also after you close the app.
 

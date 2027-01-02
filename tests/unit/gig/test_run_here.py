@@ -16,7 +16,7 @@ class ChangingIt(Direct):
         super().setUp()
         self.why = {}                               # path -> why it can't be converted
 
-        def many(sources, home, stop, heard):
+        def many(sources, home, stop, heard, dropped):
             self.api.done.append(('convert', {os.path.basename(p): small for p, small in sources.items()}))
             for path in sources:
                 new = self.track(os.path.splitext(os.path.basename(path))[0] + '.aiff', 'AIFF lossless', bits=16)
@@ -81,7 +81,7 @@ class ChangingIt(Direct):
         self.closed, seen = False, []
         r = self.begin(self.wav(), into='here', steps=[lambda: seen.append((r.state, r.text)), lambda: setattr(self, 'closed', True)])
         r.work()
-        self.assertEqual((r._stop.waits, seen, r.state), ([3, 3], [('rekordbox', replace.OPEN)], 'done'))
+        self.assertEqual((r._wake.waits, seen, r.state), ([3, 3], [('rekordbox', replace.OPEN)], 'done'))
 
     def test_a_check_begins_right_then(self):
         """Between the last look and the change. The track isn't lost, it goes in after the check."""
@@ -91,7 +91,7 @@ class ChangingIt(Direct):
         self.api.entering = begins
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self.api._list, 'state', 'done')])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff')))
+        self.assertEqual((r.state, r._wake.waits, self.api.done[-1]), ('done', [.3], ('Converted', 'High.wav', 'High.aiff')))
 
     def test_rekordbox_is_opened_right_then(self):
         def opened():
@@ -101,7 +101,7 @@ class ChangingIt(Direct):
         self.api.before_swap = opened
         r = self.begin(self.wav(), into='here', steps=[lambda: setattr(self, 'closed', True)])
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff')))
+        self.assertEqual((r.state, r._wake.waits, self.api.done[-1]), ('done', [3], ('Converted', 'High.wav', 'High.aiff')))
 
     def test_a_better_one_that_has_to_be_converted(self):
         """The better one goes into every playlist, and its AIFF too."""
@@ -119,7 +119,7 @@ class ChangingIt(Direct):
         self.nobody_has(old)
         r = self.begin(old, into='here')
         r.work()
-        self.assertEqual((r.state, r._stop.waits, self.rows(r, 'state', 'text')), ('done', [], {'Old.mp3': ('ready', 'Nobody has a better one')}))
+        self.assertEqual((r.state, r._wake.waits, self.rows(r, 'state', 'text')), ('done', [], {'Old.mp3': ('ready', 'Nobody has a better one')}))
 
 
 if __name__ == '__main__':
