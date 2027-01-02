@@ -394,6 +394,25 @@ class Back(Yours):
                 self.look()
                 self.before = self.sorted()
 
+    def test_undo_while_the_gig_waits_for_an_answer(self):
+        """Dusk is done and goes back, while Night still asks about its cues."""
+        self.cues('Wren - Night.mp3', 2)
+        for said in ('use', 'keep'):
+            with self.subTest(said):
+                self.assertEqual((self.ready(into='here')['state'], self.waits()), ('almost', {'Wren - Night.mp3': 'new'}))
+                self.assertEqual(self.has('Wren - Dusk.aiff'), {'1': 1})
+                self.assertIsInstance(self.api.undo(self.aiff, None), list)
+                self.assertEqual((self.has('Wren - Dusk.mp3'), self.has('Wren - Dusk.flac'), self.waits()), ({'1': 1}, {'1': 1}, {'Wren - Night.mp3': 'new'}))
+                self.api.answer(self.night, said)
+                self.assertEqual((self.api.getting_ready()['state'], self.has('Wren - Dusk.aiff')), ('done', {}), 'it stays undone')
+                self.assertEqual(self.has('Wren - Night.aiff'), {'1': 1, '2': 1} if said == 'use' else {})
+                self.all_back()
+                self.assertEqual((self.sorted(), [e for e in self.api.activity() if e['what'] == 'gig']), (self.before, []))
+                for path in (self.bad, self.night):
+                    self.api._rest(path, '')
+                self.look()
+                self.before = self.sorted()
+
     def test_a_gig_from_an_older_version(self):
         """It wrote down each change by itself. One Undo takes one of them back, and Undo all the rest."""
         with mock.patch.object(run.Run, '_group', lambda *_: ''):
@@ -419,6 +438,23 @@ class Ready(Yours):
         for path in entry['paths']:
             self.assertIsInstance(self.api.undo(path, None, True), list)
         self.assertEqual((sorted(map(sorted, self.orders())), self.tried(self.bad, self.flac, small)), (sorted(map(sorted, self.before)), ['', '', '']))
+
+    def test_two_fakes_ask_once_when_nothing_has_to_be_converted(self):
+        """The better file is an AIFF or an MP3 320, and the second fake has 3 cues."""
+        for name, codec, more in (('Wren - Noon.aiff', 'pcm_s16be', {}), ('Wren - Noon (Extended Mix).mp3', 'libmp3lame', dict(kbps=320))):
+            with self.subTest(name):
+                if more:
+                    self.doCleanups()
+                    self.setUp()
+                first, second = (self.add(f'Wren - Noon{n}.mp3', 'libmp3lame', '1', sound=DULL, kbps=320, cues=c) for n, c in (('', 0), (' (Original Mix)', 3)))
+                self.add(name, codec, '3', **more)
+                self.change("DELETE FROM djmdSongPlaylist WHERE ContentID IN ('Fake.flac', '12')")
+                self.look()
+                self.assertEqual((self.ready(into='here')['state'], self.waits()), ('almost', {os.path.basename(second): 'new'}))
+                self.assertEqual((self.row(second)['text'], self.has(os.path.basename(second))), ('Has 3 cues, and they stay with the old track', {'1': 1}))
+                self.assertEqual((self.has(os.path.basename(first)), self.has(name)), ({}, {'1': 1, '3': 1}))
+                self.api.answer(second, 'use')
+                self.assertEqual((self.api.getting_ready()['state'], self.has(os.path.basename(second)), self.has(name), self.api._cue_count(second)), ('done', {}, {'1': 1, '3': 1}, 3))
 
     def test_no_login_when_every_track_has_one(self):
         self.change("DELETE FROM djmdSongPlaylist WHERE ContentID IN ('Fake.flac', '12')")

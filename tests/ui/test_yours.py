@@ -32,6 +32,8 @@ STEPS = GIG + r'''
   answers.getting_ready = now_('done'); await follow(); await wait(); said.over = text('said');
   answers.getting_ready = now_('working'); await follow(); answers.changed.push({ ...answers.changed.at(-1), new: false });
   answers.getting_ready = now_('done'); await follow(); await wait(); said.known = text('said');
+  answers.changed = []; answers.status = { ...answers.status, folder: 'D:\\House', playlists: [], results: answers.status.results.filter(r => r.name === 'A - In use.mp3').map(({ lists, ...r }) => r) }; begin(); await wait(100); go(whole); await wait();
+  take(); refused = 'Wrong name or password'; $('up').click(); await wait(); said.folder = [folder, all.filter(yours).length, $('login').open, take().length];
 '''
 
 
@@ -51,6 +53,9 @@ class YoursUI(Page):
 
     def test_no_login_without_a_search(self):
         self.says('main', noLogin=[False, 1], login=[True, 0], gig=[False, ['plan', 'plan', 'get_ready']])
+
+    def test_a_folder_knows_nothing_from_the_library(self):
+        self.says('main', folder=[r'D:\House', 0, True, 0])
 
     def test_a_track_counts_once_when_two_files_left(self):
         self.says('main', over='1 track upgraded. In rekordbox, select it and choose Analyze Track.')

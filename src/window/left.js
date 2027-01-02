@@ -5,7 +5,7 @@
 function begin(stay) {                           // stay: the playlist to go back to
   past = run.state === 'done';
   all = []; got = seen = 0; rows = []; cur = null; opened = adding = false; playlists = made = lines = []; lay.shows = ''; at = whole; chip = 'all'; begin.stay = stay;
-  scan = { total: 0 }; olds = []; kin = new Map(); others = new Map(); cues = {}; doubles = []; toldPairs = []; clearTimeout(askVersions.t); clearTimeout(timer); $('search').value = $('find').value = '';
+  scan = { total: 0 }; olds = []; kin = new Map(); others = new Map(); better = new Set(); cues = {}; doubles = []; toldPairs = []; clearTimeout(askVersions.t); clearTimeout(timer); $('search').value = $('find').value = '';
   sidebar(); render(); screen('window'); poll();
 }
 

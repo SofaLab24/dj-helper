@@ -819,7 +819,7 @@ class Run:
                     t.most = max(losing, key=lambda x: x[1])[0]['path']
                     t.ask, t.state, t.text = 'same', 'ask', t.cues
             return bool(t.ask)
-        if r is t.new or do in plan.ENDINGS:
+        if self._leaves(t):
             try:
                 t.cues = self._cued(t, t.r['path'])
             except (replace.Stop, replace.NotThere):        # _put() says why
@@ -827,6 +827,11 @@ class Run:
             if t.cues and not t.about.items() <= t.fine.items():
                 self._ask(t, t.cues if r is t.new else f"Has to become an {'MP3 320' if do == 'mp3' else 'AIFF'}. {t.cues}")
         return bool(t.ask)
+
+    def _leaves(self, t):
+        """Whether the file of this track leaves its playlists for a better or a converted one. Then it asks about its cues, if there are some"""
+        r, do = self._do(t)
+        return r is t.new or do in plan.ENDINGS
 
     def _count(self, path):
         try:
@@ -864,7 +869,7 @@ class Run:
                     return 'open'
                 if key in o.fine:
                     return 'agreed'
-                if own and o.state != 'ready' and self._do(o)[1] and self._count(path):       # it asks as soon as it's its turn
+                if own and o.state != 'ready' and self._leaves(o) and self._count(path):       # it asks as soon as it's its turn
                     return 'open'
         return ''
 
