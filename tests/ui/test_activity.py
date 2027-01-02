@@ -67,6 +67,7 @@ STOPS = HELP + r'''
   answers.getting_ready = { ...answers.getting_ready, state: 'rekordbox', text: OPEN }; await follow(); said.bar = text('banner'); up([], 'done'); take(); press('Stop', box_('G fake')); await wait(); said.last = [take(), lines().Now ?? '', text('banner'), tried_('G'), left_()[0]];
   works('working', [{ ...job(path('E'), 'converting'), olds: [], as_: 'AIFF' }], { goal: { sound: 'same' } }); await follow(); said.convert = cells('E')[1] + ', ' + end('E'); take(); press('Stop', box_('E')); await wait(); said.converted = take();
   stopping = true; drawActs(); said.all = end('E'); stopping = false;
+  up([job(path('G'), 'stopping')]); await follow(); said.ends = [end('G'), left_()[0]];
 '''
 # two copies for the same player, the newest first, and their playlist has another name by now
 RENAMED = HELP + r'''
@@ -200,7 +201,7 @@ class Activity(Page):
 
     def test_stop_for_one_track_of_an_upgrade(self):
         self.says('stops', rows=['WaitingStop', 'WaitingStop', 'Use newKeep old'], one=[[['stop_track', FULL['B']]], ['G fake'], ['G fake', 'Lost', 'Broke'], 'You kept both. Set the cues'],
-                  bar=OPEN + 'Stop', last=[[['stop_track', FULL['G']]], '', '', None, ''], convert='Convert to AIFF, ConvertingStop', converted=[['stop_track', FULL['E']]], all='Converting')
+                  bar=OPEN + 'Stop', last=[[['stop_track', FULL['G']]], '', '', None, ''], convert='Convert to AIFF, ConvertingStop', converted=[['stop_track', FULL['E']]], all='Converting', ends=['Stopping', '1 left'])
 
     def test_an_answer(self):
         self.says('buttons', play=[[['play', r'D:\DJ\f.aiff']], 'Play new'], use=[['answer', FULL['C'], 'use', False]], keep=[['answer', FULL['C'], 'keep', False]])

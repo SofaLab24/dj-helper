@@ -174,7 +174,7 @@ class KeepBoth(Gig):
         def wait(seconds=None):
             looks.append(self.api.getting_ready()['state'])
             self.api.stop_getting_ready()
-        with mock.patch.object(self.api._gig._stop, 'wait', wait):
+        with mock.patch.object(self.api._gig._wake, 'wait', wait):
             self.api.answer(self.flac, 'keep', False, '3')
         self.assertEqual((looks, self.orders(), self.tried(self.flac, self.mp3)), (['rekordbox'], self.before, ['', '']))
 

@@ -170,8 +170,10 @@ class Run:
         self._groups = {}                           # new file -> what makes all of its changes in this run one Undo
         self._prepared = set()                      # the tracks whose file from the owner is converted
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
+        self._wake = threading.Event()              # set when something changed, so that nobody sleeps on, see _sleep()
         self._making = None                         # the copy
         self._dropped = set()                       # the files of tracks that the owner stopped, see drop()
+        self._ending = None                         # the last one of them, while something is still done with it
         self.puts = []                              # what a gig put into the library, like in activity.without()
         self.written = []                           # its entries in Activity, once it's done
         self.gone = False                           # whether its copy was deleted, or something that it put into the library was taken back
@@ -216,6 +218,7 @@ class Run:
                 self._dropped -= {*more}
                 self._tracks = {**had, **{key: t for key, t in more.items() if key not in had or had[key].state == 'ready'}}
                 self.state, self._again = 'working' if was == 'almost' else was, True
+                self._wake.set()
             return was
 
     def place(self, path):
@@ -251,19 +254,23 @@ class Run:
         """tracks: only those with something to do or to know. target: after Keep both, the file that should get the cues. do: like in plan.what(). state: waiting, looking, downloading or checking like in
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
-        kind: what it's for. login: only a new login helps. place: the playlist where the button was"""
-        tracks = [t for t in self._all() if t.do or t.olds or t.text]
+        kind: what it's for. login: only a new login helps. place: the playlist where the button was
+        'stopping' is the last one that the owner stopped, as long as this still cleans up and nothing else can start"""
+        tracks, ending = [t for t in self._all() if t.do or t.olds or t.text], self._ending if self.working() and not self._unfinished() else None
         def same_extra(t):
             now_bars = '3' if q.bars(t.r) == '3' else '2'
             worst = min(t.olds, key=lambda o: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(o))) if t.olds else t.r
             was = q.bars(worst)
             return dict(olds=[o['path'] for o in t.olds], target=t.target, as_='AIFF' if now_bars == '3' else 'MP3 320', was='' if was == now_bars else was)
-        rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
+        rows = [dict(path=t.path, place=t.place, do=t.do, state='stopping' if t is ending else 'ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '',
-                     **(same_extra(t) if self.same() else {})) for t in tracks]
+                     **(same_extra(t) if self.same() else {})) for t in [*tracks, *([ending] if ending else [])]]
         return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder,
                     kind=plan.kind(self._goal) if self.folder else '', login=self.login,
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
+
+    def _unfinished(self):
+        return [t for t in self._all() if t.state != 'ready' and not t.ask]
 
     def _finished(self, t):
         making = self._making                       # work() may end it right now
@@ -284,8 +291,10 @@ class Run:
             del self._tracks[key]                   # whatever is still done with it doesn't count anymore, see _counts()
             self._dropped.update((key, os.path.normcase(t.r['path'])))
             self._again = True
+            self._ending = None if self._unfinished() else t
             if self.state == 'rekordbox' and not self._left():      # nothing waits for that now
                 self.state, self.text = 'working', ''
+            self._wake.set()
 
     def leave(self):
         """Something else starts, or the app closes: nobody can answer anymore."""
@@ -296,6 +305,7 @@ class Run:
         with self._lock:
             if self.working():
                 self._stop.set()
+                self._wake.set()
                 if making := self._making:
                     making.stop()
             elif self.state == 'almost' and almost:
@@ -336,6 +346,7 @@ class Run:
             t = self._tracks[key]                   # a new one, so that whatever is still done with the old one doesn't count, see _counts()
             self._tracks[key] = _Track({**t.r, 'said': ''}, 'ask', t.place)
             goes_on, self._again = not self.working(), True
+            self._wake.set()
             if goes_on:
                 self.state = 'working'
         return goes_on
@@ -375,6 +386,7 @@ class Run:
                 t.ask, t.text = '', SET if t.kept else ''
                 t.state = 'ready' if t.state == 'ready' else 'waiting'
                 goes_on, self._again = self.state == 'almost', True
+                self._wake.set()
                 if goes_on:
                     self.state = 'working'
             return goes_on
@@ -397,6 +409,7 @@ class Run:
             t.ask, t.text = '', t.none or (KEPT if answer == 'keep' else '')
             t.state = 'ready' if t.state == 'ready' else 'waiting'
             goes_on, self._again = self.state == 'almost', True
+            self._wake.set()
             if goes_on:
                 self.state = 'working'
         return goes_on
@@ -467,7 +480,7 @@ class Run:
         """Takes as long as it takes. What needs no answer gets finished, and answers that come meanwhile count."""
         try:
             while True:
-                self._again = False
+                self._again, self._ending = False, None
                 self._find()
                 if not self._stop.is_set():
                     self._copy() if self._goal['into'] == plan.COPY else self._here()
@@ -584,8 +597,8 @@ class Run:
             except Exception:
                 finder.stop_better()
                 raise
-            self.state, self.text = 'rekordbox' if waits == replace.OPEN else 'working', waits or (s['text'] if s['state'] == 'pausing' else '')
-            self._stop.wait(ASK)
+            self._tells(waits, s['text'] if s['state'] == 'pausing' else '')
+            self._sleep(ASK)
         self.state, self.text = 'working', ''
         if s['state'] == 'stopped' and s['done'] < s['total']:      # by somebody else, like logging out
             self._stop.set()
@@ -804,14 +817,25 @@ class Run:
         if full:
             raise _Failed('The disk is full. Make some space, then start again.')
 
+    def _sleep(self, seconds):
+        """Or until something changed. Whoever calls this looks at everything again after it."""
+        if self._wake.wait(seconds):
+            self._wake.clear()
+
+    def _tells(self, waits, text=''):
+        """waits: what the tracks that are found wait for, like from _soon(). Not when the owner stopped the last of them just now. text: otherwise"""
+        with self._lock:
+            waits = waits if self._left() else ''
+            self.state, self.text = 'rekordbox' if waits == replace.OPEN else 'working', waits or text
+
     def _wait(self):
         """Until rekordbox is closed, and no check is running, because that has just read the playlists."""
         while not self._stop.is_set() and not self._again:
             if not replace.is_closed():
-                self.state, self.text = 'rekordbox', replace.OPEN
-                self._stop.wait(LOOK)
+                self._tells(replace.OPEN)
+                self._sleep(LOOK)
             elif self._api._list.state == 'scanning':
-                self._stop.wait(.3)
+                self._sleep(.3)
             else:
                 break
         self.state, self.text = 'working', ''

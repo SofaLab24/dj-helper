@@ -370,8 +370,8 @@ class Pretend:
     def status(self):
         return dict(self.search, total=len(self.wanted), tracks=[dict(self.found[p], path=p) for p in self.wanted])
 
-    def stop_better(self):
-        self.done.append(('stop the search',))
+    def stop_better(self, path=None):
+        self.done.append(('stop the search', *([os.path.basename(path)] if path else [])))
 
     def over(self, state='done', text='', done=None):
         """The search has ended. done: with how many tracks, all of them when nobody says it"""
@@ -415,16 +415,13 @@ class Pretend:
 
 
 class Waiting:
-    """In place of the event that stops a Run. Nobody really waits, and each time the next one of steps happens."""
+    """In place of the event that wakes a Run. Nobody really waits, and each time the next one of steps happens."""
 
     def __init__(self, *steps):
-        self.steps, self.waits, self.stopped = list(steps), [], False
-
-    def is_set(self):
-        return self.stopped
+        self.steps, self.waits = list(steps), []
 
     def set(self):
-        self.stopped = True
+        """Something changed."""
 
     def wait(self, seconds):
         self.waits.append(seconds)
@@ -468,7 +465,7 @@ class Direct(unittest.TestCase):
     def begin(self, *tracks, steps=(), **more):
         """A gig. steps: what happens each time that it waits"""
         r = run.Run(self.api, dict(id='1', name='Friday'), tracks, goal(**more))
-        r._stop = Waiting(*steps)
+        r._wake = Waiting(*steps)
         return r
 
     def upgrade(self, *tracks, **more):

@@ -386,6 +386,13 @@ class Many(Case):
         convert.many({a: False, b: False}, self.into, multiprocessing.Event(), lambda *said: self.heard.append(said), lambda path: path == a)
         self.assertEqual((sorted(self.heard), os.listdir(self.into)), ([(a, self.made('a.aiff'), 'stopped'), (b, self.made('b.aiff'), '')], ['b.aiff']))
 
+    def test_one_that_was_stopped_before_it_begins(self):
+        """It's over long before anybody looks the second time."""
+        self.patch(convert, 'LOOK', 1000)
+        a = self.wav('a.wav')
+        convert.many({a: False}, self.into, self.stop, lambda *said: self.heard.append(said), lambda path: True)
+        self.assertEqual((self.heard, os.listdir(self.into)), ([(a, self.made('a.aiff'), 'stopped')], []))
+
 
 class Several(Case):
     def test_nothing_is_begun_after_the_disk_was_full(self):

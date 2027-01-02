@@ -297,9 +297,7 @@ class Together(Gig):
             waits.append(self.order('1'))
             self.finder.meanwhile = lambda: None
             self.api._list.state = 'done'
-        with mock.patch.object(run.multiprocessing, 'Event') as event:
-            event.return_value.is_set.return_value = False
-            event.return_value.wait = lambda s: wait(s) if s == .3 else None
+        with mock.patch.object(run.Run, '_sleep', lambda _, s: wait(s) if s == .3 else None):
             self.ready(into='here')
         self.assertEqual(waits, [['Good.wav', 'Song.wav', 'gone.mp3', 'Fake.flac']])
         self.right()
@@ -339,9 +337,10 @@ class NextToNewTracks(Gig):
                 return state, got
         world.answers = dict(fake=[file('Fake.flac', 'anna', seconds=5)], other=[file('Other.mp3', 'bob', seconds=5)])
         world.slow = dict(anna=100, bob=100)
-        patch = mock.patch.object(asyncio, 'to_thread', world.to_thread)
-        patch.start()
-        self.addCleanup(patch.stop)
+        for target, name, value in ((asyncio, 'to_thread', world.to_thread), (run, 'ASK', .001)):       # with 0 the finder's thread hardly gets a turn
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
         settings.save(player=NEW)
         self.api._finder = self.real = FINDER(os.path.join(self.tmp, 'app', 'soulseek.json'), lambda: ('me', 'x'), lambda: Network(world), world,
                                                       into=convert.into, convert=convert.alone)

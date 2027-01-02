@@ -151,13 +151,17 @@ def several(jobs, stop, heard, dropped=None):
     left = dict(jobs)
     off, place = (multiprocessing.RawArray('b', len(jobs)), {job[1] + '.part': i for i, job in enumerate(jobs.values())}) if dropped and jobs else ((), {})
 
+    def tell():
+        for i, name in enumerate(jobs if dropped else ()):
+            off[i] = dropped(name)
+
     def run(names, workers):
+        tell()                                      # some may be stopped before it begins
         with ProcessPoolExecutor(workers, initializer=_begin, initargs=(stop, off, place)) as pool:
             waits = asked = {pool.submit(one, *jobs[n]): n for n in names}
             while waits:
                 done, waits = wait(waits, LOOK if dropped else None, FIRST_COMPLETED)
-                for i, name in enumerate(jobs if dropped else ()):
-                    off[i] = dropped(name)
+                tell()
                 for f in [f for f in asked if f in done]:      # in the order they were asked for
                     why = f.result()
                     del left[asked[f]]

@@ -107,6 +107,7 @@ async function recall(anew = false) {            // why a track is left out, for
   const list = all, why = await pywebview.api.tried();
   if (list !== all) return;
   for (const r of all) if (anew ? !busy(r) && !asks(r) : !r.job) { if (rests(r)) r.job = null; leave(r, why[r.path]); paint(r); }
+  pulse(); drawActs();                           // it may remind of cues again
   if (!adding) { bar(); info(); }
 }
 function over(left, added) {
