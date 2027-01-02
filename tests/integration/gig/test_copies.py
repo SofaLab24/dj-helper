@@ -18,7 +18,7 @@ from check import realquality as q
 from gig import convert, copies
 from library import rekordbox
 from tests.pretend import library
-from tests.sounds import NOISE, Case, busy, content, facts, into, write
+from tests.sounds import NOISE, Case, busy, content, facts, into, mark, write
 
 
 class ThePlaylistFile(Case):
@@ -226,7 +226,7 @@ class Stopping(Case):
         run = self.start(self.wav())
         self.assertRaisesRegex(copies.Problem, 'another copy', self.start, self.path('a.wav'), name='Other')
         self.assertEqual([r['state'] for r in self.copies.rows()], ['working'], 'and nothing takes it back')
-        self.assertIsNone(self.copies.delete(run.folder))
+        self.assertRaisesRegex(copies.Problem, 'making this copy', self.copies.delete, run.folder)
         run.work()
         self.assertEqual([r['state'] for r in self.copies.rows()], [''])
 
@@ -305,6 +305,25 @@ class PowerCut(Case):
         for n in 'abc':
             self.assertAlmostEqual(facts(self.folder(f'{n}.mp3'))[3], 4, delta=.1)
 
+    def test_deleting_it_right_after_that(self):
+        """Before anybody tidied up."""
+        self.cut_off(self.start(self.wav('a.wav'), self.wav('b.wav')))
+        self.assertEqual((self.copies.delete('Friday (MP3 320)'), self.there()), ({}, None))
+
+    def test_deleting_it_after_the_very_end(self):
+        """Some of the files are new and some are from before, and all of them are from us."""
+        self.make(*(self.wav(f'{n}.wav') for n in 'ab'))
+        run, real = self.start(*(self.wav(f'{n}.wav', seconds=4) for n in 'ab')), os.replace
+
+        def replace(a, b):
+            if b.endswith('b.mp3'):
+                raise SystemExit
+            real(a, b)
+        with mock.patch.object(files.os, 'replace', replace), contextlib.suppress(SystemExit):
+            run.work()
+        self.copies.rows()
+        self.assertEqual((self.copies.delete('Friday (MP3 320)'), self.there()), ({}, None))
+
     def test_after_a_new_version_took_the_place_of_an_old_one(self):
         """The memory can't say yet which version it is. The new file has its name already, and isn't converted again."""
         self.make(self.wav('a.wav'))
@@ -348,7 +367,7 @@ class BusyMemory(Case):
             self.assertEqual(self.known(), dict.fromkeys(['Friday', 'Saturday', *(f'New {i}' for i in range(n + 1))], False))
 
     def test_making_one_while_it_stays_in_use(self):
-        for n, error in enumerate((OSError, OSError, copies.Problem)):
+        for n, error in enumerate((OSError, OSError, OSError, copies.Problem)):
             with self.subTest(n), busy(self.memory, after=n):
                 self.assertRaisesRegex(error, 'Permission denied', self.start, self.wav(), name='New')
             self.assertEqual((content(self.memory), self.there('New (MP3 320)')), (self.before, None))
@@ -373,7 +392,7 @@ class BusyMemory(Case):
         with busy(self.memory):
             self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
         self.assertEqual((content(self.memory), self.there()), (self.before, there), 'nothing is deleted')
-        with busy(self.memory, after=1):
+        with busy(self.memory, after=3):
             self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
         self.assertEqual((content(self.memory), self.there()), (self.before, None))
         self.assertEqual(self.copies.delete('Friday (MP3 320)'), {})
@@ -421,6 +440,53 @@ class Again(Case):
         os.remove(self.folder('a.mp3'))
         self.assertEqual((len(self.make(self.path('a.wav')).ready), self.there()), (1, ['Friday (MP3 320).m3u8', 'a.mp3']))
 
+    def test_one_that_was_overwritten(self):
+        """A copy from an older version doesn't know how its files were, only when it was made. Then a later date tells."""
+        for older, later, known in ((False, False, True), (True, True, True), (True, False, False)):
+            with self.subTest(older=older, later=later):
+                name = f'{older}{later}'
+                a, of = self.wav(f'{name}.wav'), f'{name} (MP3 320)'
+                self.make(a, name=name, playlist=name)
+                if older:
+                    memory = files.read(self.memory)
+                    for c in memory['copies']:
+                        del c['made']
+                    files.write(self.memory, json.dumps(memory))
+                mp3 = self.folder(f'{name}.mp3', of=of)
+                with open(mp3, 'wb') as f:
+                    f.write(b'another recording')
+                when = 4 * 10 ** 18 if later else 10 ** 18
+                os.utime(mp3, ns=(when, when))
+                self.make(a, name=name, playlist=name)
+                self.assertEqual(content(mp3), b'another recording')
+                self.assertEqual([os.path.basename(p) for p in self.listed(of)], [f'{name} (2).mp3' if known else f'{name}.mp3'])
+                self.copies.delete(of)
+                self.assertEqual(self.there(of), [f'{name}.mp3'] if known else None)
+
+    def test_stopped_while_it_compares(self):
+        """Then nobody knows yet whether it was overwritten, so the next copy compares again."""
+        a, asked = self.wav(), []
+        self.make(a)
+        mp3 = self.folder('a.mp3')
+        os.utime(mp3, ns=(10 ** 18, 10 ** 18))
+        before = content(self.memory)
+        for sounds in (None, True, True):
+            run = self.copies.start('1', 'Friday', copies.SMALL, self.tracks(a), lambda r: '.mp3', same=lambda *two: asked.append(two) or sounds)
+            if sounds is None:
+                self.assertEqual((run, content(self.memory)), (None, before), 'nothing was planned')
+            else:
+                run.work()
+            self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3'])
+        self.assertEqual(asked, [(a, mp3)] * 2)
+
+    def test_overwritten_and_the_original_is_gone(self):
+        """Then nobody can compare them, and it may be the only one there is."""
+        self.make(self.wav())
+        os.remove(self.path('a.wav'))
+        os.utime(self.folder('a.mp3'), ns=(10 ** 18, 10 ** 18))
+        self.make(self.path('a.wav'))
+        self.assertEqual([os.path.basename(p) for p in self.listed()], ['a.mp3'])
+
     def test_an_original_that_is_gone_now(self):
         self.make(self.wav('a.wav'), self.wav('b.wav'))
         os.remove(self.path('a.wav'))
@@ -434,6 +500,17 @@ class Again(Case):
             run = self.make(self.path('a.wav'))
         self.assertEqual((run.state, run.why, self.there()), ('done', {self.path('a.wav'): 'used'}, ['Friday (MP3 320).m3u8', 'a.mp3']))
         self.assertEqual(len(self.make(self.path('a.wav')).ready), 1, 'and the next time it is converted')
+
+    def test_one_that_was_playing_and_then_overwritten(self):
+        a = self.wav()
+        self.make(a)
+        self.wav(seconds=4)
+        with open(self.folder('a.mp3'), 'rb'):
+            self.make(a)
+        mine = library.sound(self.folder('a.mp3'), seconds=3)
+        before = mark(mine)
+        run = self.make(a)
+        self.assertEqual((mark(mine), run.stays, [os.path.basename(p) for p in self.listed()]), (before, ['a.mp3'], ['a (2).mp3']))
 
     def test_a_track_that_left_the_playlist(self):
         a, b = self.wav('a.wav'), self.wav('b.wav')

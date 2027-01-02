@@ -121,7 +121,8 @@ class TheFile(Case):
         times(10 ** 18, 10 ** 18)
         self.assertIsNone(used(), 'nobody knows which one is newer')
         times(10 ** 18, 10 ** 18 + 1000)
-        self.assertEqual(used(), self.aiff)
+        with mock.patch.object(self.api, '_same', lambda *_: True):      # these are too short to compare
+            self.assertEqual(used(), self.aiff)
         known = self.api._checked.tracks()[self.aiff]
         for wrong in (dict(verdict=q.ERROR), dict(stops=3), dict(problems=players.problems('AIFF', 'aiff', 96000, 24)),
                       dict(problems=players.problems('AIFF', 'aiff', 44100, 16, True))):         # it only might not play

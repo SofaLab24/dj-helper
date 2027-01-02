@@ -148,16 +148,23 @@ function narrow() {                              // what is around a match stays
   if (!typed) at.button.scrollIntoView({ block: 'nearest' });
 }
 
+let tossing = null;                              // the copy that is being deleted, and since when
+function drawToss() {                            // a changed file is compared first, and that may take a moment
+  const b = $('toss'), slow = !!tossing && tossing.copy === at.copy && Date.now() - tossing.since >= 300;
+  b.disabled = !!tossing;
+  if (slow !== !!b.querySelector('.spin')) b.replaceChildren(slow ? el('span', 'spin') : icon('bin'), slow ? 'Deleting' : 'Delete this copy');
+}
+const stayed = (n, folder) => `${n === 1 ? '1 file stays' : `${n} files stay`} in the folder “${folder}”, because ${n === 1 ? 'it' : 'they'} may be another recording now`;
 $('toss').onclick = async () => {
   const c = at, p = from(c);
-  $('toss').disabled = true;
+  tossing = { copy: c.copy, since: Date.now() }; gigButton(); setTimeout(gigButton, 320);
   if (mine(c) && run.state === 'almost') { await pywebview.api.stop_getting_ready(); await follow(); }
   const stay = await pywebview.api.delete_copy(c.copy);
-  $('toss').disabled = false;
+  tossing = null; gigButton();
   if (typeof stay === 'string') return say(stay);
   await copies();
   if (at === c || at.copy === c.copy) go(p || whole);
   if (!stay) return say('This copy is not there anymore');
-  const { used = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
-  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}. If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.`, 20000);
+  const { used = [], changed: others = [], ...other } = stay, gone = Object.values(other).flat(), rest = [used.length && `${plural(used.length, 'track')} that another program uses`, gone.length && `${plural(gone.length, 'track')} whose original is gone or was changed`].filter(Boolean);
+  say(`The copy is deleted${rest.length ? `, apart from ${and(rest)}` : ''}.${others.length ? ` ${stayed(others.length, c.copy)}.` : ''} If you imported the copy, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.`, 20000);
 };

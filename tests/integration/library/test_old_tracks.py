@@ -525,6 +525,27 @@ class Changed(Track):
                 self.assertNotIn(frozenset(map(os.path.normcase, (flac, new))), self.api._files._heard())
                 os.remove(flac)                 # or the next one would wait for it too
 
+    def test_overwritten_after_an_older_version(self):
+        """It wrote no now. What was found, converted or compared tells all the same that the file is another one. Without any of that, nobody can tell."""
+        for i, (how, known) in enumerate((('Converted', '.aiff'), ('Replaced', 'found'), ('Same', 'sound'), ('Replaced', ''))):
+            for changed in (True, False):
+                with self.subTest(how=how, known=known, changed=changed):
+                    flac = self.add(f'Wren - Noon{i}{changed}.flac', 'flac', '1')
+                    self.api.library()
+                    new = self.api._swap(flac, self.api._checked.result(encode(os.path.join(self.home, f'Wren - Noon{i}{changed}.aiff'), 'pcm_s16be', NOISE)), how)
+                    del self.api._list.changes[new][0]['now']
+                    if known == 'sound':
+                        self.look()
+                    elif known:
+                        self.api._memory().keep(flac, known, new)
+                    if changed:
+                        encode(new, 'pcm_s16be', NOISE[:, ::-1].copy())
+                    with mock.patch.object(self.api, '_getting', lambda: 'upgrading'):      # so nothing is compared
+                        self.api.library()
+                        tracks = [t for t in self.api.versions()['tracks'] if flac in t]
+                    self.assertEqual(tracks != [], not changed or not known)
+                    os.remove(flac)
+
     def test_nobody_changed_anything(self):
         self.upgrade('May be another version')
         self.other = True

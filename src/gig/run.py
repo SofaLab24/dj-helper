@@ -73,6 +73,15 @@ class Memory:
             was, new, then = self._all.get(how, {}).get(os.path.normcase(old), (None, '', None))
         return new if then and files.stamp(new) == then and files.stamp(old) == was else None
 
+    def then(self):
+        """-> {new path without capitals: its stamps when it was found or converted}"""
+        found = {}
+        with self._lock:
+            for how, entries in self._all.items():
+                for _, new, then in entries.values() if how != 'tried' else ():
+                    found.setdefault(os.path.normcase(new), []).append(then)
+        return found
+
     def keep(self, old, how, new):
         with self._change():
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
@@ -110,13 +119,14 @@ class Memory:
     def follow(self, before, now):
         """This file was moved."""
         with self._change():
-            a, b, stamp = os.path.normcase(before), os.path.normcase(now), files.stamp(now)
-            for found in self._all.values():
+            a, b = os.path.normcase(before), os.path.normcase(now)
+            for how, found in self._all.items():
                 if a in found:
-                    found[b] = [stamp, *found.pop(a)[1:]]
+                    was, *rest = found.pop(a)
+                    found[b] = [files.stamp(now) if how == 'tried' else files.followed(was, now), *rest]
                 for e in found.values():
                     if os.path.normcase(e[1]) == a:
-                        e[1:] = now, stamp
+                        e[1:] = now, files.followed(e[2], now)
 
 
 # ---------------------------------------------------------------- doing it
@@ -172,6 +182,7 @@ class Run:
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._wake = threading.Event()              # set when something changed, so that nobody sleeps on, see _sleep()
         self._making = None                         # the copy
+        self.stays = []                             # files in its folder that may be another recording now
         self._dropped = set()                       # the files of tracks that the owner stopped, see drop()
         self._ending = None                         # the last one of them, while something is still done with it
         self.puts = []                              # what a gig put into the library, like in activity.without()
@@ -255,6 +266,7 @@ class Run:
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         kind: what it's for. login: only a new login helps. place: the playlist where the button was
+        stays: how many files in the folder of the copy aren't part of it anymore, because they may be another recording.
         'stopping' is the last one that the owner stopped, as long as this still cleans up and nothing else can start"""
         tracks, ending = [t for t in self._all() if t.do or t.olds or t.text], self._ending if self.working() and not self._unfinished() else None
         def same_extra(t):
@@ -266,7 +278,7 @@ class Run:
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '',
                      **(same_extra(t) if self.same() else {})) for t in [*tracks, *([ending] if ending else [])]]
         return dict(state=self.state, text=self.text, playlist=self._id, name=self.name, goal=self._goal, folder=self.folder,
-                    kind=plan.kind(self._goal) if self.folder else '', login=self.login,
+                    kind=plan.kind(self._goal) if self.folder else '', login=self.login, stays=len(self.stays),
                     done=sum(r['state'] == 'ready' for r in rows), total=len(rows), tracks=rows)
 
     def _unfinished(self):
@@ -538,6 +550,8 @@ class Run:
             return
         if self.upgrades():
             self._prepare()                         # the disk may be full, and then there is no need to search
+            if self._stop.is_set():
+                return
         if self.alone or not self._api._logged_in():
             for t in left.values():
                 t.none = t.text = SKIPPED if self.alone else LOGIN
@@ -676,9 +690,12 @@ class Run:
         goes = [r for t, r, _ in tracks if t.mine is None or first.setdefault(os.path.normcase(r['path']), t) is t or r is not t.new]
         try:
             run = self._api._copies().start(self._id, self.name, plan.kind(self._goal), goes,
-                                            lambda r: into[os.path.normcase(r['path'])], self._order)
+                                            lambda r: into[os.path.normcase(r['path'])], self._order,
+                                            self._sounds)
         except copies.Problem as e:
             raise _Failed(str(e)) from e
+        if not run:                                 # stopped
+            return
         for t, _, do in tracks:
             if do in plan.ENDINGS and t.state != 'ready':
                 t.state = 'converting'
@@ -690,7 +707,7 @@ class Run:
             raise _Failed(run.text)
         if run.state != 'done':
             return
-        self.folder = run.folder
+        self.folder, self.stays = run.folder, [*self.stays, *run.stays]
         for t, r, do in tracks:
             why = run.why.get(r['path'])
             if do in plan.ENDINGS and why == 'broken':
@@ -701,6 +718,8 @@ class Run:
                 t.text = LEFT
             elif why == 'used':
                 t.text = 'Another program uses the converted file, so the copy still has the one from before'
+            elif why == 'changed':
+                t.text = "Its converted file changed just now, so the copy has the file it was made from. Press Start again to convert it"
             elif t.text == LEFT:                    # it's back
                 t.text = t.none
         self._making = None
@@ -708,6 +727,11 @@ class Run:
                 for t in self._all() if t.text and not t.ask]
         with contextlib.suppress(OSError):          # so that it doesn't look ready after the app was closed
             self._api._copies().asks(self.folder, self._again or any(t.ask for t in self._all()), left)
+
+    def _sounds(self, a, b):
+        """-> whether they are the same recording, or None when it was stopped"""
+        same = not self._stop.is_set() and self._api._files.same(a, b)
+        return None if self._stop.is_set() else same
 
     def _broke(self, t):
         """Only another file helps, if there is one."""
@@ -739,7 +763,10 @@ class Run:
     def _prepare(self):
         if self._left() and replace.is_closed():
             for t in self._left():                  # so that nothing gets converted in vain
-                self._cues(t)
+                if self._stop.is_set():
+                    return
+                if self._counts(t):                 # it may compare files, and that takes a moment
+                    self._cues(t)
         self._convert()
         self._prepared.update(self._left())
 
@@ -755,6 +782,8 @@ class Run:
         if any(t.mine is not None and t not in self._prepared for t in self._left()):
             self._prepare()
         for t in self._left():
+            if self._stop.is_set():
+                break
             if not replace.is_closed():
                 return replace.OPEN
             try:
@@ -788,7 +817,7 @@ class Run:
         jobs, need = {}, 0
         for t in self._left():
             r, do = self._do(t)
-            if do in plan.ENDINGS and not self._stop.is_set() and not self._made(t):
+            if do in plan.ENDINGS and not self._stop.is_set() and self._counts(t) and not self._made(t):
                 if r['path'] in jobs:               # two tracks get the same file
                     jobs[r['path']].append(t)
                     continue
@@ -954,7 +983,7 @@ class Run:
         return self._api._converted_before(r['path'], '' if self.same() else self._goal['player'], plan.ENDINGS[do]) if do in plan.ENDINGS else None
 
     def _put(self, t):
-        if not self._counts(t) or self._cues(t):
+        if not self._counts(t) or self._cues(t) or self._stop.is_set():     # _cues() may compare files, and that takes a moment
             return
         if self.same():
             target = t.r

@@ -30,6 +30,13 @@ def stamp(path):
     return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
 
 
+def followed(then, path):
+    """then: the stamp of a file before it was moved to this path. -> its stamp now, or the old one when it had changed before the move, so that
+    it still counts as changed. Some drives only know every second second."""
+    now = stamp(path)
+    return now if then and now and then[0] == now[0] and abs(then[1] - now[1]) <= 2e9 else then
+
+
 def identity(path):
     """What is the same for every path that leads to this file, also through a link. None when it is gone, or the drive doesn't say."""
     try:

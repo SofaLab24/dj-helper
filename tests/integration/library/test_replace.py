@@ -599,8 +599,10 @@ class Files(Changing):
     def test_another_drive(self):
         with open(self.new, 'rb') as f:
             content = f.read()
+        os.utime(self.new, ns=(10 ** 18, 10 ** 18))
         with self.elsewhere():
             where, _ = self.put()
+            self.assertAlmostEqual(os.stat(where).st_mtime_ns, 10 ** 18, delta=2e9, msg='its date says that nobody changed it')
             with open(where, 'rb') as f:
                 self.assertEqual(f.read(), content)
             self.assertFalse(os.path.exists(self.new))

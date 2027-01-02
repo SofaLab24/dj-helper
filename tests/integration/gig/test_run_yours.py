@@ -241,6 +241,66 @@ class Upgrade(Yours):
         self.assertEqual((self.has('Wren - Dusk.aiff'), self.tried(self.bad)), ({'1': 1, '3': 1}, ['']))
 
 
+class StopWhileItCompares(Yours):
+    """The AIFF from before has other tags now, so it's compared. Stop is pressed meanwhile."""
+
+    def setUp(self):
+        super().setUp()
+        self.up()
+        self.api.undo(self.aiff, None)
+        there = os.path.join(self.home, 'Wren - Dusk.aiff')
+        files.save(settings.beside('replaced.json'), **{os.path.normcase(self.flac): there})
+        os.utime(there, ns=(2 * 10 ** 18, 2 * 10 ** 18))
+        self.login = 'me', 'x'
+        self.look()
+        self.finder.asked.clear()
+        self.pressed = []
+        self.forget()
+
+    def forget(self):
+        """Nobody has compared the AIFF yet."""
+        path = settings.beside('versions.json')
+        files.save(path, **{pair: None for pair in files.load(path) if '.aiff' in pair})
+
+    def stop(self, *_):
+        self.pressed.append(1)
+        self.api.stop_getting_ready()
+        return True
+
+    def stopped(self):
+        """Nothing went into rekordbox, and the good file of the owner still counts."""
+        self.assertEqual((len(self.pressed), self.api.getting_ready()['state'], self.orders(), [e for e in self.api.activity() if e['state'] == 'done']), (1, 'stopped', self.before, []))
+        self.assertEqual([t.unfit for t in self.api._gig._all()], [set()] * len(self.api._gig._all()))
+
+    def test_before_the_search(self):
+        for path in (None, self.bad):           # alone, and with another one that has to be searched
+            with self.subTest(search=not path), mock.patch.object(self.api, '_same', self.stop):
+                self.pressed.clear()
+                self.up(*([self.bad] if path else [self.bad, self.fake]))
+                self.stopped()
+                self.assertEqual(self.finder.asked, [])
+                self.forget()
+
+    def test_while_others_are_searched(self):
+        """It joins an upgrade that is looking for another track."""
+        self.finder.meanwhile = lambda: self.pressed or self.api.upgrade([self.bad], '1')
+        with mock.patch.object(self.api, '_same', self.stop):
+            self.up(self.fake)
+        self.stopped()
+
+    def test_right_before_it_goes_in(self):
+        """The file changed after everything was ready."""
+        put = self.api._gig.__class__._put
+
+        def changed(gig, t):
+            self.forget()
+            with mock.patch.object(self.api, '_same', self.stop):
+                put(gig, t)
+        with mock.patch.object(run.Run, '_put', changed):
+            self.up()
+        self.stopped()
+
+
 class Better(Yours):
     def found(self):
         return [os.path.basename(p) for p in self.api.versions()['better']]

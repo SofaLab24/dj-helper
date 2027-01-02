@@ -309,7 +309,7 @@ class Copy:
     """Pretends to be the one that copies.py makes. meanwhile() happens while it works."""
 
     def __init__(self):
-        self.ready, self.why, self.state, self.text, self.folder, self.stopped = set(), {}, 'done', '', 'Friday', False
+        self.ready, self.why, self.stays, self.state, self.text, self.folder, self.stopped = set(), {}, [], 'done', '', 'Friday', False
         self.meanwhile = lambda: None
 
     def stop(self):
@@ -403,7 +403,7 @@ class Pretend:
     def called(self, _, name, kind):
         return f'{name} ({kind})'
 
-    def start(self, playlist, name, kind, tracks, into, of=None):
+    def start(self, playlist, name, kind, tracks, into, of=None, same=None):
         self.before_copy()
         self.plans.append({os.path.basename(r['path']): into(r) for r in tracks})
         self.of = of

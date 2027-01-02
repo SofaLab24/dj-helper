@@ -135,6 +135,9 @@ def _rename(source, target):
         if e.winerror != 17:                        # 17: it's on another drive
             raise
         _copy(source, target)
+        with contextlib.suppress(OSError):          # the date tells whether somebody changed it, see files.followed()
+            was = os.stat(source)
+            os.utime(target, ns=(was.st_atime_ns, was.st_mtime_ns))
         try:
             patiently(os.remove, source)
         except OSError:

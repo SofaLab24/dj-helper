@@ -144,7 +144,8 @@ converted track is only read, until the owner deletes it as an old version.
 Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check, and the FLAC or WAV after it became an AIFF or an MP3 320), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
-`Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
+`Copies._remove` checks all of that, whatever `copies.json` says. A file that somebody overwrote with another recording stays, and so does a changed one
+when nobody can tell. One with other tags still goes, when its sound was compared. Never delete them any other way.
 
 Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old version, which is a file of a track that has a better or
 equal one: only when the owner presses **Delete 2 old versions** or **Delete the old version**. One file of each track always stays, and it's chosen

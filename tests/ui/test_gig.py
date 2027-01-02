@@ -168,6 +168,16 @@ COPIES = GIG + r'''
   answers.delete_copy = { used: ['a.mp3'], original: ['b.mp3', 'c.mp3'] }; copy('Old party (CDJ-3000)').button.click(); await wait(); answers.copies.pop(); $('toss').click(); await wait(60); said.stay = [text('title'), text('said')];
   copy('<b>Friday</b>').button.click(); await wait(); said.unfinished = [text('title'), text('toGig')]; plan([]); take(); await open(); said.again = take(); $('gigClose').click(); list('Friday').click(); await open(); said.again.push(...take()); $('gigClose').click(); await wait(); copy('<b>Friday</b>').button.click(); await wait(); answers.delete_copy = 'It could not be written down'; $('toss').click(); await wait(60); said.cannot = [text('title'), text('said')];
 '''
+# deleting a copy takes a moment when a file in it has to be compared, and then one of them stays
+DELETING = GIG + r'''
+  await wait(); const api_ = pywebview.api; let over; window.pywebview = { api: new Proxy({}, { get: (_, name) => name === 'delete_copy' ? () => new Promise(r => over = r) : api_[name] }) };
+  const toss = () => [text('toss'), $('toss').disabled, !!$('toss').querySelector('.spin'), text('toGig')];
+  copy(COPY).button.click(); await wait(); said.before = toss(); $('toss').click(); await wait(60); said.first = toss(); await wait(400); said.slow = toss();
+  copy('Old party (CDJ-3000)').button.click(); await wait(); said.other = toss(); copy(COPY).button.click(); await wait(); said.back = toss();
+  over('DJ Helper is making a copy'); await wait(60); said.refused = [text('title'), text('said'), ...toss()]; $('toss').click(); await wait(60);
+  answers.copies.shift(); over({ changed: ['a.mp3'] }); await wait(60); said.over = [text('title'), text('said'), $('toss').disabled];
+  answers.copies.unshift({ ...answers.copies[0], folder: COPY, playlist: '1' }); await copies(); list('Friday').click(); works('working', []); await follow(); works('done', [], { stays: 2 }); await follow(); await wait(1200); said.started = text('said');
+'''
 # the names of copies on the left, and then under the same playlist with another name
 CALLED = GIG + r'''
   await wait(); said.friday = lines.map(c => c.button.children[1].textContent);
@@ -206,8 +216,17 @@ REASONS = GIG + r'''
 
 class Copies(Page):
     pages = dict(copies=(COPIES, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)),
+                 deleting=(DELETING, dict(status=checked(some, gigs), copies=made, copy_tracks=copied)),
                  called=(CALLED, dict(status=checked(some, gigs), copies=[dict(made[0], folder=f, kind=k, playlist=p) for f, k, p in FOLDERS])),
                  reasons=(REASONS, dict(status=checked(some, gigs), copies=[dict(made[0], left=REASONS_LEFT)], copy_tracks=REASONS_TRACKS)))
+
+    def test_deleting_takes_a_moment(self):
+        idle, rest = ['Delete this copy', False, False, 'Gig-ready'], 'If you imported the copy, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
+        self.says('deleting', before=idle, first=['Delete this copy', True, False, ''], slow=['Deleting', True, True, ''], back=['Deleting', True, True, ''],
+                  refused=['Friday (CDJ-2000)', 'DJ Helper is making a copy', *idle],
+                  over=['Friday', f'The copy is deleted. 1 file stays in the folder “Friday (CDJ-2000)”, because it may be another recording now. {rest}', False],
+                  started='Friday is gig-ready. 2 files stay in the folder “Friday (CDJ-2000)”, because they may be another recording now.')
+        self.assertEqual(self.said['deleting']['other'][:3], ['Delete this copy', True, False], 'another copy has to wait')
 
     def test_a_copy_only_says_what_it_is_for(self):
         names = ['CDJ-2000', 'CDJ-2000 lossless', 'CDJ-3000', 'Friday (MP3 320)', 'Party (MP3 320)', 'CDJ-2000']
@@ -254,7 +273,7 @@ class Copies(Page):
         self.says('copies', update=[['CDJ-2000', '320+', 'Update copy'], ['CDJ-3000', '320+', 'New copy'], ['CDJ-2000', 'Lossless', 'New copy'], ['CDJ-2000', '320+', 'Update copy']])
 
     def test_delete_a_copy(self):
-        rest = 'If you imported it, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
+        rest = 'If you imported the copy, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
         self.says('copies', deleted=[[['stop_getting_ready'], ['delete_copy', 'Friday (CDJ-2000)']], 'Friday', f'The copy is deleted. {rest}', [*LEFT[:3], '<b>Friday</b>', '<i>Odd</i>', 'Old party (CDJ-3000)']],
                   long=True, stay=['All tracks', f'The copy is deleted, apart from 1 track that another program uses and 2 tracks whose original is gone or was changed. {rest}'],
                   cannot=['<b>Friday</b>', 'It could not be written down'])
