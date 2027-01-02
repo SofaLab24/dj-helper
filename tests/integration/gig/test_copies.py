@@ -18,7 +18,7 @@ from check import realquality as q
 from gig import convert, copies
 from library import rekordbox
 from tests.pretend import library
-from tests.sounds import NOISE, Case, busy, content, facts, into, write
+from tests.sounds import NOISE, Case, busy, content, facts, into, mark, write
 
 
 class ThePlaylistFile(Case):
@@ -226,7 +226,7 @@ class Stopping(Case):
         run = self.start(self.wav())
         self.assertRaisesRegex(copies.Problem, 'another copy', self.start, self.path('a.wav'), name='Other')
         self.assertEqual([r['state'] for r in self.copies.rows()], ['working'], 'and nothing takes it back')
-        self.assertIsNone(self.copies.delete(run.folder))
+        self.assertRaisesRegex(copies.Problem, 'making this copy', self.copies.delete, run.folder)
         run.work()
         self.assertEqual([r['state'] for r in self.copies.rows()], [''])
 
@@ -304,6 +304,11 @@ class PowerCut(Case):
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3', 'c.mp3'])
         for n in 'abc':
             self.assertAlmostEqual(facts(self.folder(f'{n}.mp3'))[3], 4, delta=.1)
+
+    def test_deleting_it_right_after_that(self):
+        """Before anybody tidied up."""
+        self.cut_off(self.start(self.wav('a.wav'), self.wav('b.wav')))
+        self.assertEqual((self.copies.delete('Friday (MP3 320)'), self.there()), ({}, None))
 
     def test_deleting_it_after_the_very_end(self):
         """Some of the files are new and some are from before, and all of them are from us."""
@@ -387,7 +392,7 @@ class BusyMemory(Case):
         with busy(self.memory):
             self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
         self.assertEqual((content(self.memory), self.there()), (self.before, there), 'nothing is deleted')
-        with busy(self.memory, after=2):
+        with busy(self.memory, after=3):
             self.assertRaises(OSError, self.copies.delete, 'Friday (MP3 320)')
         self.assertEqual((content(self.memory), self.there()), (self.before, None))
         self.assertEqual(self.copies.delete('Friday (MP3 320)'), {})
@@ -503,9 +508,9 @@ class Again(Case):
         with open(self.folder('a.mp3'), 'rb'):
             self.make(a)
         mine = library.sound(self.folder('a.mp3'), seconds=3)
-        before = content(mine)
+        before = mark(mine)
         run = self.make(a)
-        self.assertEqual((content(mine), run.stays, [os.path.basename(p) for p in self.listed()]), (before, ['a.mp3'], ['a (2).mp3']))
+        self.assertEqual((mark(mine), run.stays, [os.path.basename(p) for p in self.listed()]), (before, ['a.mp3'], ['a (2).mp3']))
 
     def test_a_track_that_left_the_playlist(self):
         a, b = self.wav('a.wav'), self.wav('b.wav')

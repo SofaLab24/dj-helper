@@ -10,7 +10,7 @@ import mutagen
 
 from gig import convert, copies
 from tests.pretend import library
-from tests.sounds import Case, content
+from tests.sounds import Case, content, mark
 
 
 class Originals(Case):
@@ -166,7 +166,7 @@ class Overwritten(Case):
 
     def change(self, name='a.mp3'):
         """-> what is in it now"""
-        return content(library.sound(self.folder(name), seconds=3))
+        return mark(library.sound(self.folder(name), seconds=3))
 
     def same(self, original, new):
         self.asked.append((original, new))
@@ -178,7 +178,7 @@ class Overwritten(Case):
     def test_another_recording_stays_and_the_rest_goes(self):
         mine = self.change()
         self.assertEqual(self.copies.delete(self.name, self.same), dict(changed=['a.mp3']))
-        self.assertEqual((self.there(), content(self.folder('a.mp3')), self.copies.rows()), (['a.mp3'], mine, []))
+        self.assertEqual((self.there(), mark(self.folder('a.mp3')), self.copies.rows()), (['a.mp3'], mine, []))
         self.assertEqual(self.asked, [(self.a, self.folder('a.mp3'))], 'the unchanged one needs no comparing')
         self.assertEqual((self.copies.delete(self.name, self.same), self.there()), (None, ['a.mp3']))
 
@@ -228,13 +228,53 @@ class Overwritten(Case):
         self.copies.delete(self.name, same)
         self.assertEqual(seen, [1])
 
+    def test_while_a_copy_is_made(self):
+        """Also when nothing in it has to be converted, and in another window. Nothing is deleted, and the copy is complete after that."""
+        for paths, text in (((self.b, self.a), 'DJ Helper is making a copy. '), ((self.a, self.b, self.wav('c.wav')), 'DJ Helper is making this copy. ')):
+            run = self.begin(*paths)
+            before = mark(self.memory), self.there()
+            for window in (self.copies, copies.Copies(self.memory, self.home)):
+                self.assertRaisesRegex(copies.Problem, text, window.delete, self.name, self.same)
+            self.assertEqual((mark(self.memory), self.there()), before)
+            run.work()
+            self.assertEqual((run.state, [os.path.basename(p) for p in self.listed()]), ('done', [os.path.basename(p)[0] + '.mp3' for p in paths]))
+        run = self.copies.start('2', 'Saturday', copies.SMALL, self.tracks(self.a), lambda r: '.mp3')
+        self.assertRaisesRegex(copies.Problem, 'making a copy', self.copies.delete, self.name, self.same)
+        run.work()
+        self.assertEqual((self.copies.delete(self.name), self.there()), ({}, None))
+
+    def test_updated_while_it_compares(self):
+        """Start was pressed later than Delete, so it counts."""
+        self.change()
+
+        def same(original, new):
+            self.sounds = True
+            self.begin(self.a, self.b).work()
+            return True
+        self.assertRaisesRegex(copies.Problem, 'updated just now', self.copies.delete, self.name, same)
+        self.assertEqual(([c['folder'] for c in self.copies.rows()], self.there()), ([self.name], ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3']))
+
+    def test_overwritten_by_the_program_that_has_it_open(self):
+        """While the new file waits to take its place."""
+        self.wav('a.wav', seconds=4)
+        run, real, mine = self.begin(self.a, self.b), os.replace, []
+
+        def replace(old, new):
+            if new.endswith('a.mp3') and not mine:
+                mine.append(self.change())
+                raise PermissionError
+            real(old, new)
+        with mock.patch.object(copies.os, 'replace', replace):
+            run.work()
+        self.assertEqual((run.state, run.why, mark(self.folder('a.mp3'))), ('done', {self.a: 'used'}, mine[0]))
+
     def test_a_copy_from_an_older_version(self):
         """Only a date after the copy was made tells that a file changed."""
         self.remember(made=None)
         mine = self.change()
         os.utime(self.folder('a.mp3'), ns=(4 * 10 ** 18, 4 * 10 ** 18))
         self.assertEqual(self.copies.delete(self.name, self.same), dict(changed=['a.mp3']))
-        self.assertEqual((content(self.folder('a.mp3')), self.there()), (mine, ['a.mp3']))
+        self.assertEqual((mark(self.folder('a.mp3')), self.there()), (mine, ['a.mp3']))
 
     def test_its_track_left_the_playlist(self):
         for sounds, there in ((True, ['Friday (MP3 320).m3u8', 'a.mp3']), (False, ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3'])):
@@ -250,11 +290,11 @@ class Overwritten(Case):
         run = self.begin(self.a, self.b)
         mine = self.change()
         run.work()
-        self.assertEqual((run.why, run.stays, content(self.folder('a.mp3'))), ({self.a: 'changed'}, ['a.mp3'], mine))
+        self.assertEqual((run.why, run.stays, mark(self.folder('a.mp3'))), ({self.a: 'changed'}, ['a.mp3'], mine))
         self.assertEqual([os.path.basename(p) for p in self.listed()], ['a.wav', 'b.mp3'], 'its own file goes along')
         self.assertEqual(self.there(), ['Friday (MP3 320).m3u8', 'a.mp3', 'b.mp3'], 'the half file is gone')
         self.begin(self.a, self.b).work()
-        self.assertEqual(([os.path.basename(p) for p in self.listed()], content(self.folder('a.mp3'))), (['a (2).mp3', 'b.mp3'], mine))
+        self.assertEqual(([os.path.basename(p) for p in self.listed()], mark(self.folder('a.mp3'))), (['a (2).mp3', 'b.mp3'], mine))
 
     def test_overwritten_just_before_the_new_one_gets_its_name(self):
         self.wav('a.wav', seconds=4)
@@ -266,9 +306,9 @@ class Overwritten(Case):
                 mine.append(self.change())
         with mock.patch.object(self.copies, '_keep', change):
             run.work()
-        self.assertEqual((content(self.folder('a.mp3')), run.why), (mine[0], {self.a: 'used'}))
+        self.assertEqual((mark(self.folder('a.mp3')), run.why), (mine[0], {self.a: 'used'}))
         self.begin(self.a, self.b).work()
-        self.assertEqual((content(self.folder('a.mp3')), self.there()), (mine[0], ['Friday (MP3 320).m3u8', 'a (2).mp3', 'a.mp3', 'b.mp3']))
+        self.assertEqual((mark(self.folder('a.mp3')), self.there()), (mine[0], ['Friday (MP3 320).m3u8', 'a (2).mp3', 'a.mp3', 'b.mp3']))
 
     def test_stopped_before_it_converts(self):
         run = self.begin(self.a, self.wav('c.wav'))

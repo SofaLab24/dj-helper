@@ -15,7 +15,7 @@ from check import realquality as q
 from gig import convert, copies
 from tests.pretend.gig import CDJ, DULL, NEW, NOISE, Gig, encode, goal
 from tests.pretend.soulseek import PretendNetwork, World, file
-from tests.sounds import content, read
+from tests.sounds import content, mark, read
 
 FINDER = soulseek.Finder                            # the tests put a pretend one in its place
 
@@ -220,9 +220,9 @@ class Copy(Gig):
             self.assertEqual(len([pair for pair in self.compared if song in pair]), 1)
             self.ready()
             self.assertEqual(len([pair for pair in self.compared if song in pair]), 1, 'compared again for nothing')
-        self.other, wrong = True, encode(song, 'pcm_s16be', NOISE[:, ::-1].copy()) and content(song)
+        self.other, wrong = True, encode(song, 'pcm_s16be', NOISE[:, ::-1].copy()) and mark(song)
         self.ready()
-        self.assertEqual((content(song), 'Song.aiff' in self.names(), 'Song (2).aiff' in self.names()), (wrong, False, True))
+        self.assertEqual((mark(song), 'Song.aiff' in self.names(), 'Song (2).aiff' in self.names()), (wrong, False, True))
         self.assertEqual(self.api.getting_ready()['stays'], 1)
         self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), {})
         self.assertEqual(os.listdir(folder), ['Song.aiff'], 'it belongs to the owner now')
@@ -237,8 +237,16 @@ class Copy(Gig):
 
     def test_deleting_a_copy_that_is_being_made(self):
         self.ready()
-        with mock.patch.object(copies.Copies, 'delete', lambda *_: None):
-            self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), 'DJ Helper is making this copy. Stop it first')
+        os.utime(self.song)                                 # so that it's converted again
+        said, several = [], convert.several
+
+        def meanwhile(*args, **more):
+            said.append(self.api.delete_copy(f'Friday ({CDJ})'))
+            return several(*args, **more)
+        with mock.patch.object(convert, 'several', meanwhile):
+            self.ready()
+        self.assertEqual(said, ['DJ Helper is making this copy. Stop it first, or wait until it is ready.'])
+        self.assertIn('Song.aiff', self.names())
 
     def test_a_converted_file_that_was_overwritten_in_the_playlist(self):
         self.ready(into='here')
@@ -246,10 +254,10 @@ class Copy(Gig):
         back = os.path.join(self.home, 'Song.aiff')
         files.save(settings.beside('replaced.json'), **{os.path.normcase(self.song): back})
         encode(back, 'pcm_s16be', NOISE[:, ::-1].copy())
-        self.other, wrong = True, content(back)
+        self.other, wrong = True, mark(back)
         self.ready(into='here')
         new, = [n for n in self.order('1') if n.startswith('Song')]
-        self.assertEqual((content(back), content(os.path.join(self.music, new)) == wrong, new.endswith('.aiff')), (wrong, False, True))
+        self.assertEqual((mark(back), mark(os.path.join(self.music, new)) == wrong, new.endswith('.aiff')), (wrong, False, True))
 
     def test_a_broken_file_is_looked_for(self):
         self.somebody('Song.wav', 'Song from somebody.wav', 'pcm_s16le')

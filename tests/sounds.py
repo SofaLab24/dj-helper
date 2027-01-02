@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 import unittest
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
@@ -21,6 +22,11 @@ from tests.pretend import library
 
 SR = 44100
 NOISE = (np.random.default_rng(1).standard_normal((2, SR * 2)) * .08).astype('f4')
+
+
+def mark(path):
+    """Short, for when a test compares whole files: unittest takes minutes to show how two of them differ."""
+    return zlib.crc32(content(path))
 
 
 def content(path):

@@ -550,6 +550,8 @@ class Run:
             return
         if self.upgrades():
             self._prepare()                         # the disk may be full, and then there is no need to search
+            if self._stop.is_set():
+                return
         if self.alone or not self._api._logged_in():
             for t in left.values():
                 t.none = t.text = SKIPPED if self.alone else LOGIN
@@ -780,6 +782,8 @@ class Run:
         if any(t.mine is not None and t not in self._prepared for t in self._left()):
             self._prepare()
         for t in self._left():
+            if self._stop.is_set():
+                break
             if not replace.is_closed():
                 return replace.OPEN
             try:
@@ -979,7 +983,7 @@ class Run:
         return self._api._converted_before(r['path'], '' if self.same() else self._goal['player'], plan.ENDINGS[do]) if do in plan.ENDINGS else None
 
     def _put(self, t):
-        if not self._counts(t) or self._cues(t):
+        if not self._counts(t) or self._cues(t) or self._stop.is_set():     # _cues() may compare files, and that takes a moment
             return
         if self.same():
             target = t.r

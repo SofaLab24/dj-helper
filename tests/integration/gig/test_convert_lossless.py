@@ -161,6 +161,7 @@ class ConvertLossless(Gig):
         self.api.same_track(pair, '')
         self.assertTrue(self.api._files.same(self.wav, there), 'the answer was taken back')
 
+    def test_an_unchanged_aiff_is_not_compared(self):
         self.run_convert([[self.wav, []]])
         self.api.undo(os.path.join(self.music, 'Tin Parade - Overpass.aiff'), None)
         self.compared.clear()

@@ -174,6 +174,7 @@ DELETING = GIG + r'''
   const toss = () => [text('toss'), $('toss').disabled, !!$('toss').querySelector('.spin'), text('toGig')];
   copy(COPY).button.click(); await wait(); said.before = toss(); $('toss').click(); await wait(60); said.first = toss(); await wait(400); said.slow = toss();
   copy('Old party (CDJ-3000)').button.click(); await wait(); said.other = toss(); copy(COPY).button.click(); await wait(); said.back = toss();
+  over('DJ Helper is making a copy'); await wait(60); said.refused = [text('title'), text('said'), ...toss()]; $('toss').click(); await wait(60);
   answers.copies.shift(); over({ changed: ['a.mp3'] }); await wait(60); said.over = [text('title'), text('said'), $('toss').disabled];
   answers.copies.unshift({ ...answers.copies[0], folder: COPY, playlist: '1' }); await copies(); list('Friday').click(); works('working', []); await follow(); works('done', [], { stays: 2 }); await follow(); await wait(1200); said.started = text('said');
 '''
@@ -222,6 +223,7 @@ class Copies(Page):
     def test_deleting_takes_a_moment(self):
         idle, rest = ['Delete this copy', False, False, 'Gig-ready'], 'If you imported the copy, delete its playlist in rekordbox too. Then plug in your drives, and delete what is under File > Display All Missing Files.'
         self.says('deleting', before=idle, first=['Delete this copy', True, False, ''], slow=['Deleting', True, True, ''], back=['Deleting', True, True, ''],
+                  refused=['Friday (CDJ-2000)', 'DJ Helper is making a copy', *idle],
                   over=['Friday', f'The copy is deleted. 1 file stays in the folder “Friday (CDJ-2000)”, because it may be another recording now. {rest}', False],
                   started='Friday is gig-ready. 2 files stay in the folder “Friday (CDJ-2000)”, because they may be another recording now.')
         self.assertEqual(self.said['deleting']['other'][:3], ['Delete this copy', True, False], 'another copy has to wait')

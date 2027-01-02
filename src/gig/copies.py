@@ -47,6 +47,7 @@ def _left(found):
 
 
 _one_at_a_time = threading.RLock()                  # changes of the memory
+MOMENT = .5                 # seconds for another window that only tidies up or deletes a copy
 
 
 class Copies:
@@ -222,23 +223,37 @@ class Copies:
                  for p in playlists if p['id'] not in hidden])
 
     def delete(self, folder, same=lambda original, new: False):
-        """same: like in start(). -> None when it isn't there or is being made, otherwise the names of the files that stay, by the reason"""
-        copy = next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
-        heard = self._listen(copy, same) if copy and not copy['plan'] else {}       # first, because it may take a moment
+        """same: like in start(). -> None when it isn't there, otherwise the names of the files that stay, by the reason.
+        Problem when a copy is being made, maybe in another window. Then nothing is deleted"""
+        def known():
+            return next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
+        before = known()
+        heard = self._listen(before, same) if before and not before['plan'] else {}     # first, because it may take a moment
         with _one_at_a_time:
-            copy = next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
-            if not copy or copy['plan']:
-                return None
-            stay = {}
-            for name, was in list(copy['files'].items()):
-                why = self._remove(copy, name + '.part', was[0]) or self._remove(copy, name, was[0], heard)
-                if why:
-                    stay.setdefault(why, []).append(name)
-                if why in ('', 'changed'):          # it's the owner's now
-                    del copy['files'][name]
-            self._clear(copy)
-            self._keep(copy)
-            return stay
+            self._tidy()
+            with files.alone(self._memory, MOMENT) as alone:
+                copy = known()
+                if not copy:
+                    return None
+                if not alone:
+                    raise Problem('DJ Helper is making this copy. Stop it first, or wait until it is ready.' if copy['plan'] else
+                                  'DJ Helper is making a copy. Wait until it is ready, then press Delete this copy again.')
+                if not before or copy['when'] != before['when']:
+                    raise Problem('This copy was updated just now, so nothing was deleted. Press Delete this copy again if you still want that.')
+                return self._throw_away(copy, heard)
+
+    def _throw_away(self, copy, heard):
+        """-> like delete()"""
+        stay = {}
+        for name, was in list(copy['files'].items()):
+            why = self._remove(copy, name + '.part', was[0]) or self._remove(copy, name, was[0], heard)
+            if why:
+                stay.setdefault(why, []).append(name)
+            if why in ('', 'changed'):              # it's the owner's now
+                del copy['files'][name]
+        self._clear(copy)
+        self._keep(copy)
+        return stay
 
     def follow(self, before, now):
         """DJ Helper moved this file. The copies that use it, as it is or converted, have to find it, and _remove needs it."""
@@ -312,7 +327,7 @@ class Copies:
             return None
         with _one_at_a_time:
             self._tidy()
-            alone = files.alone(self._memory)
+            alone = files.alone(self._memory, MOMENT)
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')
@@ -504,10 +519,12 @@ class Run:
             path = os.path.join(folder, name)
             try:
                 if name in there:
+                    def put():                      # looks each time, like in Copies._remove()
+                        if files.stamp(path) != there[name]:
+                            raise OSError
+                        os.replace(path + '.part', path)
                     new = files.stamp(path + '.part')
-                    if files.stamp(path) != there[name]:
-                        raise OSError
-                    files.patiently(os.replace, path + '.part', path)
+                    files.patiently(put)
                     copy['made'][name] = new
                 copy['files'][name] = was
             except OSError:                         # the one from before is playing somewhere. It stays

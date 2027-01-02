@@ -290,14 +290,14 @@ class Api:
             subprocess.Popen(f'explorer /select,"{path}"')
 
     def delete_copy(self, folder):
-        """-> the names of the files that stay, by the reason. None when there is no such copy"""
+        """-> the names of the files that stay, by the reason. None when there is no such copy, or why it can't be deleted now, as text"""
         try:
             stays = self._copies().delete(folder, self._files.same)
-            if stays is None and any(c['folder'] == folder for c in self._copies().rows()):     # somebody pressed Start meanwhile
-                return 'DJ Helper is making this copy. Stop it first'
             if self._gig and self._gig.folder == folder:
                 self._gig.gone = True
             return stays
+        except copies.Problem as e:
+            return str(e)
         except OSError as e:
             return f"DJ Helper can't write down what it deleted: {e.strerror}"
 
