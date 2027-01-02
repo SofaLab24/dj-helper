@@ -7,6 +7,7 @@ from unittest import mock
 
 import files
 import settings
+from check import realquality as q
 from gig import convert, run
 from library import bin, versions
 from tests.pretend.gig import DULL, NEW, NOISE, Gig, goal
@@ -49,6 +50,11 @@ class Yours(Gig):
         path = self.add(name, 'libmp3lame', *playlists, kbps=320, **more)
         self.look()
         return path
+
+
+    def add_to(self, playlist, track):
+        self.change("INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, updated_at) "
+                    f"SELECT 'more', '{playlist}', '{track}', 1 + (SELECT max(TrackNo) FROM djmdSongPlaylist WHERE PlaylistID = '{playlist}'), 0, 'x', 'x'")
 
 
 class Upgrade(Yours):
@@ -235,6 +241,169 @@ class Upgrade(Yours):
         self.assertEqual((self.has('Wren - Dusk.aiff'), self.tried(self.bad)), ({'1': 1, '3': 1}, ['']))
 
 
+class Better(Yours):
+    def found(self):
+        return [os.path.basename(p) for p in self.api.versions()['better']]
+
+    def test_the_page_knows_which_ones_need_no_search(self):
+        self.assertEqual(self.found(), ['Wren - Dusk.mp3'])
+
+    def test_not_for_a_file_that_no_player_takes(self):
+        self.change("DELETE FROM djmdSongPlaylist WHERE ContentID = 'Wren - Dusk.flac'", "DELETE FROM djmdContent WHERE ID = 'Wren - Dusk.flac'")
+        os.remove(self.flac)
+        odd = self.add('Wren - Dusk.ogg', 'libopus', '3', sr=48000, kbps=320)
+        self.look()
+        r = self.api._list.rows[odd]
+        self.assertEqual((q.state(r), bool(r['problems']), self.found()), ('good', True, []))
+        self.assertEqual(self.api.upgrade([self.bad], '1'), 'login')
+
+
+class Cues(Yours):
+    """A gig with Change it, for a player that needs an AIFF. Friday has the fake, and the FLAC with 8 cues too."""
+
+    def setUp(self):
+        super().setUp()
+        self.change("DELETE FROM djmdSongPlaylist WHERE ContentID IN ('Fake.flac', '12')")
+        self.cues('Wren - Dusk.flac', 8)
+
+    def both(self, flac_first=False):
+        """Friday has both of them, in this order."""
+        self.add_to('1', 'Wren - Dusk.flac')
+        if flac_first:
+            self.change("UPDATE djmdSongPlaylist SET TrackNo = TrackNo + 50 WHERE ContentID = 'Wren - Dusk.mp3'")
+        self.look()
+
+    def left(self):
+        """Where the FLAC and its cues are."""
+        return self.has('Wren - Dusk.flac'), self.api._cue_count(self.flac)
+
+    def test_the_same_cues_ask_once(self):
+        for flac_first in (False, True):
+            with self.subTest(flac_first=flac_first):
+                if flac_first:
+                    self.doCleanups()
+                    self.setUp()
+                self.both(flac_first)
+                self.assertEqual((self.ready(into='here')['state'], list(self.waits()), self.left()), ('almost', ['Wren - Dusk.flac'], ({'1': 1, '3': 1}, 8)))
+                self.api.answer(self.flac, 'use')
+                self.assertEqual((self.api.getting_ready()['state'], self.waits()), ('done', {}))
+                self.assertEqual((self.has('Wren - Dusk.aiff'), self.has('Wren - Dusk.mp3'), self.left()), ({'1': 1, '3': 1}, {}, ({}, 8)))
+
+    def test_keep_old_keeps_it_whatever_was_answered_first(self):
+        for order in ((self.flac, self.bad), (self.bad, self.flac)):
+            with self.subTest(os.path.basename(order[0])):
+                if order[0] == self.bad:
+                    self.doCleanups()
+                    self.setUp()
+                    order = self.bad, self.flac
+                self.cues('Wren - Dusk.mp3')
+                self.both()
+                self.ready(into='here')
+                self.assertEqual(sorted(self.waits()), ['Wren - Dusk.flac', 'Wren - Dusk.mp3'])
+                self.assertEqual(self.row(self.bad)['text'], 'Has 1 cue, and it stays with the old track')
+                for path in order:
+                    self.api.answer(path, 'keep' if path == self.flac else 'use')
+                self.assertEqual((self.api.getting_ready()['state'], self.left()), ('done', ({'1': 1, '3': 1}, 8)))
+                self.assertEqual((self.has('Wren - Dusk.mp3'), self.has('Wren - Dusk.aiff')), ({}, {'1': 1}))
+
+    def test_a_new_copy_asks_nothing_and_changes_no_playlist(self):
+        self.both()
+        self.assertEqual((self.ready()['state'], self.waits(), self.orders(), self.left()[1]), ('done', {}, self.before, 8))
+
+    def test_the_owner_sees_the_cues_of_both_files(self):
+        self.cues('Wren - Dusk.mp3')
+        self.look()
+        for start in (self.up, lambda: self.ready(into='here')):
+            start()
+            self.assertEqual(self.row(self.bad)['text'], 'Has 1 cue, and it stays with the old track. Another file of this track has 8 cues, and they stay with that file')
+            self.assertEqual((self.has('Wren - Dusk.mp3'), self.has('Wren - Dusk.aiff'), self.left()), ({'1': 1}, {}, ({'3': 1}, 8)))
+            self.api.stop_getting_ready()
+        self.ready(into='here')
+        self.api.answer(self.bad, 'use')
+        self.assertEqual((self.api.getting_ready()['state'], self.has('Wren - Dusk.aiff'), self.left()), ('done', {'1': 1, '3': 1}, ({}, 8)))
+
+    def test_two_fakes_ask_once_about_the_same_file(self):
+        """The FLAC is only in Sunday. What the owner says at one of the fakes counts for the other one too."""
+        second = self.add('Wren - Dusk (Original Mix).mp3', 'libmp3lame', '2', sound=DULL, kbps=320)
+        self.look()
+        self.up(self.bad, second)
+        asked, = self.waits()
+        self.assertEqual(self.left(), ({'3': 1}, 8))
+        self.api.answer(next(p for p in (self.bad, second) if os.path.basename(p) == asked), 'keep')
+        self.assertEqual((self.api.getting_ready()['state'], self.left(), self.has(asked)), ('done', ({'3': 1}, 8), {'1': 1} if asked == 'Wren - Dusk.mp3' else {'2': 1}))
+
+    def test_every_file_that_loses_cues_is_mentioned(self):
+        self.good_mp3('2')
+        self.cues('Wren - Dusk (Original Mix).mp3', 3)
+        self.up()
+        self.assertEqual(self.row(self.bad)['text'], 'Other files of this track have 8 and 3 cues, and they stay with those files')
+
+    def test_one_that_sounds_different_says_it_too_and_asks_once(self):
+        self.other = True
+        bad = self.add('Wren - Night.mp3', 'libmp3lame', '1', sound=DULL, kbps=320, cues=1)
+        self.add('Wren - Night.flac', 'flac', '3', cues=5)
+        self.look()
+        self.api.same_track(next(a['pair'] for a in self.api.versions()['asks'] if 'night' in a['pair']), 'same')
+        self.up(bad)
+        self.assertEqual(self.row(bad)['text'], f'Has 1 cue, and it stays with the old track. Another file of this track has 5 cues, and they stay with that file. {run.OTHER}. Listen before you use it')
+        self.assertEqual(self.orders(), self.before)
+        self.api.answer(bad, 'use')
+        self.assertEqual((self.api.getting_ready()['state'], self.has('Wren - Night.aiff'), self.has('Wren - Night.flac')), ('done', {'1': 1, '3': 1}, {}))
+
+
+class Back(Yours):
+    """Undo after a gig with Change it. Friday has two tracks: Dusk with the FLAC in the same playlist, and Night."""
+
+    def setUp(self):
+        super().setUp()
+        self.night = self.add('Wren - Night.mp3', 'libmp3lame', '1', sound=DULL, kbps=320)
+        self.add('Wren - Night.flac', 'flac', '2')
+        self.change("DELETE FROM djmdSongPlaylist WHERE ContentID IN ('Fake.flac', '12', 'Wren - Dusk.flac')")
+        self.add_to('1', 'Wren - Dusk.flac')
+        self.look()
+        self.before = self.sorted()
+
+    def sorted(self):
+        return [sorted(order) for order in self.orders()]
+
+    def all_back(self):
+        for e in self.api.activity():
+            for path in e['paths']:
+                self.assertIsInstance(self.api.undo(path, None, True), list)
+
+    def test_undo_on_the_right_brings_back_the_whole_track(self):
+        was = self.orders()
+        self.assertEqual(self.ready(into='here')['state'], 'done')
+        self.reopened()
+        self.api.undo(self.aiff, None)
+        self.assertEqual([self.has(f'Wren - {n}') for n in ('Dusk.mp3', 'Dusk.flac', 'Dusk.aiff', 'Night.aiff')], [{'1': 1}, {'1': 1}, {}, {'1': 1, '2': 1}])
+        self.assertEqual(self.tried(self.bad, self.flac), [run.KEPT, ''], 'like after an upgrade')
+        self.assertEqual(self.orders(), [[n.replace('Song.wav', 'Song.aiff').replace('Night.mp3', 'Night.aiff').replace('Night.flac', 'Night.aiff') for n in order] for order in was], 'and in the same place')
+
+    def test_undo_all_brings_back_the_rest(self):
+        for singles in ((), ('Dusk',), ('Dusk', 'Night')):
+            with self.subTest(singles):
+                self.ready(into='here')
+                for name in singles:
+                    self.api.undo(os.path.join(self.music, f'Wren - {name}.aiff'), None)
+                self.reopened()
+                self.all_back()
+                self.assertEqual((self.sorted(), [e for e in self.api.activity() if e['what'] == 'gig']), (self.before, []))
+                for path in (self.bad, self.night):
+                    self.api._rest(path, '')
+                self.look()
+                self.before = self.sorted()
+
+    def test_a_gig_from_an_older_version(self):
+        """It wrote down each change by itself. One Undo takes one of them back, and Undo all the rest."""
+        with mock.patch.object(run.Run, '_group', lambda *_: ''):
+            self.ready(into='here')
+        self.reopened()
+        self.api.undo(self.aiff, None)
+        self.all_back()
+        self.assertEqual((self.sorted(), self.api.activity()), (self.before, []))
+
+
 class Ready(Yours):
     def test_change_it(self):
         """Also in a playlist that has both of them. Undo all brings everything back."""
@@ -250,10 +419,6 @@ class Ready(Yours):
         for path in entry['paths']:
             self.assertIsInstance(self.api.undo(path, None, True), list)
         self.assertEqual((sorted(map(sorted, self.orders())), self.tried(self.bad, self.flac, small)), (sorted(map(sorted, self.before)), ['', '', '']))
-
-    def add_to(self, playlist, track):
-        self.change("INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, rb_local_deleted, created_at, updated_at) "
-                    f"SELECT 'more', '{playlist}', '{track}', 1 + (SELECT max(TrackNo) FROM djmdSongPlaylist WHERE PlaylistID = '{playlist}'), 0, 'x', 'x'")
 
     def test_no_login_when_every_track_has_one(self):
         self.change("DELETE FROM djmdSongPlaylist WHERE ContentID IN ('Fake.flac', '12')")

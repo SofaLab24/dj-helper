@@ -126,10 +126,10 @@ def turned(r, path):
             **(dict(verdict=q.OK, level=320) if small and q.good_enough(r) else {})}       # a WAV that sounds like a 320 is honest as one
 
 
-def playlist(tracks, goal, found, kept, yours=lambda r, goal: None):
+def playlist(tracks, goal, found, kept, yours=lambda r, goal: None, made=lambda path, ending: []):
     """tracks: the results of all tracks. found(path): the result for a better version that is there already, or None.
     kept(path): whether the owner kept the old one, so nothing better is wanted.
-    yours: like in Api._yours()
+    yours, made: like in Api._yours() and Api._made_from()
     -> tracks: path and what happens to each of them, and too when a file of the owner takes its place: the other files that leave their playlists for it, size: bytes of the whole playlist afterwards, seconds: about how long it takes.
     A better version that isn't there yet counts as an MP3 320, or as a 16-bit AIFF when lossless ones are looked for first. That's
     rather too large, but nobody wants to find out while exporting to the stick."""
@@ -144,7 +144,8 @@ def playlist(tracks, goal, found, kept, yours=lambda r, goal: None):
             if mine := yours(r, goal):
                 new, _, same = mine
                 do = what(new, goal, found=True, mine=True)
-                rows[-1]['too'] = [*same, new['path']] if do else same
+                stays = {os.path.normcase(p) for p in (made(new['path'], ENDINGS[do]) if do in ENDINGS else [new['path']])}      # what goes in is in its own playlists already
+                rows[-1]['too'] = [p for p in dict.fromkeys([*same, *([new['path']] if do else [])]) if os.path.normcase(p) not in stays and not kept(p)]
             new = mine[0] if mine else found(r['path'])
             if not mine and (not new or not settles(new, goal)):
                 searches += 1

@@ -69,10 +69,7 @@ const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
 const keptBoth = r => settled(r) && /^You kept/.test(r.job.text);           // what the owner kept, not a failed search
 const convertItem = r => sameInfo(r) || { winner: r, olds: [] };
-const yours = r => !r.copy && (kin.get(r.path.toLowerCase()) || []).some(p => {       // whether there is a better file of this track already, so that nobody has to search. Like helps() in gig/plan.py
-  const f = p.toLowerCase() !== r.path.toLowerCase() && (all.find(x => x.path.toLowerCase() === p.toLowerCase()) || others.get(p.toLowerCase()));
-  return f && !f.copy && f.state === 'good' && (f.bars === '3' || r.state !== 'good' && !(r.state === 'fake' && !r.stops && r.level >= 320));
-});
+const yours = r => better.has(r.path.toLowerCase());        // whether there is a better file of this track already, so that nobody has to search
 const todo = () => rows.filter(r => {
   if (!wanted()(r) || busy(r) || asks(r) || rests(r) && (converting() || keptBoth(r) || !yours(r))) return false;
   if (!converting()) return true;

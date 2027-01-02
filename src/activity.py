@@ -18,7 +18,7 @@ def _fine(e):
     with contextlib.suppress(KeyError, TypeError, ValueError):
         return (e['what'] in ('upgrade', 'new', 'gig', 'same', 'convert', 'both') and e['state'] in ('done', 'failed') and type(e['when']) in (int, float) and 0 <= e['when'] < 1e11
                 and (e['place'] is None or isinstance(e['place'], str)) and all(isinstance(e[k], str) for k in TEXTS)
-                and all(isinstance(p, str) and isinstance(lists, list) for p, lists in e['puts']))
+                and all(isinstance(p, str) and isinstance(lists, list) and len(group) < 2 and all(isinstance(g, str) for g in group) for p, lists, *group in e['puts']))
     return False
 
 
@@ -27,8 +27,20 @@ def _is(put, path, lists):
 
 
 def without(puts, path, lists):
-    """puts: [new file, the playlists it was put into], of everything that a gig or an upgrade changed. -> those that are left after an Undo"""
-    return [p for p in puts if not _is(p, path, lists)]
+    """puts: [new file, the playlists it was put into], of everything that a gig or an upgrade changed, with a third one that is the same for all that one Undo
+    takes back together. -> those that are left after one change was taken back. Two can be equal, when two files of a playlist became the same one"""
+    last = next((i for i in reversed(range(len(puts))) if _is(puts[i], path, lists)), None)
+    return [p for i, p in enumerate(puts) if i != last]
+
+
+def _paths(puts):
+    """What Undo all has to press, the last one first"""
+    groups, found = set(), []
+    for path, _, *group in reversed(puts):
+        if not group or group[0] not in groups:
+            found.append(path)
+            groups.update(group)
+    return found
 
 
 class Activity:
@@ -61,7 +73,7 @@ class Activity:
             if changes is not None:
                 undo, there = {os.path.normcase(p) for p, c in list(changes.items()) if c}, self._of(library)
                 old = {i: None for n, (i, e) in enumerate(reversed(there), len(new) + 1)
-                       if n > MOST or now - e['when'] > WEEK and not any(os.path.normcase(p) in undo for p, _ in e['puts'])}
+                       if n > MOST or now - e['when'] > WEEK and not any(os.path.normcase(p) in undo for p, *_ in e['puts'])}
             self._save({**old, **new})
         return list(new)
 
@@ -81,5 +93,5 @@ class Activity:
     def shown(self, library):
         """-> like in Api.activity()"""
         with self._lock:
-            return [dict(id=i, **{k: e[k] for k in SHOWN}, paths=[p for p, _ in reversed(e['puts'])] if e['what'] == 'gig' else [])
+            return [dict(id=i, **{k: e[k] for k in SHOWN}, paths=_paths(e['puts']) if e['what'] == 'gig' else [])
                     for i, e in reversed(self._of(library))]

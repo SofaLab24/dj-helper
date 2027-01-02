@@ -82,6 +82,17 @@ class Remembering(unittest.TestCase):
             self.assertEqual(self.names(), ['f', 'e', 'd'])
         self.assertEqual((activity.MOST, WEEK), (1000, 604800))
 
+    def test_two_files_of_a_playlist_that_became_the_same_one(self):
+        """One Undo takes one change back. An entry from before there were groups has two parts for each."""
+        twice = [[NEW, ['1']], [NEW, ['1']]]
+        self.it.add(HERE, {}, dict(what='gig', name='old', puts=twice))
+        self.assertEqual(Activity().shown(HERE)[0]['paths'], [NEW, NEW])
+        self.it.gone(HERE, NEW, ['1'])
+        self.assertEqual([e['paths'] for e in Activity().shown(HERE)], [[NEW]])
+        self.it.gone(HERE, NEW, ['1'])
+        self.it.add(HERE, {}, dict(what='gig', name='new', puts=[*([*p, 'a'] for p in twice), ['C:/x.aiff', ['1'], 'b']]))
+        self.assertEqual([(e['name'], e['paths']) for e in Activity().shown(HERE)], [('new', ['C:/x.aiff', NEW])], 'one Undo for each group')
+
     def test_undo_takes_the_newest_one_for_these_playlists(self):
         for name, lists in (('first', ['1']), ('second', ['1']), ('elsewhere', ['2'])):
             self.add(name, puts=[[NEW, lists]])

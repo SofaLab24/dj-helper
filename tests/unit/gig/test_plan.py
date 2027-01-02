@@ -227,6 +227,16 @@ class Yours(unittest.TestCase):
             self.assertEqual((p['tracks'], p['size']), ([dict(path='x', do='find', too=too)], 777 if new['size'] else 100 * 176_400))
 
 
+class WhatElseChanges(unittest.TestCase):
+    def test_not_what_stays_in_its_playlists(self):
+        """What the owner kept, the file that goes in, and an AIFF that was made from it before."""
+        flac, mp3 = ({**r, 'path': p} for r, p in ((Yours.flac, 'mine.flac'), (Yours.mp3, 'mine.mp3')))
+        for new, too in ((flac, ['low.mp3', 'mine.flac']), (mp3, ['low.mp3', 'mine.aiff'])):
+            p = plan.playlist([Yours.fake], goal(), lambda path: None, lambda path: path == 'kept.mp3', lambda r, goal: (new, True, ['low.mp3', 'kept.mp3', 'mine.aiff', new['path']]),
+                              lambda path, ending: ['Mine' + ending])
+            self.assertEqual(p['tracks'][0]['too'], too)
+
+
 class SizeAndTime(unittest.TestCase):
     """With 8 workers, and half of them count: a track is not converted at full speed."""
 

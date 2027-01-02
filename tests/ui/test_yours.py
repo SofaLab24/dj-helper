@@ -14,7 +14,7 @@ rows = [track('A - In use.mp3', FAKE, level=128, lists='1'), track('A - In use.f
 path = {r['name']: r['path'] for r in rows}
 loose = [dict(track('B - In no playlist.aiff', claims='AIFF lossless', kbps=1411), copy=''), dict(track('F - In a copy.aiff', claims='AIFF lossless', kbps=1411), copy='Friday (CDJ-2000)')]
 of = lambda letter: [r['path'] for r in [*rows, *loose] if r['name'][0] == letter]
-versions = dict(tracks=[of(x) for x in 'ABCDEFG'], asks=[], said=[], files=loose, cues={}, working=False)
+versions = dict(tracks=[of(x) for x in 'ABCDEFG'], asks=[], said=[], files=loose, better=[r['path'] for r in rows if r['name'][0] in 'ABCD' and r['name'].endswith('.mp3')], cues={}, working=False)
 STEPS = GIG + r'''
   const sent = () => take().map(([what, paths]) => [what, paths.map(p => p.split('\\').at(-1))]);
   go(playlists[0]); await wait(); said.all = [text('up'), $('up').title]; $('up').click(); await wait(); said.every = sent(); for (const r of all) { r.job = null; leave(r, r.tried); }
@@ -30,6 +30,8 @@ STEPS = GIG + r'''
   answers.getting_ready = now_('working'); await follow(); tally = 0;
   answers.changed = [1, 0].map(i => ({ old: answers.status.results[i].path, new: !!i, how: i ? 'Converted' : 'Replaced', rows: [{ ...answers.status.results[i], lists: [], away: true }, { ...answers.status.results[1], path: new_.path, name: new_.name, lists: ['1', '2'] }] }));
   answers.getting_ready = now_('done'); await follow(); await wait(); said.over = text('said');
+  answers.getting_ready = now_('working'); await follow(); answers.changed.push({ ...answers.changed.at(-1), new: false });
+  answers.getting_ready = now_('done'); await follow(); await wait(); said.known = text('said');
 '''
 
 
@@ -52,6 +54,9 @@ class YoursUI(Page):
 
     def test_a_track_counts_once_when_two_files_left(self):
         self.says('main', over='1 track upgraded. In rekordbox, select it and choose Analyze Track.')
+
+    def test_a_file_that_rekordbox_had_already_needs_no_analysis(self):
+        self.says('main', known='1 track upgraded.')
 
     def test_change_it_says_that_the_playlist_of_the_better_file_changes_too(self):
         self.says('main', changes=['Friday changes', 'Changes 2 playlists'])

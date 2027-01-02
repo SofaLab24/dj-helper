@@ -11,6 +11,7 @@ import multiprocessing
 import os
 import threading
 import time
+import uuid
 
 import files
 import settings
@@ -26,6 +27,7 @@ LEFT = "Your file is gone, so it isn't in the copy"
 SKIPPED, LOGIN = 'Not searched, because you pressed Skip', 'Log in to Soulseek to look for a better one'
 KEPT, KEPT_BOTH, WEEK = 'You kept the old one', 'You kept both', 7 * 86400     # what nobody had is worth another search after a week
 SET = f'{KEPT_BOTH}. Set the cues'      # until the new file has as many as this one. The page knows it too
+GIG = 'gig '                # how the groups of a Run begin, see Run._group(). Convert makes its own
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
 
@@ -138,6 +140,7 @@ class _Track:
         self.ask = ''               # what the owner has to decide: 'sound', 'new' or 'same'
         self.kept = self.told = self.done = False       # whether the owner kept the old one, whether outcomes() had it, and whether Same finished
         self.cues = self.agreed = ''        # what the owner should know about them, and what was agreed to
+        self.about, self.fine = {}, {}      # the same by file, for the last question and for what was agreed to: path -> what it has
         self.most, self.target = '', ''     # for Keep both: the file with the most cues, and the new one that should get them
         self.below = None                   # where the new one goes then: the file above it, and the playlist
         self.state, self.text = 'waiting', ''
@@ -164,6 +167,7 @@ class Run:
             if t.do == 'find' and not self.upgrades() and api._memory().kept(t.path):
                 t.none = t.text = api._memory().tried(t.path)       # do stays, so that the last page lists it
         self._yours = api._yours() if not self.same() else None     # the better files that the owner has, as they were at the start
+        self._groups = {}                           # new file -> what makes all of its changes in this run one Undo
         self._prepared = set()                      # the tracks whose file from the owner is converted
         self._lock, self._stop, self._again = threading.Lock(), multiprocessing.Event(), False
         self._making = None                         # the copy
@@ -355,7 +359,7 @@ class Run:
         if answer == 'keep' and t.new:
             self._rest(t, KEPT)
         if answer == 'use':
-            t.sure, t.agreed = True, t.cues
+            t.sure, t.agreed, t.fine = True, t.cues, t.about
             if t.new:
                 self._remember(t.path, 'chosen', t.new['path'])
                 self._rest(t, '')
@@ -610,7 +614,7 @@ class Run:
             t.none = t.text = SPARE if not t.none or t.none.startswith(self._nobody(t)) else t.none
         if doubt:
             with contextlib.suppress(replace.Stop, replace.NotThere):       # rekordbox is open: it asks for them later
-                t.cues = self._api._cues(t.path) if self._goal['into'] == plan.HERE else ''
+                t.cues = self._cued(t, t.path) if self._goal['into'] == plan.HERE else ''
             self._ask(t, '. '.join(filter(None, (t.cues, doubt))))
 
     def _ask(self, t, text):
@@ -817,30 +821,73 @@ class Run:
             return bool(t.ask)
         if r is t.new or do in plan.ENDINGS:
             try:
-                t.cues = self._api._cues(t.r['path']) or (self._cued(t) if t.mine is not None and r is t.new else '')
+                t.cues = self._cued(t, t.r['path'])
             except (replace.Stop, replace.NotThere):        # _put() says why
                 return False
-            if t.cues and t.cues != t.agreed:
+            if t.cues and not t.about.items() <= t.fine.items():
                 self._ask(t, t.cues if r is t.new else f"Has to become an {'MP3 320' if do == 'mp3' else 'AIFF'}. {t.cues}")
         return bool(t.ask)
 
-    def _cued(self, t):
-        """What the owner should know about the other files that leave a playlist, when one has more cues than the better one. Or ''"""
-        def count(path):
-            try:
-                return self._api._cue_count(path)
-            except replace.NotThere:
-                return 0
-        target = (self._made(t) if self._do(t)[1] in plan.ENDINGS else t.new) or {'path': ''}
-        most = max(map(count, self._too(t, target['path'])), default=0)
-        return f"Another file of this track has {most} {'cue' if most == 1 else 'cues'}, and {'it stays' if most == 1 else 'they stay'} with that file" if most > (target['path'] and count(target['path']) or 0) else ''
+    def _count(self, path):
+        try:
+            return self._api._cue_count(path)
+        except replace.NotThere:
+            return 0
+
+    def _cued(self, t, old):
+        """-> what the owner should know about the cues of old, and of the other files that leave a playlist with more cues than the better one has. Or ''.
+        t.about says it by file"""
+        own, others = self._api._cues(old), {}
+        if t.mine is not None and t.new:
+            target = self._target(t)
+            most = self._count(target['path']) if target else 0
+            others = {p: n for p in self._too(t, target['path'] if target else '') if self._asked(t, p) != 'agreed' and (n := self._count(p)) > most}
+        t.about = {os.path.normcase(p): what for p, what in {**others, **({old: own} if own else {})}.items()}
+        return '. '.join(filter(None, (own, self._say_others(sorted(others.values(), reverse=True)))))
+
+    @staticmethod
+    def _say_others(numbers):
+        if not numbers:
+            return ''
+        if len(numbers) > 1:
+            return f"Other files of this track have {' and '.join(map(str, numbers))} cues, and they stay with those files"
+        return 'Another file of this track has 1 cue, and it stays with that file' if numbers == [1] else f'Another file of this track has {numbers[0]} cues, and they stay with that file'
+
+    def _asked(self, t, path):
+        """Whether another track of this run has a question about the cues of this file, so that nobody is asked twice. -> 'agreed' when it may leave its playlists.
+        'open' when the owner hasn't said so, or kept it. Or '' """
+        key = os.path.normcase(path)
+        for o in self._all():
+            own = os.path.normcase(o.r['path']) == key
+            if o is not t and (own or key in o.about):
+                if o.kept or o.ask:
+                    return 'open'
+                if key in o.fine:
+                    return 'agreed'
+                if own and o.state != 'ready' and self._do(o)[1] and self._count(path):       # it asks as soon as it's its turn
+                    return 'open'
+        return ''
+
+    def _into(self, t):
+        """What the better file of the owner has to be converted into, or ''"""
+        return plan.ENDINGS.get(plan.what(t.new, self._goal, found=True, mine=True), '')
+
+    def _target(self, t):
+        """-> the result for what goes into the playlists for a better file of the owner, or None when it isn't converted yet"""
+        ending = self._into(t)
+        return self._api._converted_before(t.new['path'], self._goal['player'], ending) if ending else t.new
 
     def _too(self, t, target):
-        """The other files of the track that leave their playlists for a better one of the owner. Not what the owner kept, and not what this run still looks for."""
+        """The other files of the track that leave their playlists for a better one of the owner. Not what the owner kept or is asked about, and not what this
+        run still looks for."""
         looks = {os.path.normcase(o.path) for o in self._all() if o is not t and o.do == 'find' and o.state != 'ready' and o.mine is None and not o.none}
-        paths = {os.path.normcase(p): p for p in (*t.mine, *([t.new['path']] if self._do(t)[1] in plan.ENDINGS else []))}
+        paths = {os.path.normcase(p): p for p in (*t.mine, *([t.new['path']] if self._into(t) else []))}
         return [p for key, p in paths.items() if key not in looks and not files.same(p, target) and not files.same(p, t.r['path'])
-                and self._lists(p) and not self._api._memory().kept(p)]
+                and self._lists(p) and not self._api._memory().kept(p) and self._asked(t, p) != 'open']
+
+    def _group(self, path):
+        """For a change that puts this new file into playlists. Undo takes back all changes with the same one."""
+        return self._groups.get(os.path.normcase(path)) or GIG + uuid.uuid4().hex
 
     def _made(self, t):
         """-> the result for the converted file that goes along, or None"""
@@ -879,7 +926,9 @@ class Run:
             t.r, t.new, t.sure = {**better, 'path': new}, None, False
             t.none = "It can't be converted, so it goes along as it is" if t.broken else t.none
         if fresh := self._made(t):                  # into every playlist too, or the track would be there twice
-            new = self._api._swap(t.r['path'], fresh, 'Converted', t.doubt)
+            group = self._group(fresh['path'])
+            new = self._api._swap(t.r['path'], fresh, 'Converted', t.doubt, group=group)
+            self._groups[os.path.normcase(new)] = group
             t.r = {**fresh, 'path': new}
         elif self._do(t)[1] in plan.ENDINGS:
             t.none = GONE
@@ -887,14 +936,16 @@ class Run:
 
     def _put_mine(self, t):
         """A file that the owner had already goes into every playlist of the track."""
-        target = self._made(t) if self._do(t)[1] in plan.ENDINGS else t.new
+        target = self._target(t)
         if not target or not self._api._stays_put(target['path']):      # it's gone, or rekordbox doesn't know it
             self._drop(t)
             self._yours = self._api._yours()        # it may only be somewhere else by now
             return
         self._api._cue_count(t.r['path'])           # when rekordbox doesn't know the old one anymore, nothing changes
         others = self._too(t, target['path'])
-        new = self._api._take_yours(t.r['path'], t.new['path'], target, others, t.place, t.doubt)
+        group = self._group(target['path'])
+        new = self._api._take_yours(t.r['path'], t.new['path'], target, others, t.place, t.doubt, group)
+        self._groups[os.path.normcase(new)] = group
         gone = set(map(os.path.normcase, others))
         for o in self._all():
             if o is t or os.path.normcase(o.r['path']) in gone:

@@ -25,9 +25,9 @@ Say Friday has a fake MP3, and you have a good FLAC of the same track in Warm-up
 - It's one of the files under [**Versions**](#all-files-of-a-track) on the right, also one that is in no playlist. Files of a copy for a gig don't count. Right after the check it may still be comparing the sound, and then it doesn't know all of them yet.
 - Your files stay where they are and only get read. The AIFF is a new file.
 - A file that you kept with **Keep old**, **Keep both** or **Undo** stays in its playlists.
-- It asks first when the bad file has cues, or when another file that would leave has more cues than yours. It also asks when you said that two files are the **Same track**, but they don't sound the same.
+- It asks first when the bad file has cues, or when another file that would leave has more cues than yours. The question says how many each of them has. It also asks when you said that two files are the **Same track**, but they don't sound the same.
 
-[Get gig-ready](copies.md) does the same. After **Change it**, **Undo all** in [Activity](#activity) takes it back.
+[Get gig-ready](copies.md) does the same. After **Change it**, **Undo** on the right side takes back one track with all its files, and **Undo all** in [Activity](#activity) takes back the whole gig. When your file is in the playlist too and has cues, it asks once. Press **Keep old** there, and your file stays in its playlists.
 
 ## Get a lossless version of an MP3 320
 

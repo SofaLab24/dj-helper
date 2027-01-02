@@ -28,7 +28,7 @@ async function sameEverywhere(list, place = at.id ?? null) {
   await follow();
 }
 const convertTracks = (tracks, place = at.id ?? null) => sameEverywhere(tracks.map(convertItem), place);
-function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
+function begun(what) { run = { ...what, state: 'working' }; tally = 0; unknown.clear(); closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
 async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek. Keep both also says in which playlist it was pressed
   const r = { path }, now = await pywebview.api.answer(path, what, alone, ...what === 'keep' && known(path)?.job?.ask === 'same' ? [at.id ?? null] : []), fresh = now.rows;
   if (typeof now === 'string') return say(now);
@@ -39,7 +39,7 @@ async function answer({ path }, what, alone = false) {       // good or fake, us
     Object.assign(x, f); if (rests(x)) x.job = null;       // something else is wanted now
     paint(x);
   }
-  if (fresh.length) { numbers(); if (!adding) { if (fresh.some(f => kin.has(f.path.toLowerCase()))) render(); else { chips(); bar(); info(); } } }      // the row may be about another file now
+  if (fresh.length) { askVersions(); numbers(); if (!adding) { if (fresh.some(f => kin.has(f.path.toLowerCase()))) render(); else { chips(); bar(); info(); } } }      // the row may be about another file now
   const told = () => say(`You said it's ${what}.${alone ? ` ${run.name} gets ready without Soulseek.` : ''}`, 8000, () => { if ($('gig').open) $('gigClose').focus({ preventScroll: true }); answer(r, ''); });
   if (now.login) {                               // it's remembered already, but the gig asks until it can go on
     let on = false; const go = skip => () => { on = true; return answer(r, what, skip); };
@@ -69,7 +69,7 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
-  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { if (run.goal?.sound !== 'upgrade' || (n.how ?? 'Replaced') === 'Replaced') tally++; joined.delete(n.old); } else if (n.twin) past = true; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows, n.twin); }
+  for (const n of news) { if (n.new !== false) { just.add(n.rows.at(-1).path); if (n.old) unknown.add(n.rows.at(-1).path); } if (n.old) { if (run.goal?.sound !== 'upgrade' || (n.how ?? 'Replaced') === 'Replaced') tally++; joined.delete(n.old); } else if (n.twin) past = true; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows, n.twin); }
   const left = all.filter(busy);
   lay(); if (attach() || news.length || copies_) askVersions();
   stock(); drawGig(); pulse();
@@ -78,7 +78,7 @@ async function follow() {                        // what happened since the last
   const fresh = joined.size && !coming().some(v => v.adds) ? [...joined.values()] : [];      // when the last one is in
   if (fresh.length) joined.clear();
   if (fresh.length && (gigging() || !was || working())) say(went(0, fresh));
-  if ((was || tally) && !working()) { askOlds(); over(left, fresh); tally = 0; }
+  if ((was || tally) && !working()) { askOlds(); over(left, fresh); tally = 0; unknown.clear(); }
   else if (finding.state === 'login' && !['login', 'idle'].includes(before.state)) { refused = finding.text; login(refused); }
 }
 function attach() {                              // gives each track what the run says about it. -> whether something is asked now, or not anymore
@@ -96,9 +96,9 @@ function attach() {                              // gives each track what the ru
   if (!adding && at !== acts) if (other) render(); else { chips(); bar(); info(); }
   return other;
 }
-function went(upgraded, added) {                 // added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
+function went(upgraded, added) {                 // unknown: the files of the upgraded ones that rekordbox didn't have before. added: for each of them, whether rekordbox didn't have it before. Only then it needs to be analyzed
   const what = [upgraded && `${plural(upgraded, 'track')} upgraded`, added.length && `${plural(added.length, 'track')} added`].filter(Boolean).join(', ');
-  const n = upgraded + added.filter(Boolean).length, one = n === 1, them = n < upgraded + added.length ? `the new one${one ? '' : 's'}` : one ? 'it' : 'them';
+  const n = Math.min(upgraded, unknown.size) + added.filter(Boolean).length, one = n === 1, them = n < upgraded + added.length ? `the new one${one ? '' : 's'}` : one ? 'it' : 'them';
   return what && `${what}.${n ? ` In rekordbox, select ${them} and choose Analyze Track.` : ''}`;
 }
 async function recall() {                        // a gig also finds out what nobody has, and asks
