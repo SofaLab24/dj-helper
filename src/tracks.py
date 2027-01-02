@@ -145,7 +145,7 @@ class Tracks:
             tracks[:] = [there['path'] if files.same(t, old) else t for t in tracks if taken or not files.same(t, old)]
         self._change(there['path'], {**c, 'lost': lost})
         self._can_undo(there)
-        self.news.append(dict(old=old, new=added, rows=[*(r if r in results else {**r, 'away': True} for r in same), there]))
+        self.news.append(dict(old=old, new=added, how=how, rows=[*(r if r in results else {**r, 'away': True} for r in same), there]))
 
     def _change(self, new, c):
         self.changes.setdefault(new, []).append(c)

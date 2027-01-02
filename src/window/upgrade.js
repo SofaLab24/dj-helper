@@ -6,7 +6,7 @@ let stopping = false;
 const just = new Set();                          // the tracks that rekordbox didn't analyze yet, as far as we know: what went in since the app was opened
 async function upgrade(tracks, place = at.id ?? null) {
   again = () => upgrade(tracks, place);
-  if (refused) return login(refused);
+  if (refused && !tracks.every(yours)) return login(refused);
   if (!tracks.length) return;
   const was = working();
   for (const r of tracks) { r.job = { state: 'waiting', text: '' }; paint(r); }
@@ -69,7 +69,7 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
-  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else if (n.twin) past = true; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows, n.twin); }
+  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { if (run.goal?.sound !== 'upgrade' || (n.how ?? 'Replaced') === 'Replaced') tally++; joined.delete(n.old); } else if (n.twin) past = true; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows, n.twin); }
   const left = all.filter(busy);
   lay(); if (attach() || news.length || copies_) askVersions();
   stock(); drawGig(); pulse();

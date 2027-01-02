@@ -348,6 +348,9 @@ class Pretend:
     def _found_before(self, path):
         return self.results.get(self.memory.get(path, 'found'))
 
+    def _yours(self):
+        return lambda r, goal, no=(): None
+
     def _logged_in(self):
         return True
 
