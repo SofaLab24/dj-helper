@@ -54,10 +54,11 @@ async function choose(p, change = null) {        // the settings. change: what w
   drawGig(); haunt();
   if (first) $('gigBody').querySelector('.start').focus({ preventScroll: true });
 }
+const searched = t => t.do === 'find' && !t.too;      // too: there is a better file already, and these leave their playlists for it as well
 async function start(p, plan, alone = false) {
   const skip = () => start(p, plan, true);
   again = () => start(p, plan);
-  if (!alone && refused && plan.tracks.some(t => t.do === 'find')) return login(refused, skip);
+  if (!alone && refused && plan.tracks.some(searched)) return login(refused, skip);
   const open = gig?.view === 'set' && gig;
   if (open) { open.starts = true; drawGig(); }
   const why = await pywebview.api.get_ready(p.id, plan.goal, alone);
@@ -116,7 +117,7 @@ function drawSettings() {
   const opt = (sign, text, key, value, no = '') => { const b = node('button', 'opt', sign, text); b.type = 'button'; b.disabled = !goal || !!no; b.title = no; b.setAttribute('aria-pressed', goal?.[key] === value); b.onclick = () => choose(p, { [key]: value }); return b; };
   const tree = cls => { const t = node('span', 'tree', el('i'), el('i', cls), el('i')); t.setAttribute('aria-hidden', true); return t; };
   const sign = worth => { const s = bars(worth); s.title = ''; s.setAttribute('aria-hidden', true); return s; };
-  const everywhere = new Set(goal?.into === 'here' ? plan.tracks.filter(t => ['find', 'aiff', 'mp3'].includes(t.do)).map(t => t.path) : []);       // a new file goes into every playlist that has the old one
+  const everywhere = new Set(goal?.into === 'here' ? plan.tracks.filter(t => ['find', 'aiff', 'mp3'].includes(t.do)).flatMap(t => [t.path, ...t.too || []]) : []);       // a new file goes into every playlist that has the old one
   const change = playlists.filter(x => x === p || !x.folder && inside(x).some(r => everywhere.has(r.path)));
   const select = el('select'), sizes = el('span', 'sm'), result = el('span', 'sm cut', !goal ? '' : goal.into === 'copy' ? plan.copy : change.length > 1 ? `Changes ${change.length} playlists` : `${p.name} changes`);
   select.append(...choice.players.map(name => new Option(name, name)), new Option('Every player', '')); select.value = goal ? goal.player : ''; select.disabled = !goal;
@@ -126,7 +127,7 @@ function drawSettings() {
   const what = node('div', 'what', ...plan ? DOES.map(([does, id, text]) => [plan.tracks.filter(t => t.do === does).length, id, text]).filter(([n]) => n)
     .map(([n, id, text]) => node('div', '', id ? icon(id) : mark('unsure'), el('b', '', n), n === 1 && text === 'stay' ? 'stays' : text)) : [el('p', '', none)]);
   const go = button('big caps go start', '', 'Start', () => start(p, plan));
-  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `${goal.sound === 'Lossless' && plan.tracks.some(t => t.do === 'find') ? 'at least' : 'about'} ${Math.round(plan.seconds / 60)} min`));
+  if (plan) go.append(el('span', '', plan.seconds < 60 ? 'less than a minute' : `${goal.sound === 'Lossless' && plan.tracks.some(searched) ? 'at least' : 'about'} ${Math.round(plan.seconds / 60)} min`));
   go.disabled = !plan?.tracks.length || !!starts;
   const wrong = el('p', 'wrong', why); wrong.setAttribute('role', 'alert'); wrong.hidden = !why;
   return [`Get ${p.name} gig-ready`, node('div', 'tiles', tile('Player', node('div', '', icon('player', 'drawn')), select), tile('Sound', node('div', '', ...SOUNDS.map(([text, worth]) => opt(sign(worth), text, 'sound', text))), sizes),

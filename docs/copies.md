@@ -18,6 +18,8 @@ Click a playlist and press **Get gig-ready**. It gets better versions of the bad
    - **Change it** changes Friday itself. A better or converted version goes into every playlist that has the old track, so a track is the same file everywhere. When other playlists change too, it says how many below **Change it**, and which ones under the mouse. With **MP3 320** you can't press it, because that is always a copy.
 4. Below that you see how many tracks stay, get converted, get upgraded or need your ears. The size now and afterwards is under **Sound**. Press **Start**.
 
+When you have a [better file of a track](replacing-tracks.md#your-own-better-file) already, the gig takes that one and doesn't search. The time in **Start** counts that already, and when every bad track has one, no login opens. A lossless one goes in as an AIFF, or as an MP3 with **MP3 320**. For **Lossless**, only a lossless file counts. **Change it** puts it into every playlist of the track, and **New copy** leaves your playlists as they are.
+
 You can close the window and use the app while it works. **Activity** at the bottom left shows how far it is, and so does the button that said **Get gig-ready**. **Stop** keeps what is finished, and so does closing the app. **Start** goes on from there. Better versions take the longest, about 3 tracks a minute, [because of Soulseek](replacing-tracks.md#why-it-takes-a-while).
 
 If it asks you to log in to Soulseek and you don't want to, press **Skip**. The tracks that need a better version then go along as they are, and are listed at the end. The next **Start** looks for them again. When Soulseek is down, the app waits until it can try again. **Skip** is there too, next to **Stop**, if you don't have the time.

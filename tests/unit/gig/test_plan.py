@@ -187,6 +187,56 @@ class Choices(unittest.TestCase):
         self.assertEqual(plan.choices(plan.kind(goal('MP3 320'))), dict(sound='MP3 320', into='copy'))
 
 
+class Yours(unittest.TestCase):
+    """A better file that the owner has already."""
+
+    flac, mp3 = track('FLAC lossless', 100, bits=16, problems=players.problems('FLAC', 'flac', RATE, 16)), track('MP3 320', 100)
+    fake, loud = track('MP3 320', 100, q.FAKE, 128), track('WAV lossless', 100, q.FAKE, 320)
+
+    def helps(self, r, new, sound='upgrade', player=''):
+        return plan.helps(r, new, goal(sound, player), mine=True)
+
+    def test_a_lossless_one_always_helps(self):
+        for sound in ('upgrade', '320+', 'Lossless', 'MP3 320'):
+            self.assertEqual([self.helps(r, self.flac, sound) for r in (self.fake, self.loud, self.mp3)], [True] * 3, sound)
+
+    def test_an_mp3_320_only_helps_a_bad_one(self):
+        self.assertEqual([self.helps(r, self.mp3) for r in (self.fake, self.loud, self.mp3)], [True, False, False])
+        self.assertEqual([self.helps(self.fake, self.mp3, sound) for sound in ('320+', 'MP3 320', 'Lossless')], [True, True, False])
+
+    def test_it_has_to_be_good_for_sure(self):
+        for bad in (self.fake, track('FLAC lossless', 100, q.CHECK), track('MP3 192', 100, level=192), {**self.flac, 'said': 'fake'}):
+            self.assertEqual([self.helps(self.fake, bad, sound) for sound in ('upgrade', '320+', 'Lossless')], [False] * 3)
+
+    def test_one_that_no_player_takes(self):
+        odd = track('OGG 320', 100, problems=players.problems('OGG', 'ogg', RATE, 0))
+        self.assertTrue(odd['problems'])
+        self.assertEqual([self.helps(self.fake, odd, sound) for sound in ('upgrade', '320+')], [False, False])
+
+    def test_it_becomes_an_aiff_like_a_download(self):
+        """Also for a player that takes a FLAC."""
+        aiff = track('AIFF lossless', 100, bits=16)
+        for sound, into in (('upgrade', 'aiff'), ('320+', 'aiff'), ('Lossless', 'aiff'), ('MP3 320', 'mp3')):
+            self.assertEqual([plan.what(r, goal(sound, NEW), found=True, mine=True) for r in (self.flac, aiff)], [into, 'mp3' if into == 'mp3' else ''], sound)
+
+    def test_the_plan_counts_no_search_for_it(self):
+        flac = {**self.flac, 'path': 'mine.flac'}
+        for new, too in ((flac, ['x.mp3', 'mine.flac']), ({**self.mp3, 'path': 'mine.mp3', 'size': 777}, ['x.mp3'])):
+            p = plan.playlist([self.fake], goal(), lambda path: None, lambda path: False, lambda r, goal: (new, True, ['x.mp3']))
+            self.assertLess(p['seconds'], 5)
+            self.assertEqual((p['tracks'], p['size']), ([dict(path='x', do='find', too=too)], 777 if new['size'] else 100 * 176_400))
+
+
+class WhatElseChanges(unittest.TestCase):
+    def test_not_what_stays_in_its_playlists(self):
+        """What the owner kept, the file that goes in, and an AIFF that was made from it before."""
+        flac, mp3 = ({**r, 'path': p} for r, p in ((Yours.flac, 'mine.flac'), (Yours.mp3, 'mine.mp3')))
+        for new, too in ((flac, ['low.mp3', 'mine.flac']), (mp3, ['low.mp3', 'mine.aiff'])):
+            p = plan.playlist([Yours.fake], goal(), lambda path: None, lambda path: path == 'kept.mp3', lambda r, goal: (new, True, ['low.mp3', 'kept.mp3', 'mine.aiff', new['path']]),
+                              lambda path, ending: ['Mine' + ending])
+            self.assertEqual(p['tracks'][0]['too'], too)
+
+
 class SizeAndTime(unittest.TestCase):
     """With 8 workers, and half of them count: a track is not converted at full speed."""
 

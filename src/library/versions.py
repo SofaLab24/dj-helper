@@ -165,13 +165,39 @@ class Versions:
         named_, others = ([two for two in map(frozenset, pairs) if two not in sure] for pairs in (alike(rows), near(rows)))
         return found, made, [two for two in dict.fromkeys([*map(frozenset, maybe), *named_]) if two not in sure], fresh, named_, others
 
+    @staticmethod
+    def _tracks(found, made, maybe, fresh, heard):
+        """-> like together(), for what _files() and _heard() know"""
+        sounds = lambda two: heard[two][0] if two in heard else 'same' if two in fresh else ''
+        yes, no = ({two for two, (_, said) in heard.items() if said == what and two <= found.keys()} for what in ('same', 'other'))
+        return together([*made, *(two for two in maybe if sounds(two) == 'same')], {two for two, (sound, _) in heard.items() if sound == 'other'}, yes, no), no
+
+    def yours(self, known=None):
+        """For an upgrade and a gig. -> a function: path -> the other files of its track that are no part of a copy, each with r, cues and sure, and the paths of
+        all that are the same recording for sure: one was made from the other, or they sound the same. The others are only together because the owner said so,
+        or an upgrade did it. known: what _files() and _heard() said, when somebody has it already"""
+        now = self._api._list
+        if now.folder != LIBRARY or not now.library:
+            return lambda path: ([], [])
+        found, made, maybe, fresh, heard = known or (*self._files(now)[:4], self._heard())
+        tracks, _ = self._tracks(found, made, maybe, fresh, heard)
+        pairs = [*made, *(tuple(two) for two, (sound, _) in heard.items() if sound == 'same' and two <= found.keys())]
+        sure, cues = together([(a, b) for a, b in pairs if b in tracks.get(a, ())], frozenset()), self._cues[1]
+
+        def of(path):
+            key = _key(path)
+            same = sure.get(key, {key}) - {key}
+            return [dict(r={'size': files.size(files.stamp(found[k]['path'])), **found[k]['r']}, cues=cues.get(k, 0), sure=k in same)
+                    for k in sorted(tracks.get(key, ())) if k != key and found[k]['r'] and not found[k]['copy']], [found[k]['path'] for k in sorted(same)]
+        return of
+
     def shown(self):
         """For the page. Starts to compare what wasn't compared yet, but not while a gig or an upgrade needs the files. Then it's asked again after that.
         -> tracks: the paths of each track that has several files. asks: the pairs that only the owner can decide about, the paths to show for them, and whether they sound the same. files: what there is to know about those that aren't in the list.
-        cues: how many there are, by the path without capitals. working: whether there is more in a moment"""
+        better: the tracks that have a better file already, so an upgrade searches nothing for them. cues: how many there are, by the path without capitals. working: whether there is more in a moment"""
         now = self._api._list
         if now.folder != LIBRARY or not now.library or now.state != 'done':
-            return dict(tracks=[], asks=[], said=[], files=[], cues={}, working=False)
+            return dict(tracks=[], asks=[], said=[], files=[], better=[], cues={}, working=False)
         with self._lock:
             working = self._busy is now         # asked first, or it could end in between and nobody would look again
             found, made, maybe, fresh, named_, others = self._files(now)
@@ -182,11 +208,11 @@ class Versions:
                     self._busy = now
                     threading.Thread(target=self._work, args=(now,), daemon=True).start()
         now.paths.update(f['path'] for f in found.values())
-        sounds = lambda two: heard[two][0] if two in heard else 'same' if two in fresh else ''
-        yes, no = ({two for two, (_, said) in heard.items() if said == what and two <= found.keys()} for what in ('same', 'other'))
-        tracks = together([*made, *(two for two in maybe if sounds(two) == 'same')], {two for two, (sound, _) in heard.items() if sound == 'other'}, yes, no)
+        tracks, no = self._tracks(found, made, maybe, fresh, heard)
         doubts = [two for pairs, sound in ((named_, 'other'), (others, 'same')) for two in pairs if heard.get(two) == (sound, 'sound')]
         listed = {r['path'] for r in now.results}
+        cues, goal = self._count(now.library, working), plan.upgrade(settings.load(), True)
+        best = self._api._yours(self.yours((found, made, maybe, fresh, heard)))
         return dict(tracks=[[found[k]['path'] for k in keys] for keys in {id(t): t for t in tracks.values()}.values() if len(keys) > 1],
                     asks=[dict(pair='|'.join(two), paths=[found[k]['path'] for k in shows], same=heard[frozenset(two)][0] == 'same')
                           for two, shows in unsure(tracks, doubts, no, set(map(_key, listed)))],
@@ -194,7 +220,8 @@ class Versions:
                           for two, (_, who) in heard.items() if who in ('same', 'other') and two <= found.keys()],
                     files=[{**{k: f['r'][k] for k in ('path', 'claims', 'kbps')}, **about(f['path'], f['r']), 'copy': f['copy']}
                            for f in found.values() if f['r'] and f['path'] not in listed],
-                    cues=self._count(now.library, working), working=working)
+                    better=[r['path'] for r in list(now.results) if len(tracks.get(_key(r['path']), ())) > 1 and plan.what(r, goal) == 'find' and best(r, goal)],
+                    cues=cues, working=working)
 
     @staticmethod
     def _stamps(library):

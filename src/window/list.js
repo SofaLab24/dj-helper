@@ -69,10 +69,11 @@ const leave = (r, why) => { if (why) r.job = { state: 'ready', text: why, new: '
 const rests = r => settled(r) && /^(You kept|Nobody)/.test(r.job.text);     // what the owner decided already, and what nobody has better right now
 const keptBoth = r => settled(r) && /^You kept/.test(r.job.text);           // what the owner kept, not a failed search
 const convertItem = r => sameInfo(r) || { winner: r, olds: [] };
+const yours = r => better.has(r.path.toLowerCase());        // whether there is a better file of this track already, so that nobody has to search
 const todo = () => rows.filter(r => {
-  if (!wanted()(r) || busy(r) || asks(r) || rests(r)) return false;
+  if (!wanted()(r) || busy(r) || asks(r) || rests(r) && (converting() || keptBoth(r) || !yours(r))) return false;
+  if (!converting()) return true;
   const s = sameInfo(r);
-  if (!converting()) return !s;
   return !s || toAiff(s.winner) && ![s.winner, ...s.olds].some(f => busy(f) || asks(f)) && !s.olds.every(keptBoth);
 });
 $('up').onclick = () => converting() ? convertTracks(todo()) : upgrade(todo());
@@ -91,14 +92,14 @@ function offer() {                               // the button for all of these.
       cued && `${plural(cued, 'track')} ${cued === 1 ? 'has' : 'have'} cues`, `rekordbox has to analyze ${n === 1 ? 'it' : 'them'} again`].filter(Boolean).join('. ');
     return;
   }
-  const whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), shows = JSON.stringify([n, none, sign, digits, whole_, more]);
+  const whole_ = chip === 'mp3', more = whole_ ? bytes(list.map(r => ({ path: r.path, size: r.seconds * 176400 }))) : 0, [sign, text] = UP(), minutes = Math.floor(list.filter(r => !yours(r)).length / 3), shows = JSON.stringify([n, none, sign, digits, whole_, more, minutes]);
   if (shows === offer.shows) return;
   offer.shows = shows;
   if (!n && b === document.activeElement) $('kinds').querySelector('[aria-pressed=true]').focus();
   const count = el('span', '', n), gets = bars(whole_ ? '3' : 'up');
   count.style.minWidth = `${digits}ch`; gets.removeAttribute('title'); gets.setAttribute('aria-hidden', true);
   b.replaceChildren(icon(sign, sign === 'up' ? 'yes' : ''), `${text} `, count, gets); b.disabled = !n;
-  const minutes = Math.floor(n / 3), takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
+  const takes = minutes < 120 ? plural(minutes, 'minute') : plural(Math.floor(minutes / 60), 'hour');      // three searches in a minute
   b.title = none ? 'Nobody had a better one, or you kept the old one' : !n ? 'Nothing to upgrade here' : [whole_ ? `Find ${plural(n, 'track')} lossless` : `Find 320 or better for ${plural(n, 'track')}`, sign === 'up' && (n === 1 ? 'It takes the place of the old one' : 'They take the place of the old ones'),
     whole_ && `About ${space(more)} more, because the old ${n === 1 ? 'one stays' : 'ones stay'} on the disk`, minutes && `At least ${takes}. You can stop it in Activity`].filter(Boolean).join('. ');
 }

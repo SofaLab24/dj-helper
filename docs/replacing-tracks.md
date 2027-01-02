@@ -2,7 +2,7 @@
 
 [Back to the guide](README.md)
 
-**Upgrade** finds a better version of a track on Soulseek, checks it, and puts it into every playlist that had the old one. If you want a whole playlist ready for a gig, use [Get gig-ready](copies.md) instead. It upgrades the bad tracks too.
+**Upgrade** takes a better file that you have already, or finds one on Soulseek and checks it, and puts it into every playlist that had the old one. If you want a whole playlist ready for a gig, use [Get gig-ready](copies.md) instead. It upgrades the bad tracks too.
 
 1. Click a playlist and press **Upgrade 12** above the list. That's for all its fakes, broken tracks and those below 320. For only some of them, press **Fake**, **Below 320** or **Broken** first, or search. For a single one, put the mouse on it and press **Upgrade** in its row.
 2. Close rekordbox when a bar at the top asks for it. It goes on by itself.
@@ -11,9 +11,23 @@
 
 ![A playlist during an upgrade: one track is replaced, two are being worked on, and one has a question](pictures/upgrade.png)
 
-The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week. One where you pressed **Keep old** or **Undo** stays out, and [a gig](copies.md#gig-ready) doesn't ask about it again either. If you change your mind, press **Upgrade** in its row, which always searches right away. Put the mouse on the button to see how long it takes at least.
+The bars in the button show what you get: 320 or better, or lossless when you look at **320**. It doesn't count tracks that are being upgraded already, that you kept, or that nobody had better. DJ Helper remembers the last two after you close it. A track that nobody had better counts again after a week, or as soon as you have a better file yourself. One where you pressed **Keep old** or **Undo** stays out, and [a gig](copies.md#gig-ready) doesn't ask about it again either. If you change your mind, press **Upgrade** in its row, which always starts right away. Put the mouse on the button to see how long it takes at least.
+
+When you have a better file of a track already, **Upgrade** takes that one and searches nothing. So it's done in a few seconds and needs no login. [Your own better file](#your-own-better-file) says which one it takes.
 
 You can upgrade more tracks while it works. **Stop all** in [Activity](#activity) ends it, and **Upgrade** goes on later.
+
+## Your own better file
+
+Say Friday has a fake MP3, and you have a good FLAC of the same track in Warm-up. **Upgrade** turns the FLAC into an AIFF and puts that into both playlists. Other files of the track leave their playlists for it too, like with [**AIFF everywhere**](#same-file-everywhere). One **Undo** takes all of it back.
+
+- A good lossless file comes first. Without one, a good MP3 320 is enough for a fake or a track below 320. Under **320**, and for a fake that already sounds like a 320, it has to be lossless.
+- It's one of the files under [**Versions**](#all-files-of-a-track) on the right, also one that is in no playlist. Files of a copy for a gig don't count. Right after the check it may still be comparing the sound, and then it doesn't know all of them yet.
+- Your files stay where they are and only get read. The AIFF is a new file.
+- A file that you kept with **Keep old**, **Keep both** or **Undo** stays in its playlists.
+- It asks first when the bad file has cues, or when another file that would leave has more cues than yours. The question says how many each of them has. It also asks when you said that two files are the **Same track**, but they don't sound the same.
+
+[Get gig-ready](copies.md) does the same. After **Change it**, **Undo** on the right side takes back one track with all its files, and **Undo all** in [Activity](#activity) takes back the whole gig. When your file is in the playlist too and has cues, it asks once. Press **Keep old** there, and your file stays in its playlists.
 
 ## Get a lossless version of an MP3 320
 

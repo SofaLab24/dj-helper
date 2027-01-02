@@ -67,7 +67,7 @@ function info() {
 
 // all files of the track, the best one first. library/versions.py says which ones belong together
 
-let kin = new Map(), others = new Map(), cues = {}, doubles = [], toldPairs = [];      // doubles: the pairs that only the owner can decide about. toldPairs: what the owner answered. path -> the paths of all files of its track, and what the app knows about files that aren't in the list. All without capitals
+let kin = new Map(), others = new Map(), better = new Set(), cues = {}, doubles = [], toldPairs = [];      // doubles: the pairs that only the owner can decide about. toldPairs: what the owner answered. path -> the paths of all files of its track, and what the app knows about files that aren't in the list. All without capitals
 const fileRank = f => [f.bars === '3' ? 1 : 0, cues[f.path.toLowerCase()] || 0, f.lists?.length || 0, /^(AIFF|AIF|MP3)$/i.test(format(f.name)) ? 1 : 0];
 const betterFile = (a, b) => { const x = fileRank(a), y = fileRank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 function sameInfo(r) {                           // when playlists use different files of this track, which one wins
@@ -124,9 +124,9 @@ async function askVersions() {
   if (scan || folder !== LIBRARY) return;
   const found = await pywebview.api.versions();
   if (list !== all || turn !== askVersions.turn) return;
-  const snapshot = () => JSON.stringify([grouped(all).map(files => files.map(r => r.path)), sameTodo().map(s => [s.winner.path, s.label]), cues]);
+  const snapshot = () => JSON.stringify([grouped(all).map(files => files.map(r => r.path)), sameTodo().map(s => [s.winner.path, s.label]), [...better], cues]);
   const was = snapshot();
-  kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
+  kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); better = new Set((found.better || []).map(p => p.toLowerCase())); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
   numbers(); pulse();
   if (at === acts || !adding && was !== snapshot()) render(); else info();
   if (found.working && !working()) askVersions.t = setTimeout(askVersions, 2000);      // while an upgrade or a gig works, nothing is compared. follow() asks again after that

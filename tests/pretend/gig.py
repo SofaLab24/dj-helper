@@ -118,9 +118,9 @@ class Case(unittest.TestCase):
         """A gig from before MP3 320 was always a copy: it put the MP3s into this playlist and no other. Good.wav becomes one too."""
         swap = self.api._swap
 
-        def old(path, fresh, how, doubt=''):
+        def old(path, fresh, how, doubt='', **more):
             with self.only(playlist) if how == 'Converted' else contextlib.nullcontext():
-                return swap(path, fresh, how, doubt)
+                return swap(path, fresh, how, doubt, **more)
         with mock.patch.object(self.api, '_swap', old), mock.patch.object(plan, 'goal', lambda *_: goal(plan.SMALL, into='here')):
             return self.convert(playlist, sound=plan.SMALL)
 
@@ -348,6 +348,9 @@ class Pretend:
     def _found_before(self, path):
         return self.results.get(self.memory.get(path, 'found'))
 
+    def _yours(self):
+        return lambda r, goal, no=(): None
+
     def _logged_in(self):
         return True
 
@@ -381,7 +384,7 @@ class Pretend:
     def _converted_before(self, path, player, ending):
         return self.converted.get(path)
 
-    def _swap(self, old, fresh, how, doubt=''):
+    def _swap(self, old, fresh, how, doubt='', group=''):
         self.before_swap()
         self.done.append((how, os.path.basename(old), os.path.basename(fresh['path'])))
         return fresh['path']
