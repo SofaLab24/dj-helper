@@ -155,9 +155,19 @@ FOLDER = HELP + r'''
   await wait(); said.line = shown($('toActs')); await enter(); go(whole); up([job(path('B'), 'looking')]); await follow(); await enter(); said.rows = [lines().Now, left_()[0], looks, end('Lost')];
 '''
 
+# downloads from a folder: one that is finished, one whose file is gone, one that didn't work, and an upgrade that didn't. The first file is in the list, and has an Undo from something else
+LOOSE = HELP + r'''
+  await wait(); await enter(); said.rows = ['Had', 'Lost it', 'B fake', 'C fake'].map(n => [cells(n)[1], bars_(n).join(' '), cells(n)[3]]); said.title = box_('Had').lastChild.title; said.tags = $('doings').querySelectorAll('.r i i').length;
+  take(); const before = asked; answers.activity = answers.activity.map(e => e.name.startsWith('Had') ? { ...e, path: '' } : e); press('Show the file', box_('Had')); await wait(); said.pressed = [take(), asked - before, end('Had')];
+  const goal_ = { goal: { sound: 'upgrade', into: 'loose' } }; up([job(path('B'), 'downloading', 'Downloading 45%'), job(path('G'), 'looking')], 'working', goal_); await follow(); said.runs = ['B', 'G'].map(n => cells(n).slice(1));
+  take(); press('Stop', box_('G')); await wait(); said.stop = take();
+'''
+loose = [entry('Had <i>it</i>', 'upgrade', into='loose', place=None, was='1', now='3', path=FULL['U']), entry('Lost it', 'upgrade', into='loose', place=None, was='1', now='3'),
+         entry('B fake', 'upgrade', state='failed', into='loose', place=None, was='1', path=FULL['B'], text='Nobody has a better one'), entry('C fake', 'upgrade', state='failed', was='1', path=FULL['C'], text='Nobody has a better one')]
+
 
 class Activity(Page):
-    pages = dict(renamed=(RENAMED, given), kinds=(KINDS, given), buttons=(BUTTONS, given), stops=(STOPS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
+    pages = dict(loose=(LOOSE, dict(given, activity=loose)), loose_folder=(LOOSE, dict(given, activity=loose, status=checked(rows, folder=r'D:\Music'))), renamed=(RENAMED, given), kinds=(KINDS, given), buttons=(BUTTONS, given), stops=(STOPS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
                  folder=(FOLDER, dict(given, status=checked(rows, folder=r'D:\Music'))), **{str(size): (SIZE, dict(given, size=size)) for size in SIZES})
 
     def test_the_line_on_the_left(self):
@@ -284,6 +294,12 @@ class Activity(Page):
     def test_both_sizes(self):
         for size in SIZES:
             self.says(str(size), fits=[True, [], []], before=True, name=True, line=True, gig=[['2 need your ears', True], ['Almost', True]])
+
+    def test_a_download_from_a_folder(self):
+        for page, download, upgrade, place in (('loose', '', 'Try again', ', Friday'), ('loose_folder', 'Try again', '', '')):      # a folder has no playlists
+            self.says(page, rows=[['Download', 'bars b1 bars b3', 'Show the file'], ['Download', 'bars b1 bars b3', ''], ['Download', 'bars b1', 'Nobody has a better one' + download],
+                                  ['Upgrade' + place, 'bars b1', 'Nobody has a better one' + upgrade]], title=FULL['U'], tags=0, pressed=[[['reveal', FULL['U']]], 1, ''],
+                      runs=[['Download', '', '45%Stop'], ['Download', '', 'SearchingStop']], stop=[['stop_track', FULL['G']]])
 
     def test_in_a_folder(self):
         self.says('folder', line=True, rows=[['B fake'], '1 left', 0, 'Only fakes'])
