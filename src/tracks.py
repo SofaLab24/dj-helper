@@ -122,7 +122,7 @@ class Tracks:
             self.added.add(new)
         lists, same = {p for p, *_ in places}, [r for r in results if files.same(r['path'], old)]
         there = next((r for r in results if files.same(r['path'], new)), None)
-        c = dict(library=self.library, old=old, stamp=files.stamp(old), how=how, lists=sorted(lists), places=[list(p) for p in places],
+        c = dict(library=self.library, old=old, stamp=files.stamp(old), now=files.stamp(new), how=how, lists=sorted(lists), places=[list(p) for p in places],
                  lost=[[old, sorted(lists)]], added=new in self.added, **({'doubt': doubt} if doubt else {}), **({'group': group} if group else {}))
         if not same:                            # the check was stopped before it came to this one
             self._change(new, c)
@@ -248,9 +248,11 @@ class Tracks:
             if c['how'] != 'Added' and c['old'] not in seen:
                 yield from self.upgrades(c['old'], (*seen, new, c['old']))
 
-    def went(self):
-        """Some old files were deleted. -> the tracks in the list that are different now"""
-        rows = []
+    def went(self, gone=()):
+        """These old files were deleted. -> the tracks in the list that are different now, and those that are gone have away"""
+        gone = set(map(os.path.normcase, gone))
+        rows = [{**r, 'away': True} for r in self.results if os.path.normcase(r['path']) in gone]
+        self.results[:] = [r for r in self.results if os.path.normcase(r['path']) not in gone]
         for r in self.results:
             if r.get('undo'):
                 before = dict(r)

@@ -170,12 +170,13 @@ async function takeBack(tracks, lists = here(), ...gig) {   // one by one, until
 
 // ---------------------------------------------- the old versions, which go to the Recycle Bin
 
-let olds = [];                                   // what the app says about the old files of the upgraded tracks
-const oldOf = r => upgraded(r) && !working() ? olds.find(o => o.new.includes(r.path)) : null;
+let olds = [], binning = false;                  // what the app says about the files that have a better one of the same track, and whether some are being deleted
+const several = r => upgraded(r) || kin.get(r.path.toLowerCase())?.length > 1;
+const oldsOf = r => working() || r.copy ? [] : olds.filter(o => o.track.some(p => p.toLowerCase() === r.path.toLowerCase()));
 function askOlds(ms = 0) {                       // only when they are shown, because the app copies the library for it
   const list = all, turn = askOlds.turn = (askOlds.turn || 0) + 1;
   clearTimeout(askOlds.t);
-  if (scan || adding || working() || folder !== LIBRARY || at !== acts && !(opened && onRight() && upgraded(onRight()))) return;
+  if (scan || adding || working() || folder !== LIBRARY || at !== acts && !(opened && onRight() && several(onRight()))) return;
   askOlds.t = setTimeout(async () => {
     const found = await pywebview.api.old_versions();
     if (list !== all || turn !== askOlds.turn) return;      // that was about another list, or before the last change
@@ -184,20 +185,27 @@ function askOlds(ms = 0) {                       // only when they are shown, be
     if (typeof found === 'string') say(found);
   }, ms);
 }
-async function discard(them, cues = false, doubt = false) {      // cues: also when it has some. doubt: also when the new one may be another version
+async function discard(them, cues = false, doubt = false) {      // cues: also when it has more than the file that stays. doubt: also when it may not be the same track
   if (undoing) return;
   const list = all;
-  let done;
-  askOlds.turn++; undoing = true; bar(); info();
-  try { done = await pywebview.api.delete_old(them.map(o => o.old), cues, doubt); } finally { undoing = false; }
+  let done, away = false;
+  askOlds.turn++; undoing = binning = true; bar(); info();
+  try { done = await pywebview.api.delete_old(them.map(o => o.old), cues, doubt); } finally { undoing = binning = false; }
+  olds = olds.filter(o => !them.some(t => t.old === o.old));   // askOlds() says which ones are still there
   for (const f of list === all ? done.rows : []) {
     const x = all.find(x => x.path === f.path);
     if (!x) continue;
+    if (f.away) {                                // it had a row, or was in the one of its track
+      away = true; all.splice(all.indexOf(x), 1);
+      if (cur === x) cur = all.find(y => trackOf(y) === trackOf(x)) || null;
+      continue;
+    }
     if (rows.includes(x)) x.kept ??= { ...x };   // it stays until another list
     Object.assign(x, f); paint(x);
   }
   say(done.text, 20000); askVersions();
   if (adding) return;
+  if (away) { numbers(); render(); }
   chips(); bar(); info(); askOlds();
 }
 

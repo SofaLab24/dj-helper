@@ -18,8 +18,8 @@ class ConvertLossless(Gig):
     def run_convert(self, tracks, place='1'):
         self.assertEqual(self.api.same_everywhere(tracks, place), '')
 
-    def test_single_wav_and_flac_become_aiff_and_originals_stay_undeletable(self):
-        """WAV and FLAC become AIFF in every playlist; normal AIFF is ignored; originals stay on disk and never in old_versions."""
+    def test_single_wav_and_flac_become_aiff_and_originals_stay(self):
+        """WAV and FLAC become AIFF in every playlist; normal AIFF is ignored; originals stay on disk."""
         self.run_convert([[self.wav, []], [self.flac, []], [self.aiff, []]])
         wav_aiff = os.path.join(self.music, 'Tin Parade - Overpass.aiff')
         flac_aiff = os.path.join(self.music, 'Kolm - Ninth Floor.aiff')
@@ -31,7 +31,6 @@ class ConvertLossless(Gig):
         self.assertIn('Tin Parade - Overpass.aiff', self.order('2'))
         self.assertIn('Kolm - Ninth Floor.aiff', self.order('1'))
         self.assertIn('Heron Club - Saltwater.aiff', self.order('1'))
-        self.assertEqual(self.api.old_versions(), [], 'converted originals can never be deleted')
         acts = [(e['what'], e['was'], e['now'], e['path']) for e in self.api.activity()]
         self.assertCountEqual(acts, [('convert', '', '3', wav_aiff), ('convert', '', '3', flac_aiff)])
         self.right()

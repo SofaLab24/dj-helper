@@ -36,7 +36,8 @@ Python 3.12 or newer on Windows. `build.bat` makes the `.venv` with everything i
     - `copies.py` - makes the copy of a playlist and deletes it again. `_remove` in there is the only code that deletes finished music files for good
   - `library/` - the rekordbox library
     - `rekordbox.py` - reads the playlists from a copy of the rekordbox library
-    - `bin.py` - puts an old version into the Recycle Bin. `Api.delete_old` checks before if it can go
+    - `old.py` - chooses which file of each track stays and which ones can go, and checks that again before each file. That's behind `Api.old_versions` and `Api.delete_old`
+    - `bin.py` - puts an old version into the Recycle Bin, after `old.py` has checked it
     - `adding.py` - follows new tracks until they are in their playlist. They wait there for the download, and until rekordbox is closed. One that takes the place of an old track goes on as an upgrade
     - `versions.py` - finds all files of the same track, by what the app made or found for it, or by the name, the length and the sound. `versions.json` remembers what the sound and the owner said
     - `replace.py` - compares a new file with the old one, puts the new track into the playlists, and takes it out again. Nothing else changes the rekordbox library. The new rows look like the ones from [rekordbox-edit](https://github.com/jviall/rekordbox-edit)

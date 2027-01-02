@@ -203,7 +203,7 @@ class Undo(Gig):
         self.upgraded()
         with open(self.memory, encoding='utf-8') as f:
             good, = json.load(f)[self.there]
-        wrong = [None, 5, 'x', [], {}, *({k: v for k, v in good.items() if k != left} for left in good),
+        wrong = [None, 5, 'x', [], {}, *({k: v for k, v in good.items() if k != left} for left in good if left != 'now'),
                  *({**good, k: v} for k, v in (('library', 5), ('old', 5), ('old', 'Fake.flac'), ('old', 'C:/a\0.mp3'), ('old', r'C:\Windows\notepad.exe'), ('stamp', 5), ('stamp', [1]), ('stamp', ['1', 2]),
                                                ('how', 'Else'), ('lists', 'x'), ('lists', [1]), ('places', 5), ('places', [['1', 1, '2']]), ('places', [['1', '1', '2', True]]), ('places', [[1, 1, '2', True]]),
                                                ('places', [['1', 1, 2, True]]), ('places', [['1', 1, '2', 1]]), ('lost', 5), ('lost', [[good['old']]]), ('lost', [['C:/x.mp3', []]]), ('lost', [[good['old'], 5]]), ('added', 1)))]

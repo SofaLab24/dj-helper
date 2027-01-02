@@ -35,7 +35,7 @@ An MP3 320 is fine, so **Upgrade** leaves it alone when you look at **All**. If 
 
 You can also choose the version yourself: [search for the track](new-tracks.md#a-better-one-of-a-track-that-you-have) and press **AIFF**.
 
-Your MP3 stays on the disk, and **Undo** brings it back. An MP3 that a gig made from your lossless file doesn't count, because **Undo** gets that one back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
+Your MP3 stays on the disk until you [delete the old versions](#delete-the-old-versions), and **Undo** brings it back. An MP3 that a gig made from your lossless file doesn't count, because **Undo** gets that one back. When nobody has it lossless, nothing changes and the row says so. Under the mouse, the button above the list says how long it takes at least, and how much larger the files get. A lossless track is about four times as large, so read [when it's worth it](quality.md#when-lossless-is-worth-it) first.
 
 ## Turn your WAVs and FLACs into AIFF
 
@@ -47,7 +47,7 @@ Good WAV, FLAC and Apple Lossless files aren't bad, so they stay under **Lossles
 
 The AIFF takes the place in every playlist, and other files of the same track leave them too, like **AIFF everywhere**. Before you press, the tooltip (and the text below **Convert to AIFF** on the right) shows how much space it needs until you delete the old files, how many tracks have cues, and that rekordbox has to analyze them again. An AIFF is as large as a WAV and up to twice as large as a FLAC. Files above 48 kHz become 44.1 or 48 kHz, and 32-bit ones become 24-bit.
 
-Your WAV or FLAC is only read, stays on the disk, and is never deleted by DJ Helper. When a track has cues, DJ Helper asks **AIFF everywhere** or **Keep both** first while the other tracks go on. If there isn't enough space on the disk, it says so and changes nothing. A file that can't be converted stays where it is, and its row says why. **Undo** brings the old file back; after that, **Convert 3** leaves that track out while **Convert** in its row still works.
+Your WAV or FLAC is only read, and stays on the disk until you [delete the old versions](#delete-the-old-versions). When a track has cues, DJ Helper asks **AIFF everywhere** or **Keep both** first while the other tracks go on. If there isn't enough space on the disk, it says so and changes nothing. A file that can't be converted stays where it is, and its row says why. **Undo** brings the old file back; after that, **Convert 3** leaves that track out while **Convert** in its row still works.
 
 ## Activity
 
@@ -153,23 +153,37 @@ If you haven't analyzed the new track yet and no other playlist has it, **Undo**
 
 ### Delete the old versions
 
-When you're happy with the new tracks, you don't need the old versions anymore. Open [Activity](#activity) and press **Delete 2 old versions** next to the chips. It's about all playlists. The files go to the Recycle Bin of Windows. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
+When your playlists have the best file of a track, the others only take up space: the fake, the MP3 320, a second copy, the WAV that became the AIFF. Open [Activity](#activity) and press **Delete 2 old versions** next to the chips. It's about all playlists. The files go to the Recycle Bin of Windows. Or click a track and press **Delete 3 old versions** on the right, which is only about that track. Before each file goes, DJ Helper reads the one that stays from start to end, so it takes a few seconds for each. After that, choose **File > Display All Missing Files** in rekordbox and delete them there, so that they leave the collection too. It also shows the tracks on a drive that isn't plugged in, so plug in your drives first.
 
-An old version with cues isn't part of that button. rekordbox keeps its cues until you delete it from the collection, and then they are gone. If you don't need them, click the new track and press **Delete the old version**. It says above the button how many cues there are.
+What goes depends on the best file of the track, and that one always stays:
 
-An old version isn't part of that button either when the new one says **May be another version**. Listen to the new one first, then click it and press **Delete the old version**.
+| The best file | What can go |
+|---|---|
+| A good AIFF | All other files of the track, also a good MP3 320. If you need an MP3 320 for a gig, [Get gig-ready](copies.md) makes one from the AIFF |
+| A good WAV or FLAC | Only fakes, tracks below 320 and tracks that stop in the middle. Press [**Convert**](#turn-your-wavs-and-flacs-into-aiff) first |
+| A good MP3 320, and nothing lossless | All others, also a second MP3 320 |
 
-To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper, and the track has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
+The button in **Activity** leaves out two kinds. Click the track to delete those on the right:
 
-DJ Helper only deletes fakes, tracks below 320 and tracks that stop in the middle. A good MP3 320 stays when a lossless file takes its place. So does a track that is not sure or can't be read, and the original of a converted track. An old version also stays when
+- A file with more cues than the one that stays. rekordbox keeps its cues until you delete it from the collection, and then they are gone. It says above the button how many there are.
+- A file that may be another version, or that only belongs to the track because you pressed **Same track** or **Use new**. Listen to both first.
 
-- the new file is gone, or isn't good enough
-- the old one is in a playlist again, or a [copy of a playlist](copies.md) was made from it
-- it changed since you upgraded it
+To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper. The file is under **Versions** again, and in **All tracks** if you took back **Same track**. A track that was upgraded has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
+
+A file stays when
+
+- the better one is gone, isn't good or is in no playlist
+- it's in a playlist itself, also in an imported copy, or it waits to go into one
+- a [copy of a playlist](copies.md) was made from it. Delete the copy first
+- you still have to answer a question about it
+- it's a WAV or FLAC, and the AIFF has less in it: a lower sample rate, fewer bits or fewer channels. **Convert** makes 48 kHz out of 96, so the original stays then. That goes for a fake too, because the check can be wrong
+- it can't be read, or it changed since DJ Helper compared it
+- the two may be different versions, and the better one changed since DJ Helper put it there
+- it's an MP3 320, and the track has another file that may be a good lossless one, but DJ Helper can't read it or hasn't compared it yet
 - another program uses it
 - its drive has no Recycle Bin, like a USB stick or a network drive.
 
-Click the new track to see why it stays. If another program uses it, DJ Helper only notices when you press the button.
+Click the track, and it says below the file, under **Versions**, why it stays.
 
 ### The copy of your library
 

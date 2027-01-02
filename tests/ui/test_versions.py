@@ -19,6 +19,7 @@ STEPS = r'''
   answers.versions = { ...KIN, tracks: [] }; answers.undo = []; await takeBack([row('B')]); await wait(); said.undo = asks_ - n;
   answers.versions = { ...KIN, working: true }; const run_ = state => { answers.getting_ready = { state, text: '', playlist: '1', goal: { sound: 'upgrade' }, tracks: [], total: 0, done: 0 }; return follow(); };
   await run_('working'); await askVersions(); const k = asks_; await wait(2100); said.meanwhile = asks_ - k; answers.versions = KIN; await run_('done'); await wait(); said.after = asks_ - k;
+  answers.versions = { ...KIN, working: true }; await askVersions(); shut(); await at_('A - Undertow.mp3'); await wait(300); looks = 0; await askVersions(); await wait(50); said.olds = [looks]; answers.versions = KIN; await askVersions(); await askVersions(); await wait(50); said.olds.push(looks);
   answers.status.folder = 'D:\\House'; answers.status.playlists = []; answers.status.results = [{ ...answers.status.results[2], lists: undefined, folder: 'Deep' }]; const m = asks_; begin(); await wait(100); said.folder = [await at_('B'), asks_ - m];
 '''
 
@@ -159,7 +160,7 @@ class Versions(Page):
         self.says('all', gone=[[], ['1 | MP3 fake, 9 MB | In no playlist'], True])
 
     def test_it_looks_again_while_the_sound_is_compared(self):
-        self.says('all', later=[1, 4], quiet=0, undo=1)
+        self.says('all', later=[1, 4], quiet=0, undo=1, olds=[0, 1])
 
     def test_nothing_is_asked_while_an_upgrade_works(self):
         """The sound isn't compared then. It asks once more when that's over."""

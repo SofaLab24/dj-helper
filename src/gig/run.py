@@ -296,6 +296,11 @@ class Run:
         t = self._track(path)
         return bool(t and t.ask) and self.state in ('working', 'rekordbox', 'almost') and answer in (('good', 'fake') if t.ask == 'sound' else ('use', 'keep'))
 
+    def needs(self):
+        """The files that it may still use after an answer."""
+        return [p for t in self._all() if t.ask and self.state in ('working', 'rekordbox', 'almost')
+                for p in (t.path, t.r['path'], *(o['path'] for o in t.olds), *([t.new['path']] if t.new else []), *(t.mine or []))]
+
     def works_on(self, path):
         t = self._track(path)
         return bool(t) and t.state != 'ready' and t.ask != 'sound' and self.working()
