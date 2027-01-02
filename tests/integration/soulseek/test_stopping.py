@@ -138,6 +138,43 @@ class OnlyOneKind(ByHand):
                 self.assertEqual((self.typed(), self.better(), self.files()), (('done', ['found']), 'waiting', ['Artist - Other.mp3']))
                 self.assertEqual((self.world.what('search'), len(self.world.what('login'))), (['artist other', 'artist song'], 2), 'nothing more is sent')
 
+    def test_one_better_version_while_the_others_go_on(self):
+        for phase in ('search', 'download', 'check', 'convert'):
+            with self.subTest(phase):
+                self.setUp()
+                self.has('anna', name='Artist - Song.flac')
+                self.world.slow, self.world.check_takes = dict(anna=100, bob=300), .1
+
+                def stop():
+                    self.finder.stop_better('C:/Artist - Song.mp3')
+                    self.assertEqual((self.finder.status()['better'], self.better(), 'anna' in self.in_use()), (True, 'waiting', False))
+                self.during(phase, lambda: self.begin('Artist - Song', 'Artist - Other'), stop)
+                self.end()
+                s = self.finder.status()
+                self.assertEqual((s['state'], s['done'], [t['state'] for t in s['tracks']], self.files()), ('done', 2, ['waiting', 'found'], ['Artist - Other.mp3']))
+                self.assertEqual((self.world.what('search'), len(self.world.what('login'))), (['artist song', 'artist other'], 1))
+                self.assertNotIn('C:/Artist - Song.mp3', self.saved()['tracks'], 'nothing is remembered about it')
+                self.assertEqual(self.run_all('Artist - Song')['tracks'][0]['state'], 'found', 'and it can be looked for again')
+
+    def test_one_of_two_better_versions_that_download(self):
+        self.world.slow = dict(anna=300, bob=300)
+        states = lambda: [t['state'] for t in self.finder.status()['tracks']]
+
+        def stop():
+            self.finder.stop_better('C:/Artist - Other.mp3')
+            self.assertEqual((states(), self.in_use()), (['downloading', 'waiting'], ['anna']))
+        self.during('download', lambda: self.begin('Artist - Song', 'Artist - Other'), stop, 2)
+        self.end()
+        self.assertEqual(states(), ['found', 'waiting'])
+
+    @mock.patch.object(finder, 'LISTEN', 12)          # shorter than the gap, so that the next one is still waiting
+    def test_one_that_waits_for_its_turn_is_never_searched(self):
+        self.has('carl', line='artist track', name='Artist - Track.mp3')
+        self.after(15, lambda: self.begin('Artist - Song', 'Artist - Other', 'Artist - Track'), lambda: self.finder.stop_better('C:/Artist - Other.mp3'))
+        self.end()
+        self.assertEqual(([t['state'] for t in self.finder.status()['tracks']], self.world.what('search')), (['found', 'waiting', 'found'], ['artist song', 'artist track']))
+        self.assertGreaterEqual(min(self.gaps()), 20)
+
     def test_new_tracks_while_the_better_versions_go_on(self):
         for phase, count in (('search', 2), ('download', 2), ('check', 1)):
             with self.subTest(phase):

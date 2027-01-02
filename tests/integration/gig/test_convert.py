@@ -378,6 +378,14 @@ class Many(Case):
         self.assertEqual(sorted(os.listdir(self.into)), ['A.MP3', 'a (2).mp3'])
         self.assertEqual(content(self.made('A.MP3')), b'mine')
 
+    def test_one_that_is_not_wanted_anymore(self):
+        """In processes like in the app. The other one doesn't notice."""
+        self.patch(convert, 'ProcessPoolExecutor', ProcessPoolExecutor)
+        self.patch(convert, 'LOOK', .01)
+        a, b = self.wav('a.wav'), self.wav('b.wav')
+        convert.many({a: False, b: False}, self.into, multiprocessing.Event(), lambda *said: self.heard.append(said), lambda path: path == a)
+        self.assertEqual((sorted(self.heard), os.listdir(self.into)), ([(a, self.made('a.aiff'), 'stopped'), (b, self.made('b.aiff'), '')], ['b.aiff']))
+
 
 class Several(Case):
     def test_nothing_is_begun_after_the_disk_was_full(self):

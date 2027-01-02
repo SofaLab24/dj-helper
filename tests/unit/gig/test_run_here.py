@@ -16,7 +16,7 @@ class ChangingIt(Direct):
         super().setUp()
         self.why = {}                               # path -> why it can't be converted
 
-        def many(sources, home, stop, heard):
+        def many(sources, home, stop, heard, dropped):
             self.api.done.append(('convert', {os.path.basename(p): small for p, small in sources.items()}))
             for path in sources:
                 new = self.track(os.path.splitext(os.path.basename(path))[0] + '.aiff', 'AIFF lossless', bits=16)

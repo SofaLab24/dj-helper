@@ -114,12 +114,12 @@ class ConvertLossless(Gig):
     def test_unconvertible_file_stays_and_row_says_why(self):
         real_many = convert.many
 
-        def partial(sources, home, stop, heard):
+        def partial(sources, home, stop, heard, dropped):
             good = {p: s for p, s in sources.items() if p != self.wav}
             if self.wav in sources:
                 heard(self.wav, '', 'broken')
             if good:
-                real_many(good, home, stop, heard)
+                real_many(good, home, stop, heard, dropped)
 
         with mock.patch.object(convert, 'many', side_effect=partial):
             self.run_convert([[self.wav, []], [self.flac, []]])

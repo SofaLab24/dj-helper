@@ -116,7 +116,7 @@ class Stopping(Gig):
 
     def test_a_track_that_was_just_finished(self):
         """Stopped before anybody heard of it: then it doesn't stay behind without a name."""
-        def unheard(jobs, stop, heard):
+        def unheard(jobs, stop, heard, dropped=None):
             for job in jobs.values():
                 self.assertEqual(convert.one(*job), '')
             self.api.stop_getting_ready()

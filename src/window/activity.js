@@ -27,8 +27,9 @@ function live() {                                // what waits for an answer, an
   if (alive() && !gigging()) for (const t of tracks) {
     const ask = unifying() ? t.ask === 'same' : t.ask === 'new', r = known(t.path);
     if (t.state === 'ready' || !ask && !working()) continue;
-    if (unifying()) list.push(deed(`unify ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : t.olds?.length ? 'Same file everywhere' : 'Convert to AIFF', r, as_: t.as_, was: t.was || '', now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
-    else list.push(deed(`up ${t.path}`, { part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
+    const stop = ask || stopping ? null : () => stopTrack(t.path);
+    if (unifying()) list.push(deed(`unify ${t.path}`, { stop, part: ask ? 'Needs you' : 'Now', what: 'same_run', name: called(t.path), kind: ask ? t.text : t.olds?.length ? 'Same file everywhere' : 'Convert to AIFF', r, as_: t.as_, was: t.was || '', now: t.as_ === 'AIFF' ? '3' : '2', word: word(t), text: t.text }));
+    else list.push(deed(`up ${t.path}`, { stop, part: ask ? 'Needs you' : 'Now', what: 'upgrade', name: called(t.path), kind: into('Upgrade', t.place), r, new: t.new, was: r?.bars || '', now: ask ? /\.mp3$/i.test(t.new) ? '2' : '3' : '', word: word(t), text: t.text }));
   }
   for (const s of reminders()) list.push(deed(`cues ${s.winner.path}`, { part: 'Needs you', what: 'cues', name: title(s.olds.find(staysToo)), kind: nowHas(s), r: s.winner, was: s.olds.map(f => f.bars).find(b => b !== s.winner.bars) || '', now: s.winner.bars, s }));
   for (const { pair, paths, same } of doubles) {      // two files that may be the same track

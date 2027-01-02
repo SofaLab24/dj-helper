@@ -204,9 +204,9 @@ class Finder:
                     self._task.get_loop().call_soon_threadsafe(self._task.cancel)
         self._ended.wait(15)
 
-    def stop_better(self):
-        """Ends only the better versions. Comes back when none of their files is in use anymore."""
-        self._stop_only(self._end_better)
+    def stop_better(self, path=None):
+        """Ends only the better versions, or only the one for this track. Comes back when none of their files is in use anymore."""
+        self._stop_only(partial(self._end_better, path))
 
     def stop_new(self, paths=None, text=''):
         """Ends only the searches by hand and their downloads, or only the downloads of the versions with these paths, or only the search for this text."""
@@ -227,10 +227,14 @@ class Finder:
                 tasks = end()
             await self._cancel(tasks)
 
-    def _end_better(self):
+    def _end_better(self, only):
         for path, track in self._tracks.items():
-            if path not in self._finished:
+            if path not in self._finished and only in (None, path):
                 track.update(state='waiting', text='')
+        if only:
+            if only in self._tracks:
+                self._finished.add(only)            # the search goes on for the others, and leaves this one out
+            return [task for path, task in self._for_better.items() if path == only]
         self._hunting = False
         return list(self._for_better.values())
 
@@ -520,7 +524,9 @@ class Finder:
             if not text or text in texts:
                 continue
             texts.add(text)
-            files = await self._look(track, text, choosing.words(line), partial(self._has, text, self._since))
+            files = await self._look(track, text, choosing.words(line), lambda: track['path'] in self._finished or self._has(text, self._since))
+            if track['path'] in self._finished:     # stopped meanwhile
+                return
             good = [f for f in files if choosing.fits(f, line, whole, seconds, self._limit)
                     and (choosing.is_lossless(f) or track['path'] not in self._lossless)]
             if good:

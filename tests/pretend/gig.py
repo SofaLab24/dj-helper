@@ -167,6 +167,7 @@ class Finder:
     def __init__(self, home):
         self.home, self.files, self.asked, self.tracks, self.state, self.text = home, {}, [], [], 'idle', ''
         self.small, self.meanwhile, self.stops, self.looks = None, lambda: None, 0, 0
+        self.dropped = []                           # the tracks that were stopped alone
 
     def start(self, wanted, limit, folder, share, refuse, small):
         self.small, self.state = small, 'working'
@@ -197,8 +198,12 @@ class Finder:
         return dict(state=self.state, text=self.text, better=self.state == 'working', new=[],
                     done=sum(t['state'] in ('found', 'only fakes', 'not found') for t in self.tracks), total=len(self.tracks), tracks=[dict(t) for t in self.tracks])
 
-    def stop_better(self):
-        self.state, self.stops = 'done', self.stops + 1
+    def stop_better(self, path=None):
+        if path:
+            self.dropped.append(os.path.basename(path))
+            self.tracks = [t for t in self.tracks if t['path'] != path]
+        else:
+            self.state, self.stops = 'done', self.stops + 1
 
     def look(self, *_):
         """New tracks."""

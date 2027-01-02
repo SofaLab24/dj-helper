@@ -47,7 +47,7 @@ KINDS = HELP + r'''
 '''
 BUTTONS = HELP + r'''
   up([job(path('B'), 'looking'), asks_('C')]); finds(fresh('Fen', 'downloading', 'Downloading 5%'), fresh('Two', 'waiting')); await follow(); await enter(); take();
-  press('Stop', box_('Fen')); await wait(); said.stop = take(); said.single = box_('B fake').querySelectorAll('button').length; box_('C fake').querySelector('.play').click(); said.play = [take(), box_('C fake').querySelector('.play').title];
+  press('Stop', box_('Fen')); await wait(); said.stop = take(); box_('C fake').querySelector('.play').click(); said.play = [take(), box_('C fake').querySelector('.play').title];
   press('Use new', box_('C fake')); await wait(); said.use = take(); press('Keep old', box_('C fake')); await wait(); said.keep = take();
   $('stopAll').click(); said.stopping = [text('stopAll'), $('stopAll').disabled]; await wait(); said.all = take(); up([asks_('C')], 'almost'); await follow(); $('stopAll').click(); const word_ = text('stopAll'); await wait(); said.fresh = [word_, ...take()]; finds(); await follow();
   press('Try again', box_('G fake')); await wait(); said.again = take(); up([job(path('G'), 'looking')]); await follow(); said.running = box_('G fake').lastChild.textContent + doings.filter(a => a.name === 'G fake').map(a => ends(a)[0]).join();
@@ -59,6 +59,14 @@ BUTTONS = HELP + r'''
   window.pywebview.api = new Proxy({}, { get: (_, name) => name === 'undo' ? async (...args) => { calls.push(['undo', ...args]); const first = args[0] === path_h; if (first) { const { box, homes, ...r } = hidden; return [...back('H'), r]; } answers.activity = answers.activity.filter(e => e.paths.length < 2); return back('I', 'I.mp3'); } : api_[name] });
   const path_h = path('H'); drawActs(); const before = asked; press('Undo all', box_('Friday')); await wait(60); said.gig = [take(), text('said'), !!doings.find(a => a.name === 'Friday'), asked - before]; window.pywebview.api = api_;
   answers.plan = 'x'; press('Try again', box_('Broke')); await wait(); said.choose = [take(), $('gigTitle').textContent]; shutGig(); press('Try again', box_('Lost')); await wait(); said.search = [take(), text('title'), $('new').value]; $('done').click();
+'''
+# one track of an upgrade is stopped, and then the last one. The first one still waits for its cues
+STOPS = HELP + r'''
+  const waits_ = name => job(path(name), 'waiting'), tried_ = name => row(name).job?.text ?? null; up([waits_('B'), waits_('G'), asks_('C')]); await follow(); await enter(); said.rows = ['B', 'G', 'C'].map(end);
+  answers.tried = { [path('B')]: 'You kept both. Set the cues' }; up([waits_('G'), asks_('C')]); take(); press('Stop', box_('B fake')); await wait(); said.one = [take(), lines().Now, doings.filter(a => a.state === 'failed').map(a => a.name), tried_('B')];
+  answers.getting_ready = { ...answers.getting_ready, state: 'rekordbox', text: OPEN }; await follow(); said.bar = text('banner'); up([], 'done'); take(); press('Stop', box_('G fake')); await wait(); said.last = [take(), lines().Now ?? '', text('banner'), tried_('G'), left_()[0]];
+  works('working', [{ ...job(path('E'), 'converting'), olds: [], as_: 'AIFF' }], { goal: { sound: 'same' } }); await follow(); said.convert = cells('E')[1] + ', ' + end('E'); take(); press('Stop', box_('E')); await wait(); said.converted = take();
+  stopping = true; drawActs(); said.all = end('E'); stopping = false;
 '''
 # two copies for the same player, the newest first, and their playlist has another name by now
 RENAMED = HELP + r'''
@@ -148,7 +156,7 @@ FOLDER = HELP + r'''
 
 
 class Activity(Page):
-    pages = dict(renamed=(RENAMED, given), kinds=(KINDS, given), buttons=(BUTTONS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
+    pages = dict(renamed=(RENAMED, given), kinds=(KINDS, given), buttons=(BUTTONS, given), stops=(STOPS, given), gigs=(GIGS, given), moves=(MOVES, given), keys=(KEYS, given), more=(MORE, given), search=(SEARCH, given),
                  folder=(FOLDER, dict(given, status=checked(rows, folder=r'D:\Music'))), **{str(size): (SIZE, dict(given, size=size)) for size in SIZES})
 
     def test_the_line_on_the_left(self):
@@ -164,7 +172,7 @@ class Activity(Page):
         self.assertEqual([*parts.values()], [['C fake'], ['Fen <b>x</b>', 'Later', 'B fake'], ['U was', 'N <b>new</b>', 'G fake', 'Lost'], ['Friday', 'Friday 2', 'Friday 3'], ['Broke', 'U before'], ['O before', 'P before', 'Q before']])
 
     def test_each_kind_of_row(self):
-        rows = {'B fake': ['Upgrade, Friday', 'bars b1', '45%'], 'C fake': ['Upgrade, Friday', 'bars b1 bars b3', 'Use newKeep old'], 'Fen': ['New, Acid', '', 'ConvertingStop'], 'Later': ['New', '', 'WaitingStop'],
+        rows = {'B fake': ['Upgrade, Friday', 'bars b1', '45%Stop'], 'C fake': ['Upgrade, Friday', 'bars b1 bars b3', 'Use newKeep old'], 'Fen': ['New, Acid', '', 'ConvertingStop'], 'Later': ['New', '', 'WaitingStop'],
                 'U was': ['Upgrade, Friday', 'bars b1 bars b3', 'Undo'], 'N': ['New, Acid', 'bars b3', 'Undo'], 'G fake': ['Upgrade, Acid', 'bars b1', 'Nobody has a better oneTry again'], 'Lost': ['New, Acid', '', 'Only fakesTry again'],
                 'Friday': ['Gig, changed', '', 'Undo all'], 'Friday 2': ['Gig, copy for CDJ-2000', '', 'Gig-ready'], 'Friday 3': ['Gig, copy for CDJ-3000', '', ''], 'Broke': ['Gig', '', 'The disk is fullTry again'],
                 'U before': ['Upgrade, Friday', 'bars b1 bars b3', ''], 'O': ['Upgrade, Friday', 'bars b3', 'Undo'], 'P': ['Converted', 'bars b3', 'Undo'], 'Q': ['New, Friday', 'bars b3', 'Undo']}
@@ -188,7 +196,11 @@ class Activity(Page):
         self.says('kinds', away=[True, False, chips('All 9', 'Fake 1', 'Not sure 1', '320 1', 'Lossless 6'), '', '', 'false'])
 
     def test_stop(self):
-        self.says('buttons', stop=[['stop_finding', ['new: Fen']]], single=0, stopping=['Stopping', True], all=[['stop_getting_ready'], ['stop_finding', ['new: Fen', 'new: Two']]], fresh=['Stopping', ['stop_finding', ['new: Fen', 'new: Two']]])
+        self.says('buttons', stop=[['stop_finding', ['new: Fen']]], stopping=['Stopping', True], all=[['stop_getting_ready'], ['stop_finding', ['new: Fen', 'new: Two']]], fresh=['Stopping', ['stop_finding', ['new: Fen', 'new: Two']]])
+
+    def test_stop_for_one_track_of_an_upgrade(self):
+        self.says('stops', rows=['WaitingStop', 'WaitingStop', 'Use newKeep old'], one=[[['stop_track', FULL['B']]], ['G fake'], ['G fake', 'Lost', 'Broke'], 'You kept both. Set the cues'],
+                  bar=OPEN + 'Stop', last=[[['stop_track', FULL['G']]], '', '', None, ''], convert='Convert to AIFF, ConvertingStop', converted=[['stop_track', FULL['E']]], all='Converting')
 
     def test_an_answer(self):
         self.says('buttons', play=[[['play', r'D:\DJ\f.aiff']], 'Play new'], use=[['answer', FULL['C'], 'use', False]], keep=[['answer', FULL['C'], 'keep', False]])
@@ -249,7 +261,7 @@ class Activity(Page):
         self.says('more', focus=0)
 
     def test_more_about_a_run(self):
-        self.says('more', mp3='bars b1 bars b2', busy=['Searching', 'Nobody has a better one'], stopping=['Stopping', True], same=0, over=['', '1 needs your ears.'], enter=True)
+        self.says('more', mp3='bars b1 bars b2', busy=['SearchingStop', 'Nobody has a better one'], stopping=['Stopping', True], same=0, over=['', '1 needs your ears.'], enter=True)
 
     def test_a_waiting_track_after_restart(self):
         self.says('more', waited=[['1 left', 'busy', True], OPEN + 'Stop', ['Oru - Night Ferry'], ['New, Friday', '', 'WaitingStop']], bannerStop=True,
