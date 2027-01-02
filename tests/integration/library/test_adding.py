@@ -764,10 +764,12 @@ class SurvivesRestart(Adding):
         """Finding 4: cross-drive move changes mtime_ns; follow() refreshes stamp so it does not fail."""
         path = self.waits('Kolm')
         moved = os.path.join(self.home, 'Kolm-moved.wav')
-        os.replace(path, moved)
-        st = os.stat(moved)
-        os.utime(moved, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
-        self.api._follow(path, moved)
+        with self.api._replacing:               # like the app whenever it moves a file
+            os.replace(path, moved)
+            st = os.stat(moved)
+            os.utime(moved, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+            time.sleep(.1)                      # it looks at the file in between, and has to wait
+            self.api._follow(path, moved)
         self.running.discard('rekordbox.exe')
         self.over()
         self.assertEqual((self.order('1')[-1], [e for e in self.api.activity() if e['state'] == 'failed']), ('Kolm-moved.wav', []))

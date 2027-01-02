@@ -124,7 +124,7 @@ class Versions:
         """-> every file that is there, by its key: path, r and copy. r is None when nobody has read it yet, and copy is the folder of the copy
         that it belongs to. Then the pairs that are the same for sure, those that are when they sound the same, and those of them that count until somebody has listened. And
         those that the owner is asked about: when they sound different, and when they sound the same"""
-        found, made, maybe, fresh = {}, [], [], set()
+        found, made, maybe, fresh, memory = {}, [], [], set(), self._api._memory()
 
         def there(path, copy='', source=None):
             key = _key(path)
@@ -149,10 +149,11 @@ class Versions:
                 if c['old'] and not files.stamp(c['old']) and (b := there(new)):
                     maybe += [(a, b) for a in before(c['old'], (new,)) if a and a != b]
                 elif c['old'] and (a := there(c['old'])) and (b := there(new)):
-                    (made if c['how'] == 'Converted' and files.stamp(c['old']) == c['stamp'] else maybe).append((a, b))
-                    if not c.get('doubt'):      # or the list would have two rows as long as an upgrade works
+                    unchanged = files.stamp(c['old']) == c['stamp']
+                    (made if c['how'] == 'Converted' and unchanged and self._is_still(memory, c, new) else maybe).append((a, b))
+                    if not c.get('doubt') and unchanged and c.get('now') in (None, files.stamp(new)):       # or the list would have two rows as long as an upgrade works. Older versions wrote no now
                         fresh.add(frozenset((a, b)))
-        memory, replaced, todo = self._api._memory(), files.load(settings.beside('replaced.json')), list(found)
+        replaced, todo = files.load(settings.beside('replaced.json')), list(found)
         while todo:                             # what was found for a track may have been converted after that
             key = todo.pop()
             f = found[key]
