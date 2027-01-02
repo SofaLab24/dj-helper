@@ -122,7 +122,7 @@ class Tracks:
             self.added.add(new)
         lists, same = {p for p, *_ in places}, [r for r in results if files.same(r['path'], old)]
         there = next((r for r in results if files.same(r['path'], new)), None)
-        c = dict(library=self.library, old=old, stamp=files.stamp(old), how=how, lists=sorted(lists), places=[list(p) for p in places],
+        c = dict(library=self.library, old=old, stamp=files.stamp(old), now=files.stamp(new), how=how, lists=sorted(lists), places=[list(p) for p in places],
                  lost=[[old, sorted(lists)]], added=new in self.added, **({'doubt': doubt} if doubt else {}), **({'group': group} if group else {}))
         if not same:                            # the check was stopped before it came to this one
             self._change(new, c)

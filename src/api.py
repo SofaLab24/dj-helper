@@ -28,6 +28,9 @@ from library.versions import Versions
 from tracks import LIBRARY, Tracks
 
 
+DELETED = '|'           # before the path of a deleted old version in replaced.json. No path has that in it
+
+
 def png(img):
     """One grey value per point."""
     h, w = img.shape
@@ -135,7 +138,13 @@ class Api:
                 tracks, playlists = self._copies().without(*rekordbox.read(now.library))
                 self._adding.recall(now.library)
             here, new = {os.path.normcase(p) for p in tracks}, files.load(settings.beside('replaced.json'))
-            now.left_out = [p for p, ids in tracks.items() if not ids and os.path.normcase(new.get(os.path.normcase(p), '')) in here]
+            restored = [os.path.normcase(p) for p in tracks if DELETED + os.path.normcase(p) in new and files.stamp(p)]
+            if restored:                            # the owner wants them, so they are like any other track again
+                was = {k: None for p in restored for k in (p, DELETED + p)}
+                new = {k: v for k, v in new.items() if k not in was}
+                with contextlib.suppress(OSError):
+                    files.save(settings.beside('replaced.json'), **was)
+            now.left_out = [p for p, ids in tracks.items() if not ids and any(os.path.normcase(new.get(k + os.path.normcase(p), '')) in here for k in ('', DELETED))]
             return {p: dict(lists=ids) for p, ids in tracks.items() if p not in now.left_out}, playlists
         return self._start(LIBRARY, find)
 
@@ -339,8 +348,13 @@ class Api:
 
     def _made_from(self, path, ending):
         """-> the files that this one was converted into before. Without reading them"""
-        found = files.load(settings.beside('replaced.json')).get(os.path.normcase(path)), self._memory().get(path, ending)
+        found = self._turned_into(path), self._memory().get(path, ending)
         return [new for new in found if isinstance(new, str) and new.lower().endswith(ending) and files.stamp(new)]
+
+    def _turned_into(self, old):
+        """-> what replaced.json has for it, or None. Not when it only took the place of this one: that is another file, and after a wrong answer another track"""
+        new = files.load(settings.beside('replaced.json')).get(os.path.normcase(old))
+        return new if isinstance(new, str) and not any(files.same(c['old'], old) and c['how'] != 'Converted' for c in self._list.changes.get(new, [])) else None
 
     def _yours(self, of=None):
         """of: from Versions.yours(), when somebody has it already. -> a function: the result of a track, a goal, and paths that are no use -> the best other file of the track that can take its place, whether it's the
@@ -690,11 +704,10 @@ class Api:
         except Exception:
             return 0
 
-    def _took_place(self, old, stay):
-        """This old version was deleted. Otherwise the next check would say that the file of a track is gone."""
-        new = files.load(settings.beside('replaced.json')).get(os.path.normcase(old))
-        if not isinstance(new, str) or not files.stamp(new):
-            self._remember(old, stay)
+    def _deleted(self, old, stay):
+        """Otherwise the next check would say that the file of this track is gone. It says nothing anymore when the file is back."""
+        with contextlib.suppress(OSError):
+            files.save(settings.beside('replaced.json'), **{DELETED + os.path.normcase(old): stay})
 
     def _unify(self, winner, olds, target, place):
         """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""
@@ -860,7 +873,7 @@ class Api:
 
     def _converted_before(self, old, player, ending):
         """-> the result for a file that was made from this one and can take its place again, or None"""
-        was, there = files.stamp(old), files.load(settings.beside('replaced.json')).get(os.path.normcase(old))
+        was, there = files.stamp(old), self._turned_into(old)
         if not was or there and (files.stamp(there) or was)[1] <= was[1]:     # the old one was changed after that
             there = None
         for new in (there, self._memory().get(old, ending)):
@@ -889,7 +902,7 @@ class Api:
         self._swapped(still, new, old)
         self._follow(new, where)
         rows = now.put_back(r, c, left)
-        if (not r.get('lists') or c['how'] == 'Same') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
+        if (not r.get('lists') or c['how'] != 'Converted') and files.load(settings.beside('replaced.json')).get(os.path.normcase(old)) == new:
             self._remember(old, None)
         if c.get('doubt'):                      # it was the wrong one, so nothing puts it in again by itself
             with contextlib.suppress(OSError):

@@ -88,7 +88,7 @@ class Versions:
         self._api, self._lock = api, threading.Lock()
         self._busy = None                       # the list whose files are being compared
         self.reading = False                    # whether it's the one that holds Api._replacing
-        self._skip = set()                      # what couldn't be read or compared. The next start tries again
+        self.skip = set()                       # what couldn't be read or compared. The next start tries again
         self._cues = None, {}                   # the stamps of the library, and what is in it
 
     def _heard(self):
@@ -186,9 +186,10 @@ class Versions:
         return together([(a, b) for a, b in pairs if b in tracks.get(a, ())], frozenset())
 
     def families(self):
-        """For the old versions, see old.py. -> the tracks with several files, each as {key: path, r and copy like in _files(), sure, said and known}. sure: the keys of all
-        files that are the same recording for sure, or that an upgrade put there without a doubt. Those are compared before one of them goes. said: whether the owner
-        said that it's the same track as another one. known: whether it's the file that was compared or replaced, and nobody changed it since.
+        """For the old versions, see old.py. -> the tracks with several files, each as {key: path, r and copy like in _files(), sure, linked, said and known}, and the files that
+        may belong to it, but nobody has compared them yet. sure: the keys of all files that are the same recording for sure, or that an upgrade put there without a doubt.
+        Those are compared before one of them goes. linked: the keys of all that belong together by what was compared, said, made or replaced, and where nobody changed a file since.
+        said: whether the owner said that it's the same track as another one of it. known: whether something like that is about this file as it is now, and another one of the track.
         What an upgrade replaced belongs to the track too, when the sound is another one"""
         now = self._api._list
         if now.folder != LIBRARY or not now.library or now.state != 'done':
@@ -196,7 +197,9 @@ class Versions:
         found, made, maybe, fresh, _, _ = self._files(now)
         heard, memory = self._heard(), self._api._memory()
         tracks, no = self._tracks(found, made, maybe, fresh, heard)
-        put, doubts, known = [], set(), {k for two in heard for k in two} | {a for a, _ in made}
+        told = [tuple(two) for two, (sound, who) in heard.items() if two <= found.keys() and (who == 'same' or (sound, who) == ('same', 'sound'))]
+        linked = told + [(a, b) for a, b in made if self._made(memory, found[a]['path'], b)]
+        put, doubts, about_ = [], set(), {*told, *((b, a) for a, b in linked), *made}         # about_: the first one of each is as it was then
         for new, changes in list(now.changes.items()):
             for c in changes:
                 a, b = _key(c['old']), _key(new)
@@ -205,13 +208,22 @@ class Versions:
                     if c.get('doubt'):
                         doubts.add(frozenset((a, b)))
                     if files.stamp(c['old']) == c['stamp']:
-                        known.add(a)
-        known.update(b for a, b in made if self._made(memory, found[a]['path'], b))
+                        about_.add((a, b))
+                        if self._is_still(memory, c, new):
+                            linked.append((a, b))
         sure = self._sure(found, made, tracks, {two: e for two, e in heard.items() if two not in doubts}, [tuple(two) for two in fresh if two not in heard])
         every = together([(a, b) for t in {id(t): t for t in tracks.values()}.values() for a, b in itertools.pairwise(sorted(t))], no, put, no)
-        said = {k for two, (_, who) in heard.items() if who == 'same' for k in two}
-        return [{k: dict(found[k], sure=sure.get(k, {k}), said=k in said, known=k in known) for k in sorted(t)}
+        said, linked = [two for two, (_, who) in heard.items() if who == 'same'], together(linked, no)
+        tell = lambda k, t: dict(found[k], sure=sure.get(k, {k}), linked=linked.get(k, {k}), said=any(k in two and two <= t for two in said), known=any(a == k and b in t for a, b in about_))
+        return [({k: tell(k, t) for k in sorted(t)}, [found[k] for two in maybe if two not in heard and len(two & t) == 1 for k in two - t])
                 for t in {id(t): t for t in every.values()}.values() if len(t) > 1]
+
+    @staticmethod
+    def _is_still(memory, c, new):
+        """Whether the new file is the one that this change put there. In older versions only the memory knows that, and without it nobody does."""
+        if 'now' in c:
+            return c['now'] == files.stamp(new)
+        return any(_key(memory.get(c['old'], how) or '') == _key(new) for how in ('found', 'chosen', os.path.splitext(new)[1].lower()))
 
     @staticmethod
     def _made(memory, a, b):
@@ -324,8 +336,8 @@ class Versions:
 
     def _left(self, found, maybe, heard):
         """-> the files that nobody has read, and then every two that have to be compared"""
-        return [k for k, f in found.items() if not f['r'] and k not in self._skip] \
-            + [two for two in maybe if two not in heard and two not in self._skip and all(found[k]['r'] for k in two)]
+        return [k for k, f in found.items() if not f['r'] and k not in self.skip] \
+            + [two for two in maybe if two not in heard and two not in self.skip and all(found[k]['r'] for k in two)]
 
     def _work(self, now):
         try:
@@ -365,17 +377,17 @@ class Versions:
                     return True
                 if isinstance(what, str):
                     if q.state(self._api._checked.result(paths[0])) == 'broken':
-                        self._skip.add(what)
+                        self.skip.add(what)
                     return True
                 try:
                     copies = [shutil.copyfile(p, os.path.join(tmp, f'{i}{os.path.splitext(p)[1]}')) for i, p in enumerate(paths)]
                 except OSError:                 # like when the disk is full
-                    self._skip.add(what)
+                    self.skip.add(what)
                     return True
             same = self._api._same(*copies)
         if not now.stop.is_set():               # when the app closes, it may have been cut off
             try:
                 files.save(settings.beside('versions.json'), **{'|'.join(keys): [*stamps, 'same' if same else 'other', 'sound']})
             except OSError:
-                self._skip.add(what)
+                self.skip.add(what)
         return True

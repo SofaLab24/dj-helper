@@ -18,7 +18,7 @@ from .versions import APART
 
 AIFF, WHOLE, MP3 = 'aiff', 'lossless', 'mp3'        # what stays, the best first. WHOLE is a WAV or FLAC that isn't an AIFF yet
 OTHER, SAID = 'The better one may be another version', "Only you said that it's the same track"
-GONE, CHANGED = 'The better one is gone', 'It changed since DJ Helper compared it'
+GONE, CHANGED, SWAPPED = 'The better one is gone', 'It changed since DJ Helper compared it', 'The better one changed since DJ Helper compared it'
 
 
 class _Unsure(Exception):
@@ -45,6 +45,13 @@ def leftover(r, stays):
     if q.state(r) in ('fake', 'low'):
         return True
     return q.state(r) != 'broken' and (stays == AIFF or stays == MP3 and not convert.lossless(r))
+
+
+def perhaps(path, r):
+    """Whether this file can be a good lossless one, as far as anybody knows. r: None when nobody has read it"""
+    if not r or q.state(r) == 'broken':
+        return not path.lower().endswith('.mp3')
+    return convert.lossless(r) and q.state(r) not in ('fake', 'low')
 
 
 def more(old, new):
@@ -112,25 +119,30 @@ class Old:
 
     def _plan(self, tracks, needs, wanted=None):
         """Chooses what stays, once for each track. tracks: from Versions.families(). wanted: only the tracks with one of these, and then every file is read that nobody has read yet.
+        Otherwise a track with such a file isn't in it, because that one may be the best. What is left out here still counts when it may be lossless: then only fakes and those below 320 can go.
         -> {path of an old version without capitals: what there is to know about it}"""
         plan, memory, places = {}, self._api._memory(), self._api._copies().places()
-        for track in tracks:
+        for track, others in tracks:
             if wanted is not None and not wanted & track.keys():
                 continue
-            them = {}
+            if wanted is None and any(not f['r'] and key not in self._api._files.skip for key, f in track.items()):
+                continue
+            them, careful = {}, any(perhaps(f['path'], f['r']) for f in others)
             for key, f in track.items():
                 stamp = files.stamp(f['path'])
-                if f['copy'] or not f['r'] or not stamp or os.path.dirname(key) in places:       # one of a copy goes with the copy
+                r = self._result(f, wanted is not None) if stamp and (f['r'] or wanted is not None) else None
+                careful = careful or perhaps(f['path'], r)
+                if f['copy'] or not r or os.path.dirname(key) in places:       # one of a copy goes with the copy
                     continue
-                r = self._result(f, wanted is not None)
                 them[key] = {**f, 'stamp': stamp, 'r': r, 'kind': kind(r)}
             best = next((k for k in (AIFF, WHOLE, MP3) if any(f['kind'] == k for f in them.values())), '')
             if not best:
                 continue
             stays = max((key for key, f in them.items() if f['kind'] == best),
                         key=lambda key: (key in needs.own, *(them[key]['r'][k] for k in ('bits', 'rate', 'channels')), needs.cues.get(key, 0), key))
+            least = WHOLE if careful and best == MP3 else best
             for key, f in them.items():
-                if key != stays and leftover(f['r'], best) and not (key in needs.own and memory.kept(f['path'])):
+                if key != stays and leftover(f['r'], least) and not (key in needs.own and memory.kept(f['path'])):
                     doubt = '' if stays in f['sure'] else SAID if f['said'] else OTHER
                     plan[key] = dict(f, stay=them[stays], doubt=doubt, track=sorted(x['path'] for x in track.values()))
         return plan
@@ -151,6 +163,8 @@ class Old:
             return 'The better one is in no playlist'
         if not f['known'] or files.stamp(old) != f['stamp']:
             return CHANGED
+        if f['doubt'] and os.path.normcase(new) not in f['linked']:        # nobody compares these two again
+            return SWAPPED
         if why := more(f['r'], f['stay']['r']):
             return why
         if files.used(old):
@@ -218,7 +232,7 @@ class Old:
             return "Windows couldn't put it into the Recycle Bin"
         with contextlib.suppress(OSError):          # then it asks again
             self._api._files.keep(answers)
-        self._api._took_place(f['path'], f['stay']['path'])
+        self._api._deleted(f['path'], f['stay']['path'])
         return ''
 
     def _read(self, f):

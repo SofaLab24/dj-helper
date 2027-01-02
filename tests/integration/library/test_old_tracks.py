@@ -17,7 +17,7 @@ from tests.pretend.gig import DULL, NOISE, Gig
 from tests.sounds import content
 from tests.sounds import write as encode
 
-AGAIN, OTHER = "It isn't an old version anymore", 'The better one may be another version'
+AGAIN, OTHER, CHANGED = "It isn't an old version anymore", 'The better one may be another version', 'It changed since DJ Helper compared it'
 
 
 class Track(Gig):
@@ -313,6 +313,255 @@ class WhatStaysIsRead(Track):
         for seconds in (1.9, 8.1):
             with self.subTest(seconds), self.reads(seconds=seconds), mock.patch.object(self.api, '_hears', lambda path: seconds):
                 self.assertEqual(self.delete(self.mp3), ([], OTHER))
+
+
+class NotRead(Track):
+    """Floor.mp3 is in Friday, and took the place of a second MP3 320 in Saturday. Whether that one can go depends on a file that nobody has read yet."""
+
+    def setUp(self):
+        super().setUp()
+        os.remove(self.aiff)
+        self.mp3, self.second = self.more('.mp3', 'libmp3lame', '1'), self.more(' (Original Mix).mp3', 'libmp3lame', '2')
+        self.api.library()
+        self.api._swap(self.second, self.api._checked.result(self.mp3), 'Same')
+
+    def forget(self):
+        """Like after an update of the app. Only the list is read again."""
+        os.remove(settings.beside('checked.json'))
+        self.reopened()
+
+    def small(self, name, sound=NOISE):
+        """The MP3 was made from this one in an older version."""
+        flac = self.more(name, 'flac', sound=sound)
+        self.api._memory().keep(flac, '.mp3', self.mp3)
+        self.api._remember(flac, self.mp3)
+        self.look()
+        self.api._checked.save()
+        self.forget()
+        return flac
+
+    def test_a_good_flac(self):
+        fake = self.more(' (Original).mp3', 'libmp3lame', '2', sound=DULL)
+        self.api.library()
+        self.api._swap(fake, self.api._checked.result(self.mp3), 'Replaced')
+        self.small('.flac')
+        self.assertEqual(self.olds(), {}, 'nothing at all before it was read')
+        self.assertEqual(self.delete(self.second), ([], AGAIN))
+        self.look()
+        self.assertEqual((self.olds(), self.delete(self.second)), ({' (Original).mp3': 'The better one is in no playlist'}, ([], AGAIN)))
+
+    def test_a_fake_flac(self):
+        """The button reads it, and it isn't better than the MP3."""
+        self.small('.flac', DULL)
+        self.assertEqual(self.olds(), {})
+        self.assertEqual(self.delete(self.second)[0], [' (Original Mix).mp3'])
+
+    def test_one_that_was_damaged_all_along(self):
+        """It was tried, so nobody waits for it."""
+        fake, flac = self.more(' (Original).mp3', sound=DULL), self.more('.flac', 'flac')
+        with open(flac, 'wb') as f:
+            f.write(b'nothing that anybody can hear')
+        self.api._memory().keep(flac, '.mp3', self.mp3)
+        self.api._remember(flac, self.mp3)
+        self.look()
+        self.assertEqual(self.olds(), {' (Original).mp3': ''})
+        self.assertEqual(self.delete(self.second, fake), ([' (Original).mp3'], AGAIN))
+
+    def test_one_that_nobody_can_read(self):
+        """It may be a good one, so the second MP3 320 stays. A fake can go all the same."""
+        flac, fake = self.more('.flac', 'flac'), self.more(' (Original).mp3', sound=DULL)
+        self.api.library()
+        self.api._swap(flac, self.api._checked.result(self.mp3), 'Same')
+        self.look()
+        with open(flac, 'wb') as f:
+            f.write(b'nothing that anybody can hear')
+        self.forget()
+        self.look()
+        self.assertEqual(self.olds(), {' (Original).mp3': ''})
+        self.assertEqual(self.delete(self.second, fake, flac), ([' (Original).mp3'], AGAIN))
+
+    def test_one_that_nobody_has_compared(self):
+        self.look()
+        self.assertEqual(self.olds(), {' (Original Mix).mp3': ''})
+        self.more(' (Extended Mix).flac', 'flac')
+        self.api.library()
+        self.assertEqual((self.olds(), self.delete(self.second)), ({}, ([], AGAIN)))
+        self.other = True
+        self.look()
+        self.assertEqual(self.olds(), {' (Original Mix).mp3': ''}, 'it is another track')
+
+    def test_one_in_a_copy(self):
+        """It can't be the one that stays, but there is a lossless one."""
+        name = 'Friday (CDJ-2000 lossless)'
+        folder = os.path.join(self.home, name)
+        os.makedirs(folder)
+        encode(os.path.join(folder, 'Floor.aiff'), 'pcm_s16be', NOISE)
+        copy = dict(playlist='1', name='Friday', kind='CDJ-2000 lossless', folder=name, when=1, deleted=False, asks=False, music=True, files={'Floor.aiff': [self.mp3, *files.stamp(self.mp3)]}, plan={})
+        files.write(settings.beside('copies.json'), json.dumps(dict(copies=[copy])))
+        with open(os.path.join(folder, name + '.m3u8'), 'w', encoding='utf-8') as f:
+            f.write('#EXTM3U\n')
+        self.look()
+        with mock.patch.object(self.api._copies(), 'originals', lambda: set()):
+            self.assertEqual((self.olds(), self.delete(self.second)), ({}, ([], AGAIN)))
+
+
+class Changed(Track):
+    """Dusk.mp3 is a fake that became Dusk.aiff. Then one of the two is overwritten with another recording, and the library is looked at again."""
+    swapped = 'The better one changed since DJ Helper compared it'
+
+    def setUp(self):
+        super().setUp()
+        self.fake = self.add('Wren - Dusk.mp3', 'libmp3lame', '1', sound=DULL, kbps=320)
+        self.found = encode(os.path.join(self.home, 'Wren - Dusk.aiff'), 'pcm_s16be', NOISE)
+        self.api.library()
+
+    def upgrade(self, doubt=''):
+        self.new = self.api._swap(self.fake, self.api._checked.result(self.found), 'Replaced', doubt)
+
+    def stays(self, why):
+        self.assertEqual([(f['old'], f['why']) for f in self.api.old_versions()], [(self.fake, why)])
+        was = content(self.fake)
+        for more in ({}, dict(cues=True, doubt=True)):
+            self.assertEqual(self.delete(self.fake, **more), ([], why))
+        self.assertEqual(content(self.fake), was)
+
+    def test_the_old_one(self):
+        for doubt in ('', 'May be another version'):
+            with self.subTest(doubt):
+                self.upgrade(doubt)
+                self.look()
+                encode(self.fake, 'libmp3lame', DULL[:, ::-1].copy(), 320)
+                self.other = True
+                self.look()
+                self.look()
+                self.assertIn(('other', 'sound'), self.api._files._heard().values())
+                self.stays(CHANGED)
+                self.api.undo(self.new, None)
+                self.found, self.other = os.path.join(self.home, os.path.basename(self.new)), False
+
+    def test_the_old_one_was_compared_with_another_track(self):
+        self.upgrade()
+        self.look()
+        encode(self.fake, 'libmp3lame', DULL[:, ::-1].copy(), 320)
+        another = self.add('Wren - Dawn.mp3', 'libmp3lame', '2', kbps=320)
+        a, b = sorted((self.fake, another), key=os.path.normcase)
+        files.write(settings.beside('versions.json'), json.dumps({'|'.join(map(os.path.normcase, (a, b))): [files.stamp(a), files.stamp(b), 'same', 'other']}))
+        self.api.library()
+        self.stays(CHANGED)
+
+    def test_only_the_old_one_of_several(self):
+        self.upgrade()
+        self.look()
+        third = self.add('Wren - Dusk (Original Mix).mp3', 'libmp3lame', kbps=320)
+        self.look()
+        encode(self.fake, 'libmp3lame', DULL[:, ::-1].copy(), 320)
+        self.api.library()
+        self.assertEqual({f['old']: f['why'] for f in self.api.old_versions()}, {self.fake: CHANGED, third: ''})
+        self.assertEqual(self.delete(self.fake, third, doubt=True), (['Wren - Dusk (Original Mix).mp3'], CHANGED))
+
+    def test_the_new_one(self):
+        """The upgrade is the only reason why the two belong together, and nobody compares them again."""
+        self.upgrade('May be another version')
+        encode(self.new, 'pcm_s16be', NOISE[:, ::-1].copy())
+        self.other = True
+        self.look()
+        self.stays(self.swapped)
+
+    def test_an_upgrade_from_an_older_version(self):
+        """It didn't write down what the new file was like, but the memory of what was found may know it."""
+        self.upgrade('May be another version')
+        del self.api._list.changes[self.new][0]['now']
+        self.other = True
+        self.look()
+        self.stays(self.swapped)
+        self.api._memory().keep(self.fake, 'found', self.new)
+        self.assertEqual(self.delete(self.fake, doubt=True), (['Wren - Dusk.mp3'], ''))
+
+    def test_nobody_changed_anything(self):
+        self.upgrade('May be another version')
+        self.other = True
+        self.look()
+        self.assertEqual(self.delete(self.fake), ([], OTHER))
+        self.assertEqual(self.delete(self.fake, doubt=True), (['Wren - Dusk.mp3'], ''))
+
+
+class Restored(Track):
+    """The owner said by mistake that a FLAC is the same track as the AIFF. It was deleted, and is back."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = True
+        self.out(self.fake)                     # it would ask something
+        self.flac = self.more('.flac', 'flac', sound=NOISE[:, ::-1].copy())
+        self.look()
+        self.pair = self.api.versions()['asks'][0]['pair']
+        self.api.same_track(self.pair, 'same')
+
+    def back(self, undo):
+        self.assertEqual(self.delete(self.flac, cues=True, doubt=True)[0], ['.flac'])
+        self.reopened()
+        self.assertNotIn(self.flac, [r['path'] for r in self.api._list.results])
+        shutil.move(os.path.join(self.bin, 'Kolm - Floor.flac'), self.flac)
+        self.look()
+        self.assertIn(self.flac, [r['path'] for r in self.api._list.results], 'like any other, although it is in no playlist')
+        if undo:
+            self.api.same_track(self.pair, '')
+        self.into(self.flac)
+        self.look()
+
+    def own_aiff(self):
+        """Saturday has an AIFF with the sound of the FLAC, and Friday still has its own."""
+        new = self.order('2')[-1]
+        self.assertNotEqual(new, 'Kolm - Floor.aiff')
+        self.assertTrue(new.endswith('.aiff'), new)
+        self.assertEqual(self.order('1')[-1], 'Kolm - Floor.aiff')
+        self.assertEqual([c['old'] for c in self.api._list.changes[os.path.join(self.music, new)]], [self.flac])
+
+    def test_convert(self):
+        for undo in (False, True):
+            with self.subTest(undo):
+                self.back(undo)
+                self.assertEqual(self.api.same_everywhere([[self.flac, []]], '2'), '')
+                self.own_aiff()
+                self.undone()
+
+    def undone(self):
+        """As it was, for the next one."""
+        self.api.undo(os.path.join(self.music, self.order('2')[-1]), None)
+        self.out(self.flac)
+        self.look()
+        self.api.same_track(self.pair, 'same')
+
+    def test_a_gig(self):
+        for undo in (False, True):
+            with self.subTest(undo):
+                self.back(undo)
+                self.assertEqual(self.ready('2', into='here')['state'], 'done')
+                self.own_aiff()
+                self.undone()
+
+    def test_after_aiff_everywhere(self):
+        """The AIFF took its place in Saturday then, but wasn't made from it. Undo only takes back Same track."""
+        self.into(self.flac)
+        self.api.library()
+        self.assertEqual(self.api.same_everywhere([[self.aiff, [self.flac]]], '2'), '')
+        self.assertEqual(self.order('2')[-1], 'Kolm - Floor.aiff')
+        self.assertIsNone(self.api._converted_before(self.flac, '', '.aiff'))
+        self.assertEqual(self.api._made_from(self.flac, '.aiff'), [])
+        self.out(self.aiff)
+        self.into(self.aiff, '1')
+        self.look()
+        self.back(True)
+        self.assertEqual(self.api.same_everywhere([[self.flac, []]], '2'), '')
+        self.own_aiff()
+
+    def test_it_is_gone_another_time(self):
+        """That it was deleted once says nothing about it anymore."""
+        self.back(True)
+        self.out(self.flac)
+        os.remove(self.flac)
+        self.reopened()
+        self.assertEqual(self.api._list.rows[self.flac]['verdict'], q.MISSING)
 
 
 class TheOldOne(Track):

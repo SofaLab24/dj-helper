@@ -168,7 +168,7 @@ The button in **Activity** leaves out two kinds. Click the track to delete those
 - A file with more cues than the one that stays. rekordbox keeps its cues until you delete it from the collection, and then they are gone. It says above the button how many there are.
 - A file that may be another version, or that only belongs to the track because you pressed **Same track** or **Use new**. Listen to both first.
 
-To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper. The file is under **Versions** again, and a track that was upgraded has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
+To get a file back, open the Recycle Bin, right-click the file and choose **Restore**. Then press **Settings > Look again** in DJ Helper. The file is under **Versions** again, and in **All tracks** if you took back **Same track**. A track that was upgraded has **Undo** again. If you already deleted the old track from the collection, **Undo** can't put it back.
 
 A file stays when
 
@@ -178,6 +178,8 @@ A file stays when
 - you still have to answer a question about it
 - it's a WAV or FLAC, and the AIFF has less in it: a lower sample rate, fewer bits or fewer channels. **Convert** makes 48 kHz out of 96, so the original stays then. That goes for a fake too, because the check can be wrong
 - it can't be read, or it changed since DJ Helper compared it
+- the two may be different versions, and the better one changed since DJ Helper put it there
+- it's an MP3 320, and the track has another file that may be a good lossless one, but DJ Helper can't read it or hasn't compared it yet
 - another program uses it
 - its drive has no Recycle Bin, like a USB stick or a network drive.
 

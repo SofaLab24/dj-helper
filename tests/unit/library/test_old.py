@@ -2,7 +2,7 @@
 import unittest
 
 from check import realquality as q
-from library.old import AIFF, MP3, WHOLE, kind, leftover, more
+from library.old import AIFF, MP3, WHOLE, kind, leftover, more, perhaps
 
 
 def file(claims, verdict=q.OK, level=320, **about):
@@ -27,6 +27,12 @@ class Old(unittest.TestCase):
                                   ('lossless, but not sure', UNSURE, (1, 0, 0)), ('mp3, but not sure', file('MP3 320', q.CHECK), (1, 0, 1)), ('broken', file('', q.ERROR), (0, 0, 0)), ('stops', file('MP3 320', stops=9), (1, 1, 1))):
             with self.subTest(name):
                 self.assertEqual(tuple(map(int, (leftover(r, stays) for stays in (AIFF, WHOLE, MP3)))), needless)
+
+    def test_what_may_be_lossless(self):
+        for name, path, r, may in (('good', 'a.wav', WAV, True), ('not sure', 'a.flac', UNSURE, True), ('fake', 'a.wav', FAKE, False), ('mp3', 'a.mp3', SMALL, False), ('not read', 'a.flac', None, True),
+                                   ('mp3, not read', 'A.MP3', None, False), ('broken', 'a.flac', file('', q.ERROR), True), ('broken mp3', 'a.mp3', file('', q.ERROR), False)):
+            with self.subTest(name):
+                self.assertIs(perhaps(path, r), may)
 
     def test_what_the_aiff_has_less_of(self):
         for old, new, why in ((dict(rate=48000), {}, 'It has 48 kHz, and the AIFF only 44.1'), (dict(bits=24), {}, 'It has 24 bits, and the AIFF only 16'), ({}, dict(channels=1), 'It has more channels than the AIFF'),

@@ -128,7 +128,8 @@ async function askVersions() {
   kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); better = new Set((found.better || []).map(p => p.toLowerCase())); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
   numbers(); pulse();
   if (at === acts || !adding && was !== snapshot()) render(); else info();
-  if (was !== snapshot()) askOlds();
+  if (was !== snapshot() || askVersions.busy && !found.working) askOlds();      // also when only files that aren't in the list were compared
+  askVersions.busy = found.working;
   if (found.working && !working()) askVersions.t = setTimeout(askVersions, 2000);      // while an upgrade or a gig works, nothing is compared. follow() asks again after that
 }
 async function sameTrack(pair, what) {           // the owner's answer: 'same', 'other', or '' to take it back
