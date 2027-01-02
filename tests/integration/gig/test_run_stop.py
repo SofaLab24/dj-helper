@@ -367,6 +367,8 @@ class NextToNewTracks(Gig):
             find(*args)
             self.world.freeze_after = 2
             self.world.frozen.clear()
+            if len(self.world.what('download')) == 2:       # it began already, because the answers are still there
+                self.world.frozen.set()
         self.assertEqual(self.api.download([self.new()['path']], small=True), '')
         self.assertTrue(self.world.frozen.wait(20))
         with mock.patch.object(self.real, 'status', status), mock.patch.object(self.api, '_find_better', find_better):
