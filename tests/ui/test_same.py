@@ -67,14 +67,14 @@ SET = 'You kept both. Set the cues'
 both_rows = [
     track('Wren - Dusk.flac', claims='FLAC lossless', kbps=1012, lists='1', size=40 * MB, tried=SET),
     track('Wren - Dusk.mp3', lists='2', size=12 * MB, tried=SET),
-    track('Wren - Dusk.aiff', claims='AIFF lossless', kbps=1411, lists='2', size=50 * MB, became='Added', undo=[['2']]),
+    track('Wren - Dusk.aiff', claims='AIFF lossless', kbps=1411, lists='2', size=50 * MB, became='Added', undo=[['2']], both=True),
     track('Xeno - Ended.wav', claims='WAV lossless', kbps=1411, lists='1', size=50 * MB, tried='You kept both'),
     track('Xeno - Ended.aiff', claims='AIFF lossless', kbps=1411, lists='1', size=50 * MB),
     track('Yola - New.wav', claims='WAV lossless', kbps=1411, lists='1', size=50 * MB),
     track('Zed - Last.mp3', lists='1', size=12 * MB),
 ]
 w = [r['path'] for r in both_rows]
-fresh = track('Yola - New.aiff', claims='AIFF lossless', kbps=1411, lists='1', size=50 * MB, became='Added', undo=[['1']])
+fresh = track('Yola - New.aiff', claims='AIFF lossless', kbps=1411, lists='1', size=50 * MB, became='Added', undo=[['1']], both=True)
 both_versions = dict(tracks=[w[:3], w[3:5]], asks=[], said=[], files=[], cues={w[0].lower(): 1, w[1].lower(): 3, w[2].lower(): 2, w[3].lower(): 2}, working=False)
 
 BOTH = r"""
@@ -82,6 +82,9 @@ BOTH = r"""
   const paths = answers.status.results.map(r => r.path), count = n => { answers.versions.cues[paths[2].toLowerCase()] = n; };
   const back = async () => { dispatchEvent(new Event('focus')); await wait(); };
   said.waits = [end('Wren'), end('Xeno')];
+  const offers = async (p, name) => { go(p); await wait(); rows.find(r => r.name.startsWith(name)).box.click(); await wait(); return btn($('draw')).filter(t => /Undo/.test(t)); };
+  said.elsewhere = [await offers(playlists[0], 'Wren')]; press('Undo, take it out again', $('draw')); await wait(); said.elsewhere.push(take()); shut();
+  row('Wren - Dusk.aiff').both = false; said.elsewhere.push(await offers(playlists[0], 'Wren')); row('Wren - Dusk.aiff').both = true; shut();      // it was added some other way
   go(playlists[1]); await wait();
   said.friday = [rows.map(r => r.name), end('Wren')];
   rows[0].box.click(); await wait();
@@ -100,18 +103,23 @@ BOTH = r"""
   run = { state: 'idle' }; for (const r of all.filter(r => r.name.startsWith('Wren'))) { r.job = null; leave(r, r.tried); } await back();
   press('Keep both', acted[0].box); await wait();
   said.keep = [take(), acted.length, shown($('same'))];
+  const ended = returns; await back(); said.afterTheEnd = returns - ended;
 """
 # One WAV: Keep both is pressed in its row, and the AIFF comes
 COMES = r"""
   go(playlists[0]); await wait();
   const yola = row('Yola'), t = { path: yola.path, place: '1', do: 'aiff', state: 'ask', text: 'The WAV has 2 cues', ask: 'same', new: '', olds: [], target: '', as_: 'AIFF', was: '' };
   const same = (state, more) => ({ state, text: '', playlist: '1', name: '', goal: { sound: 'same', into: 'here' }, folder: '', kind: '', login: false, done: 0, total: 1, tracks: [{ ...t, ...more }] });
-  answers.getting_ready = same('almost'); await follow(); await wait();
+  answers.getting_ready = same('working', { state: 'waiting', ask: '' }); await follow(); answers.getting_ready = same('almost'); await follow(); await wait(); said.asks = text('said');
   answers.getting_ready = same('done', { state: 'ready', ask: '', text: 'You kept both. Set the cues', target: FRESH.path }); answers.changed = [{ old: '', new: true, twin: yola.path, rows: [FRESH] }];
   answers.versions.tracks.push([yola.path, FRESH.path]); answers.versions.cues[yola.path.toLowerCase()] = 2;
   press('Keep both', yola.box); await wait(60);
   said.pressed = take();
   said.comes = [rows.map(r => r.name), yola.box.lastChild.firstChild.textContent, text('said')];
+  const same_ = more => ({ ...FRESH, ...more });
+  answers.changed.push({ old: yola.path, new: false, rows: [{ ...answers.status.results[5], lists: [], away: true }, same_({ became: 'Same', undo: [['1'], ['1']], both: false })] });
+  answers.getting_ready = same('done', { state: 'ready', ask: '', text: '', target: '' }); await follow(); go(playlists[0]); await wait(); said.order = [rows.map(r => r.name)];
+  answers.undo = [same_(), { ...answers.status.results[5], tried: 'You kept both' }]; await takeBack([row('Yola - New.aiff')], null); go(playlists[0]); await wait(); said.order.push(rows.map(r => r.name));
   const returned = returns; for (const r of all) r.job = null; dispatchEvent(new Event('focus')); await wait(); said.nobodyWaits = returns - returned;
 """
 
@@ -133,8 +141,18 @@ class SameUI(Page):
                   readyRight=[True, ['AIFF everywhere', 'Keep both']], readyRow=['AIFF everywhere', '', ['AIFF everywhere']],
                   use=[['same_everywhere', [[w[2], [w[0], w[1]]]], None]])
 
+    def test_undo_from_another_playlist_of_the_track(self):
+        self.says('both', elsewhere=[['Undo, take it out again'], [['undo', w[2], ['2']]], []])
+
+    def test_a_question_about_cues_needs_no_ears(self):
+        self.says('comes', asks='1 needs you: look in Activity.')
+
+    def test_the_aiff_keeps_the_place_of_the_old_file(self):
+        before, after = ['Wren - Dusk.flac', 'Xeno - Ended.wav'], ['Zed - Last.mp3']
+        self.says('comes', order=[[*before, 'Yola - New.aiff', *after], [*before, 'Yola - New.wav', *after]])
+
     def test_keep_both_again_ends_it(self):
-        self.says('both', keep=[[['keep_both', [w[0], w[1]]]], 1, False])
+        self.says('both', afterTheEnd=0, keep=[[['keep_both', [w[0], w[1]]]], 1, False])
 
     def test_the_aiff_joins_the_row_of_its_track(self):
         self.says('comes', pressed=[['answer', w[5], 'keep', False, '1']], nobodyWaits=0,

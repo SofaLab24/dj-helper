@@ -118,7 +118,7 @@ function over(left, added) {
     const tracks = run.tracks || [], finished = tracks.filter(t => t.state === 'ready' && !t.text && !t.target), done = finished.length;
     const allAiff = done && finished.every(t => t.do === 'aiff'), anyAiff = finished.some(t => t.do === 'aiff');
     const analyze = anyAiff ? ` In rekordbox, select ${done === 1 ? 'it' : allAiff ? 'them' : 'the new ones'} and choose Analyze Track.` : '';
-    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
+    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needsYou(ears)}${there ? '' : ': look in Activity'}.`];
     const both = tracks.filter(t => /Set the cues$/.test(t.text) && known(t.target)), one = both.length === 1 && known(both[0].target);
     if (both.length) text.push(one ? `${just.has(one.path) ? 'In rekordbox, choose Analyze Track, then set' : 'Set'} the cues on the ${format(one.name)}${just.has(one.path) ? '' : ' in rekordbox'}. It's in ${placeOf(one)}.` : `Set the cues on ${both.length} new files in rekordbox.`);
     if (done || ears || both.length) say(text.filter(Boolean).join(' '));
@@ -209,7 +209,7 @@ function renew(r, fresh, twin) {                 // the tracks that are differen
   for (const f of fresh) {
     let x = all.find(x => x.path === f.path);
     if (!x) all.push(x = {});
-    if (!r) for (const p of playlists) if (f.lists.includes(p.id) && !x.lists?.includes(p.id)) p.order.set(f.path, [...p.order.values()].reduce((a, b) => Math.max(a, b), -1) + 1);
+    if (!r) for (const p of playlists) if (f.lists.includes(p.id) && !x.lists?.includes(p.id)) p.order.set(f.path, twin && p.order.has(twin) ? p.order.get(twin) + .5 : [...p.order.values()].reduce((a, b) => Math.max(a, b), -1) + 1);      // below its twin, like in rekordbox
     x.box?.remove();
     Object.assign(x, f, { box: null, text: null, words: null, key: null }); settle(x);
     if (f.away) all.splice(all.indexOf(x), 1);

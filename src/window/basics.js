@@ -58,6 +58,7 @@ const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   //
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const needs = n => `${n} need${n === 1 ? 's' : ''} your ears`;
+const needsYou = n => `${n} need${n === 1 ? 's' : ''} you`;
 const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
 function copyDiff(c) {                           // how the playlist changed since this copy was made
   if (c?.state !== 'changed') return '';

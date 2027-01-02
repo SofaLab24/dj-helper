@@ -73,7 +73,7 @@ const count = (list, part) => list.filter(a => a.part === part).reduce((sum, a) 
 function pulse() {                               // the line on the left
   const now = live(), left = count(now, 'Now'), ears = count(now, 'Needs you'), [sign, spin, , b] = $('toActs').children;
   sign.toggleAttribute('hidden', !!left); spin.hidden = !left;
-  b.textContent = left ? `${left} left` : ears ? `${ears} need${ears === 1 ? 's' : ''} you` : ''; b.className = left ? 'busy' : 'ears';
+  b.textContent = left ? `${left} left` : ears ? needsYou(ears) : ''; b.className = left ? 'busy' : 'ears';
 }
 async function askActs() {
   const turn = askActs.turn = (askActs.turn || 0) + 1, list = await pywebview.api.activity();
@@ -87,7 +87,7 @@ function drawActs() {                            // only what is different. What
   doings = [...now, ...finished()]; acted = doings.filter(ACTS[chip][1]);
   for (const [id, a] of deeds) if (!doings.includes(a)) deeds.delete(id);
   const listen = now.some(a => a.part === 'Needs you' && !['same_run', 'cues'].includes(a.what));
-  $('about').textContent = [left && `${left} left`, ears && (listen ? needs(ears) : `${ears} need${ears === 1 ? 's' : ''} you`)].filter(Boolean).join(', ') || 'Nothing is running';
+  $('about').textContent = [left && `${left} left`, ears && (listen ? needs(ears) : needsYou(ears))].filter(Boolean).join(', ') || 'Nothing is running';
   $('stopAll').hidden = !left; $('stopAll').disabled = stopping || quitting; $('stopAll').lastChild.data = stopping || quitting ? 'Stopping' : 'Stop all';
   chips(); drawSame(); drawBin();
   const items = [...$('doings').querySelectorAll('.item')], top = e => e.getBoundingClientRect().top;

@@ -5,7 +5,7 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r), put = same && same.both === 'set' && same.winner.became === 'Added' && canUndo(same.winner) && same.winner !== r;
+  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r), put = same && same.both && same.winner.both && !(same.winner === r && canUndo(r));      // put: Keep both put the new file into a playlist, maybe into another one than this
   const mySaid = !twin && !r.copy ? toldPairs.filter(s => s.paths.some(p => every.some(f => f.path.toLowerCase() === p.toLowerCase()))) : [];
   const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, same?.both, put, mySaid, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
   if (shows === info.shows) return;
@@ -50,7 +50,7 @@ function info() {
   }
   if (doubted(r)) parts.push(p(`${doubted(r)}.`));
   if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : r.many ? 'Undo, put the old ones back' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) && !cuesOf(r) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
-  if (put) parts.push(button('pill below', 'back', 'Undo, take it out again', () => takeBack([same.winner])));
+  if (put) parts.push(button('pill below', 'back', 'Undo, take it out again', () => takeBack([same.winner], same.winner.undo.at(-1))));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', 'same', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
@@ -83,9 +83,10 @@ function sameInfo(r) {                           // when playlists use different
 }
 const cuesOf = f => cues[f.path.toLowerCase()] || 0;
 const staysToo = f => settled(f) && /^You kept both/.test(f.job.text) && f.job.target !== f.path;      // Keep both was about this one. The job of a run is also on the new file
+const waitsFor = f => staysToo(f) && /Set the cues$/.test(f.job.text);      // the new file should get its cues
 function afterBoth(winner, olds) {               // how far it is after Keep both: 'set' while the new file needs cues, 'ready' when it has enough, and 'over' when that doesn't matter anymore
   if (!olds.some(f => staysToo(f))) return '';
-  if (!olds.some(f => staysToo(f) && /Set the cues$/.test(f.job.text))) return 'over';
+  if (!olds.some(waitsFor)) return 'over';
   return cuesOf(winner) && cuesOf(winner) >= Math.max(...olds.map(cuesOf)) ? 'ready' : 'set';
 }
 const whereSet = s => `Set the cues on the ${format(s.winner.name)} in rekordbox. It's in ${placeOf(s.winner)}`;
@@ -102,7 +103,7 @@ async function keepBoth(s) {                     // the second time: nothing rem
   chips(); bar(); info(); pulse();
 }
 addEventListener('focus', async () => {          // back from rekordbox, where the cues may be set by now
-  if (!scan && all.some(staysToo) && await pywebview.api.library_changed()) askVersions();
+  if (!scan && all.some(f => waitsFor(f) && sameInfo(f)) && await pywebview.api.library_changed()) askVersions();
 });
 function sameTodo() {                            // the tracks for "Same file everywhere" in Activity
   if (folder !== LIBRARY || scan) return [];

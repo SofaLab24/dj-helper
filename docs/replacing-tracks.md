@@ -108,7 +108,7 @@ The row shows **Use new** and **Keep old** when you have to decide. These tracks
 3. Come back to DJ Helper. rekordbox can stay open for that. When the AIFF has as many cues and loops as the file with the most, [Activity](#activity) says "The AIFF has 3 cues now" under **Needs you**.
 4. Press **AIFF everywhere** there, or **Same file everywhere** for all such tracks at once, and close rekordbox. The old file leaves your playlists and stays on the disk. If you'd rather have both, press **Keep both** again, and it stops asking.
 
-If you want fewer cues, press **AIFF everywhere** in the row at any time. It doesn't ask again. **Undo** in **Activity** takes the AIFF out of the playlist, or brings the old files back after **AIFF everywhere**.
+If you want fewer cues, press **AIFF everywhere** in the row at any time. It doesn't ask again. **Undo** in **Activity** takes the AIFF out of the playlist, and so does **Undo, take it out again** on the right side of the track, in each of its playlists. After **AIFF everywhere**, **Undo** brings the old files back.
 
 Until you finish, the playlist has the track twice, and so do an export and a copy for a gig. DJ Helper only counts the cues and doesn't look where they are. rekordbox may set one by itself when it analyzes a track, so the reminder can come too early.
 

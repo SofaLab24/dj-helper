@@ -715,13 +715,16 @@ class Api:
 
     def _unify(self, winner, olds, target, place):
         """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""
+        from gig.run import SET
         group, puts, current = uuid.uuid4().hex, [], target
         swaps = ([(winner, 'Converted')] if not files.same(winner['path'], target['path']) else []) + [(old, 'Same') for old in olds]
         worst = min(olds, key=lambda r: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(r))) if olds else winner
         was, now = q.bars(worst), q.bars(target)
         if not files.same(winner['path'], target['path']):
             self._rest(winner['path'], '')
-        self._no_cues_wanted([old['path'] for old in olds], '')
+        for old in olds:
+            if self._memory().tried(old['path']) == SET:        # nobody waits for its cues anymore
+                self._rest(old['path'], '')
         try:
             for old, how in swaps:
                 if files.same(old['path'], current['path']):        # it was made from the winner some other time, and is in a playlist already
@@ -731,13 +734,6 @@ class Api:
         finally:
             if puts:
                 self._write_down(dict(what='same' if olds else 'convert', name=stem(winner['path']), place=place, was='' if was == now else was, now=now, path=current['path'], puts=puts))
-
-    def _no_cues_wanted(self, paths, why):
-        """Nobody waits anymore until the cues of these files are on the new one. why: like in _rest()"""
-        from gig.run import SET
-        for path in paths:
-            if self._memory().tried(path) == SET:
-                self._rest(path, why)
 
     def _put_below(self, old, fresh, playlist, kept):
         """After Keep both: the new file goes right below the old one, so that the owner finds it. fresh: its result. kept: the files that keep
@@ -770,6 +766,7 @@ class Api:
 
     def _swap(self, old, fresh, how, doubt='', group='', puts=None):
         """Changes the library. fresh: the result for the new file. doubt: what the owner should know next to Undo -> where the new file is now"""
+        from gig.run import SET
         from library import replace
         now = self._list
         playlists = {p['id'] for p in now.playlists if not p['folder']} if now.folder == LIBRARY else None
@@ -780,7 +777,7 @@ class Api:
         if how == 'Converted' and (said := self._checked.said(old)):        # it sounds the same
             self._checked.say(new, said)
             fresh = {**fresh, 'said': said}
-        if how == 'Converted' and (why := self._memory().tried(old)):
+        if how == 'Converted' and (why := self._memory().tried(old)) and why != SET:      # that one is about the old file: the new one gets the cues
             self._rest(new, why)
         put = [new, sorted({p for p, *_ in places})]
         if puts is not None:
@@ -869,6 +866,7 @@ class Api:
                     return r
 
     def _take_back(self, now, r, c, gig, last=True, solo_convert=False):
+        from gig.run import KEPT, KEPT_BOTH, SET
         from library import replace
         new, old = r['path'], c['old']
         if c['how'] == 'Added':
@@ -876,8 +874,11 @@ class Api:
             where, left = replace.take_out(self._library(), new, next(iter(c['places']), None), last and now.can_leave(new) and not stays,
                                            settings.new_files(), settings.beside('Library copies'))
             self._follow(new, where)
-            self._no_cues_wanted(c.get('kept', []), 'You kept both')
-            return now.goes(r, c, left) + self._with_tried([now.rows[p] for p in c.get('kept', []) if now.rows.get(p) in now.results])
+            kept = c.get('kept', [])
+            for path in kept:                       # with only one there is no second version anymore
+                if self._memory().tried(path) in (SET, KEPT_BOTH):
+                    self._rest(path, KEPT_BOTH if len(kept) > 1 else KEPT)
+            return now.goes(r, c, left) + self._with_tried([now.rows[p] for p in kept if now.rows.get(p) in now.results])
         kept = self._memory().tried(new) if self._memory().kept(new) else ''        # before the file moves
         still = [p for p, _, _, taken in c['places'] if taken and ('lists' not in r or p in r['lists'])]
         where, left = replace.take_back(self._library(), new, c['places'], last and now.can_leave(new), settings.new_files(), settings.beside('Library copies'))

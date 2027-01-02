@@ -96,6 +96,33 @@ class KeepBoth(Gig):
         self.assertEqual((self.orders(), self.api.activity()), (self.before, []))
         self.right()
 
+    def test_a_gig_converts_the_same_flac(self):
+        """The AIFF is the one that gets the cues, so the reason of the FLAC isn't for it."""
+        self.keep('3')
+        self.ready('1', into='here')
+        self.assertIn('Ferry.aiff', self.order('1'))
+        self.assertEqual(self.tried(self.mp3, self.new), [run.SET, ''])
+
+    def test_undo_with_only_one_file(self):
+        """Nothing else is left then, so it's the old one that was kept. Also when it went everywhere in between, or the reminder was ended."""
+        self.change("INSERT INTO djmdCue (ID, ContentID, created_at, updated_at) VALUES ('c', '11', 'x', 'x')")
+        for name, between in (('right away', lambda: None), ('ended', lambda: self.api.keep_both([self.song])),
+                              ('everywhere', lambda: (self.api.same_everywhere([[self.aiff, [self.song]]]), self.api.undo(self.aiff, None)))):
+            with self.subTest(name):
+                self.ask_about(self.song)
+                self.api.answer(self.song, 'keep', False, '3')
+                between()
+                rows = self.api.undo(self.aiff, None)
+                self.assertEqual((self.tried(self.song), rows[-1]['tried'], self.orders()), ([run.KEPT], run.KEPT, self.before))
+
+    def test_which_undo_is_from_keep_both(self):
+        self.keep('3')
+        self.assertTrue(self.api._list.rows[self.new]['both'])
+        self.reopened()
+        self.assertTrue(self.api._list.rows[self.new]['both'])
+        self.api.same_everywhere([[self.new, [self.flac, self.mp3]]])
+        self.assertFalse(self.api._list.rows[self.new]['both'])
+
     def test_a_playlist_has_the_aiff_already(self):
         """Nothing is put in, so that works while rekordbox is open."""
         aiff = self.add('Ferry.aiff', 'pcm_s16be', '1')

@@ -261,7 +261,7 @@ class Tracks:
 
     def _can_undo(self, r):
         """For the page: how it got there, if it's better than what it was once, what it was before, and the playlists of each change that can
-        be taken back.
+        be taken back. both: whether the last one is from Keep both.
         The path of the old one is '' when there is nothing to play."""
         changes = self.offered(r['path'])
         last = changes[-1] if changes else None
@@ -270,5 +270,5 @@ class Tracks:
         olds = {os.path.normcase(c['old']) for c in (group or ([last] if last else [])) if c['old']}
         was = lead and next((self.rows[path] for path, _ in lead['lost'] if path in self.rows), None)
         r.update(became=lead['how'] if lead else '', doubt=str(lead.get('doubt', '')) if lead else '', upgraded=any(self.upgrades(r['path'])),
-                 undo=[c['lists'] for c in changes], many=len(olds) > 1,
+                 undo=[c['lists'] for c in changes], both=bool(last and last.get('kept')), many=len(olds) > 1,
                  was=dict(name=was['name'], state=was['state'], path=was['path'] if files.stamp(was['path']) else '') if was else None)
