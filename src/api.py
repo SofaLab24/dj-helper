@@ -178,10 +178,22 @@ class Api:
             return files.went_wrong(e)
         return ''
 
+    def library_changed(self):
+        """Whether versions() may count other cues now. Quick, for when the owner comes back from rekordbox."""
+        return self._files.changed()
+
+    def keep_both(self, paths):
+        """The owner keeps these files although the new one has the cues by now, so nothing reminds of them anymore."""
+        from gig.run import KEPT_BOTH
+        with self._replacing:
+            for path in paths:
+                if path in self._list.rows:
+                    self._rest(path, KEPT_BOTH)
+
     # what the app did
 
     def activity(self):
-        """What is over, the newest first. what: 'upgrade', 'new' or 'gig'. state: 'done' or 'failed', and text says why. For a gig that is
+        """What is over, the newest first. what: 'upgrade', 'new', 'gig', 'same', 'convert', or 'both' for what Keep both put into a playlist. state: 'done' or 'failed', and text says why. For a gig that is
         done, text is what it was for. place: the playlist where the button was. was, now: the bars. path: the new file, or the track that
         stays. paths: what a gig put into the playlists, the last one first, because the ones before may only come back after it"""
         return self._activity.shown(self._whose())
@@ -366,9 +378,9 @@ class Api:
         if self._gig and not self._gig.upgrades() and not self._gig.same():
             self._gig.alone = True
 
-    def answer(self, path, what, alone=False):
+    def answer(self, path, what, alone=False, place=None):
         """What the owner decided about a track. 'use' or 'keep' is for a run that asks. 'good' or 'fake' counts in the list and is
-        remembered, and a gig that asks gets it too. '' takes that back, and the gig asks again. alone: the gig goes on without Soulseek
+        remembered, and a gig that asks gets it too. '' takes that back, and the gig asks again. alone: the gig goes on without Soulseek. place: the playlist where Keep both was pressed, or None
         -> rows: what is different in the list, see Tracks.say(). gig: whether a gig or an upgrade goes on with it. login: whether the gig needs that
         first, and still asks. Or why it can't, as text"""
         rows, login = [], False
@@ -387,7 +399,7 @@ class Api:
                 if rows:
                     self._checked.say(path, what)
                     self._rest(path, '')        # something else is wanted now
-            goes_on = gig and (gig.answer(path, what, alone) if what else gig.take_back(path))
+            goes_on = gig and (gig.answer(path, what, alone, place) if what else gig.take_back(path))
             if goes_on and not what:
                 self._activity.forget(gig.written)      # it's written down again when it's done
         if goes_on:
@@ -709,13 +721,39 @@ class Api:
         was, now = q.bars(worst), q.bars(target)
         if not files.same(winner['path'], target['path']):
             self._rest(winner['path'], '')
+        self._no_cues_wanted([old['path'] for old in olds], '')
         try:
             for old, how in swaps:
+                if files.same(old['path'], current['path']):        # it was made from the winner some other time, and is in a playlist already
+                    continue
                 path = self._swap(old['path'], current, how, group=group, puts=puts)
                 current = {**current, 'path': path}
         finally:
             if puts:
                 self._write_down(dict(what='same' if olds else 'convert', name=stem(winner['path']), place=place, was='' if was == now else was, now=now, path=current['path'], puts=puts))
+
+    def _no_cues_wanted(self, paths, why):
+        """Nobody waits anymore until the cues of these files are on the new one. why: like in _rest()"""
+        from gig.run import SET
+        for path in paths:
+            if self._memory().tried(path) == SET:
+                self._rest(path, why)
+
+    def _put_below(self, old, fresh, playlist, kept):
+        """After Keep both: the new file goes right below the old one, so that the owner finds it. fresh: its result. kept: the files that keep
+        their cues, and the first one is what it was made from. Changes the library"""
+        from library import replace
+        now = self._list
+        new, added, place = replace.put_below(self._library(), old, fresh['path'], playlist, settings.beside('Library copies'))
+        self._follow(fresh['path'], new)
+        if said := self._checked.said(kept[0]):     # it sounds the same
+            self._checked.say(new, said)
+            fresh = {**fresh, 'said': said}
+        if place:
+            self._write_down(dict(what='both', name=stem(old), place=playlist, now=q.bars(fresh), path=new, puts=[[new, [playlist]]]))
+            if self._list is now:               # like in _swap()
+                now.comes({**fresh, 'path': new}, place, added, below=old, kept=kept)
+        return new
 
     def _swap_and_add(self, old, better, playlist, doubt, place):
         """Replaces old everywhere and adds the new file to playlist too, as one undoable press."""
@@ -838,7 +876,8 @@ class Api:
             where, left = replace.take_out(self._library(), new, next(iter(c['places']), None), last and now.can_leave(new) and not stays,
                                            settings.new_files(), settings.beside('Library copies'))
             self._follow(new, where)
-            return now.goes(r, c, left)
+            self._no_cues_wanted(c.get('kept', []), 'You kept both')
+            return now.goes(r, c, left) + self._with_tried([now.rows[p] for p in c.get('kept', []) if now.rows.get(p) in now.results])
         kept = self._memory().tried(new) if self._memory().kept(new) else ''        # before the file moves
         still = [p for p, _, _, taken in c['places'] if taken and ('lists' not in r or p in r['lists'])]
         where, left = replace.take_back(self._library(), new, c['places'], last and now.can_leave(new), settings.new_files(), settings.beside('Library copies'))

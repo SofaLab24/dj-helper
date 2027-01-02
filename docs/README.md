@@ -6,7 +6,7 @@ DJ Helper does two things with your rekordbox playlists.
 
 **Find new tracks** searches Soulseek for music you don't have yet, checks the file and puts it into your playlist.
 
-It never changes your own music files, and only deletes [old versions](replacing-tracks.md#delete-the-old-versions) of tracks that you upgraded, when you press the button for it. It only changes your rekordbox library when you press **Upgrade**, **Use new**, **Undo**, **Convert**, **AIFF everywhere**, **MP3 320 everywhere**, **Same file everywhere**, or **AIFF**, **MP3 320** or **Add** for a new track, or start a gig with **Change it**, and makes a copy of the library first.
+It never changes your own music files, and only deletes [old versions](replacing-tracks.md#delete-the-old-versions) of tracks that you upgraded, when you press the button for it. It only changes your rekordbox library when you press **Upgrade**, **Use new**, **Undo**, **Convert**, **AIFF everywhere**, **MP3 320 everywhere**, **Same file everywhere**, **Keep both**, or **AIFF**, **MP3 320** or **Add** for a new track, or start a gig with **Change it**, and makes a copy of the library first.
 
 ![The window: the playlists on the left, and the tracks of one playlist with their marks, quality, format and bit rate](pictures/window.png)
 

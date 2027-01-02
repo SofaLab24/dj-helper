@@ -22,7 +22,7 @@ def _fine(c):
         if not isinstance(c['library'], str) or not _texts(c['lists']) or not isinstance(c['added'], bool) or 'group' in c and not isinstance(c['group'], str):
             return False
         if c['how'] == 'Added':
-            return (c['old'], c['stamp'], c['lost']) == ('', None, []) and len(c['places']) < 2 and all(isinstance(p, str) and type(n) is int for p, n in c['places'])
+            return _texts(c.get('kept', [])) and (c['old'], c['stamp'], c['lost']) == ('', None, []) and len(c['places']) < 2 and all(isinstance(p, str) and type(n) is int for p, n in c['places'])
         return (os.path.isabs(c['old']) and '\0' not in c['old'] and c['old'].lower().endswith(q.AUDIO) and c['how'] in ('Replaced', 'Converted', 'Same')
                 and (c['stamp'] is None or [type(n) for n in c['stamp']] == [int, int])
                 and all(isinstance(p, str) and type(n) is int and isinstance(was, str) and isinstance(taken, bool) for p, n, was, taken in c['places'])
@@ -151,15 +151,16 @@ class Tracks:
         self.changes.setdefault(new, []).append(c)
         self._write(new)
 
-    def comes(self, fresh, place, added, group=''):
+    def comes(self, fresh, place, added, group='', below='', kept=()):
         """After a track was put in that takes the place of no other one. fresh: the result for its file. place: the playlist and the number
-        in it, or None when it only went into the collection. added: whether it wasn't in the collection before"""
+        in it, or None when it only went into the collection. added: whether it wasn't in the collection before.
+        below: the track that it is right below, otherwise it's at the end. kept: the files that keep their cues until it has them too"""
         new, lists = fresh['path'], {place[0]} if place else set()
         self.paths.add(new)
         if added:
             self.added.add(new)
         c = dict(library=self.library, old='', stamp=None, how='Added', lists=sorted(lists), places=[list(place)] if place else [], lost=[], added=new in self.added,
-                 **({'group': group} if group else {}))
+                 **({'group': group} if group else {}), **({'kept': list(kept)} if kept else {}))
         if self.folder != LIBRARY:                  # the next check of the library shows it, and then Undo is there too
             self._change(new, c)
             return
@@ -169,10 +170,11 @@ class Tracks:
             self.results.append(r)
         self._in(r, plus=lists)
         if place:
-            self._tracks(place[0]).append(r['path'])
+            tracks = self._tracks(place[0])
+            tracks.insert(next((i + 1 for i, t in enumerate(tracks) if below and files.same(t, below)), len(tracks)), r['path'])
         self._change(r['path'], c)
         self._can_undo(r)
-        self.news.append(dict(old='', new=added, rows=[r]))
+        self.news.append(dict(old='', new=added, rows=[r], **({'twin': below} if below else {})))
 
     def goes(self, r, c, left):
         """After the Undo of comes(). -> like put_back()"""

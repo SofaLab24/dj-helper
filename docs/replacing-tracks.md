@@ -41,7 +41,7 @@ Your WAV or FLAC is only read, stays on the disk, and is never deleted by DJ Hel
 
 ![Activity: an upgrade and two files of a track have a question, three tracks are being worked on, and the finished ones are below, with Undo](pictures/activity.png)
 
-- **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For [putting the same file everywhere](#same-file-everywhere), it asks when a file that would leave a playlist has more cues than the winner: press **AIFF everywhere** (or **MP3 320 everywhere**) or **Keep both**. For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
+- **Needs you** is at the top. For an upgrade, play the new file, then press **Use new** or **Keep old**. [Why it asks](#when-it-asks-you) is under the mouse. For [putting the same file everywhere](#same-file-everywhere), it asks when a file that would leave a playlist has more cues than the winner: press **AIFF everywhere** (or **MP3 320 everywhere**) or **Keep both**. After **Keep both**, it also [tells you when the new file has the cues](#keep-both-until-the-cues-are-set). For two files that may be [the same track](#same-track-or-another-track), press **Same track** or **Another track**.
 - **Now** is what is running. You can stop a search, a new track or a gig in its row. **Stop all** ends everything, also the upgrades. It keeps what is finished, and an upgrade can still get your answer.
 - After that comes what is finished, by day. **Undo** and **Undo all** are there, and **Gig-ready** opens the last steps of a copy again. A search that is over shows how many versions it found. Click it to go there. When you take one of them, the new track is in the list instead of the search. When something didn't work, the row says why, and **Try again** shows up under the mouse if there is still something to try. For a gig with **Change it** that you stopped halfway, **Undo all** is there too.
 - The question of an upgrade or a gig waits until something else starts or you close the app. Then it goes to **Didn't work** as "Not answered", with **Try again**, and with **Undo all** if a gig changed something already. A question about two files stays until you answer it, also after you close the app.
@@ -80,7 +80,7 @@ When your playlists use different files of the same track (for example, a FLAC i
 
 The good lossless file wins. If it's a FLAC or WAV, DJ Helper converts it to an AIFF first (leaving the original untouched). Without a good lossless file, the good MP3 320 wins and the button says **MP3 320 everywhere**. Between equal files, one with more cues wins, then the one in more playlists. Without a good file, there is no button and the track stays one for **Upgrade**.
 
-If a playlist already had two files of the track, it ends up with the winner once. Imported copies for a gig stay as they are. When a file that would leave a playlist has more cues than the winner, DJ Helper asks first (**AIFF everywhere** or **Keep both**), and the other tracks go on meanwhile. After **Keep both** or **Undo**, **Same file everywhere** leaves that track out, also after closing the app, while the button in its row still works. **Undo** in the row, on the right or in **Activity** takes the whole press back in one click.
+If a playlist already had two files of the track, it ends up with the winner once. Imported copies for a gig stay as they are. When a file that would leave a playlist has more cues than the winner, DJ Helper asks first (**AIFF everywhere** or **Keep both**), and the other tracks go on meanwhile. After **Keep both**, **Same file everywhere** leaves that track out until [the new file has the cues](#keep-both-until-the-cues-are-set). After **Undo** it leaves it out for good. The button in its row works all the time. **Undo** in the row, on the right or in **Activity** takes the whole press back in one click.
 
 ### Same track or another track
 
@@ -98,6 +98,19 @@ The row shows **Use new** and **Keep old** when you have to decide. These tracks
 - **It may be another version.** It doesn't ask this when you [chose the version yourself](new-tracks.md#a-better-one-of-a-track-that-you-have). Tracks shorter than about half a minute always end up here, because there is too little to compare.
 - **The old one has cues.** They stay with the old track, so you would have to set them again on the new one.
 - **Your old file is gone**, so there is nothing to compare.
+
+### Keep both until the cues are set
+
+**AIFF everywhere** and **Convert** ask something else: a file that would leave a playlist has more cues than the AIFF. If you need the cues, set them on the AIFF before the old file goes.
+
+1. Press **Keep both**. The AIFF goes right below the old file, into the playlist where you pressed it. In **Activity**, **All tracks** or a folder it's the first playlist of the old file. If one of your playlists has the AIFF already, it stays there and nothing is put in.
+2. Open rekordbox, select the AIFF and choose **Analyze Track** if it's new. Then set the cues. The row in DJ Helper says **Set the cues** meanwhile, and shows under the mouse where the AIFF is.
+3. Come back to DJ Helper. rekordbox can stay open for that. When the AIFF has as many cues and loops as the file with the most, [Activity](#activity) says "The AIFF has 3 cues now" under **Needs you**.
+4. Press **AIFF everywhere** there, or **Same file everywhere** for all such tracks at once, and close rekordbox. The old file leaves your playlists and stays on the disk. If you'd rather have both, press **Keep both** again, and it stops asking.
+
+If you want fewer cues, press **AIFF everywhere** in the row at any time. It doesn't ask again. **Undo** in **Activity** takes the AIFF out of the playlist, or brings the old files back after **AIFF everywhere**.
+
+Until you finish, the playlist has the track twice, and so do an export and a copy for a gig. DJ Helper only counts the cues and doesn't look where they are. rekordbox may set one by itself when it analyzes a track, so the reminder can come too early.
 
 ## When there is no better one
 

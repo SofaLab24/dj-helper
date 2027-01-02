@@ -92,8 +92,10 @@ class ConvertLossless(Gig):
         self.assertEqual(self.row(self.wav)['text'], 'The WAV has 3 cues')
         self.api.answer(self.wav, 'keep')
         self.assertIn('Tin Parade - Overpass.wav', self.order('1'))
-        self.assertEqual(self.api._memory().tried(self.wav), run.KEPT)
-        # Pressing Convert in its row later asks again; choosing Use converts it
+        self.assertIn('Tin Parade - Overpass.aiff', self.order('1'))
+        self.assertEqual(self.api._memory().tried(self.wav), run.SET)
+        # After Undo, pressing Convert in its row asks again; choosing Use converts it
+        self.api.undo(os.path.join(self.music, 'Tin Parade - Overpass.aiff'), None)
         self.run_convert([[self.wav, []]])
         self.assertEqual(self.waits(), {'Tin Parade - Overpass.wav': 'same'})
         self.api.answer(self.wav, 'use')

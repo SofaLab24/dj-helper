@@ -173,6 +173,7 @@ function lastOf(r) {                             // what the last column shows: 
   if (busy(r)) return ['busy', word(r.job), r.job.text];
   if (doubtful(r)) return ['sound', '', ''];
   const why = settled(r) && outcome(r.job), same = sameInfo(r);
+  if (same?.both) return same.both === 'ready' ? ['same', '', ''] : same.both === 'set' ? ['word', 'Set the cues', whereSet(same)] : ['word', 'You kept both', 'You kept both'];
   if (same) return [keptBoth(r) ? 'word' : 'same', keptBoth(r) ? why : '', keptBoth(r) ? r.job.text : ''];
   if (canUndo(r) && !can(r) && !(small(r) && (why || chip === 'mp3')) && !(toAiff(r) && (why || chip === 'whole'))) return ['undo', '', doubted(r)];      // a bad one still needs a better one, and under 320/Lossless it's about those. Undo is on the right too
   if (settled(r) && r.job.new && folder !== LIBRARY) return ['here', r.job.new, r.job.new];

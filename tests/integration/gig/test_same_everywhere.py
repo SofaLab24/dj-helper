@@ -100,12 +100,12 @@ class SameEverywhere(Gig):
         self.assertEqual(self.row(aiff)['text'], 'The MP3 has 3 cues')
         self.api.answer(mp3, 'keep')
         self.assertEqual(self.order('3')[-1], 'Oru - Ferry.mp3')
-        self.assertEqual(self.api._memory().tried(mp3), run.KEPT_BOTH)
-        # On the last page of a gig, Run.__init__ shows "You kept both"
+        self.assertEqual(self.api._memory().tried(mp3), run.SET)
+        # On the last page of a gig, Run.__init__ shows "You kept both" and not "You kept the old one"
         with self.subTest('gig shows You kept both'):
             self.api._list.rows[mp3].update(verdict='FAKE', level=128)
             g = run.Run(self.api, dict(id='3', name='Sunday'), [self.api._list.rows[mp3]], goal())
-            self.assertEqual(g.status()['tracks'][0]['text'], run.KEPT_BOTH)
+            self.assertEqual(g.status()['tracks'][0]['text'], run.SET)
 
     def test_cues_answer_use_proceeds(self):
         aiff = self.add('Oru - Ferry.aiff', 'pcm_s16be', '1')
@@ -159,6 +159,7 @@ class SameEverywhere(Gig):
         self.assertEqual(self.row(good)['text'], 'The fake MP3 has 3 cues')
         self.assertEqual(self.row(good)['was'], '1')
         self.api.answer(good, 'keep')
+        self.api.keep_both([bad])           # otherwise it doesn't ask again
         self.api._list.rows[bad].update(verdict='OK', level=320, state='good', bars='2')
         self.run_same([[good, [bad]]])
         self.assertEqual(self.row(good)['text'], 'The old MP3 has 3 cues')

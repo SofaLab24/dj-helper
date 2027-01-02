@@ -5,9 +5,9 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r);
+  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r), put = same && same.both === 'set' && same.winner.became === 'Added' && canUndo(same.winner) && same.winner !== r;
   const mySaid = !twin && !r.copy ? toldPairs.filter(s => s.paths.some(p => every.some(f => f.path.toLowerCase() === p.toLowerCase()))) : [];
-  const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, mySaid, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
+  const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, same?.both, put, mySaid, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
   if (shows === info.shows) return;
   const sameTrack_ = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
   info.shows = shows; info.path = r.path;
@@ -20,7 +20,7 @@ function info() {
   else if (doubt) act.append(button('big caps go', '', r.job.ask === 'same' ? `${r.job.as_} everywhere` : 'Use new', () => answer(r, 'use')), button('big caps', '', r.job.ask === 'same' ? 'Keep both' : 'Keep old', () => answer(r, 'keep')));
   else if (kind === 'busy') act.append(progress(text));
   else if (doubtful(r)) act.classList.add('three'), act.append(button('big caps', 'check', 'Good', () => answer(r, 'good')), button('big caps', 'x', 'Fake', () => answer(r, 'fake')));
-  else if (same && (kind === 'same' || kind === 'word')) act.append(sameBtn(r, same, 'big caps go'));
+  else if (same && (kind === 'same' || kind === 'word')) act.append(sameBtn(r, same, 'big caps go'), ...same.both === 'ready' ? [button('big caps', '', 'Keep both', () => keepBoth(same))] : []);
   else if (showConvert) act.append(converter(r, 'big caps', 'Convert to AIFF'));
   else if (kind === 'can' || kind === 'word' || kind === 'undo' && small(r)) act.append(upgrader(r, small(r) ? 'big caps' : 'big caps go'));
   const parts = [close, head, line], p = (text, cls = 'sm') => el('p', cls, text);
@@ -29,6 +29,8 @@ function info() {
   if (facts.length && there) { const f = el('div', 'facts'); f.append(...facts.map(text => el('span', '', text))); parts.push(f); }
   if (['unsure', 'broken'].includes(r.state) && r.reason) parts.push(p(`${r.reason}.`.replace(/\.\.$/, '.')));
   if (twin) parts.push(p(cur.text, ''));
+  else if (same?.both === 'ready' && kind === 'same') parts.push(p(`${nowHas(same)}.`, ''));
+  else if (same?.both && kind === 'word') parts.push(p(`${more}.`));
   else if (doubt || r.job?.text && settled(r) && (kind === 'word' || kind === 'can')) parts.push(p(r.job.text, doubt ? '' : 'sm'));
   if (!every.includes(r) && placeOf(r)) parts.push(p(placeOf(r).replace(/^(?!In )/, 'In ')));       // its file is gone
   if (every.length) {
@@ -47,7 +49,8 @@ function info() {
     parts.push(button('pill below', 'back', 'Undo', () => sameTrack(s.pair, '')));
   }
   if (doubted(r)) parts.push(p(`${doubted(r)}.`));
-  if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : r.many ? 'Undo, put the old ones back' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
+  if (canUndo(r)) parts.push(button('pill below', 'back', r.became === 'Added' ? 'Undo, take it out again' : r.many ? 'Undo, put the old ones back' : 'Undo, put the old one back', () => takeBack([r])), ...just.has(r.path) && !cuesOf(r) ? [p('In rekordbox, select it and choose Analyze Track.')] : []);
+  if (put) parts.push(button('pill below', 'back', 'Undo, take it out again', () => takeBack([same.winner])));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', 'same', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
   if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
@@ -73,11 +76,34 @@ function sameInfo(r) {                           // when playlists use different
   if (!paths || paths.length < 2) return null;
   const used = paths.map(p => all.find(x => x.path.toLowerCase() === p.toLowerCase())).filter(f => f && f.lists?.length && f.verdict !== 'MISSING');
   if (used.length < 2) return null;
-  const good = used.filter(f => f.state === 'good');
+  const good = used.filter(f => f.state === 'good'), left = good.filter(f => !staysToo(f));
   if (!good.length) return null;
-  const winner = good.reduce((a, b) => betterFile(b, a) > 0 ? b : a);
-  return { winner, olds: used.filter(f => f !== winner), label: winner.bars === '3' ? 'AIFF everywhere' : 'MP3 320 everywhere' };
+  const winner = (left.length ? left : good).reduce((a, b) => betterFile(b, a) > 0 ? b : a), olds = used.filter(f => f !== winner);
+  return { winner, olds, label: winner.bars === '3' ? 'AIFF everywhere' : 'MP3 320 everywhere', both: left.length ? afterBoth(winner, olds) : '' };
 }
+const cuesOf = f => cues[f.path.toLowerCase()] || 0;
+const staysToo = f => settled(f) && /^You kept both/.test(f.job.text) && f.job.target !== f.path;      // Keep both was about this one. The job of a run is also on the new file
+function afterBoth(winner, olds) {               // how far it is after Keep both: 'set' while the new file needs cues, 'ready' when it has enough, and 'over' when that doesn't matter anymore
+  if (!olds.some(f => staysToo(f))) return '';
+  if (!olds.some(f => staysToo(f) && /Set the cues$/.test(f.job.text))) return 'over';
+  return cuesOf(winner) && cuesOf(winner) >= Math.max(...olds.map(cuesOf)) ? 'ready' : 'set';
+}
+const whereSet = s => `Set the cues on the ${format(s.winner.name)} in rekordbox. It's in ${placeOf(s.winner)}`;
+const nowHas = s => `The ${format(s.winner.name)} has ${plural(cuesOf(s.winner), 'cue')} now`;
+function reminders() {                           // the tracks whose new file has the cues by now
+  const found = new Map();
+  for (const r of all) if (staysToo(r) && !found.has(trackOf(r))) { const s = sameInfo(r); if (s?.both === 'ready' && ![s.winner, ...s.olds].some(f => busy(f) || asks(f))) found.set(trackOf(r), s); }
+  return [...found.values()];
+}
+async function keepBoth(s) {                     // the second time: nothing reminds of it anymore
+  const them = s.olds.filter(staysToo);
+  await pywebview.api.keep_both(them.map(f => f.path));
+  for (const f of them) { leave(f, 'You kept both'); paint(f); }
+  chips(); bar(); info(); pulse();
+}
+addEventListener('focus', async () => {          // back from rekordbox, where the cues may be set by now
+  if (!scan && all.some(staysToo) && await pywebview.api.library_changed()) askVersions();
+});
 function sameTodo() {                            // the tracks for "Same file everywhere" in Activity
   if (folder !== LIBRARY || scan) return [];
   const seen = new Set(), found = [];
@@ -86,7 +112,7 @@ function sameTodo() {                            // the tracks for "Same file ev
     if (seen.has(id)) continue;
     seen.add(id);
     const s = sameInfo(r);
-    if (!s || [s.winner, ...s.olds].some(f => busy(f) || asks(f)) || s.olds.every(f => keptBoth(f))) continue;
+    if (!s || [s.winner, ...s.olds].some(f => busy(f) || asks(f)) || (s.both ? s.both !== 'ready' : s.olds.every(f => keptBoth(f)))) continue;
     found.push(s);
   }
   return found;
