@@ -1,12 +1,13 @@
 """python -m unittest - upgrades in the window: how far they are, the doubts, the way back, and the login."""
+import json
 import unittest
 
 from tests.ui.world import FAKE, OPEN, Page, checked, chips, did, few, playlists, some, track
 
 converted = [track(n, became='Converted', undo=[['1']], lists='1', was=dict(name=n[0] + '.wav', state='good', path=n[0] + '.wav')) for n in ('H.mp3', 'I.mp3')]
 upgraded = [track(f'{n} new.wav', became='Replaced', undo=[['1']], lists='1', was=dict(name=f'{n}.mp3', state='low' if n in 'QR' else 'fake', path=rf'D:\Music\{n}.mp3')) for n in 'PQRST']
-olds = [dict(new=[rf'D:\Music\{n} new.wav'], old=rf'D:\Music\{n}.mp3', size=size * 2 ** 20, cues=cues, why=why) for n, size, cues, why in (
-    ('P', 40, 0, ''), ('Q', 51, 0, ''), ('R', 12, 3, ''), ('S', 7, 0, "It's in a playlist again"))]
+olds = [dict(stay=rf'D:\Music\{n} new.wav', track=[rf'D:\Music\{n} new.wav', rf'D:\Music\{n}.mp3'], old=rf'D:\Music\{n}.mp3', size=size * 2 ** 20, cues=cues, more=cues > 1, doubt='', why=why) for n, size, cues, why in (
+    ('P', 40, 0, ''), ('Q', 51, 1, ''), ('R', 12, 3, ''), ('S', 7, 0, "It's in a playlist"))]
 # U was upgraded in two playlists, and a gig converted it for one of them
 twice = [track('U new.flac', became='Replaced', undo=[['1', '2']], lists='2', was=dict(name='U.mp3', state='fake', path=r'D:\Music\U.mp3')),
          track('V new.aiff', became='Converted', upgraded=True, undo=[['1']], lists='1', was=dict(name='U new.flac', state='good', path=r'D:\Music\U new.flac'))]
@@ -21,17 +22,29 @@ OLDS = r'''
   const start = answers.old_versions, open = async () => { go(whole); go(acts); await wait(); }, inside_ = () => acted.map(a => a.name[0]).join('');
   said.nowhere = [looks, every()];
   await open(); said.button = [looks, every(), inside_()]; press('Done 5'); await wait(); press('All 5'); await wait(); said.once = looks; go(whole); said.back = every(); take(); looks = 0;
-  const right = async name => { row(name).box.click(); await wait(250); const x = [old(), [...$('draw').querySelectorAll('p')].map(p => p.textContent).filter(t => /old version/.test(t))]; return x; };
+  const right = async name => { row(name).box.click(); await wait(250); const x = [old(), [...$('draw').querySelectorAll('p')].map(p => p.textContent).filter(t => /old version|^Stays/.test(t))]; return x; };
   said.right = [await right('P'), await right('R'), await right('S'), await right('T'), looks];
-  await right('R'); answers.delete_old = gone('R'); answers.old_versions = answers.old_versions.filter(o => !o.new[0].includes('R new')); [...$('draw').querySelectorAll('.set')].find(b => /old version/.test(b.textContent)).click();
+  await right('R'); answers.delete_old = gone('R'); answers.old_versions = answers.old_versions.filter(o => !o.stay.includes('R new')); [...$('draw').querySelectorAll('.set')].find(b => /old version/.test(b.textContent)).click();
   said.busy = $('draw').querySelector('.set:last-child').disabled; await wait(); said.one = [take(), text('said'), names(), last('R'), old()]; shut();
   await open(); looks = 0; answers.delete_old = gone('P', 'Q'); answers.old_versions = answers.old_versions.slice(2); $('bin').click(); said.waits = every()[2]; $('bin').click(); await wait(); said.all = [take(), text('said'), inside_(), every(), looks, kinds()];
   go(whole); looks = 0; await right('S'); said.elsewhere = looks; shut();
   answers.getting_ready = { state: 'working', text: '', playlist: '1', goal: { sound: '320+', into: 'copy' }, folder: 'x', tracks: [], total: 1, done: 0 }; answers.old_versions = start; await follow(); await open(); looks = 0; go(whole); await right('S'); said.working = [every(), looks, old(), text('draw').includes('old version')];
-  answers.getting_ready = { state: 'done', tracks: [] }; await follow(); await wait(); said.over = [looks, $('draw').textContent.includes("The old version stays: it's in a playlist again.")]; shut();
+  answers.getting_ready = { state: 'done', tracks: [] }; await follow(); await wait(); said.over = [looks, $('draw').textContent.includes("Stays: it's in a playlist")]; shut();
   await open(); looks = 0; answers.undo = []; await takeBack([row('T')]); await wait(); said.undone = looks;
   answers.old_versions = "DJ Helper can't read this"; await open(); said.unreadable = [every(), text('said')];
-  const one = n => ({ ...start[1], new: [`D:\\Music\\${n} new.wav`], old: `D:\\Music\\${n}.mp3` }); answers.old_versions = [{ ...one('S'), doubt: 'May be another version' }, one('T')]; await open(); said.doubt = [every(), []]; go(whole); await right('S'); said.doubt[1].push(text('draw').includes('The new one may be another version.')); take(); [...$('draw').querySelectorAll('.set')].find(b => /old version/.test(b.textContent)).click(); await wait(); said.doubt[1].push(take()); shut();
+  const one = n => ({ ...start[1], stay: `D:\\Music\\${n} new.wav`, track: [`D:\\Music\\${n} new.wav`, `D:\\Music\\${n}.mp3`], old: `D:\\Music\\${n}.mp3` }); answers.old_versions = [{ ...one('S'), doubt: 'The better one may be another version' }, one('T')]; await open(); said.doubt = [every(), []]; go(whole); await right('S'); said.doubt[1].push(text('draw').includes('The better one may be another version')); take(); [...$('draw').querySelectorAll('.set')].find(b => /old version/.test(b.textContent)).click(); await wait(); said.doubt[1].push(take()); shut();
+'''
+# A is the AIFF, and the others are its doubles. B has more cues, C has to stay, and E only belongs to it because the owner said so
+doubles = [track('A - Tide.aiff', claims='AIFF lossless', kbps=1411, lists='1'), track('B - Tide.mp3'), track('C - Tide.mp3', lists='2'), track('D - Tide.wav', claims='WAV lossless', kbps=1411), track('E - Tide.mp3')]
+every = [r['path'] for r in doubles]
+them = [dict(stay=every[0], track=every, old=p, size=size * 2 ** 20, cues=cues, more=cues > 2, doubt=doubt, why=why) for p, size, cues, doubt, why in (
+    (every[1], 16, 8, '', ''), (every[2], 16, 0, '', "It's in a playlist"), (every[3], 47, 2, '', ''), (every[4], 16, 0, "Only you said that it's the same track", ''))]
+DOUBLES = r'''
+  const right = () => [[...$('draw').querySelectorAll('.set')].map(b => b.textContent).filter(t => /version|Deleting/.test(t)), [...$('draw').querySelectorAll(':scope > p')].map(p => p.textContent)];
+  await askVersions(); go(acts); await wait(); said.all = [$('bin').textContent, $('bin').title];
+  go(whole); said.rows = names(); rows[0].box.click(); await wait(250); said.right = right(); said.lines = lines_();
+  cur = known(EVERY[3]); answers.delete_old = { rows: [1, 3, 4].map(i => { const { box, homes, kept, ...r } = known(EVERY[i]); return { ...r, away: true }; }), text: 'In the Recycle Bin.' }; answers.old_versions = answers.old_versions.slice(1, 2); answers.versions.tracks = [[EVERY[0], EVERY[2]]];
+  press('Delete 3 old versions, 79 MB'); said.busy = right()[0]; await wait(250); said.gone = [take(), names(), all.length, title(cur), right()[0], kinds()[0]];
 '''
 SLOW = r'''
   let let_go; const ask = window.pywebview.api; let first = true;
@@ -115,7 +128,8 @@ class Upgrade(Page):
         converted=(CONVERTED, dict(status=checked(converted, playlists(converted, ('1', 'Friday', 0, ''))))),
         olds=(OLDS, dict(status=checked(upgraded, playlists(upgraded, ('1', 'Friday', 0, ''), ('2', 'Empty', 0, ''))), old_versions=olds)),
         twice=(TWICE, dict(status=checked(twice, playlists(twice, ('1', 'Friday', 0, ''), ('2', 'Peak', 0, ''))),
-                           old_versions=[dict(new=[r['path'] for r in twice], old=r'D:\Music\U.mp3', size=5 * 2 ** 20, cues=0, why='')])),
+                           old_versions=[dict(stay=twice[1]['path'], track=[*(r['path'] for r in twice), r'D:\Music\U.mp3'], old=r'D:\Music\U.mp3', size=5 * 2 ** 20, cues=0, more=False, doubt='', why='')])),
+        doubles=(DOUBLES.replace('EVERY', json.dumps(every)), dict(status=checked(doubles, playlists(doubles, ('1', 'Friday', 0, ''), ('2', 'Peak', 0, ''))), old_versions=them, versions=dict(tracks=[every], asks=[], files=[], cues={}, working=False))),
         slow=(SLOW, dict(status=checked(upgraded), old_versions=olds)),
         tried=(TRIED, dict(status=checked(tried, playlists(tried, ('1', 'Friday', 0, ''), ('2', 'Other', 0, ''), ('3', 'Real', 0, ''))))),
         after_a_gig=(AFTER_A_GIG, dict(status=checked([dict(r, tried=NOBODY if r['name'][0] == 'D' else '') for r in tried], playlists(tried, ('1', 'Friday', 0, ''))))),
@@ -172,11 +186,11 @@ class Upgrade(Page):
         self.says('converted', calm=['Undo', '0'])
 
     def test_the_button_for_the_old_versions(self):
-        size = ['Delete 2 old versions, 91 MB', '2 files, 91 MB, for the Recycle Bin. 1 old version with cues stays', False]
+        size = ['Delete 2 old versions, 91 MB', '2 files, 91 MB, for the Recycle Bin. 1 old version with more cues stays', False]
         self.says('olds', nowhere=[0, False], button=[1, size, 'PQRST'], once=1, back=False)
 
     def test_an_old_version_on_the_right(self):
-        self.says('olds', right=[[['Delete the old version, 40 MB'], []], [['Delete the old version, 12 MB'], ['The old version has 3 cues.']], [[], ["The old version stays: it's in a playlist again."]], [[], []], 4])
+        self.says('olds', right=[[['Delete the old version, 40 MB'], []], [['Delete the old version, 12 MB'], ['The old version has 3 cues, and they go with it.']], [[], ["Stays: it's in a playlist"]], [[], []], 4])
 
     def test_an_upgraded_track_that_a_gig_converted(self):
         self.says('twice', once=['Delete the old version, 5 MB', '1 file, 5 MB, for the Recycle Bin'], converted=[['2 | AIFF 320 | Friday', '2 | FLAC 320 | Peak', 'MP3 | In no playlist'], True], played=[['play', r'D:\Music\U.mp3']])
@@ -189,8 +203,17 @@ class Upgrade(Page):
 
     def test_the_new_one_may_be_another_version(self):
         """The button for all leaves it out, and the one on the right says it and takes it."""
-        said = '1 file, 51 MB, for the Recycle Bin. 1 old version stays, because the new one may be another version'
+        said = '1 file, 51 MB, for the Recycle Bin. 1 old version stays, because it may not be the same track'
         self.says('olds', doubt=[['Delete the old version, 51 MB', said, False], [True, [['delete_old', [r'D:\Music\S.mp3'], False, True]]]])
+
+    def test_several_old_versions_of_a_track(self):
+        stays = "Stays: it's in a playlist"
+        self.says('doubles', all=['Delete the old version, 47 MB', '1 file, 47 MB, for the Recycle Bin. 1 old version with more cues stays. 1 old version stays, because it may not be the same track'], rows='C',
+                  right=[['Delete 3 old versions, 79 MB'], ['One old version has more cues than the file that stays: 8.']],
+                  lines=['3 | AIFF | Friday', '3 | WAV | In no playlist', f'2 | MP3 320 | Peak | {stays}', '2 | MP3 320 | In no playlist', "2 | MP3 320 | In no playlist | Only you said that it's the same track"])
+
+    def test_files_that_had_a_row_leave_the_list(self):
+        self.says('doubles', busy=['Deleting'], gone=[[['delete_old', [every[1], every[3], every[4]], True, True]], 'C', 2, 'C - Tide', [], 'All 1'])
 
     def test_when_the_app_is_asked_about_them(self):
         self.says('olds', elsewhere=1, working=[False, 0, [], False], over=[1, True], undone=1, unreadable=[False, "DJ Helper can't read this"])

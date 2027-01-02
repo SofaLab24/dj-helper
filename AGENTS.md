@@ -139,18 +139,27 @@ The app and every script here only read music files. Nothing renames, moves, rep
 deletes them. There are two exceptions. A file that DJ Helper downloaded or converted itself:
 an upgrade moves it into the folder of the old track, **Add** moves a downloaded new track into the folder where most tracks
 of its playlist are, and Undo moves them back. And an old version can go to the Recycle Bin, see below. The original of a
-converted track is only read.
+converted track is only read, until the owner deletes it as an old version.
 
 Only `gig/copies.py` may delete finished music files (`soulseek/downloads.py` throws away downloads that fail
 the check, and the FLAC or WAV after it became an AIFF or an MP3 320), and only those that it converted itself for a copy of a playlist: listed in
 `copies.json`, directly in the folder of that copy, and while the original is still there.
 `Copies._remove` checks all of that, whatever `copies.json` says. Never delete them any other way.
 
-Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old version, which is a fake or a track below 320 that an
-upgrade replaced: only when the owner presses **Delete 2 old versions** or **Delete the old version**. `Api.delete_old` checks everything
-again after each press: the old one is still a fake or below 320, in no playlist, unchanged since the upgrade, not needed by a copy
-and not open in another program, the new one is there and good enough, and the drive has a Recycle Bin. When the new one may be
-another version, only the button of that one track takes the old one. When one of these isn't sure, the file stays. Never delete them any other way.
+Only `library/bin.py` may put a file of the owner into the Recycle Bin, and only an old version, which is a file of a track that has a better or
+equal one: only when the owner presses **Delete 2 old versions** or **Delete the old version**. One file of each track always stays, and it's chosen
+before anything goes: the good AIFF, or the best good MP3 320 when there is no lossless one. While the best one is a WAV or FLAC, only fakes
+and tracks below 320 may go. `Api.delete_old` checks everything again after each press, and before each single file:
+
+- The one that stays is there, was read again from start to end just now, is good, is in a playlist, and is another file on the disk than the old one.
+- Both are the same track: the app made or found one for the other, or their sound is the same. When only the owner said so, it takes the button of
+  that one track. The button for all of them leaves it alone.
+- The old one is in no playlist, not needed by a copy, not open in another program, and unchanged since it was compared or replaced.
+- A lossless one only goes when the AIFF has the same sample rate, bits and channels, or more.
+- One with more cues than the one that stays also takes the button of that one track.
+- The drive has a Recycle Bin.
+
+When one of these isn't sure, the file stays. Never delete them any other way.
 
 Only `library/replace.py` may change the rekordbox library: only when the owner presses
 **Upgrade**, **Use new**, **Undo**, **Convert**, **AIFF everywhere**, **MP3 320 everywhere**, **Same file everywhere**, **Keep both**, or **AIFF**, **MP3 320** or **Add** for a new track, or **Start** with **Change it**, only while rekordbox is closed, after a copy, and in one transaction. A track that waited for rekordbox when the app closed goes in the next time the app is open, without another press: only what the owner pressed **AIFF**, **MP3 320** or **Add** for and didn't stop, only into the same library and playlist, and only while its file is there and unchanged. Nothing else

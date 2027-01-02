@@ -21,8 +21,9 @@ from check import realquality as q
 from check.checked import Checked, about
 from check.players import refused
 from gig import convert, copies, plan
-from library import bin, rekordbox
+from library import rekordbox
 from library.adding import Adding
+from library.old import Old
 from library.versions import Versions
 from tracks import LIBRARY, Tracks
 
@@ -72,6 +73,7 @@ class Api:
         self._activity = activity.Activity()
         self._adding = Adding(self)             # new tracks on their way into a playlist
         self._files = Versions(self)            # which files are the same track
+        self._old = Old(self)                   # which of them can go to the Recycle Bin
 
     def _open(self, dropped=''):
         """What is there without a click: the folder that was dropped on the .exe, or the library. Without them, the start screen."""
@@ -663,93 +665,36 @@ class Api:
                 return files.went_wrong(e)
             return list(rows.values())
 
-    # the old versions. Nothing else takes away music of the owner, so a file stays when anything about it isn't sure
+    # the old versions, see library/old.py
 
     def old_versions(self):
-        """The fakes and the tracks below 320 that the upgraded tracks in the list replaced, each of them once. why: '' when it can go to the Recycle Bin.
-        -> new, old, size, cues, doubt and why. doubt: nobody knows if the new one is the same version. new has all tracks that took its place. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
-        from library import replace
-        now, wanted, doubts = self._list, {}, {}
-        kept = {os.path.normcase(c['old']) for changes in list(now.changes.values()) for c in changes if c['how'] in ('Converted', 'Same')}
-        for r in list(now.results):
-            ups = list(now.upgrades(r['path'])) if r.get('upgraded') else []
-            doubt = next((c['doubt'] for c in ups if c.get('doubt')), '')      # also of one in between: the first one may be another version too then
-            for c in ups:
-                key = os.path.normcase(c['old'])
-                if key not in kept and q.state(self._checked.result(c['old'])) in ('fake', 'low'):
-                    wanted.setdefault(key, []).append((r['path'], c))
-                    doubts[key] = doubts.get(key) or doubt
-        if not wanted:
-            return []
-        try:
-            library = self._library()
-            used = {os.path.normcase(p) for p, lists in rekordbox.read(library)[0].items() if lists}
-            cues = [(os.path.normcase(p), n) for p, n in rekordbox.cues(library).items()]
-            originals = self._copies().originals()
-        except (RuntimeError, replace.Stop) as e:
-            return str(e)
-        except OSError as e:
-            return f"DJ Helper can't read which copies it made: {e.strerror}"
-        return [dict(new=[new for new, _ in changes], old=changes[-1][1]['old'], size=files.size(files.stamp(changes[-1][1]['old'])), cues=sum(n for p, n in cues if p == key), doubt=doubts[key],
-                     why=next(filter(None, (self._stays(new, c, used, originals) for new, c in changes)), ''))
-                for key, changes in wanted.items()]
-
-    def _stays(self, new, c, used, originals):
-        """Why this old file can't go, or ''. used, originals: the paths that are in a playlist, and those that a copy needs"""
-        old = c['old']
-        try:
-            if os.path.samefile(new, old):
-                return 'The new file is gone'
-        except OSError:                         # one of them isn't there, or nobody can tell
-            return 'The new file is gone'
-        if not q.good_enough(self._checked.result(new)):
-            return "The new one isn't good enough"
-        if os.path.normcase(old) in used:
-            return "It's in a playlist again"
-        if files.stamp(old) != c['stamp']:
-            return 'It changed since you upgraded it'
-        if os.path.normcase(old) in originals:
-            return 'A copy of a playlist was made from it'
-        return '' if bin.holds(old) else 'Its drive has no Recycle Bin'
+        """The files in the library that have a better or equal one of the same track, each of them once. why: '' when it can go to the Recycle Bin.
+        -> stay, track, old, size, cues, more, doubt and why. stay: the file that stays. track: all files of the track. more: whether it has more cues than that
+        one. doubt: why it may not be the same track, or ''. Or why none of them can go, as text. Copies the library, so only ask when it's shown"""
+        return self._old.found()
 
     def delete_old(self, olds, cues=False, doubt=False):
-        """Puts these old versions into the Recycle Bin, if they still can go. cues: also those with cues. doubt: also
-        those whose new one may be another version. Only the button of one track says so.
-        -> rows: the tracks that are different now, like in undo(). text: what happened"""
+        """Puts these old versions into the Recycle Bin, if they still can go. Everything is checked again before each of them. cues: also those with more
+        cues. doubt: also those that may not be the same track. Only the button of one track says so, so that counts for no more than one track.
+        -> rows: the tracks that are different now, and those that are gone have away. text: what happened"""
         with self._replacing:
-            if why := self._getting():
+            if why := self._getting() or ('DJ Helper is checking your library. Try again when it is done' if self._list.state == 'scanning' else ''):
                 return dict(rows=[], text=why)
-            now, found = self._list, self.old_versions()
-            if isinstance(found, str):
-                return dict(rows=[], text=found)
-            found, gone, stay = {os.path.normcase(f['old']): f for f in found}, [], []
-            for key in dict.fromkeys(map(os.path.normcase, olds)):
-                if why := self._throw(found.get(key), cues, doubt):
-                    stay.append(why)
-                else:
-                    gone.append(found[key]['old'])
-            text = [('The old version is' if len(gone) == 1 else f'{len(gone)} old versions are') + ' in the Recycle Bin. To take '
-                    + ('it' if len(gone) == 1 else 'them') + ' out of rekordbox too, plug in your drives and choose File > Display All Missing Files there.'] if gone else []
-            if stay:
-                text.append(f"{len(stay)} {'stays' if len(stay) == 1 else 'stay'}: {stay[0]}.")
-            return dict(rows=now.went(), text=' '.join(text))
+            return self._old.delete(olds, cues, doubt)
 
-    @staticmethod
-    def _throw(f, cues, doubt):
-        """f: from old_versions(), or None. -> why it stays, or '' when it's in the Recycle Bin"""
-        if not f:
-            return "It isn't an old version anymore"
-        if f['why'] or f['cues'] and not cues:
-            return f['why'] or 'It has cues'
-        if f['doubt'] and not doubt:
-            return 'The new one may be another version'
-        if files.used(f['old']):
-            return 'Another program uses it'
+    def _hears(self, path):
+        """-> how many seconds can be heard. 0 when it can't be read"""
+        from library.old import whole
         try:
-            bin.throw(f['old'])
-        except OSError:
-            return "Windows couldn't put it into the Recycle Bin"
-        return ''
+            return apart(whole, path)
+        except Exception:
+            return 0
+
+    def _took_place(self, old, stay):
+        """This old version was deleted. Otherwise the next check would say that the file of a track is gone."""
+        new = files.load(settings.beside('replaced.json')).get(os.path.normcase(old))
+        if not isinstance(new, str) or not files.stamp(new):
+            self._remember(old, stay)
 
     def _unify(self, winner, olds, target, place):
         """Puts target into every playlist of olds (and of winner when target was converted from it), as one undoable press."""

@@ -5,9 +5,9 @@ function info() {
   if (was !== cur?.box || !opened) was?.classList.remove('open');
   if (!r || !opened || adding) { opened = false; box.hidden = true; info.shows = info.path = ''; clearTimeout(info.t); return; }
   cur.box?.classList.add('open'); box.hidden = false;
-  const [kind, text, more] = lastOf(r), before = oldOf(r), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r), put = same && same.both && same.winner.both && !(same.winner === r && canUndo(r));      // put: Keep both put the new file into a playlist, maybe into another one than this
+  const [kind, text, more] = lastOf(r), before = oldsOf(r), goes = before.filter(o => !o.why), notes = new Map(before.map(o => [o.old.toLowerCase(), o.why ? `Stays: ${o.why[0].toLowerCase() + o.why.slice(1)}` : o.doubt])), { twin, tells } = at === acts ? cur : {}, every = filesOf(r, twin), fresh = freshOf(r), same = !twin && sameInfo(r), put = same && same.both && same.winner.both && !(same.winner === r && canUndo(r));      // put: Keep both put the new file into a playlist, maybe into another one than this
   const mySaid = !twin && !r.copy ? toldPairs.filter(s => s.paths.some(p => every.some(f => f.path.toLowerCase() === p.toLowerCase()))) : [];
-  const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, same?.both, put, mySaid, before, undoing, every.map(f => lineOf(f, fresh, twin && tells))]);
+  const shows = JSON.stringify([twin && cur.id, r.path, kind, text, more, r.state, r.said, r.job?.new, r.job?.ask, r.job?.as_, r.many, same?.label, same?.both, put, mySaid, before, undoing, binning, every.map(f => lineOf(f, fresh, twin && tells))]);
   if (shows === info.shows) return;
   const sameTrack_ = info.path === r.path, label = b => b.getAttribute('aria-label') || b.textContent, focus = box.contains(document.activeElement) && label(document.activeElement);
   info.shows = shows; info.path = r.path;
@@ -35,7 +35,7 @@ function info() {
   if (!every.includes(r) && placeOf(r)) parts.push(p(placeOf(r).replace(/^(?!In )/, 'In ')));       // its file is gone
   if (every.length) {
     const list = el('div', 'files');
-    list.setAttribute('role', 'list'); list.append(...every.map(f => fileLine(f, every.length > 1 && f.path === r.path, fresh, twin && tells)));
+    list.setAttribute('role', 'list'); list.append(...every.map(f => fileLine(f, every.length > 1 && f.path === r.path, fresh, twin && tells, !twin && notes.get(f.path.toLowerCase()))));
     parts.push(el('h3', '', 'Versions'), list);
   }
   if (act.childElementCount) parts.push(act);
@@ -53,15 +53,14 @@ function info() {
   if (put) parts.push(button('pill below', 'back', 'Undo, take it out again', () => takeBack([same.winner], same.winner.undo.at(-1))));
   if (r.state === 'fake' && !r.stops && !r.said && !r.copy && ['can', 'word', 'same', ''].includes(kind)) parts.push(button('set', 'check', "No, it's good", () => answer(r, 'good')));
   if (there || loose) parts.push(button('set', 'folder', 'Show the file', () => pywebview.api.reveal(loose ? r.job.new : r.path)));
-  if (before?.why) parts.push(p(`The old version stays: ${before.why[0].toLowerCase()}${before.why.slice(1)}.`));
-  else if (before) {
-    const b = button('set', 'bin', `Delete the old version, ${space(before.size)}`, () => discard([before], !!before.cues, !!before.doubt));
-    if (before.cues) parts.push(p(`The old version has ${plural(before.cues, 'cue')}.`));
-    if (before.doubt && !doubted(r)) parts.push(p('The new one may be another version.'));
-    b.title = `${before.old.split(/[\\/]/).at(-1)} goes to the Recycle Bin`; b.disabled = undoing; parts.push(b);
+  if (goes.length && !twin) {
+    const one = goes.length === 1, cued = goes.filter(o => o.more), size = space(goes.reduce((sum, o) => sum + o.size, 0));
+    const b = button('set', 'bin', binning ? 'Deleting' : `Delete ${one ? 'the old version' : `${goes.length} old versions`}, ${size}`, () => discard(goes, !!cued.length, goes.some(o => o.doubt)));
+    if (cued.length) parts.push(p(one ? `The old version has ${plural(goes[0].cues, 'cue')}, and they go with it.` : `${cued.length === 1 ? 'One old version has' : `${cued.length} old versions have`} more cues than the file that stays: ${and(cued.map(o => String(o.cues)))}.`));
+    b.title = `${and(goes.map(o => o.old.split(/[\\/]/).at(-1)))} ${one ? 'goes' : 'go'} to the Recycle Bin`; b.disabled = undoing; parts.push(b);
   }
   box.replaceChildren(...parts);
-  if (!sameTrack_) { box.scrollTop = 0; if (upgraded(r)) askOlds(150); }     // not for every track while going through the list with the keys
+  if (!sameTrack_) { box.scrollTop = 0; if (several(r)) askOlds(150); }     // not for every track while going through the list with the keys
   if (focus !== false) ([...box.querySelectorAll('button')].find(b => label(b) === focus) || close).focus({ preventScroll: true });
 }
 
@@ -129,6 +128,7 @@ async function askVersions() {
   kin = new Map(found.tracks.flatMap(paths => paths.map(p => [p.toLowerCase(), paths]))); others = new Map(found.files.map(f => [f.path.toLowerCase(), f])); better = new Set((found.better || []).map(p => p.toLowerCase())); cues = found.cues; doubles = found.asks; toldPairs = found.said || [];
   numbers(); pulse();
   if (at === acts || !adding && was !== snapshot()) render(); else info();
+  if (was !== snapshot()) askOlds();
   if (found.working && !working()) askVersions.t = setTimeout(askVersions, 2000);      // while an upgrade or a gig works, nothing is compared. follow() asks again after that
 }
 async function sameTrack(pair, what) {           // the owner's answer: 'same', 'other', or '' to take it back
@@ -144,7 +144,8 @@ function filesOf(r, twin) {                      // twin: the other one of a que
   const paths = new Map(), add = path => path && paths.set(path.toLowerCase(), path), own = r.path.toLowerCase(), fresh = freshOf(r), rank = f => fresh && f.path === fresh ? 9 : fresh && f === r ? 8 : KEYS.bars(f) ?? -1;      // the new one and yours come first
   add(r.path); kin.get(own)?.forEach(add);
   if (twin) { add(twin.path); kin.get(twin.path.toLowerCase())?.forEach(add); }
-  if (canUndo(r)) { add(r.was?.path); add(oldOf(r)?.old); }      // also when nobody knows if it's the same one
+  if (canUndo(r)) add(r.was?.path);              // also when nobody knows if it's the same one
+  if (!twin) oldsOf(r).forEach(o => o.track.forEach(add));
   add(fresh);
   return [...paths].map(([key, path]) => key === own ? r : all.find(x => x.path.toLowerCase() === key) || others.get(key) || { path, name: path.split(/[\\/]/).at(-1), bars: path !== fresh ? '' : /\.mp3$/i.test(path) ? '2' : '3', ...r.was?.path === path && { state: r.was.state } })
     .filter(f => f.verdict !== 'MISSING').sort((a, b) => rank(b) - rank(a));
@@ -158,10 +159,10 @@ function lineOf(f, fresh, tells) {               // what it is, how big, where i
   const n = cues[f.path.toLowerCase()], bad = { fake: ' fake', broken: ' broken' }[f.state];
   return [f.path, f.bars, format(f.name) + (bad || (f.kbps && !lossless(f) ? ` ${f.kbps}` : '')), f.size ? space(f.size) : '', [tells && tells(f), f.path === fresh && !f.lists?.length ? 'The new one' : placeOf(f), n && plural(n, 'cue')].filter(Boolean).join('. ')];
 }
-function fileLine(f, on, fresh, tells) {         // on: it's the one that the row in the list is about
+function fileLine(f, on, fresh, tells, note) {   // on: it's the one that the row in the list is about. note: why an old version stays, or may be another track
   const [path, worth, text, size, where] = lineOf(f, fresh, tells), box = el('div', on ? 'file on' : 'file'), what = el('div', 'kind');
   what.append(el('b', '', text), el('span', 'sm', size)); box.setAttribute('role', 'listitem'); box.title = path;
-  box.append(player(path, path), worth ? bars(worth) : el('span'), what, el('p', 'sm', where));
+  box.append(player(path, path), worth ? bars(worth) : el('span'), what, el('p', 'sm', where), ...note ? [el('p', 'sm', note)] : []);
   return box;
 }
 function shut() { opened = false; info(); if (cur?.box) cur.box.focus({ preventScroll: true }); }

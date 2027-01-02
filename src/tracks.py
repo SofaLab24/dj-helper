@@ -248,9 +248,11 @@ class Tracks:
             if c['how'] != 'Added' and c['old'] not in seen:
                 yield from self.upgrades(c['old'], (*seen, new, c['old']))
 
-    def went(self):
-        """Some old files were deleted. -> the tracks in the list that are different now"""
-        rows = []
+    def went(self, gone=()):
+        """These old files were deleted. -> the tracks in the list that are different now, and those that are gone have away"""
+        gone = set(map(os.path.normcase, gone))
+        rows = [{**r, 'away': True} for r in self.results if os.path.normcase(r['path']) in gone]
+        self.results[:] = [r for r in self.results if os.path.normcase(r['path']) not in gone]
         for r in self.results:
             if r.get('undo'):
                 before = dict(r)

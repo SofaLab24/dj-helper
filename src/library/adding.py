@@ -132,6 +132,13 @@ class Adding:
                     out.append({**e['version'], 'new': e.get('file') or e['version'].get('new', '')})
             return out
 
+    def needs(self):
+        """-> the files that still wait to go into a playlist, also those of another library or from before the app was closed. OSError when nobody can tell"""
+        with self._lock:
+            waits = [e for e in self._all.values() if e['state'] != 'failed']
+        waits += [e for e in files.read(settings.beside('waiting.json')).values() if isinstance(e, dict)]
+        return {p for e in waits for p in (e.get('file'), e.get('have'), e.get('old')) if isinstance(p, str) and p}
+
     def knows(self, path):
         with self._lock:
             return any(e.get('file') == path for e in self._all.values())

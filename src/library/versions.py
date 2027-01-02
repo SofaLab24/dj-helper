@@ -139,9 +139,16 @@ class Versions:
 
         for path in [r['path'] for r in list(now.results)] + now.left_out:
             there(path)
+        def before(path, seen=()):              # what was there before a file that is deleted by now
+            for c in now.changes.get(path, []):
+                if c['old'] and c['old'] not in (path, *seen):
+                    yield from [there(c['old'])] if files.stamp(c['old']) else before(c['old'], (path, *seen))
+
         for new, changes in list(now.changes.items()):
             for c in changes:
-                if c['old'] and (a := there(c['old'])) and (b := there(new)):
+                if c['old'] and not files.stamp(c['old']) and (b := there(new)):
+                    maybe += [(a, b) for a in before(c['old'], (new,)) if a and a != b]
+                elif c['old'] and (a := there(c['old'])) and (b := there(new)):
                     (made if c['how'] == 'Converted' and files.stamp(c['old']) == c['stamp'] else maybe).append((a, b))
                     if not c.get('doubt'):      # or the list would have two rows as long as an upgrade works
                         fresh.add(frozenset((a, b)))
@@ -172,6 +179,79 @@ class Versions:
         yes, no = ({two for two, (_, said) in heard.items() if said == what and two <= found.keys()} for what in ('same', 'other'))
         return together([*made, *(two for two in maybe if sounds(two) == 'same')], {two for two, (sound, _) in heard.items() if sound == 'other'}, yes, no), no
 
+    @staticmethod
+    def _sure(found, made, tracks, heard, more=()):
+        """-> {key: the keys of all that are the same recording for sure}: one was made from the other, or they sound the same. more: pairs that count too"""
+        pairs = [*made, *more, *(tuple(two) for two, (sound, _) in heard.items() if sound == 'same' and two <= found.keys())]
+        return together([(a, b) for a, b in pairs if b in tracks.get(a, ())], frozenset())
+
+    def families(self):
+        """For the old versions, see old.py. -> the tracks with several files, each as {key: path, r and copy like in _files(), sure, said and known}. sure: the keys of all
+        files that are the same recording for sure, or that an upgrade put there without a doubt. Those are compared before one of them goes. said: whether the owner
+        said that it's the same track as another one. known: whether it's the file that was compared or replaced, and nobody changed it since.
+        What an upgrade replaced belongs to the track too, when the sound is another one"""
+        now = self._api._list
+        if now.folder != LIBRARY or not now.library or now.state != 'done':
+            return []
+        found, made, maybe, fresh, _, _ = self._files(now)
+        heard, memory = self._heard(), self._api._memory()
+        tracks, no = self._tracks(found, made, maybe, fresh, heard)
+        put, doubts, known = [], set(), {k for two in heard for k in two} | {a for a, _ in made}
+        for new, changes in list(now.changes.items()):
+            for c in changes:
+                a, b = _key(c['old']), _key(new)
+                if c['old'] and a != b and a in found and b in found:
+                    put.append((a, b))
+                    if c.get('doubt'):
+                        doubts.add(frozenset((a, b)))
+                    if files.stamp(c['old']) == c['stamp']:
+                        known.add(a)
+        known.update(b for a, b in made if self._made(memory, found[a]['path'], b))
+        sure = self._sure(found, made, tracks, {two: e for two, e in heard.items() if two not in doubts}, [tuple(two) for two in fresh if two not in heard])
+        every = together([(a, b) for t in {id(t): t for t in tracks.values()}.values() for a, b in itertools.pairwise(sorted(t))], no, put, no)
+        said = {k for two, (_, who) in heard.items() if who == 'same' for k in two}
+        return [{k: dict(found[k], sure=sure.get(k, {k}), said=k in said, known=k in known) for k in sorted(t)}
+                for t in {id(t): t for t in every.values()}.values() if len(t) > 1]
+
+    @staticmethod
+    def _made(memory, a, b):
+        """Whether b was made from a, and both are as they were then."""
+        new = memory.get(a, os.path.splitext(b)[1].lower()) if b.lower().endswith(tuple(plan.ENDINGS.values())) else None
+        return bool(new) and _key(new) == _key(b)
+
+    def same(self, a, b):
+        """Whether these two are the same recording for sure, as they are now. Compares them when nobody has done that yet"""
+        memory, two = self._api._memory(), sorted((a, b), key=_key)
+        if self._made(memory, a, b) or self._made(memory, b, a):
+            return True
+        if known := self._heard().get(frozenset(map(_key, two))):
+            return known[0] == 'same'
+        stamps, same = [files.stamp(p) for p in two], self._api._same(*two)
+        if None in stamps or stamps != [files.stamp(p) for p in two]:
+            return False
+        with contextlib.suppress(OSError):
+            self.keep({'|'.join(map(_key, two)): [*stamps, 'same' if same else 'other', 'sound']})
+        return same
+
+    def handed(self, old, stay, sure):
+        """Before old is deleted. sure: whether it's the same recording as the one that stays. -> for keep(): what was said about old and another file, for the one that stays"""
+        a, b, heard, found = _key(old), _key(stay), self._heard(), {}
+        for two, (sound, who) in heard.items():
+            if a not in two or b in two:
+                continue
+            c, = two - {a}
+            there = heard.get(frozenset((b, c)))
+            if who == 'sound' and (there or not sure) or there and there[1] != 'sound':     # an answer about the two themselves counts more
+                continue
+            keys = sorted((b, c))
+            found['|'.join(keys)] = [*map(files.stamp, keys), there[0] if there else sound if sure else 'other', who]
+        return found
+
+    @staticmethod
+    def keep(found):
+        """OSError when it can't be written down."""
+        files.save(settings.beside('versions.json'), **found)
+
     def yours(self, known=None):
         """For an upgrade and a gig. -> a function: path -> the other files of its track that are no part of a copy, each with r, cues and sure, and the paths of
         all that are the same recording for sure: one was made from the other, or they sound the same. The others are only together because the owner said so,
@@ -181,8 +261,7 @@ class Versions:
             return lambda path: ([], [])
         found, made, maybe, fresh, heard = known or (*self._files(now)[:4], self._heard())
         tracks, _ = self._tracks(found, made, maybe, fresh, heard)
-        pairs = [*made, *(tuple(two) for two, (sound, _) in heard.items() if sound == 'same' and two <= found.keys())]
-        sure, cues = together([(a, b) for a, b in pairs if b in tracks.get(a, ())], frozenset()), self._cues[1]
+        sure, cues = self._sure(found, made, tracks, heard), self._cues[1]
 
         def of(path):
             key = _key(path)

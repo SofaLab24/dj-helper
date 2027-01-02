@@ -30,6 +30,15 @@ def stamp(path):
     return [s.st_size, s.st_mtime_ns] if stat.S_ISREG(s.st_mode) else None
 
 
+def identity(path):
+    """What is the same for every path that leads to this file, also through a link. None when it is gone, or the drive doesn't say."""
+    try:
+        s = os.stat(path)
+    except OSError:
+        return None
+    return (s.st_dev, s.st_ino) if s.st_ino else None
+
+
 def size(stamp):
     return stamp[0] if stamp else 0
 

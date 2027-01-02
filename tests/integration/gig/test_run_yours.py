@@ -74,10 +74,10 @@ class Upgrade(Yours):
         self.assertEqual((self.orders(), self.api.activity(), self.tried(self.bad, self.flac)), (self.before, [], [run.KEPT, '']))
         self.right()
 
-    def test_the_old_fake_can_go_and_the_flac_cannot(self):
+    def test_the_old_fake_and_the_flac_can_go(self):
         self.up()
         with mock.patch.object(bin, 'holds', lambda path: True):
-            self.assertEqual([(o['old'], o['why']) for o in self.api.old_versions()], [(self.bad, '')])
+            self.assertEqual([(o['old'], o['stay'], o['why']) for o in self.api.old_versions()], [(self.flac, self.aiff, ''), (self.bad, self.aiff, '')])
 
     def test_a_fake_that_rekordbox_does_not_know_anymore_changes_nothing(self):
         self.change("DELETE FROM djmdSongPlaylist WHERE ContentID = 'Wren - Dusk.mp3'", "DELETE FROM djmdContent WHERE ID = 'Wren - Dusk.mp3'")

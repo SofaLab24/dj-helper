@@ -125,7 +125,8 @@ def scenes(drawing, found):
                               did('Friday', 'gig', 1, into='copy', text='CDJ-2000'), did('Peak time', 'gig', 1, into='here', place='1', text='CDJ-2000', paths=[others[1]['path']])])
     return {name: (height, {**base, **answers}, steps) for name, height, answers, steps in (
         ('window', 640, {}, 'go(playlists[1])'),
-        ('track', 620, dict(versions=dict(tracks=[[path['Nightbus'], r'D:\Music\Nightbus.aiff']], asks=[], files=[dict(better(rows[1], 'Nightbus.aiff'), lists=[], copy='')], cues={path['Nightbus'].lower(): 3}, working=False)),
+        ('track', 620, dict(versions=dict(tracks=[[path['Nightbus'], r'D:\Music\Nightbus.aiff']], asks=[], files=[dict(better(rows[1], 'Nightbus.aiff'), lists=[], copy='')], cues={path['Nightbus'].lower(): 3}, working=False),
+                            old_versions=[dict(stay=r'D:\Music\Nightbus.aiff', track=[path['Nightbus'], r'D:\Music\Nightbus.aiff'], old=path['Nightbus'], size=1, cues=3, more=True, doubt='', why="It's in a playlist")]),
          "go(playlists[1]); rows[1].box.click()"),
         ('upgrade', 560, dict(status=status(upgraded), getting_ready=upgrading), 'go(playlists[1])'),
         ('activity', 640, activity, 'go(acts)'),
