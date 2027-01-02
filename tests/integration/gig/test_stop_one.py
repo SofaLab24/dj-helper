@@ -6,7 +6,6 @@ from unittest import mock
 import settings
 from check import realquality as q
 from gig import convert, run
-from tests.integration.gig.test_run_stop import NextToNewTracks
 from tests.integration.gig.test_run_yours import Yours
 from tests.pretend.gig import DULL, NEW, Gig
 
@@ -243,16 +242,6 @@ class Everywhere(OneOfThem):
         self.api.answer(self.flac, 'use')
         self.assertEqual((self.orders(), self.api.tried()), (before, {self.mp3: run.SET}))
 
-
-class WithTheRealFinder(NextToNewTracks):
-    def test_only_the_upgrade_ends(self):
-        """Its unfinished download is thrown away, and the new track arrives."""
-        state = self.both(lambda: self.api.upgrade([self.fake], '1'), lambda: self.api.stop_track(self.fake))
-        self.assertEqual((state, self.new()['state'], self.order('1')[-1], self.api.activity()), ('done', 'found', 'Fake.flac', []))
-        self.assertEqual(os.listdir(self.home), [os.path.basename(self.new()['new'])])
-
-
-del NextToNewTracks, Yours                          # their own tests run where they are
 
 if __name__ == '__main__':
     unittest.main()

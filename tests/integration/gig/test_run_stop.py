@@ -354,7 +354,7 @@ class NextToNewTracks(Gig):
 
     def both(self, start, act):
         """act() while both are downloading. -> how the run ended"""
-        self.world.freeze, self.world.freeze_after, look, acted = 'download', 2, self.real.status, []
+        self.world.freeze, self.world.freeze_after, look, find, acted = 'download', 1, self.real.status, self.api._find_better, []
 
         def status():
             if self.world.frozen.is_set() and not acted:
@@ -363,8 +363,13 @@ class NextToNewTracks(Gig):
                 self.world.freeze = ''
                 self.world.frozen.clear()
             return look()
-        with mock.patch.object(self.real, 'status', status):
-            self.assertEqual(self.api.download([self.new()['path']], small=True), '')
+        def find_better(*args):                     # until then the clock stands still, or the new track would be finished on a slow PC
+            find(*args)
+            self.world.freeze_after = 2
+            self.world.frozen.clear()
+        self.assertEqual(self.api.download([self.new()['path']], small=True), '')
+        self.assertTrue(self.world.frozen.wait(20))
+        with mock.patch.object(self.real, 'status', status), mock.patch.object(self.api, '_find_better', find_better):
             self.assertEqual(start(), '')
         self.assertTrue(acted)
         self.assertTrue(self.real._ended.wait(20))
@@ -386,6 +391,12 @@ class NextToNewTracks(Gig):
                 self.setUp()
                 self.assertEqual((self.both(dict(self.runs())[name], stop), self.new()['state']), ('done', ''))
                 self.assertEqual({t['path']: t['state'] for t in self.real.status()['tracks']}[self.fake], 'found')
+
+    def test_stopping_one_track_only_ends_its_upgrade(self):
+        """Its unfinished download is thrown away, and the new track arrives."""
+        state = self.both(lambda: self.api.upgrade([self.fake], '1'), lambda: self.api.stop_track(self.fake))
+        self.assertEqual((state, self.new()['state'], self.order('1')[-1], self.api.activity()), ('done', 'found', 'Fake.flac', []))
+        self.assertEqual(os.listdir(self.home), [os.path.basename(self.new()['new'])])
 
     def test_logging_out_ends_both(self):
         with mock.patch.object(soulseek, 'forget_login'):
