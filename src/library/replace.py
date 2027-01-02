@@ -1,4 +1,4 @@
-"""Puts a new track into the playlists of an old one, or at the end of a playlist. This is the only code that changes the rekordbox
+"""Puts a new track into the playlists of an old one, right below it, or at the end of a playlist. This is the only code that changes the rekordbox
 library, and only when the owner presses the button for it, or Undo, while rekordbox is closed.
 
 Before that it makes a copy of the library. A change happens in one transaction, so completely or not at all.
@@ -509,8 +509,25 @@ def add(library, path, playlist, folder, copies):
     return path, not tracks, place
 
 
+def put_below(library, old, new, playlist, copies):
+    """The new file goes right below the old one, into its folder and with its title and artist. In this playlist, and nothing leaves it.
+    copies: like in put(). -> like add(), and no place when the new one was in the playlist already"""
+    with _changed(library, copies, old) as (db, tracks, move):
+        above, there, place = _nearest(db, playlist, tracks, 0), _find(db, new), None
+        if not above:
+            raise NotThere('The old track is not in this playlist anymore')
+        if not there or not _nearest(db, playlist, there, 0):
+            folder = os.path.dirname(old)
+            new = move(new, folder) if not there and os.path.isdir(folder) else new
+            stay, place = _places(db), (playlist, above[0][1] + 1)
+            track = there[0] if there else _add(db, _from_old(db, tracks[0]), new)
+            _renumber(db, *place, 1)
+            _only(db, stay, [_place(db, playlist, track, place[1])])
+    return new, not there, place
+
+
 def take_out(library, path, place, added, home, copies):
-    """Takes add() back. place: None when it only went into the collection. Where the owner took it out in the meantime, nothing happens.
+    """Takes add() or put_below() back. place: None when it only went into the collection. Where the owner took it out in the meantime, nothing happens.
     -> like take_back()"""
     with _changed(library, copies, path) as (db, tracks, move):
         stay = _places(db)

@@ -26,6 +26,7 @@ OTHER = 'May be another version'
 LEFT = "Your file is gone, so it isn't in the copy"
 SKIPPED, LOGIN = 'Not searched, because you pressed Skip', 'Log in to Soulseek to look for a better one'
 KEPT, KEPT_BOTH, WEEK = 'You kept the old one', 'You kept both', 7 * 86400     # what nobody had is worth another search after a week
+SET = f'{KEPT_BOTH}. Set the cues'      # until the new file has as many as this one. The page knows it too
 LOOK, ASK = 3, .5           # seconds until it looks again if rekordbox is closed, and how far the search is
 
 
@@ -136,6 +137,8 @@ class _Track:
         self.ask = ''               # what the owner has to decide: 'sound', 'new' or 'same'
         self.kept = self.told = self.done = False       # whether the owner kept the old one, whether outcomes() had it, and whether Same finished
         self.cues = self.agreed = ''        # what the owner should know about them, and what was agreed to
+        self.most, self.target = '', ''     # for Keep both: the file with the most cues, and the new one that should get them
+        self.below = None                   # where the new one goes then: the file above it, and the playlist
         self.state, self.text = 'waiting', ''
         if do == 'ask':
             self.ask, self.state, self.text = 'sound', 'ask', r['reason']
@@ -230,7 +233,7 @@ class Run:
         return any(t.do == 'find' and not t.none and not ((r := self._api._found_before(t.path)) and plan.settles(r, self._goal) and self._helps(t, r)) for t in self._all())
 
     def status(self):
-        """tracks: only those with something to do or to know. do: like in plan.what(). state: waiting, looking, downloading or checking like in
+        """tracks: only those with something to do or to know. target: after Keep both, the file that should get the cues. do: like in plan.what(). state: waiting, looking, downloading or checking like in
         soulseek/, converting, ask, or ready. ask: 'sound' for Good or Fake, 'new' for Use new or Keep old. new: the better
         version, or what took the place of the track. text: what the owner should know. folder: what the copy is called, from the start.
         kind: what it's for. login: only a new login helps. place: the playlist where the button was"""
@@ -239,7 +242,7 @@ class Run:
             now_bars = '3' if q.bars(t.r) == '3' else '2'
             worst = min(t.olds, key=lambda o: ('broken', 'fake', 'unsure', 'low', 'good').index(q.state(o))) if t.olds else t.r
             was = q.bars(worst)
-            return dict(olds=[o['path'] for o in t.olds], as_='AIFF' if now_bars == '3' else 'MP3 320', was='' if was == now_bars else was)
+            return dict(olds=[o['path'] for o in t.olds], target=t.target, as_='AIFF' if now_bars == '3' else 'MP3 320', was='' if was == now_bars else was)
         rows = [dict(path=t.path, place=t.place, do=t.do, state='ready' if self._finished(t) else t.state, text=t.text, ask=t.ask,
                      new=t.new['path'] if t.new else t.r['path'] if t.r['path'] != t.path else '',
                      **(same_extra(t) if self.same() else {})) for t in tracks]
@@ -316,24 +319,25 @@ class Run:
         self._tracks = {b if key == a else key: t for key, t in self._tracks.items()}
         self._skipped = b if self._skipped == a else self._skipped
 
-    def answer(self, path, answer, alone=False):
-        """alone: from now on without Soulseek. -> whether work() has to be started again for it"""
+    def answer(self, path, answer, alone=False, place=None):
+        """alone: from now on without Soulseek. place: the playlist where Keep both was pressed. -> whether work() has to be started again for it"""
         t = self._track(path)
         if alone and not self.alone:
             self.alone, self._skipped = True, os.path.normcase(t.path)
         if t.ask == 'same':
-            kept_text = KEPT_BOTH if t.olds else KEPT
             if answer == 'keep':
-                for o in t.olds or [t.r]:
-                    self._rest_path(o['path'], kept_text)
-                t.state = 'ready'
+                target = self._made(t) if self._do(t)[1] in plan.ENDINGS else t.r
+                if target and self._lists(target['path']):
+                    self._kept(t, target['path'])
+                else:                               # it has to be converted, or is in no playlist
+                    lists = self._lists(t.most)
+                    t.below = t.most, place if place in lists else next(iter(lists), None)
             else:
                 t.sure, t.agreed = True, t.cues
                 for o in t.olds or [t.r]:
                     self._rest_path(o['path'], '')
-            t.kept = answer == 'keep'
             with self._lock:
-                t.ask, t.text = '', kept_text if answer == 'keep' else ''
+                t.ask, t.text = '', SET if t.kept else ''
                 t.state = 'ready' if t.state == 'ready' else 'waiting'
                 goes_on, self._again = self.state == 'almost', True
                 if goes_on:
@@ -361,6 +365,17 @@ class Run:
             if goes_on:
                 self.state = 'working'
         return goes_on
+
+    def _lists(self, path):
+        """The playlists that this file is in now."""
+        return (self._api._list.rows.get(path) or {}).get('lists') or []
+
+    def _kept(self, t, target):
+        """After Keep both: every other file of the track waits until this one has the cues."""
+        for r in (t.r, *t.olds):
+            if not files.same(r['path'], target):
+                self._rest_path(r['path'], SET)
+        t.target, t.kept, t.state = target, True, 'ready'
 
     def says(self, path, why):
         """The reason of a finished track is another one now, or '' when it counts again."""
@@ -721,6 +736,8 @@ class Run:
     def _cues(self, t):
         """-> whether the owner has to decide first, because the cues stay with the old track"""
         r, do = self._do(t)
+        if t.below:                                 # nothing leaves a playlist
+            return False
         if self.same():
             def count(path):
                 try:
@@ -733,7 +750,7 @@ class Run:
                     win, leaving = count(made['path']) if made else 0, [t.r, *t.olds]
                 else:
                     win, leaving = count(t.r['path']), list(t.olds)
-                losing = [(f, n) for f in leaving if (n := count(f['path'])) > win]
+                losing = [(f, n) for f in leaving if (n := count(f['path'])) > win and self._api._memory().tried(f['path']) != SET]      # the owner knows that one already
             except replace.Stop:
                 return False
             if losing:
@@ -746,6 +763,7 @@ class Run:
                     return f'fake {ext}' if q.state(f) == 'fake' else f'old {ext}'
                 t.cues = ', '.join(f"{'The' if i == 0 else 'the'} {label(f)} has {n} {'cue' if n == 1 else 'cues'}" for i, (f, n) in enumerate(losing))
                 if t.cues != t.agreed:
+                    t.most = max(losing, key=lambda x: x[1])[0]['path']
                     t.ask, t.state, t.text = 'same', 'ask', t.cues
             return bool(t.ask)
         if r is t.new or do in plan.ENDINGS:
@@ -771,6 +789,11 @@ class Run:
                 if not (target := self._made(t)):
                     t.state, t.text = 'ready', GONE
                     return
+            if t.below:
+                old, playlist = t.below
+                self._kept(t, self._api._put_below(old, target, playlist, [r['path'] for r in (t.r, *t.olds)]))
+                t.text = SET
+                return
             self._api._unify(t.r, t.olds, target, t.place)
             t.r, t.done, t.state, t.text = target, True, 'ready', ''
             return

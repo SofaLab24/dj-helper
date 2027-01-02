@@ -334,6 +334,48 @@ class Playlists(Changing):
         self.assertEqual(replace.cues(self.library, self.old), 2)
 
 
+class Below(Changing):
+    """put_below() for Keep both, and take_out() takes it back."""
+
+    def below(self, playlist='B'):
+        return replace.put_below(self.library, self.old, self.new, playlist, self.copies)
+
+    def test_right_below_and_back(self):
+        tracks = "SELECT ID, FolderPath, Title FROM djmdContent"
+        before = self.ask(tracks)
+        where, added, place = self.below()
+        self.assertEqual((where, added, place), (os.path.join(self.music, 'New Žąsis.wav'), True, ('B', 3)))
+        self.assertEqual([self.order(p) for p in 'ABC'], [[(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'last.mp3')], [(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'New Žąsis.wav'), (4, 'last.mp3')], [(1, 'last.mp3')]])
+        self.assertEqual(self.ask("SELECT Title, Commnt, Rating, Analysed FROM djmdContent WHERE FileNameL = 'New Žąsis.wav'"), [('Šokiai', 'from a friend', 4, 0)])
+        self.assertEqual(replace.take_out(self.library, where, place, True, self.home, self.copies), (self.new, True))
+        self.assertEqual((self.ask(tracks), self.order('B')), (before, [(1, 'first.mp3'), (2, 'Šokiai.wav'), (3, 'last.mp3')]))
+
+    def test_the_first_place_when_the_old_one_is_there_twice(self):
+        db = library.connect(self.library)
+        library.add(db, 'djmdSongPlaylist', ID='x', PlaylistID='B', ContentID='2', TrackNo=4)
+        db.commit()
+        db.close()
+        self.below()
+        self.assertEqual([n for _, n in self.order('B')], ['first.mp3', 'Šokiai.wav', 'New Žąsis.wav', 'last.mp3', 'Šokiai.wav'])
+
+    def test_the_new_one_is_in_the_playlist_already(self):
+        self.in_a_already()
+        before = self.everything()
+        self.assertEqual(self.below('A'), (self.new, False, None))
+        self.assertEqual(self.everything(), before)
+
+    def test_the_new_one_is_in_the_collection_already(self):
+        """Then its file stays where it is."""
+        self.in_a_already()
+        self.assertEqual(self.below(), (self.new, False, ('B', 3)))
+        self.assertEqual([n for _, n in self.order('B')], ['first.mp3', 'Šokiai.wav', 'New Žąsis.wav', 'last.mp3'])
+
+    def test_refused(self):
+        self.refused(replace.NotThere, 'not in this playlist', lambda: self.below('C'))
+        self.running.add('rekordbox.exe')
+        self.refused(replace.Stop, 'Close rekordbox', self.below)
+
+
 class Undo(Changing):
     def test_everything_is_back(self):
         before = self.everything()['djmdContent'], [self.order(p) for p in 'ABC']

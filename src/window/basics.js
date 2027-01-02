@@ -58,6 +58,7 @@ const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();   //
 const finder = typed => { const words = plain(typed).split(/\s+/); return text => words.every(w => text.includes(w)); };   // in any order
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const needs = n => `${n} need${n === 1 ? 's' : ''} your ears`;
+const needsYou = n => `${n} need${n === 1 ? 's' : ''} you`;
 const and = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join();
 function copyDiff(c) {                           // how the playlist changed since this copy was made
   if (c?.state !== 'changed') return '';
@@ -120,7 +121,7 @@ function word(t) {                               // how far it is
   return { looking: /^Waiting/.test(t.text) ? 'Waiting' : 'Searching', checking: 'Checking', converting: 'Converting' }[t.state] || 'Waiting';
 }
 function outcome(t) {                            // why there is no better one
-  return !t.text ? '' : /^You kept/.test(t.text) ? t.text : /^It can't be converted/.test(t.text) ? "It can't be converted" : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
+  return !t.text ? '' : /^You kept both/.test(t.text) ? 'You kept both' : /^You kept/.test(t.text) ? t.text : /^It can't be converted/.test(t.text) ? "It can't be converted" : /^Nobody has it lossless/.test(t.text) ? 'Nobody has it lossless' : /^Nobody/.test(t.text) ? 'No better one found' : 'Not upgraded';
 }
 const portion = t => ({ looking: .1, downloading: .1 + .008 * (parseInt(word(t)) || 0), checking: .95, converting: .95, ask: .95, ready: 1, found: 1 }[t.state] || (t.new || /^Nobody/.test(t.text) ? .95 : 0));
 

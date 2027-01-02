@@ -57,12 +57,12 @@ def page(steps, **answers):
     """-> the page with these answers from the app. It does the steps, and tells the page around it what they put into said"""
     answers = {**dict(which_library=dict(path='x', chosen=False), account=dict(name='me', share=''), getting_ready=IDLE, finding=dict(state='idle', text='', new=[]),
                       changed=[], upgrade='', answer=dict(rows=[], gig=False, login=False), undo=[], look='', add='', log_in='', spectrogram=None, choices=dict(players=['CDJ-3000', 'CDJ-2000'], rekordbox=True), copies=[], versions=dict(tracks=[], asks=[], files=[], cues={}, working=False), copy_tracks=[],
-                      tried={}, get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
+                      tried={}, library_changed=False, get_ready='', delete_copy={}, old_versions=[], activity=[], delete_old=dict(rows=[], text='')), **answers}
     script = f'''<script>
-      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0;
+      const OPEN = {data(OPEN)}, answers = {data(answers)}, calls = [], said = {{}}; let looks = 0, asked = 0, returns = 0;
       window.pywebview = {{ api: new Proxy({{}}, {{ get: (_, name) => async (...args) => {{
-        if (name === 'old_versions') looks++; if (name === 'activity') asked++;
-        if (!['old_versions', 'versions', 'activity', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks', 'tried'].includes(name)) calls.push([name, ...args]);
+        if (name === 'old_versions') looks++; if (name === 'activity') asked++; if (name === 'library_changed') returns++;
+        if (!['old_versions', 'versions', 'library_changed', 'activity', 'status', 'changed', 'getting_ready', 'finding', 'account', 'which_library', 'spectrogram', 'choices', 'copies', 'copy_tracks', 'tried'].includes(name)) calls.push([name, ...args]);
         if (name === 'status') return structuredClone({{ ...answers.status, results: answers.status.results.slice(args[0]) }});
         return structuredClone(name === 'changed' ? answers.changed.slice(args[0]) : answers[name]); }} }}) }};
       const wait = (ms = 30) => new Promise(done => setTimeout(done, ms));

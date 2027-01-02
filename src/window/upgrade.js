@@ -29,8 +29,8 @@ async function sameEverywhere(list, place = at.id ?? null) {
 }
 const convertTracks = (tracks, place = at.id ?? null) => sameEverywhere(tracks.map(convertItem), place);
 function begun(what) { run = { ...what, state: 'working' }; tally = 0; closed = ''; past = false; if (at === acts) askActs(); }       // it may be over before the first look at it
-async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek
-  const r = { path }, now = await pywebview.api.answer(path, what, alone), fresh = now.rows;
+async function answer({ path }, what, alone = false) {       // good or fake, use or keep, and '' takes back what was said. alone: without Soulseek. Keep both also says in which playlist it was pressed
+  const r = { path }, now = await pywebview.api.answer(path, what, alone, ...what === 'keep' && known(path)?.job?.ask === 'same' ? [at.id ?? null] : []), fresh = now.rows;
   if (typeof now === 'string') return say(now);
   for (const f of fresh) {
     const x = all.find(x => x.path === f.path);
@@ -69,7 +69,7 @@ async function follow() {                        // what happened since the last
   clearTimeout(follow.t);
   if (working() || looking()) follow.t = setTimeout(follow, 1000);
   seen += news.length;
-  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows); }
+  for (const n of news) { if (n.new !== false) just.add(n.rows.at(-1).path); if (n.old) { tally++; joined.delete(n.old); } else if (n.twin) past = true; else { past = true; joined.set(n.rows[0].path, n.new); } renew(all.find(r => r.path === n.old), n.rows, n.twin); }
   const left = all.filter(busy);
   lay(); if (attach() || news.length || copies_) askVersions();
   stock(); drawGig(); pulse();
@@ -115,11 +115,13 @@ function over(left, added) {
     return login(refused);
   }
   if (unifying()) {
-    const tracks = run.tracks || [], finished = tracks.filter(t => t.state === 'ready' && !t.text), done = finished.length;
+    const tracks = run.tracks || [], finished = tracks.filter(t => t.state === 'ready' && !t.text && !t.target), done = finished.length;
     const allAiff = done && finished.every(t => t.do === 'aiff'), anyAiff = finished.some(t => t.do === 'aiff');
     const analyze = anyAiff ? ` In rekordbox, select ${done === 1 ? 'it' : allAiff ? 'them' : 'the new ones'} and choose Analyze Track.` : '';
-    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
-    if (done || ears) say(text.filter(Boolean).join(' '));
+    const text = [done && `${allAiff ? `${plural(done, 'track')} converted to AIFF.` : `${plural(done, 'track')} now ${done === 1 ? 'uses' : 'use'} the same file everywhere.`}${analyze}`, ears && `${needsYou(ears)}${there ? '' : ': look in Activity'}.`];
+    const both = tracks.filter(t => /Set the cues$/.test(t.text) && known(t.target)), one = both.length === 1 && known(both[0].target);
+    if (both.length) text.push(one ? `${just.has(one.path) ? 'In rekordbox, choose Analyze Track, then set' : 'Set'} the cues on the ${format(one.name)}${just.has(one.path) ? '' : ' in rekordbox'}. It's in ${placeOf(one)}.` : `Set the cues on ${both.length} new files in rekordbox.`);
+    if (done || ears || both.length) say(text.filter(Boolean).join(' '));
     return;
   }
   const text = [went(tally, added), ears && `${needs(ears)}${there ? '' : ': look in Activity'}.`];
@@ -199,14 +201,15 @@ async function discard(them, cues = false, doubt = false) {      // cues: also w
   chips(); bar(); info(); askOlds();
 }
 
-function renew(r, fresh) {                       // the tracks that are different now. A new one takes the place of r in the list, and without r it goes to the end
+function renew(r, fresh, twin) {                 // the tracks that are different now. A new one takes the place of r in the list, and without r it goes to the end. twin: the path of another file of its track
   const was = r && seenAs(r), i = rows.indexOf(r), shown = i >= 0, others = [], stays = cur?.box?.contains(document.activeElement) || cur === r && $('draw').contains(document.activeElement) && fresh[0].away;
-  const keep = was && { ...was, kept: null }, track = r && kin.get(r.path.toLowerCase());
+  if (twin && !kin.has(twin.toLowerCase())) kin.set(twin.toLowerCase(), [twin]);
+  const keep = was && { ...was, kept: null }, track = kin.get((r?.path || twin)?.toLowerCase());
   for (const f of track ? fresh : []) if (!f.doubt && !kin.has(f.path.toLowerCase())) { track.push(f.path); kin.set(f.path.toLowerCase(), track); }      // askVersions() asks for sure, but the row stays one until then
   for (const f of fresh) {
     let x = all.find(x => x.path === f.path);
     if (!x) all.push(x = {});
-    if (!r) for (const p of playlists) if (f.lists.includes(p.id) && !x.lists?.includes(p.id)) p.order.set(f.path, [...p.order.values()].reduce((a, b) => Math.max(a, b), -1) + 1);
+    if (!r) for (const p of playlists) if (f.lists.includes(p.id) && !x.lists?.includes(p.id)) p.order.set(f.path, twin && p.order.has(twin) ? p.order.get(twin) + .5 : [...p.order.values()].reduce((a, b) => Math.max(a, b), -1) + 1);      // below its twin, like in rekordbox
     x.box?.remove();
     Object.assign(x, f, { box: null, text: null, words: null, key: null }); settle(x);
     if (f.away) all.splice(all.indexOf(x), 1);

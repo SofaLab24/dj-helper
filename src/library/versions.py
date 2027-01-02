@@ -196,9 +196,18 @@ class Versions:
                            for f in found.values() if f['r'] and f['path'] not in listed],
                     cues=self._count(now.library, working), working=working)
 
+    @staticmethod
+    def _stamps(library):
+        return [library, files.stamp(library), files.stamp(library + '-wal')]
+
+    def changed(self):
+        """Whether rekordbox wrote something since the cues were counted. Only looks at the dates of its files."""
+        library = self._api._list.library
+        return bool(library) and self._stamps(library) != self._cues[0]
+
     def _count(self, library, old):
         """The cues. Copies the library, so only when that has changed. old: the last ones are fine for now"""
-        stamps = [library, files.stamp(library), files.stamp(library + '-wal')]
+        stamps = self._stamps(library)
         if stamps != self._cues[0] and not (old and self._cues[0] and self._cues[0][0] == library):
             with contextlib.suppress(RuntimeError):
                 found = {}
