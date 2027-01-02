@@ -477,6 +477,29 @@ class Changed(Track):
         self.api._memory().keep(self.fake, 'found', self.new)
         self.assertEqual(self.delete(self.fake, doubt=True), (['Wren - Dusk.mp3'], ''))
 
+    def test_a_converted_one(self):
+        """Only one that was overwritten is compared again. An older version didn't write down what the new file was like, but the memory knows it."""
+        for name, older in (('Dawn', False), ('Noon', True)):
+            with self.subTest(older=older):
+                flac = self.add(f'Wren - {name}.flac', 'flac', '1')
+                self.api.library()
+                aiff = encode(os.path.join(self.home, f'Wren - {name}.aiff'), 'pcm_s16be', NOISE)
+                self.api._memory().keep(flac, '.aiff', aiff)
+                new = self.api._swap(flac, self.api._checked.result(aiff), 'Converted')
+                if older:
+                    del self.api._list.changes[new][0]['now']
+                self.other = False
+                with mock.patch.object(self.api, '_same', side_effect=AssertionError('compared for nothing')):
+                    self.look()
+                why = lambda: {f['old']: f['why'] for f in self.api.old_versions()}[flac]
+                self.assertEqual(why(), '')
+                encode(new, 'pcm_s16be', NOISE[:, ::-1].copy())
+                self.other = True
+                self.look()
+                self.assertEqual(why(), self.swapped)
+                self.assertFalse([t for t in self.api.versions()['tracks'] if flac in t], 'an upgrade would take it for the same track')
+                self.assertEqual(self.delete(flac, cues=True, doubt=True), ([], self.swapped))
+
     def test_nobody_changed_anything(self):
         self.upgrade('May be another version')
         self.other = True
