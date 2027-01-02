@@ -22,7 +22,7 @@ from check.checked import Checked, about
 from check.players import refused
 from gig import convert, copies, plan
 from library import rekordbox
-from library.adding import Adding
+from library.adding import Adding, ours
 from library.old import Old
 from library.versions import Versions
 from tracks import LIBRARY, Tracks
@@ -206,14 +206,26 @@ class Api:
     def activity(self):
         """What is over, the newest first. what: 'upgrade', 'new', 'gig', 'same', 'convert', or 'both' for what Keep both put into a playlist. state: 'done' or 'failed', and text says why. For a gig that is
         done, text is what it was for. place: the playlist where the button was. was, now: the bars. path: the new file, or the track that
-        stays. paths: what a gig put into the playlists, the last one first, because the ones before may only come back after it"""
-        return self._activity.shown(self._whose())
+        stays. into: 'loose' for a download that went into no playlist, and then path is '' once its file is gone. paths: what a gig put into the playlists, the last one first, because the ones before may only come back after it"""
+        shown = self._activity.shown(self._whose())
+        loose = [e for e in shown if e['into'] == plan.LOOSE and e['state'] == 'done']
+        there = self._downloads(e['path'] for e in loose)
+        for e in loose:
+            e['path'] = e['path'] if e['path'] in there else ''
+        return shown
+
+    def _downloads(self, paths):
+        """-> those of these files that DJ Helper downloaded for a track and that are still where it put them. gig.json says so, because activity.json may be damaged"""
+        known = self._memory().downloaded()
+        return {p for p in paths if os.path.normcase(p) in known and ours(p) and files.stamp(p)}
 
     def _whose(self):
         """The library that it belongs to. In a folder that was opened first, nothing was read from it yet."""
         return self._list.library or self.which_library()['path'] or ''
 
     def _write_down(self, *entries):
+        if not entries:
+            return []
         now = self._list
         return self._activity.add(self._whose(), now.changes if now.library else None, *entries)
 
@@ -245,7 +257,7 @@ class Api:
             os.startfile(path)
 
     def reveal(self, path):
-        if self._known(path):
+        if self._known(path) or self._downloads([path]):
             subprocess.Popen(f'explorer /select,"{path}"')
 
     # a copy of a playlist for one export. The page calls a copy by the name of its folder

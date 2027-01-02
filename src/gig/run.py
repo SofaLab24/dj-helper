@@ -82,6 +82,11 @@ class Memory:
                     found.setdefault(os.path.normcase(new), []).append(then)
         return found
 
+    def downloaded(self):
+        """-> the files that were found on Soulseek for a track, without capitals. Also those that are gone or have changed since"""
+        with self._lock:
+            return {os.path.normcase(new) for _, new, _ in self._all.get('found', {}).values()}
+
     def keep(self, old, how, new):
         with self._change():
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
@@ -239,18 +244,19 @@ class Run:
 
     def outcomes(self, state, text):
         """For Activity: the tracks of an upgrade or Same file everywhere that are finished since the last time, each of them once. Those that went into the library
-        were written down right then. state, text: how the run ends"""
-        found = []
-        for t in self._all():
-            if t.told or state == 'stopped' and t.state != 'ready' or t.ask and state != 'failed':
-                continue
-            t.told, ready = True, t.state == 'ready'
-            loose = ready and self._goal['into'] == plan.LOOSE and t.new
-            why = '' if loose else t.none or (t.text if ready else text)
-            if not t.kept and not t.done and t.r['path'] == t.path and (loose or why):
-                found.append(dict(what=('same' if t.olds else 'convert') if self.same() else 'upgrade', state='done' if loose else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
-                                  was=q.bars(t.r), now=q.bars(t.new) if loose else '', path='' if loose else t.path, text=why))
-        return found
+        were written down right then, and so was what _settle() finished. state, text: how the run ends"""
+        return [e for t in self._all() if not (t.told or state == 'stopped' and t.state != 'ready' or t.ask and state != 'failed')
+                for e in self._outcome(t, t.state == 'ready', text)]
+
+    def _outcome(self, t, ready, text=''):
+        """-> its entry for Activity, or nothing. into says that it was only a download, also when it didn't work. ready: otherwise text says why it isn't"""
+        t.told, loose = True, self._goal['into'] == plan.LOOSE
+        new = t.new if ready and loose else None
+        why = '' if new else t.none or (t.text if ready else text)
+        if t.kept or t.done or t.r['path'] != t.path or not (new or why):
+            return []
+        return [dict(what=('same' if t.olds else 'convert') if self.same() else 'upgrade', state='done' if new else 'failed', name=os.path.splitext(os.path.basename(t.path))[0], place=t.place,
+                     was=q.bars(t.r), now=q.bars(new) if new else '', path=new['path'] if new else t.path, text=why, into=plan.LOOSE if loose else '')]
 
     def searches(self):
         """Whether something has to be found that isn't there yet."""
@@ -771,9 +777,13 @@ class Run:
         self._prepared.update(self._left())
 
     def _settle(self):
-        """Where there is nothing to do, or nothing that can be done."""
-        for t in self._all():
-            if t.state != 'ready' and not t.ask and not t.olds and (not t.new or self._goal['into'] == plan.LOOSE) and not self._do(t)[1]:
+        """Where there is nothing to do, or nothing that can be done. Activity has it before the page sees that it's ready, because the page only asks
+        once. Nobody can stop one of them in between"""
+        with self._lock:
+            over = [t for t in self._all() if t.state != 'ready' and not t.ask and not t.olds and (not t.new or self._goal['into'] == plan.LOOSE) and not self._do(t)[1]]
+            if self._single():
+                self._api._write_down(*(e for t in over for e in self._outcome(t, True)))
+            for t in over:
                 t.state = 'ready'
 
     def _soon(self):

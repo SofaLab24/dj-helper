@@ -397,6 +397,9 @@ class Pretend:
     def _ended(self, run, state, text):
         """Written down for Activity."""
 
+    def _write_down(self, *entries):
+        """The same, for what is finished before the end."""
+
     def _copies(self):
         return self
 

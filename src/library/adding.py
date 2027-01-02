@@ -17,7 +17,7 @@ BUSY = 'waiting', 'looking', 'downloading', 'checking', 'converting'      # stat
 LOOK, ASK = .5, 3           # seconds until it looks again how far the downloads are, and if rekordbox is closed
 
 
-def _ours(path):
+def ours(path):
     """Whether this file is directly inside settings.new_files(), so DJ Helper downloaded it."""
     return files.same(os.path.dirname(os.path.realpath(path)), os.path.realpath(settings.new_files()))
 
@@ -195,14 +195,14 @@ class Adding:
                     self._failed(e, file, "The file isn't there anymore" if now is None else 'The file changed since you added it')
                     return True
         if e['old']:
-            if not _ours(file):
+            if not ours(file):
                 with self._api._replacing:
                     if self._dropped(e):
                         return False
                     if self._not_ready():
                         return True
                     file = e['file']
-                    if not _ours(file) and not any(files.same(c['old'], e['old']) for c in self._api._list.changes.get(file, [])):
+                    if not ours(file) and not any(files.same(c['old'], e['old']) for c in self._api._list.changes.get(file, [])):
                         self._failed(e, file, "The file isn't in DJ Helper's folder anymore")
                         return True
             if why := self._api._found_for(e['old'], file):
@@ -239,11 +239,11 @@ class Adding:
                     if self._already_in(file, e['playlist']):           # a crash after it went in, or the owner added it
                         self._forget(e)
                         return False
-                    folder = e['folder'] if e['folder'] and _ours(file) else ('' if e['folder'] is not None else None)
+                    folder = e['folder'] if e['folder'] and ours(file) else ('' if e['folder'] is not None else None)
                     self._api._put_in(file, e['playlist'], folder)
                     self._forget(e)
                     return False
-                if not _ours(file):
+                if not ours(file):
                     self._failed(e, file, "The file isn't in DJ Helper's folder anymore")
                     return True
                 in_playlist = self._api._is_in(e['old'], e['playlist'])

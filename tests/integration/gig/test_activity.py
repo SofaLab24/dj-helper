@@ -1,5 +1,7 @@
 """python -m unittest - what upgrades and gigs leave behind in Activity, with everything from the button to rekordbox and Undo."""
 import os
+import shutil
+import subprocess
 import time
 import unittest
 from unittest import mock
@@ -54,6 +56,17 @@ class Upgrades(Written):
             self.api.upgrade([self.fake, self.gone], None)
         self.assertEqual([s for s, _ in seen], ['working', 'working'])
         self.assertEqual(seen[0][1], 0, 'the list changes after it')
+
+    def test_what_nobody_has_is_there_right_away(self):
+        """The page asks as soon as the track is ready, and then not again until something else is."""
+        more, seen = self.add('More.flac', 'flac', '3', sound=DULL), []
+        self.somebody('More.flac', 'Found.flac', 'flac')
+        self.api.library()
+        self.finder.meanwhile = lambda: seen.append(([t['path'] for t in self.api.getting_ready()['tracks'] if t['state'] == 'ready'], self.seen('path')))
+        self.api.upgrade([self.gone, more], None)
+        self.assertIn(([self.gone], [self.gone]), seen, 'while the other one is still looked for')
+        self.assertEqual([ready for ready, there in seen if not {*ready} & {self.gone} <= {*there}], [])
+        self.assertCountEqual(self.seen('name', 'state'), [('gone', 'failed'), ('More', 'done')])
 
     def test_stopped(self):
         self.finder.meanwhile = lambda: self.finder.looks > 2 and self.api.stop_getting_ready()
@@ -126,14 +139,6 @@ class Upgrades(Written):
             self.api.upgrade([self.fake], None)
         self.assertEqual(self.seen('state', 'path', 'text'), [('failed', self.fake, "It isn't in your rekordbox library")])
 
-    def test_in_a_folder(self):
-        """There it only goes to the new files, so there is nothing to undo."""
-        self.api.scan(self.music)
-        self.api.upgrade([self.fake, self.gone], None)
-        self.assertEqual(self.seen('name', 'state', 'was', 'now', 'path', 'place'), [('Fake', 'done', '1', '3', '', None)])
-        self.api.library()
-        self.assertEqual(self.seen('name'), ['Fake'])
-
     def test_a_folder_that_was_opened_first(self):
         self.api.upgrade([self.fake], None)
         self.api = type(self.api)()
@@ -190,6 +195,80 @@ class Upgrades(Written):
             self.api.undo(self.there, None)
         self.assertIn(os.path.join(self.tmp, 'app', 'activity.json'), written)
         self.assertEqual([p for p in written if not p.startswith(self.tmp)], [])
+
+
+class Downloads(Written):
+    """In a folder it only goes to the new files, so there is nothing to undo, but the file can be shown."""
+
+    def setUp(self):
+        super().setUp()
+        self.new = os.path.join(self.home, 'Better.flac')
+        self.nobody = self.add('Nobody.flac', 'flac', '3', sound=DULL)
+        self.api.scan(self.music)
+
+    def shows(self, path):
+        with mock.patch.object(subprocess, 'Popen') as opened:
+            self.api.reveal(path)
+        return opened.called
+
+    def test_one_that_is_finished_and_one_that_nobody_has(self):
+        self.api.upgrade([self.fake, self.nobody], None)
+        rows = [('Fake', 'done', '1', '3', self.new, None, 'loose', ''), ('Nobody', 'failed', '1', '', self.nobody, None, 'loose', 'Nobody has a better one')]
+        for reopened in False, True:
+            if reopened:
+                self.reopened()
+            with self.subTest(reopened=reopened):
+                self.assertCountEqual(self.seen('name', 'state', 'was', 'now', 'path', 'place', 'into', 'text'), rows)
+                self.assertTrue(self.shows(self.new))
+
+    def test_it_is_there_right_away(self):
+        """Before the page can see that it's ready, because it only asks once."""
+        seen, ready = [], lambda: {t['path'] for t in self.api.getting_ready()['tracks'] if t['state'] == 'ready'}
+        self.finder.meanwhile = lambda: seen.append((ready(), self.seen('name')))
+        real, early = self.api._activity.add, []
+        with mock.patch.object(self.api._activity, 'add', side_effect=lambda *a: (early.append(ready()), real(*a))[1]):
+            self.api.upgrade([self.fake, self.nobody], None)
+        self.assertIn(({self.fake}, ['Fake']), seen, 'while the other one is still looked for')
+        self.assertEqual(early, [set(), {self.fake}])
+
+    def test_the_connection_fails_after_the_first_one(self):
+        def fails():
+            if self.seen('name'):
+                self.finder.state, self.finder.text = 'problem', 'No connection'
+        self.finder.meanwhile = fails
+        self.api.upgrade([self.fake, self.nobody], None)
+        self.assertCountEqual(self.seen('name', 'state', 'into', 'text'), [('Fake', 'done', 'loose', ''), ('Nobody', 'failed', 'loose', 'No connection')])
+
+    def test_one_that_was_stopped(self):
+        self.finder.meanwhile = lambda: self.api.stop_track(self.fake)
+        self.api.upgrade([self.fake, self.nobody], None)
+        self.assertEqual(self.seen('name'), ['Nobody'])
+
+    def test_the_file_is_gone(self):
+        self.api.upgrade([self.fake], None)
+        self.reopened()
+        os.remove(self.new)
+        self.assertEqual((self.seen('name', 'state', 'path'), self.shows(self.new)), ([('Fake', 'done', '')], False))
+
+    def test_a_file_that_it_did_not_download(self):
+        """activity.json may be damaged, or somebody changed it."""
+        self.api.upgrade([self.fake], None)
+        self.reopened()
+        inside, outside = os.path.join(self.home, 'Mine.flac'), os.path.join(self.tmp, 'Mine.flac')
+        file = settings.beside('activity.json')
+        for path in inside, outside, self.home, 'x\0', '':
+            if path in (inside, outside):
+                shutil.copyfile(self.new, path)
+            files.save(file, **{i: {**e, 'path': path} for i, e in files.load(file).items()})
+            with self.subTest(path):
+                self.assertEqual((self.seen('path'), self.shows(path)), ([''], False))
+
+    def test_a_file_that_was_moved_out_of_its_folder(self):
+        """gig.json knows where it went, but only the folder of the app is shown."""
+        self.api.upgrade([self.fake], None)
+        self.api.library()
+        self.api.upgrade([self.fake], None)
+        self.assertEqual([(e['into'], e['path']) for e in self.api.activity()], [('', self.there), ('loose', '')])
 
 
 class Gigs(Written):
