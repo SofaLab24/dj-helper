@@ -878,14 +878,15 @@ class Api:
                 self._gig.follow(before, now)
 
     def _converted_before(self, old, player, ending):
-        """-> the result for a file that was made from this one and can take its place again, or None"""
+        """-> the result for a file that was made from this one and can take its place again, or None. Not when the owner put another recording in
+        its place. One that changed is compared once: with other tags, its sound is still the same"""
         was, there = files.stamp(old), self._turned_into(old)
         if not was or there and (files.stamp(there) or was)[1] <= was[1]:     # the old one was changed after that
             there = None
         for new in (there, self._memory().get(old, ending)):
             if new and was and new.lower().endswith(ending):
                 r = self._checked.result(new)
-                if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False):
+                if r['verdict'] != q.ERROR and not r['stops'] and not refused(r, player, False) and self._files.same(old, new):
                     return r
 
     def _take_back(self, now, r, c, gig, last=True, solo_convert=False):

@@ -3,8 +3,13 @@ import os
 import unittest
 from unittest import mock
 
+from mutagen import id3
+from mutagen.aiff import AIFF
+
+import files
+import settings
 from gig import convert, run
-from tests.pretend.gig import Gig
+from tests.pretend.gig import NOISE, Gig, encode
 
 
 class ConvertLossless(Gig):
@@ -66,6 +71,66 @@ class ConvertLossless(Gig):
         self.assertEqual(self.api._memory().tried(aiff), '', 'new AIFF does not inherit You kept the old one')
         self.assertEqual(self.api._memory().tried(self.wav), '', 'WAV kept state cleared when converted again')
         self.right()
+
+    def overwrite(self, path, sound=NOISE[:, ::-1].copy()):
+        encode(path, 'pcm_s16be', sound)
+        self.compared.clear()
+        self.converted.clear()
+        return files.stamp(path)
+
+    def test_an_overwritten_aiff_is_left_alone_and_converted_anew(self):
+        """Also when it was overwritten before Undo moved it, when Explorer kept the date of the other file, and when only replaced.json knows it."""
+        for when in ('after Undo', 'before Undo', 'an older version'):
+            with self.subTest(when):
+                wav = self.add(f'Wren - {when}.wav', 'pcm_s16le', '1')
+                self.api.library()
+                self.run_convert([[wav, []]])
+                aiff = os.path.join(self.music, f'Wren - {when}.aiff')
+                if when == 'before Undo':
+                    self.overwrite(aiff)
+                self.api.undo(aiff, None)
+                there = os.path.join(self.home, os.path.basename(aiff))
+                if when == 'an older version':
+                    files.save(settings.beside('replaced.json'), **{os.path.normcase(wav): there})
+                    self.api._memory()._all.clear()
+                wrong = self.overwrite(there) if when != 'before Undo' else files.stamp(there)
+                files.save(settings.beside('replaced.json'), **{os.path.normcase(wav): there})
+                self.converted.clear()
+                self.other = True
+                self.run_convert([[wav, []]])
+                self.assertEqual([job[0] for job in self.converted], [wav])
+                new, = [r['path'] for r in self.api._list.results if os.path.basename(r['path']).startswith(f'Wren - {when}')]
+                self.assertNotEqual(files.stamp(new), wrong, 'the wrong recording is in the playlist')
+                self.assertEqual(files.stamp(there), wrong, 'the overwritten one was touched')
+                self.assertEqual(len(self.compared), 1)
+                self.other = False
+
+    def test_an_aiff_with_other_tags_is_used_again(self):
+        """Its sound is compared once. It's the same, so nothing is converted twice."""
+        self.run_convert([[self.wav, []]])
+        aiff = os.path.join(self.music, 'Tin Parade - Overpass.aiff')
+        self.api.undo(aiff, None)
+        there = os.path.join(self.home, 'Tin Parade - Overpass.aiff')
+        files.save(settings.beside('replaced.json'), **{os.path.normcase(self.wav): there})
+        tags = AIFF(there)
+        tags.tags.add(id3.TKEY(encoding=3, text='8A'))
+        tags.save()
+        for _ in range(2):
+            self.compared.clear() if _ else None
+            with mock.patch.object(convert, 'many', side_effect=AssertionError('converted twice')):
+                self.run_convert([[self.wav, []]])
+            self.assertIn('Tin Parade - Overpass.aiff', self.order('1'))
+            self.assertEqual(len(self.compared), 0 if _ else 1)
+            self.api.undo(aiff, None)
+            files.save(settings.beside('replaced.json'), **{os.path.normcase(self.wav): there})
+
+    def test_an_unchanged_aiff_is_not_compared(self):
+        self.run_convert([[self.wav, []]])
+        self.api.undo(os.path.join(self.music, 'Tin Parade - Overpass.aiff'), None)
+        self.compared.clear()
+        with mock.patch.object(convert, 'many', side_effect=AssertionError('converted twice')):
+            self.run_convert([[self.wav, []]])
+        self.assertEqual(self.compared, [])
 
     def test_multi_file_unify_after_solo_convert_undo_clears_kept(self):
         """Finding 4: multi-file _unify after an earlier solo Convert + Undo does not leak 'You kept the old one' onto the new AIFF."""

@@ -115,6 +115,9 @@ def _copy(source, target):
     part = free_name(target + '.part')
     try:
         shutil.copyfile(source, part)
+        with contextlib.suppress(OSError):          # the date tells whether somebody changed it, see files.followed()
+            was = os.stat(source)
+            os.utime(part, ns=(was.st_atime_ns, was.st_mtime_ns))
         with open(part, 'r+b') as f:
             os.fsync(f.fileno())
         filecmp.clear_cache()

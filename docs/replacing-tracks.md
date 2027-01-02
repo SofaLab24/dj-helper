@@ -49,6 +49,8 @@ The AIFF takes the place in every playlist, and other files of the same track le
 
 Your WAV or FLAC is only read, and stays on the disk until you [delete the old versions](#delete-the-old-versions). When a track has cues, DJ Helper asks **AIFF everywhere** or **Keep both** first while the other tracks go on. If there isn't enough space on the disk, it says so and changes nothing. A file that can't be converted stays where it is, and its row says why. **Undo** brings the old file back; after that, **Convert 3** leaves that track out while **Convert** in its row still works.
 
+If you convert the same file again, DJ Helper uses the AIFF from before. If you have put another recording in its place, that file stays as it is and DJ Helper makes a new AIFF.
+
 ## Activity
 
 **Activity** at the bottom left shows everything that DJ Helper is doing and has done: upgrades, searches, [new tracks](new-tracks.md) and [gigs](copies.md). Next to it you see how much is left. When only your answers are missing, it says how many need you.

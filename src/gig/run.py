@@ -73,6 +73,15 @@ class Memory:
             was, new, then = self._all.get(how, {}).get(os.path.normcase(old), (None, '', None))
         return new if then and files.stamp(new) == then and files.stamp(old) == was else None
 
+    def then(self):
+        """-> {new path without capitals: its stamps when it was found or converted}"""
+        found = {}
+        with self._lock:
+            for how, entries in self._all.items():
+                for _, new, then in entries.values() if how != 'tried' else ():
+                    found.setdefault(os.path.normcase(new), []).append(then)
+        return found
+
     def keep(self, old, how, new):
         with self._change():
             self._all.setdefault(how, {})[os.path.normcase(old)] = [files.stamp(old), new, files.stamp(new)]
@@ -110,13 +119,14 @@ class Memory:
     def follow(self, before, now):
         """This file was moved."""
         with self._change():
-            a, b, stamp = os.path.normcase(before), os.path.normcase(now), files.stamp(now)
-            for found in self._all.values():
+            a, b = os.path.normcase(before), os.path.normcase(now)
+            for how, found in self._all.items():
                 if a in found:
-                    found[b] = [stamp, *found.pop(a)[1:]]
+                    was, *rest = found.pop(a)
+                    found[b] = [files.stamp(now) if how == 'tried' else files.followed(was, now), *rest]
                 for e in found.values():
                     if os.path.normcase(e[1]) == a:
-                        e[1:] = now, stamp
+                        e[1:] = now, files.followed(e[2], now)
 
 
 # ---------------------------------------------------------------- doing it
@@ -676,7 +686,8 @@ class Run:
         goes = [r for t, r, _ in tracks if t.mine is None or first.setdefault(os.path.normcase(r['path']), t) is t or r is not t.new]
         try:
             run = self._api._copies().start(self._id, self.name, plan.kind(self._goal), goes,
-                                            lambda r: into[os.path.normcase(r['path'])], self._order)
+                                            lambda r: into[os.path.normcase(r['path'])], self._order,
+                                            lambda a, b: None if self._stop.is_set() else self._api._files.same(a, b))
         except copies.Problem as e:
             raise _Failed(str(e)) from e
         for t, _, do in tracks:

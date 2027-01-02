@@ -114,7 +114,7 @@ class Versions:
             two = pair.split('|')
             if a in two and len(two) == 2 and isinstance(e, list) and len(e) == 4:
                 other = 1 - two.index(a)
-                (first, one), (second, another) = sorted([(b, files.stamp(now)), (two[other], e[other])], key=lambda x: x[0])
+                (first, one), (second, another) = sorted([(b, files.followed(e[1 - other], now)), (two[other], e[other])], key=lambda x: x[0])
                 changes.update({pair: None, f'{first}|{second}': [one, another, *e[2:]]})
         if changes:
             with contextlib.suppress(OSError):
@@ -125,6 +125,7 @@ class Versions:
         that it belongs to. Then the pairs that are the same for sure, those that are when they sound the same, and those of them that count until somebody has listened. And
         those that the owner is asked about: when they sound different, and when they sound the same"""
         found, made, maybe, fresh, memory = {}, [], [], set(), self._api._memory()
+        then, compared = memory.then(), files.load(settings.beside('versions.json'))
 
         def there(path, copy='', source=None):
             key = _key(path)
@@ -136,6 +137,12 @@ class Versions:
                     r = plan.turned(source, path)
                 found[key] = dict(path=path, r=r, copy=copy)
             return key if key in found else ''
+
+        def touched(c, a, b, new):              # whether the new file changed since. Older versions wrote no now, and then it's only known when it was found, converted or compared
+            stamp, two = files.stamp(new), sorted((a, b))
+            e = compared.get('|'.join(two))
+            return c['now'] != stamp if 'now' in c else any(s != stamp for s in then.get(b, ())) \
+                or isinstance(e, list) and len(e) == 4 and e[two.index(b)] != stamp
 
         for path in [r['path'] for r in list(now.results)] + now.left_out:
             there(path)
@@ -151,7 +158,7 @@ class Versions:
                 elif c['old'] and (a := there(c['old'])) and (b := there(new)):
                     unchanged = files.stamp(c['old']) == c['stamp']
                     (made if c['how'] == 'Converted' and unchanged and self._is_still(memory, c, new) else maybe).append((a, b))
-                    if not c.get('doubt') and unchanged and c.get('now') in (None, files.stamp(new)):       # or the list would have two rows as long as an upgrade works. Older versions wrote no now
+                    if not c.get('doubt') and unchanged and not touched(c, a, b, new):       # or the list would have two rows as long as an upgrade works
                         fresh.add(frozenset((a, b)))
         replaced, todo = files.load(settings.beside('replaced.json')), list(found)
         while todo:                             # what was found for a track may have been converted after that
@@ -164,10 +171,10 @@ class Versions:
                     if b := there(new, source=f['r'] if sure else None):
                         (made if sure else maybe).append((key, b))
                         todo += [b] if unseen else []
-        for path, original, copy in self._api._copies().converted():
-            if (a := _key(original)) in found and (b := there(path, copy, found[a]['r'])):
+        for path, original, copy, still in self._api._copies().converted():
+            if (a := _key(original)) in found and (b := there(path, copy, found[a]['r'] if still else None)):
                 found[b]['copy'] = copy
-                made.append((a, b))
+                (made if still else maybe).append((a, b))
         sure, results = set(map(frozenset, made)), {b for _, b in made}         # what it was made from is compared, and that's enough
         rows = {k: f['r'] for k, f in found.items() if f['r'] and k not in results}
         named_, others = ([two for two in map(frozenset, pairs) if two not in sure] for pairs in (alike(rows), near(rows)))
