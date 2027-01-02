@@ -149,8 +149,9 @@ class Versions:
                 if c['old'] and not files.stamp(c['old']) and (b := there(new)):
                     maybe += [(a, b) for a in before(c['old'], (new,)) if a and a != b]
                 elif c['old'] and (a := there(c['old'])) and (b := there(new)):
-                    (made if c['how'] == 'Converted' and files.stamp(c['old']) == c['stamp'] and self._is_still(memory, c, new) else maybe).append((a, b))
-                    if not c.get('doubt'):      # or the list would have two rows as long as an upgrade works
+                    unchanged = files.stamp(c['old']) == c['stamp']
+                    (made if c['how'] == 'Converted' and unchanged and self._is_still(memory, c, new) else maybe).append((a, b))
+                    if not c.get('doubt') and unchanged and c.get('now') in (None, files.stamp(new)):       # or the list would have two rows as long as an upgrade works. Older versions wrote no now
                         fresh.add(frozenset((a, b)))
         replaced, todo = files.load(settings.beside('replaced.json')), list(found)
         while todo:                             # what was found for a track may have been converted after that
