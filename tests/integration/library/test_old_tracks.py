@@ -477,6 +477,54 @@ class Changed(Track):
         self.api._memory().keep(self.fake, 'found', self.new)
         self.assertEqual(self.delete(self.fake, doubt=True), (['Wren - Dusk.mp3'], ''))
 
+    def test_a_converted_one(self):
+        """Only one that was overwritten is compared again. An older version didn't write down what the new file was like, but the memory knows it."""
+        for name, older in (('Dawn', False), ('Noon', True)):
+            with self.subTest(older=older):
+                flac = self.add(f'Wren - {name}.flac', 'flac', '1')
+                self.api.library()
+                aiff = encode(os.path.join(self.home, f'Wren - {name}.aiff'), 'pcm_s16be', NOISE)
+                self.api._memory().keep(flac, '.aiff', aiff)
+                new = self.api._swap(flac, self.api._checked.result(aiff), 'Converted')
+                if older:
+                    del self.api._list.changes[new][0]['now']
+                self.other = False
+                with mock.patch.object(self.api, '_same', side_effect=AssertionError('compared for nothing')):
+                    self.look()
+                why = lambda: {f['old']: f['why'] for f in self.api.old_versions()}[flac]
+                self.assertEqual(why(), '')
+                encode(new, 'pcm_s16be', NOISE[:, ::-1].copy())
+                self.other = True
+                self.look()
+                self.assertEqual(why(), self.swapped)
+                self.assertFalse([t for t in self.api.versions()['tracks'] if flac in t], 'an upgrade would take it for the same track')
+                self.assertEqual(self.delete(flac, cues=True, doubt=True), ([], self.swapped))
+
+    def test_until_it_was_compared(self):
+        """An upgrade that works keeps the app from comparing, and a full disk makes it skip the two. Only when nobody changed a file, they are the same track all the same."""
+        busy = lambda: mock.patch.object(self.api, '_getting', lambda: 'upgrading')
+        full = lambda: mock.patch.object(versions, 'shutil', mock.Mock(copyfile=mock.Mock(side_effect=OSError)))
+        for i, (how, changed, waits) in enumerate((how, changed, waits) for how in ('Converted', 'Replaced', 'Same') for changed in ('', 'older', 'new', 'old') for waits in (busy, full)):
+            with self.subTest(how=how, changed=changed, skipped=waits is full):
+                flac = self.add(f'Wren - Dawn{i}.flac', 'flac', '1')
+                self.api.library()
+                new = self.api._swap(flac, self.api._checked.result(encode(os.path.join(self.home, f'Wren - Dawn{i}.aiff'), 'pcm_s16be', NOISE)), how)
+                if changed == 'older':
+                    del self.api._list.changes[new][0]['now']
+                elif changed:
+                    encode(*((new, 'pcm_s16be') if changed == 'new' else (flac, 'flac')), NOISE[:, ::-1].copy())
+                self.api._files.skip.clear()
+                with waits():
+                    self.api.library()
+                    self.api.versions()
+                    shown = self.api.versions()     # Same file everywhere and the rows come from its tracks
+                    self.assertEqual(shown['working'], waits is busy and (how != 'Converted' or bool(changed)))
+                    self.assertEqual([sorted(t) for t in shown['tracks'] if flac in t], [] if changed in ('new', 'old') else [sorted((flac, new))])
+                    why = {f['old']: f['why'] for f in self.api.old_versions()}[flac]
+                self.assertEqual(why, dict(new=self.swapped, old=CHANGED).get(changed, ''))
+                self.assertNotIn(frozenset(map(os.path.normcase, (flac, new))), self.api._files._heard())
+                os.remove(flac)                 # or the next one would wait for it too
+
     def test_nobody_changed_anything(self):
         self.upgrade('May be another version')
         self.other = True
