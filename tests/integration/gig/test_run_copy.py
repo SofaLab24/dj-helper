@@ -223,8 +223,22 @@ class Copy(Gig):
         self.other, wrong = True, encode(song, 'pcm_s16be', NOISE[:, ::-1].copy()) and content(song)
         self.ready()
         self.assertEqual((content(song), 'Song.aiff' in self.names(), 'Song (2).aiff' in self.names()), (wrong, False, True))
-        self.api.delete_copy(f'Friday ({CDJ})')
+        self.assertEqual(self.api.getting_ready()['stays'], 1)
+        self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), {})
         self.assertEqual(os.listdir(folder), ['Song.aiff'], 'it belongs to the owner now')
+
+    def test_deleting_a_copy_with_changed_files(self):
+        """One with other tags goes, and another recording stays."""
+        for self.other, stays, when in ((False, {}, 10 ** 18), (True, dict(changed=['Song.aiff']), 2 * 10 ** 18)):
+            self.ready()
+            os.utime(os.path.join(self.home, f'Friday ({CDJ})', 'Song.aiff'), ns=(when, when))
+            self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), stays)
+            self.assertEqual(self.api.copies(), [])
+
+    def test_deleting_a_copy_that_is_being_made(self):
+        self.ready()
+        with mock.patch.object(copies.Copies, 'delete', lambda *_: None):
+            self.assertEqual(self.api.delete_copy(f'Friday ({CDJ})'), 'DJ Helper is making this copy. Stop it first')
 
     def test_a_converted_file_that_was_overwritten_in_the_playlist(self):
         self.ready(into='here')

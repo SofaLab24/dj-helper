@@ -12,8 +12,8 @@ const gigShare = () => Math.floor((run.done || 0) / (run.total || 1) * 100);    
 function gigButton() {                           // what it says depends on the last run
   const b = $('toGig'), now = mine(at) && !scan, share = now && working() ? gigShare() : null;
   const what = share != null ? ['', `${share}%`] : now && run.state === 'almost' ? ['warn', 'Almost'] : at.copy && !at.state || changed(at) ? ['ready', 'Gig-ready'] : ['go', 'Get gig-ready'];
-  b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at);
-  $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null;
+  b.hidden = adding || !!scan || folder !== LIBRARY || at === whole || !!at.folder || what[0] === 'go' && !!at.copy && !from(at) || !!at.copy && tossing?.copy === at.copy;
+  $('toss').hidden = adding || !at.copy || at.state === 'working' || share != null; drawToss();
   const shows = what.join();
   if (shows === gigButton.shows) return;
   gigButton.shows = shows;
@@ -78,6 +78,7 @@ function gigOver() {
   const diff = copyDiff(copyOf());
   if (run.state === 'stopped') { if (open) shutGig(); say('Stopped. Start again to go on'); }
   else if (!open && run.state !== 'failed') say(run.state === 'done' ? (diff ? diff.replace('The playlist', () => run.name) : `${run.name} is gig-ready`) : `${run.name} needs your ears${at === acts ? '' : ': look in Activity'}`);
+  if (run.stays && ['done', 'almost'].includes(run.state)) say(`${run.name} ${run.state === 'done' ? 'is gig-ready' : 'needs your ears'}. ${stayed(run.stays, run.folder)}.`, 20000);
 }
 
 function drawGig(anew) {                         // only when something is different, and the focus stays

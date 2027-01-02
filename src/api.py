@@ -292,7 +292,9 @@ class Api:
     def delete_copy(self, folder):
         """-> the names of the files that stay, by the reason. None when there is no such copy"""
         try:
-            stays = self._copies().delete(folder)
+            stays = self._copies().delete(folder, self._files.same)
+            if stays is None and any(c['folder'] == folder for c in self._copies().rows()):     # somebody pressed Start meanwhile
+                return 'DJ Helper is making this copy. Stop it first'
             if self._gig and self._gig.folder == folder:
                 self._gig.gone = True
             return stays

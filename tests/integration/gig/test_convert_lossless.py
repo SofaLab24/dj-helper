@@ -124,7 +124,43 @@ class ConvertLossless(Gig):
             self.api.undo(aiff, None)
             files.save(settings.beside('replaced.json'), **{os.path.normcase(self.wav): there})
 
-    def test_an_unchanged_aiff_is_not_compared(self):
+    def test_stop_while_it_compares(self):
+        """Stop ends it after the file that is just compared, and Stop for one track leaves that one out."""
+        paths = [self.add(f'Wren - {n}.wav', 'pcm_s16le', '1') for n in ('Dawn', 'Noon', 'Dusk')]
+        self.api.library()
+        self.run_convert([[p, []] for p in paths])
+        aiffs = [os.path.join(self.music, f'Wren - {n}.aiff') for n in ('Dawn', 'Noon', 'Dusk')]
+        for aiff in aiffs:
+            self.api.undo(aiff, None)
+        there = [os.path.join(self.home, os.path.basename(p)) for p in aiffs]
+        files.save(settings.beside('replaced.json'), **{os.path.normcase(a): b for a, b in zip(paths, there)})
+        for path in there:
+            os.utime(path, ns=(2 * 10 ** 18, 2 * 10 ** 18))
+
+        for press, asked in ((self.api.stop_getting_ready, ['Dawn']), (lambda: self.api.stop_track(paths[1]), ['Dawn', 'Dusk'])):
+            compared = []
+
+            def same(a, b):
+                compared.append(os.path.basename(a)[7:11])
+                press()
+                return True
+            files.save(settings.beside('versions.json'), **dict.fromkeys(files.load(settings.beside('versions.json'))))
+            with mock.patch.object(self.api, '_same', same):
+                self.run_convert([[p, []] for p in paths])
+            self.assertEqual(compared, asked)
+
+    def test_another_track_counts_more_than_the_sound(self):
+        self.run_convert([[self.wav, []]])
+        self.api.undo(os.path.join(self.music, 'Tin Parade - Overpass.aiff'), None)
+        there = os.path.join(self.home, 'Tin Parade - Overpass.aiff')
+        os.utime(there, ns=(2 * 10 ** 18, 2 * 10 ** 18))
+        self.assertTrue(self.api._files.same(self.wav, there))
+        pair = '|'.join(sorted(map(os.path.normcase, (self.wav, there))))
+        self.api.same_track(pair, 'other')
+        self.assertFalse(self.api._files.same(self.wav, there))
+        self.api.same_track(pair, '')
+        self.assertTrue(self.api._files.same(self.wav, there), 'the answer was taken back')
+
         self.run_convert([[self.wav, []]])
         self.api.undo(os.path.join(self.music, 'Tin Parade - Overpass.aiff'), None)
         self.compared.clear()

@@ -245,7 +245,7 @@ class Versions:
         if self._made(memory, a, b) or self._made(memory, b, a):
             return True
         if known := self._heard().get(frozenset(map(_key, two))):
-            return known[0] == 'same'
+            return known[0] == 'same' and known[1] != 'other'      # the owner counts more
         stamps, same = [files.stamp(p) for p in two], self._api._same(*two)
         if None in stamps or stamps != [files.stamp(p) for p in two]:
             return False

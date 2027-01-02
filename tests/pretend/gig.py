@@ -309,7 +309,7 @@ class Copy:
     """Pretends to be the one that copies.py makes. meanwhile() happens while it works."""
 
     def __init__(self):
-        self.ready, self.why, self.state, self.text, self.folder, self.stopped = set(), {}, 'done', '', 'Friday', False
+        self.ready, self.why, self.stays, self.state, self.text, self.folder, self.stopped = set(), {}, [], 'done', '', 'Friday', False
         self.meanwhile = lambda: None
 
     def stop(self):

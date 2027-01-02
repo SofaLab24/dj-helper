@@ -80,6 +80,8 @@ If a drive isn't plugged in, its tracks are missing for rekordbox too. Don't del
 
 ### What DJ Helper deletes
 
-DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays. If you put another recording in the place of a converted file, the next **Start** converts the track again under another name, and your file stays from then on. The only files of your own that it ever takes away are [old versions](replacing-tracks.md#delete-the-old-versions), which have a better file of the same track, when you press the button for it. They go to the Recycle Bin. A file that a copy was made from stays until you delete the copy.
+DJ Helper only deletes files that it converted itself, from the folder of that copy, and only while the original is there. Anything you put into the folder yourself stays. The only files of your own that it ever takes away are [old versions](replacing-tracks.md#delete-the-old-versions), which have a better file of the same track, when you press the button for it. They go to the Recycle Bin. A file that a copy was made from stays until you delete the copy.
+
+If you put another recording in the place of a converted file, it stays too, and DJ Helper tells you so. It isn't part of the copy anymore, and the next **Start** converts the track again under another name. To find out, DJ Helper compares the sound of each file that changed, so one with other tags is still deleted. If it can't tell, like with less than about 20 seconds of sound, the file stays. In a copy from an older version, it only notices the change when the date of the file is later than the copy.
 
 A file whose original is gone stays, because it may be the only one you have. It also stays when the original is on a drive that isn't plugged in. A file that another program is using stays too. Close it there and press **Delete this copy** again.

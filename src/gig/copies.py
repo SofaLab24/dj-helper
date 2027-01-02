@@ -36,7 +36,7 @@ def _files(found, ending):
 def _made(found, names):
     """What the memory says about how the converted files were, without anything that can't be right."""
     return {name: s for name, s in (found.items() if isinstance(found, dict) else ())
-            if name in names and isinstance(s, list) and len(s) == 2 and all(isinstance(n, int) for n in s)}
+            if name in names and isinstance(s, list) and len(s) in (2, 4) and all(isinstance(n, int) for n in s)}
 
 
 def _left(found):
@@ -55,7 +55,7 @@ class Copies:
     In the memory, each copy has: playlist (its ID), name, kind, folder (only its name), when, deleted,
     files {name of the converted file: [original, size and time of the original]}, and plan, which is the same for
     those that are being made. made {name of the converted file: its size and time} is from when it was converted or used last, and older
-    versions didn't write it down. A deleted copy stays in there as long as rekordbox still knows its tracks.
+    versions didn't write it down. While a new file takes its place, those of the new one come after it. A deleted copy stays in there as long as rekordbox still knows its tracks.
     music: whether it's in home. Without that it's from when they were all in before, and stays there until it's deleted, because
     rekordbox may know its tracks by that path."""
 
@@ -108,9 +108,14 @@ class Copies:
         folder = self._folder(copy)
         return _fine(copy['folder']) and os.path.isdir(folder) and not os.path.islink(folder) and not os.path.isjunction(folder)
 
-    def _remove(self, copy, name, original):
+    def _ours_still(self, copy, name, heard):
+        """Whether this converted file is the one that was made, maybe with other tags. heard: from _listen()"""
+        stamps = [files.stamp(p) for p in (copy['files'][name][0] if name in copy['files'] else '', os.path.join(self._folder(copy), name))]
+        return self._still(copy, name) or heard.get(name) == (*stamps, True)
+
+    def _remove(self, copy, name, original, heard={}):
         """The only place where a music file gets deleted. name: a converted file, or that with .part while it wasn't finished.
-        -> '' when it's gone, or why it stays: 'original' when that is gone, 'used', or 'odd' when it can't be ours"""
+        heard: from _listen(). -> '' when it's gone, or why it stays: 'original' when that is gone, 'used', 'odd' when it can't be ours, or 'changed' when it may be another recording"""
         folder, path = self._folder(copy), os.path.join(self._folder(copy), name)
         listed = {**copy['files'], **copy['plan']}
         if not os.path.lexists(folder):
@@ -127,10 +132,14 @@ class Copies:
             inside = os.path.normcase(os.path.realpath(folder)) + os.sep
             if os.path.samefile(original, path) or os.path.normcase(os.path.realpath(original)).startswith(inside):
                 return 'original'                   # then this is the only one there is
-            files.patiently(os.remove, path)
+            def throw():                            # looks each time, because whoever has it open may be writing into it
+                if not name.endswith('.part') and not self._ours_still(copy, name, heard):
+                    return 'changed'
+                os.remove(path)
+                return ''
+            return files.patiently(throw)
         except OSError:
             return 'used'
-        return ''
 
     def _clear(self, copy):
         """The folder goes too, when nothing is left in it. What the owner put there stays."""
@@ -212,18 +221,20 @@ class Copies:
                 [dict(p, holds=[i for i in p['holds'] if i not in hidden], tracks=[t for t in p['tracks'] if not known[t]])
                  for p in playlists if p['id'] not in hidden])
 
-    def delete(self, folder):
-        """-> None when it isn't there, otherwise the names of the files that stay, by the reason"""
+    def delete(self, folder, same=lambda original, new: False):
+        """same: like in start(). -> None when it isn't there or is being made, otherwise the names of the files that stay, by the reason"""
+        copy = next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
+        heard = self._listen(copy, same) if copy and not copy['plan'] else {}       # first, because it may take a moment
         with _one_at_a_time:
             copy = next((c for c in self._read() if c['folder'] == folder and not c['deleted']), None)
             if not copy or copy['plan']:
                 return None
             stay = {}
             for name, was in list(copy['files'].items()):
-                why = self._remove(copy, name, was[0]) or self._remove(copy, name + '.part', was[0])
+                why = self._remove(copy, name + '.part', was[0]) or self._remove(copy, name, was[0], heard)
                 if why:
                     stay.setdefault(why, []).append(name)
-                else:
+                if why in ('', 'changed'):          # it's the owner's now
                     del copy['files'][name]
             self._clear(copy)
             self._keep(copy)
@@ -275,31 +286,37 @@ class Copies:
     def _still(self, copy, name):
         """Whether this converted file is as it was. Without the stamp of an older version, only a date after the copy was made tells that it isn't"""
         now, then = files.stamp(os.path.join(self._folder(copy), name)), copy['made'].get(name)
-        return now == then if now and then else not (now and copy['when'] and now[1] > copy['when'] * 1e9)
+        return now in (then[:2], then[2:]) if now and then else not (now and copy['when'] and now[1] > copy['when'] * 1e9)
 
-    def _changed(self, playlist, name, kind, same):
-        """-> {converted file that somebody changed: its stamp, and whether it still sounds like its original}"""
-        copy, found = self._one(self._read(), playlist, name, kind), {}
-        for new, was in copy['files'].items():
-            path = os.path.join(self._folder(copy), new)
-            if was[1] and not self._still(copy, new) and files.stamp(was[0]):       # without the original nobody can tell, and it may be the only one there is. 0: see Run._finish()
-                stamp, sounds = files.stamp(path), same(was[0], path)
-                if sounds is not None and stamp == files.stamp(path):
-                    found[new] = stamp, sounds
+    def _listen(self, copy, same):
+        """Takes a moment for each file that somebody changed, so nobody may hold _one_at_a_time. same: like in start(). -> {converted file that was changed: the stamps of
+        the original and of itself, and whether they sound the same}, or None when it was stopped"""
+        found = {}
+        for name, was in copy['files'].items() if self._ours(copy) else ():
+            path = os.path.join(self._folder(copy), name)
+            stamps = [files.stamp(p) for p in (was[0], path)]
+            if None not in stamps and not self._still(copy, name):      # without the original nobody can tell, and it may be the only one there is
+                sounds = same(was[0], path)
+                if sounds is None:
+                    return None
+                if stamps == [files.stamp(p) for p in (was[0], path)]:
+                    found[name] = (*stamps, sounds)
         return found
 
     def start(self, playlist, name, kind, tracks, into, of=None, same=lambda original, new: False):
         """Writes down what will be made. tracks: the results of all tracks, in their order. into(r): the ending of what it's
         converted into, or ''. of: the paths of the playlist in their order. same: whether two files are the same recording,
-        or None when that doesn't matter anymore. It may take a moment. What is converted stays when it's stopped, and the next one uses it. -> a Run"""
-        changed = self._changed(str(playlist), name, kind, same)
+        or None when it was stopped. It may take a moment. What is converted stays when it's stopped, and the next one uses it. -> a Run, or None when it was stopped"""
+        changed = self._listen(self._one(self._read(), str(playlist), name, kind), same)
+        if changed is None:
+            return None
         with _one_at_a_time:
             self._tidy()
             alone = files.alone(self._memory)
             try:
                 if not alone.__enter__():
                     raise Problem('DJ Helper is making another copy. Wait until it is ready.')
-                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into, changed), of=of)
+                return Run(self, alone, *self._plan(str(playlist), name, kind, tracks, into, changed), same, [n for n, (*_, sounds) in changed.items() if not sounds], of=of)
             except BaseException:
                 alone.__exit__(None, None, None)
                 raise
@@ -357,11 +374,11 @@ class Copies:
         return copy
 
     def _plan(self, playlist, name, kind, tracks, into, changed):
-        """changed: from _changed(). -> the copy, and its tracks as (path, result, name of the converted file or '')"""
+        """changed: from _listen(). -> the copy, and its tracks as (path, result, name of the converted file or '')"""
         copy = self._one(self._read(), playlist, name, kind)
         folder = self._folder(copy)
         there = {n.lower() for n in os.listdir(folder)} if os.path.isdir(folder) else set()
-        for n, (stamp, sounds) in changed.items():
+        for n, (_, stamp, sounds) in changed.items():
             if sounds and n in copy['files']:       # only its tags are different
                 copy['made'][n] = stamp
             elif not sounds:                        # it's the owner's now, so nothing here uses or deletes it anymore
@@ -396,9 +413,11 @@ class Copies:
 
 class Run:
     """One copy that is being made. state: 'working', then 'done', 'stopped' or 'failed'. text: why it failed.
-    why: path -> what went wrong with this track: 'broken', 'missing' or 'used'. ready: the paths of the originals that are converted"""
+    why: path -> what went wrong with this track: 'broken', 'missing', 'used' or 'changed'. ready: the paths of the originals that are converted.
+    stays: the names of the files that may be another recording now, so they aren't part of the copy anymore"""
 
-    def __init__(self, copies, alone, copy, items, of=None):
+    def __init__(self, copies, alone, copy, items, same, stays, of=None):
+        self._same, self.stays = same, stays
         self._copies, self._alone, self._copy, self._items = copies, alone, copy, items
         self._of = list(of) if of is not None else None
         self._named = set()                         # the converted files that have their name already
@@ -414,15 +433,16 @@ class Run:
         state = 'failed'
         try:
             results = self._convert()
+            heard = None if self._stop.is_set() else self._copies._listen(self._copy, self._same)       # what was changed while it converted
             with _one_at_a_time:
-                if self._stop.is_set():
+                if heard is None or self._stop.is_set():
                     self._copies._take_back(self._copy)
                     state = 'stopped'
                 elif 'full' in results.values():
                     self._copies._take_back(self._copy)
                     self.text = 'The disk is full. Make some space, then start again.'
                 else:
-                    self._finish(results)
+                    self._finish(results, heard)
                     state = 'done'
         except Exception as e:
             self.text = f'The copy could not be made: {getattr(e, "strerror", None) or e}'
@@ -439,6 +459,8 @@ class Run:
             if not why:
                 self._name(name)
                 self.ready.add(self._copy['plan'][name][0])
+        if self._stop.is_set():
+            return results
         convert.several({name: (was[0], os.path.join(folder, name), name.endswith('.mp3')) for name, was in self._copy['plan'].items()}, self._stop, heard)
         return results
 
@@ -455,9 +477,10 @@ class Run:
                 files.patiently(os.rename, path + '.part', path)
                 self._named.add(name)
 
-    def _finish(self, results):
+    def _finish(self, results, heard):
         """Those that take the place of one from before get their names, and the playlist file is written. When the PC goes off
-        in the middle of this, the playlist file is missing, and the originals have no time in the memory, so that they are converted again."""
+        in the middle of this, the playlist file is missing, and the originals have no time in the memory, so that they are converted again.
+        heard: from Copies._listen()"""
         copies, copy = self._copies, self._copy
         folder, plan, before = copies._folder(copy), copy['plan'], copy['files']
         for name, why in results.items():
@@ -465,20 +488,32 @@ class Run:
                 self.why[plan[name][0]] = 'broken'
                 copies._remove(copy, name + '.part', plan[name][0])     # still there after a crash
         made = {name: was for name, was in plan.items() if not results[name]}
-        copy['files'] = {**before, **{name: [was[0], 0, 0] for name, was in made.items() if name not in self._named}}
-        copy['made'] = {name: s for name, s in copy['made'].items() if name not in made or name in self._named}
+        there = {name: files.stamp(os.path.join(folder, name)) for name in made if name not in self._named}
+        for name in [n for n, stamp in there.items() if stamp and not copies._ours_still(copy, n, heard)]:
+            copies._remove(copy, name + '.part', plan[name][0])     # the next copy makes it under another name
+            self.why[plan[name][0]] = 'changed'
+            self.stays.append(name)
+            del made[name], there[name]
+            before.pop(name, None)
+        copy['files'] = {**before, **{name: [made[name][0], 0, 0] for name in there}}
+        copy['made'].update({name: [*(stamp or []), *files.stamp(os.path.join(folder, name + '.part'))] for name, stamp in there.items()})
         with contextlib.suppress(FileNotFoundError):
             os.remove(copies._list(copy))
         copies._keep(copy)
         for name, was in made.items():
             path = os.path.join(folder, name)
             try:
-                if name not in self._named:
+                if name in there:
+                    new = files.stamp(path + '.part')
+                    if files.stamp(path) != there[name]:
+                        raise OSError
                     files.patiently(os.replace, path + '.part', path)
+                    copy['made'][name] = new
                 copy['files'][name] = was
             except OSError:                         # the one from before is playing somewhere. It stays
                 copies._remove(copy, name + '.part', was[0])
                 self.why[was[0]] = 'used'
+                copy['made'][name] = there[name] or copy['made'][name]
         lines, used = ['#EXTM3U'], set()
         for path, r, name in self._items:
             here = name and name in copy['files'] and (name not in plan or name in made) and os.path.isfile(os.path.join(folder, name))
@@ -489,7 +524,10 @@ class Run:
                 used.add(name)
             lines += [f"#EXTINF:{round(r['seconds']) or -1},{r['search']}", os.path.join(folder, name) if here else path]
         for name, was in list(copy['files'].items()):       # of tracks that left the playlist
-            if name not in used and not copies._remove(copy, name, was[0]):
+            why = 'used' if name in used else copies._remove(copy, name, was[0], heard)
+            if why == 'changed':
+                self.stays.append(name)
+            if why in ('', 'changed'):
                 del copy['files'][name]
         files.write(copies._list(copy), '\r\n'.join(lines) + '\r\n')
         for name in copy['files']:                  # from now on it's known for those from an older version too
